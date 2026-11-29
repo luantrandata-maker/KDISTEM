@@ -10,12 +10,14 @@ export type Plan = {
   id: string; package_id: string; grade: number; school_year: string; version: number
   status: 'draft' | 'published' | 'superseded'; name: string; weeks_hk1: number; weeks_hk2: number
   periods_per_week: number; rest_weeks: RestWeek[]; note: string; published_at: string | null; updated_at: string
+  apply_mode?: ApplyMode | null; apply_deadline?: string | null; apply_orgs?: string[] | null
 }
 export type PlanItem = { seq: number; track_code: string; slot: number; topic_id: string; periods: number; week_from: number; week_to: number }
 /** Chủ đề của gói ở một khối, theo thứ tự học phần rồi thứ tự chủ đề */
 export type PkgTopic = { track_code: string; slot: number; topic: ProgramTopic }
 
-export const PLAN_COLS = 'id, package_id, grade, school_year, version, status, name, weeks_hk1, weeks_hk2, periods_per_week, rest_weeks, note, published_at, updated_at'
+// '*' để chạy được cả khi chưa có cột apply_* của 171
+export const PLAN_COLS = '*'
 export const DEFAULT_REST: RestWeek[] = [{ week: 9, label: 'Thi giữa HK1' }, { week: 18, label: 'Thi cuối HK1' }]
 export const PKG_C = ['#2563eb', '#9333ea', '#ea580c', '#e11d48']
 export const LEVELS: [string, number[]][] = [['Tiểu học', [1, 2, 3, 4, 5]], ['THCS', [6, 7, 8, 9]], ['THPT', [10, 11, 12]]]
@@ -113,4 +115,29 @@ export const itemsFrom = (list: PkgTopic[], p: Parameters<typeof layout>[1]): Pl
 export async function savePlan(id: string, meta: Partial<Plan> | null, items: PlanItem[] | null) {
   const { error } = await supabase.rpc('ppct_plan_save', { p_plan: id, p_meta: meta, p_items: items })
   return error ? planErr(error.message + ' ' + (error.code ?? '')) : ''
+}
+
+// ===== Bản của trường (171) =====
+export type SchoolPlan = { id: string; org_id: string; school_year: string; grade: number; package_id: string; plan_id: string
+  pending_plan_id: string | null; pending_mode: 'next_term' | 'confirm' | null; pending_deadline: string | null; updated_at: string }
+export type ApplyMode = 'now' | 'next_term' | 'next_year' | 'confirm'
+export const APPLY: [ApplyMode, string, string][] = [
+  ['now', 'Áp dụng ngay', 'Các trường chuyển sang phiên bản mới ngay khi phát hành.'],
+  ['next_term', 'Từ học kỳ sau', 'Trường giữ bản cũ, tự chuyển khi bắt đầu học kỳ II.'],
+  ['next_year', 'Từ năm học sau', 'Năm nay trường giữ bản cũ. Nhân bản sang năm học sau để dùng cho năm tới.'],
+  ['confirm', 'Để trường xác nhận', 'Trường thấy phiên bản mới và bấm xác nhận để lên. Có thể đặt hạn, quá hạn thì tự áp dụng.'],
+]
+export const APPLY_NAME = Object.fromEntries(APPLY.map(a => [a[0], a[1]])) as Record<ApplyMode, string>
+
+/** Bản của trường trong năm học; chưa chạy migration 171 thì coi như chưa có trường nào */
+export async function loadSchoolPlans(year: string, filter?: { package_id: string; grade: number }) {
+  let q = supabase.from('ppct_school_plans').select('id, org_id, school_year, grade, package_id, plan_id, pending_plan_id, pending_mode, pending_deadline, updated_at').eq('school_year', year)
+  if (filter) q = q.eq('package_id', filter.package_id).eq('grade', filter.grade)
+  const { data, error } = await q
+  return error ? [] : (data ?? []) as SchoolPlan[]
+}
+
+export async function publishPlans(ids: string[], mode: ApplyMode = 'now', orgs: string[] | null = null, deadline: string | null = null) {
+  const { data, error } = await supabase.rpc('ppct_plan_publish', { p_plans: ids, p_mode: mode, p_orgs: orgs, p_deadline: deadline })
+  return { n: (data as number) ?? 0, error: error ? planErr(error.message + ' ' + (error.code ?? '')) : '' }
 }

@@ -3,8 +3,10 @@ import { supabase } from '../../lib/supabase'
 import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramTopic } from '../../lib/programFrame'
 import { Drawer, FormActions } from '../../components/Drawer'
-import { autoOrder, checkPlan, layout, PLAN_COLS, pkgTopics, planErr, savePlan, totalWeeks, type Plan, type PlanItem, type RestWeek } from './lib'
+import { autoOrder, checkPlan, layout, PLAN_COLS, pkgTopics, planErr, savePlan, totalWeeks, type Plan, type PlanItem, type RestWeek, APPLY_NAME, loadSchoolPlans, type SchoolPlan } from './lib'
 import type { Ctx } from './StdGrid'
+import { PublishForm, type UsingSchool } from './Publish'
+import { YearSelect } from '../../components/YearSelect'
 
 // Chi tiết bản phân phối chuẩn (v249, v247, v248): thanh nút (Lưu nháp / Huỷ bên trái; Rải lại tự động, Phát hành, ⋯ bên phải),
 // tên + thẻ trạng thái, dải tóm tắt, 3 tab. Lịch theo tuần có 3 dạng: Danh sách (cả 2 học kỳ, kéo ⋮⋮ để đổi thứ tự, đổi số tiết),
@@ -30,6 +32,10 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
   const [delAsk, setDelAsk] = useState(false)
   const [editMeta, setEditMeta] = useState(false)
   const [drag, setDrag] = useState<number | null>(null)
+  const [schools, setSchools] = useState<(SchoolPlan & { name: string })[]>([])
+  const [pubOpen, setPubOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
+  const [copyYear, setCopyYear] = useState('')
 
   async function load() {
     const [p, i] = await Promise.all([
@@ -43,6 +49,10 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     if (pl) {
       const v = await supabase.from('ppct_plans').select(PLAN_COLS).eq('package_id', pl.package_id).eq('grade', pl.grade).eq('school_year', pl.school_year).order('version', { ascending: false })
       setVersions((v.data ?? []) as Plan[])
+      const sp = await loadSchoolPlans(pl.school_year, { package_id: pl.package_id, grade: pl.grade })
+      const o = sp.length ? await supabase.from('organizations').select('id, name').in('id', [...new Set(sp.map(x => x.org_id))]) : { data: [] }
+      const nm = new Map(((o.data ?? []) as { id: string; name: string }[]).map(x => [x.id, x.name]))
+      setSchools(sp.map(x => ({ ...x, name: nm.get(x.org_id) ?? '(trường)' })).sort((a, b) => a.name.localeCompare(b.name, 'vi')))
     }
   }
   useEffect(() => { setMsg(null); load() }, [id])
@@ -79,10 +89,9 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     if (!chk.ok) return setMsg(['Bản chưa hợp lệ, xem mục Kiểm tra trước khi phát hành.', true])
     setBusy(true)
     if (dirty) { const e = await savePlan(plan!.id, metaOf(plan!), items); if (e) { setBusy(false); return setMsg([e, true]) } }
-    const { error } = await supabase.rpc('ppct_plan_publish', { p_plans: [plan!.id] })
     setBusy(false)
-    if (error) return setMsg([planErr(error.message), true])
-    await load(); setMsg([`Đã phát hành v${plan!.version}.`, false])
+    if (dirty) await load()
+    setPubOpen(true)
   }
   async function newVersion() {
     setBusy(true)
@@ -90,6 +99,14 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     setBusy(false)
     if (error) return setMsg([planErr(error.message), true])
     onOpen(data as string)
+  }
+  async function copyTo() {
+    if (!copyYear) return
+    setBusy(true)
+    const { data, error } = await supabase.rpc('ppct_plan_copy_year', { p_plan: plan!.id, p_year: copyYear })
+    setBusy(false)
+    if (error) return setMsg([planErr(error.message), true])
+    setCopyOpen(false); onOpen(data as string)
   }
   async function del() {
     setBusy(true)
@@ -104,6 +121,10 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     setDrag(null); change(relayout(list))
   }
 
+  const usingThis = schools.filter(x => x.plan_id === plan.id).length
+  const pendingThis = schools.filter(x => x.pending_plan_id === plan.id).length
+  const verOf = (id: string | null) => versions.find(v => v.id === id)?.version
+  const usingOld: UsingSchool[] = schools.filter(x => x.plan_id !== plan.id).map(x => ({ org_id: x.org_id, name: x.name, version: verOf(x.plan_id) ?? 0 }))
   const tags = <>
     <span className="pp-pill info">Chuẩn KDI</span>
     <span className={'pp-pill ' + (plan.status === 'published' ? 'ok' : plan.status === 'draft' ? 'warn' : 'muted')}>{STATUS[plan.status]} · v{plan.version}</span>
@@ -120,11 +141,12 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         {edit && <button type="button" disabled={busy} onClick={refill}>Rải lại tự động</button>}
         {admin && plan.status !== 'draft' && <button type="button" disabled={busy} onClick={newVersion}>{versions.some(v => v.status === 'draft') ? 'Mở bản nháp mới' : 'Tạo phiên bản mới'}</button>}
         {edit && <button type="button" className="primary" disabled={busy} onClick={publish}>Phát hành</button>}
-        {edit && <span className="pp-more">
+        {admin && <span className="pp-more">
           <button type="button" aria-label="Thêm thao tác" onClick={() => { setMore(m => !m); setDelAsk(false) }}>⋯</button>
           {more && <div className="pp-menu">
-            <button type="button" onClick={() => { setMore(false); setEditMeta(true) }}>Sửa thông tin, tuần nghỉ</button>
-            {!delAsk ? <button type="button" className="bad" onClick={() => setDelAsk(true)}>Xoá bản nháp</button>
+            {edit && <button type="button" onClick={() => { setMore(false); setEditMeta(true) }}>Sửa thông tin, tuần nghỉ</button>}
+            <button type="button" onClick={() => { setMore(false); setCopyOpen(true) }}>Nhân bản sang năm học khác</button>
+            {!edit ? null : !delAsk ? <button type="button" className="bad" onClick={() => setDelAsk(true)}>Xoá bản nháp</button>
               : <div className="pp-ask">Xoá bản nháp này? <button type="button" className="bad" onClick={del}>Xoá</button><button type="button" onClick={() => setDelAsk(false)}>Không</button></div>}
           </div>}
         </span>}
@@ -138,18 +160,30 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
         <div><span>Chủ đề</span><b>{items.length}</b></div>
         <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
-        <div><span>Trường dùng</span><b>0</b><i> · {plan.status === 'draft' ? 'chưa phát hành' : 'gán gói ở bước sau'}</i></div>
+        <div><span>Trường dùng</span><b>{usingThis}</b><i> · {plan.status === 'draft' ? 'chưa phát hành' : pendingThis ? `${pendingThis} trường chờ lên` : `cả chuỗi ${schools.length}`}</i></div>
       </div>
       <div className="pp-tabs" role="tablist">
-        {([['weeks', 'Lịch theo tuần'], ['schools', 'Trường đang dùng (0)'], ['history', 'Lịch sử phiên bản']] as [Tab, string][]).map(([k, l]) =>
+        {([['weeks', 'Lịch theo tuần'], ['schools', `Trường đang dùng (${schools.length})`], ['history', 'Lịch sử phiên bản']] as [Tab, string][]).map(([k, l]) =>
           <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
-      {tab === 'schools' && <p className="sub pp-empty">Chưa có trường nào dùng bản này. Khi KDI gán gói cho trường, hệ thống tự tạo bản phân phối của trường theo bản chuẩn đã phát hành và hiện ở đây.</p>}
+      {tab === 'schools' && (!schools.length
+        ? <p className="sub pp-empty">Chưa có trường nào dùng gói và khối này trong năm học. Khi KDI gán gói cho trường, hệ thống tự tạo bản phân phối của trường theo bản chuẩn đã phát hành mới nhất và hiện ở đây.</p>
+        : <table className="table pp-tbl">
+          <thead><tr><th>Trường</th><th>Đang dùng</th><th>Phiên bản mới chờ áp dụng</th><th>Cập nhật</th></tr></thead>
+          <tbody>{schools.map(x => <tr key={x.id}>
+            <td>{x.name}</td>
+            <td><b>v{verOf(x.plan_id) ?? '?'}</b>{x.plan_id === plan.id && <span className="pp-pill info">bản đang xem</span>}</td>
+            <td>{x.pending_plan_id ? <>v{verOf(x.pending_plan_id) ?? '?'} · {x.pending_mode === 'next_term' ? 'từ học kỳ sau' : 'chờ trường xác nhận'}{x.pending_deadline && ` · hạn ${new Date(x.pending_deadline).toLocaleDateString('vi-VN')}`}</> : <span className="sub">—</span>}</td>
+            <td>{fmt(x.updated_at)}</td>
+          </tr>)}</tbody>
+        </table>)}
       {tab === 'history' && <table className="table pp-tbl">
-        <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Phát hành lúc</th><th>Sửa lần cuối</th><th /></tr></thead>
+        <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Phát hành lúc</th><th>Cách áp dụng</th><th>Trường dùng</th><th>Sửa lần cuối</th><th /></tr></thead>
         <tbody>{versions.map(v => <tr key={v.id} className={v.id === plan.id ? 'pp-cur' : ''}>
-          <td><b>v{v.version}</b></td><td>{STATUS[v.status]}</td><td>{fmt(v.published_at) || '—'}</td><td>{fmt(v.updated_at)}</td>
+          <td><b>v{v.version}</b></td><td>{STATUS[v.status]}</td><td>{fmt(v.published_at) || '—'}</td>
+          <td>{v.apply_mode && v.version > 1 ? APPLY_NAME[v.apply_mode] + (v.apply_orgs?.length ? ` · ${v.apply_orgs.length} trường` : '') : '—'}</td>
+          <td>{schools.filter(x => x.plan_id === v.id).length}</td><td>{fmt(v.updated_at)}</td>
           <td>{v.id === plan.id ? <span className="sub">Đang xem</span> : <button type="button" className="linkbtn" onClick={() => onOpen(v.id)}>Xem ›</button>}</td>
         </tr>)}</tbody>
       </table>}
@@ -192,6 +226,18 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
           </section>
         </aside>
       </div>}
+      {pubOpen && <Drawer title={`Phát hành ${plan.name} · v${plan.version}`} closeOnOutside={false} onClose={() => setPubOpen(false)}>
+        <PublishForm plans={[plan]} schools={versions.some(v => v.id !== plan.id && v.status !== 'draft') ? usingOld : undefined}
+          onCancel={() => setPubOpen(false)} onDone={m => { setPubOpen(false); load().then(() => setMsg([m, false])) }} />
+      </Drawer>}
+      {copyOpen && <Drawer title="Nhân bản sang năm học khác" closeOnOutside={false} onClose={() => setCopyOpen(false)}>
+        <div className="pp-form">
+          <FormActions><button type="button" className="primary" disabled={busy || !copyYear || copyYear === plan.school_year} onClick={copyTo}>Nhân bản</button>
+            <button type="button" onClick={() => setCopyOpen(false)}>Huỷ</button></FormActions>
+          <p>Chép <b>{plan.name} v{plan.version}</b> thành bản nháp của năm học khác (dùng khi phát hành "Từ năm học sau").</p>
+          <label className="field">Năm học<YearSelect value={copyYear} onChange={setCopyYear} emptyLabel="Chọn năm học" /></label>
+        </div>
+      </Drawer>}
       {editMeta && <Drawer title="Sửa thông tin bản phân phối" closeOnOutside={false} onClose={() => setEditMeta(false)}>
         <MetaForm plan={plan} onCancel={() => setEditMeta(false)} onDone={p => { setPlan(p); change(relayout(sorted, p)); setEditMeta(false) }} />
       </Drawer>}

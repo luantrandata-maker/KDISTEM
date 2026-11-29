@@ -186,17 +186,17 @@ export function ProgramPackages() {
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
       {/* Đang xem một gói: thẻ thu gọn còn phần đầu để chi tiết gói vừa một màn hình */}
-      {/* Nút nhỏ cuối hàng thẻ: mở to / thu gọn các thẻ khi đang xem hoặc so sánh gói (nhớ theo máy) */}
       <div className="pkgcardsrow">
+      {/* Nút tròn nhỏ ở góc trên phải hàng thẻ: hiện đủ / thu gọn thẻ gói khi đang xem hoặc so sánh gói (nhớ theo máy) */}
+      {(cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
+        title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
+        <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d={fullCards ? 'M3 9l4-4 4 4' : 'M3 5l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
       </div>
-      {(cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
-        title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
-        <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: fullCards ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       </div>
       {cur && <PackageDetail key={cur.id} pkg={cur} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}
         slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]}

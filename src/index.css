@@ -4388,8 +4388,8 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .pkgcards.mini .pkgc-head{padding:8px 12px;border-radius:11px}
 .pkgcards.mini .pkgc-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Hàng thẻ gói + nút mở to / thu gọn thẻ ở cuối hàng */
-.pkgcardsrow{display:flex;gap:8px;align-items:stretch}
+.pkgcardsrow{display:flex;gap:8px;align-items:stretch;position:relative}
 .pkgcardsrow>.pkgcards{flex:1;min-width:0}
-.main .pkgcardsrow>button.pkgcardtgl{flex:0 0 28px;width:28px;min-height:0;padding:0;margin-top:10px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
+.main .pkgcardsrow>button.pkgcardtgl{position:absolute;z-index:2;top:-12px;right:-12px;width:28px;height:22px;min-height:0;padding:0;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .main .pkgcardsrow>button.pkgcardtgl:hover{color:var(--primary);border-color:var(--primary)}
 /* Dải mỏng dưới hàng thẻ: Hiện đủ / Thu gọn thẻ gói */

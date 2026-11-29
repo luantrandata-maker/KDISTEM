@@ -79,6 +79,7 @@ export function ProgramPackages() {
   // Thẻ gói thu gọn khi đang xem / so sánh gói (mặc định); tắt trong nút ⋮ để luôn hiện đủ nội dung thẻ. Nhớ theo máy.
   const [fullCards, setFullCardsS] = useState(() => { try { return localStorage.getItem('pkg-full-cards') === '1' } catch { return false } })
   const setFullCards = (v: boolean) => { setFullCardsS(v); try { localStorage.setItem('pkg-full-cards', v ? '1' : '0') } catch { /* bỏ qua */ } }
+  const TGL = (typeof localStorage !== 'undefined' && localStorage.getItem('pkg-tgl-mode')) || 'a'
   const [cmpShow, setCmpShow] = useState(false)   // bảng so sánh nhanh dưới thẻ khi chưa chọn gói: bấm nút để mở / thu gọn
   const [trackOpen, setTrackOpen] = useState(false)   // ngăn bên phải: các loại chương trình
   const [formSlot, setFormSlot] = useState<HTMLElement | null>(null)   // chỗ đặt nút Lưu / Huỷ trên hàng tiêu đề khi sửa gói
@@ -180,21 +181,27 @@ export function ProgramPackages() {
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
       {/* Thao tác ít dùng gom vào nút ⋮ cuối hàng */}
-      <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) },
-        { label: (fullCards ? '☑' : '☐') + ' Luôn hiện đủ thẻ gói', onClick: () => setFullCards(!fullCards) }]} label="Gói STEM" /></span>
+      <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) }]} label="Gói STEM" /></span>
     </HeadAction>
     {msg && !cur && <p className="msg" role="status">{msg}</p>}
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
       {/* Đang xem một gói: thẻ thu gọn còn phần đầu để chi tiết gói vừa một màn hình */}
+      {/* Nút nhỏ cuối hàng thẻ: mở to / thu gọn các thẻ khi đang xem hoặc so sánh gói (nhớ theo máy) */}
+      <div className="pkgcardsrow">
       <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
       </div>
+      {TGL === 'a' && (cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
+        title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
+        <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: fullCards ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
+      </div>
+      {TGL === 'b' && (cur || (cmpShow && live.length > 1)) && <div className="pkgcardbar"><button type="button" className="linkbtn" onClick={() => setFullCards(!fullCards)}>{fullCards ? '▴ Thu gọn thẻ gói' : '▾ Hiện đủ thẻ gói'}</button></div>}
       {cur && <PackageDetail key={cur.id} pkg={cur} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}
-        slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]}
+        slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]} headExtra={TGL === 'c' ? <button type="button" className="abtn iconbtn pkgdettgl" aria-pressed={fullCards} title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ thẻ gói'} onClick={() => setFullCards(!fullCards)}>{fullCards ? '⤡' : '⤢'}</button> : undefined}
         onChanged={reload} onLevel={k => setFGs([...(LEVELS.find(l => l.k === k)?.grades ?? [])])} inGrades={selGrades} levelFilter={gtree} onEdit={tab => setEditPkg({ ...cur, tab })} />}
       {/* Chưa chọn gói: hiện sẵn bảng so sánh các gói cho phần dưới không trống */}
       {!cur && cmpShow && live.length > 1 && <section className="pkgdet" style={{ '--c': 'var(--primary)' } as React.CSSProperties} aria-label="So sánh nhanh các gói">
@@ -291,7 +298,8 @@ function TrackTable({ tracks, packages, has, differs, summary, admin, onClose }:
 
 /** Chi tiết gói hiện ngay dưới thẻ gói: vừa một màn hình, bảng cuộn bên trong khung. Lọc cấp / khối dùng thanh lọc trên trang;
  *  ở đây chỉ lọc loại CT và đổi kiểu xem. Thao tác gói nằm trong nút ⋮. */
-function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modules, topics, msg, setMsg, slotsOf, topicsOfItem, menu, onChanged, onLevel, inGrades, levelFilter }: {
+function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modules, topics, msg, setMsg, slotsOf, topicsOfItem, menu, onChanged, onLevel, inGrades, levelFilter, headExtra }: {
+  headExtra?: React.ReactNode
   pkg: ProgramPackage; color: string; onEdit: (tab?: string) => void; others: ProgramPackage[]; tracks: StemTrack[]; admin: boolean; items: PackageItem[]; modules: ProgramModule[]; topics: ProgramTopic[]
   msg: string; setMsg: (m: string) => void; slotsOf: (t: string, pkgs: string[]) => number[]
   topicsOfItem: (i: PackageItem) => ProgramTopic[]; menu: { label: string; onClick: () => void; danger?: boolean }[]; onChanged: () => void
@@ -431,6 +439,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
           <button type="button" className={pv === 'grid' ? 'on' : ''} aria-pressed={pv === 'grid'} onClick={() => setPv('grid')}>▦ Tổng quan</button>
           <button type="button" className={pv === 'table' ? 'on' : ''} aria-pressed={pv === 'table'} onClick={() => setPv('table')}>☰ Xem theo khối</button></div>
       </span>}
+      {headExtra}
       {menu.length > 0 && <span className="pkgdet-menu"><RowMenu items={menu} label={pkg.name} /></span>}
     </div>
     {msg && <p className="msg" role="status">{msg}</p>}

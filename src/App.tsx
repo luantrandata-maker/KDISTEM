@@ -242,7 +242,10 @@ const PH2_TABS = {
   lessons: allOrgs(SchoolLessons), elearning: allOrgs(ElearningManage),
 }
 // PPCT các đơn vị gộp vào danh sách bản phân phối (Nguồn: PPCT các đơn vị)
-const PlatformDistPage = framed((p: any) => <DistPage {...p} units />)
+// Phân phối chương trình (170): Bản chuẩn theo gói (Gói × Khối, phiên bản, phát hành); màn phân phối cũ giữ ở tab cuối
+const PpctStdGrid = lazy(() => import('./pages/ppct/StdGrid').then(m => ({ default: m.StdGrid })))
+const DistOld = (p: any) => <DistPage {...p} units />
+const PlatformDistPage = framed((p: any) => <TabbedPages {...p} tabs={[['Bản chuẩn theo gói', PpctStdGrid], ['Phân phối (màn cũ)', DistOld]]} />)
 // Học liệu các đơn vị gộp vào Danh mục học liệu (Nguồn: Tất cả đơn vị)
 const PlatformLibraryPage = framed(LibraryPage)
 const PlatformElearningPage = framed(PH2_TABS.elearning)

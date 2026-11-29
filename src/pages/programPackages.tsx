@@ -175,13 +175,15 @@ export function ProgramPackages() {
   return <>
     <HeadAction>
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
-      <button type="button" onClick={() => setTrackOpen(true)}>☰ Loại chương trình</button>
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
+      {/* Thao tác ít dùng gom vào nút ⋮ cuối hàng */}
+      <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) }]} label="Gói STEM" /></span>
     </HeadAction>
     {msg && !cur && <p className="msg" role="status">{msg}</p>}
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
-      <div className="pkgcards">
+      {/* Đang xem một gói: thẻ thu gọn còn phần đầu để chi tiết gói vừa một màn hình */}
+      <div className={'pkgcards' + (cur ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />

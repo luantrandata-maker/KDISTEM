@@ -4376,7 +4376,7 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .pkggrid.gon .lb b{font-size:calc(13px * var(--fz,1));line-height:1.25}
 .main .pkggrid.gon button.gc{padding:5px 8px;min-height:calc(32px * var(--fz,1))}
 .pkggrid.gon .num b{font-size:calc(14px * var(--fz,1));font-weight:700}
-.pkggrid.gon .hp{font-size:calc(13px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkggrid.gon .hp{font-size:calc(13px * var(--fz,1));white-space:normal;line-height:1.3;text-align:center;overflow-wrap:anywhere}
 .pkggrid.gon .hp i{font-size:calc(11.5px * var(--fz,1))}
 .pkggrid.gon .grp{border-top:1px solid #cbd5e1}
 .pkggrid.gon .hd.lb{justify-content:flex-start}

@@ -372,15 +372,8 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
           <div key={t.code} className={'lb grp lbclick' + band} role="button" tabIndex={0} title={`Xem chi tiết ${trackLabel(t.code)}`} onClick={() => { setSel(null); setInfoT(t) }} onKeyDown={e => { if (e.key === 'Enter') setInfoT(t) }} style={{ boxShadow: `inset 4px 0 0 ${c}`, gridRow: `span ${slots.length || 1}` }}>
             {chip(t.code)}<b>{t.name}</b></div>,
           ...slots.flatMap(sl => {
-            // Học phần giống nhau ở các khối liền nhau gộp thành một ô (vd. Sáng chế · Khối 1–12) cho bảng gọn
-            const runs: { gs: number[]; list: PackageItem[]; key: string }[] = []
-            for (const g of allGrades) {
-              const list = mine.filter(i => i.track_code === t.code && i.grade === g && (sl === 0 || i.slot === sl))
-              const key = sl === 0 || !list.length ? 'g' + g : list[0].module_id
-              const last = runs[runs.length - 1]
-              if (last && key === last.key && sl > 0 && last.gs[last.gs.length - 1] === allGrades[allGrades.indexOf(g) - 1]) last.gs.push(g)
-              else runs.push({ gs: [g], list, key })
-            }
+            // Mỗi khối một ô, tên học phần hiện đủ (xuống dòng) cho dễ đọc
+            const runs = allGrades.map(g => ({ gs: [g], list: mine.filter(i => i.track_code === t.code && i.grade === g && (sl === 0 || i.slot === sl)) }))
             return [<div key={t.code + sl + '-hp'} className={'hpl' + band + (sl === slots[0] ? ' grp' : '')}>{sl === 0 ? 'Chủ đề' : 'HP' + sl}</div>, ...runs.map(({ gs, list }) => {
             const g = gs[0]
             const on = sel?.t === t.code && gs.includes(sel.g) && sel.sl === sl

@@ -76,6 +76,9 @@ export function ProgramPackages() {
   const [topics, setTopics] = useState<ProgramTopic[]>([])
   const [msg, setMsg] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
+  // Thẻ gói thu gọn khi đang xem / so sánh gói (mặc định); tắt trong nút ⋮ để luôn hiện đủ nội dung thẻ. Nhớ theo máy.
+  const [fullCards, setFullCardsS] = useState(() => { try { return localStorage.getItem('pkg-full-cards') === '1' } catch { return false } })
+  const setFullCards = (v: boolean) => { setFullCardsS(v); try { localStorage.setItem('pkg-full-cards', v ? '1' : '0') } catch { /* bỏ qua */ } }
   const [cmpShow, setCmpShow] = useState(false)   // bảng so sánh nhanh dưới thẻ khi chưa chọn gói: bấm nút để mở / thu gọn
   const [trackOpen, setTrackOpen] = useState(false)   // ngăn bên phải: các loại chương trình
   const [formSlot, setFormSlot] = useState<HTMLElement | null>(null)   // chỗ đặt nút Lưu / Huỷ trên hàng tiêu đề khi sửa gói
@@ -177,13 +180,14 @@ export function ProgramPackages() {
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
       {/* Thao tác ít dùng gom vào nút ⋮ cuối hàng */}
-      <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) }]} label="Gói STEM" /></span>
+      <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) },
+        { label: (fullCards ? '☑' : '☐') + ' Luôn hiện đủ thẻ gói', onClick: () => setFullCards(!fullCards) }]} label="Gói STEM" /></span>
     </HeadAction>
     {msg && !cur && <p className="msg" role="status">{msg}</p>}
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
       {/* Đang xem một gói: thẻ thu gọn còn phần đầu để chi tiết gói vừa một màn hình */}
-      <div className={'pkgcards' + (cur || (cmpShow && live.length > 1) ? ' mini' : '')}>
+      <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />

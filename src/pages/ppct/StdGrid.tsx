@@ -4,6 +4,7 @@ import { useStemTracks, trackLabel, TRACK_COLOR, type StemTrack } from '../../li
 import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
+import { FitScreen } from '../../components/FitScreen'
 import { schoolYear } from '../department/Governance'
 import { createPlan, DEFAULT_REST, LEVELS, loadPlans, PKG_C, pkgTopics, weeksNeeded, type Plan, type PkgTopic, type RestWeek, loadSchoolPlans, type SchoolPlan } from './lib'
 import { PlanDetail } from './PlanDetail'
@@ -107,11 +108,11 @@ export function StdGrid() {
         {toPublish.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => publish(toPublish)}>Phát hành {toPublish.length} bản nháp</button>}
         <button type="button" onClick={() => setSel(new Set())}>Bỏ chọn</button>
       </div>}
-      <div className="pp-gridwrap">
+      <FitScreen className="pp-gridwrap">
         <table className="pp-grid">
           <thead><tr>
             <th className="pp-k">Khối</th>
-            {ctx.packages.map((p, k) => <th key={p.id} style={{ borderTopColor: pkgColor(k), background: pkgColor(k) + '12' }}>{p.name}{p.description && <span className="pp-desc"> · {p.description}</span>}</th>)}
+            {ctx.packages.map((p, k) => <th key={p.id} style={{ borderTopColor: pkgColor(k), background: `linear-gradient(${pkgColor(k)}12, ${pkgColor(k)}12), #fff` }}>{p.name}{p.description && <span className="pp-desc"> · {p.description}</span>}</th>)}
           </tr></thead>
           {LEVELS.filter(([l]) => !lvl || l === lvl).map(([l, grades]) => {
             const n = grades.reduce((a, g) => a + ctx.packages.filter(p => series.get(p.id + '|' + g)?.pub || series.get(p.id + '|' + g)?.draft).length, 0)
@@ -131,7 +132,7 @@ export function StdGrid() {
                       {admin && <input type="checkbox" checked={sel.has(key)} onClick={e => e.stopPropagation()} onChange={() => tog(key)} aria-label={`Chọn ${p.name} K${g}`} />}
                       <span>Chưa có</span>
                       {admin && <button type="button" className="pp-plus" title="Tạo nhanh với giá trị mặc định" disabled={busy}
-                        onClick={e => { e.stopPropagation(); quick([[p.id, g]]) }}>+</button>}
+                        onClick={e => { e.stopPropagation(); quick([[p.id, g]]) }}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>}
                     </div></td>
                   return <td key={p.id} style={{ background: bg }}>
                     <div className="pp-cell" role="button" tabIndex={0} onClick={() => setOpen((s.draft ?? s.pub)!.id)} onKeyDown={e => e.key === 'Enter' && setOpen((s.draft ?? s.pub)!.id)}>
@@ -145,7 +146,7 @@ export function StdGrid() {
             </tbody>
           })}
         </table>
-      </div>
+      </FitScreen>
       <p className="pp-legend sub"><i className="pp-dot" /> Đã phát hành · v1 · <SchoolIco /> số trường đang dùng <span className="pp-draft">Nháp</span></p>
       {pub && <Drawer title="Phát hành bản phân phối chuẩn" closeOnOutside={false} onClose={() => setPub(null)}>
         <PublishForm plans={pub} onCancel={() => setPub(null)} onDone={m => { setPub(null); setSel(new Set()); reload().then(() => setMsg([m, false])) }} />

@@ -134,3 +134,8 @@
 .pp-box{background:var(--soft);padding:8px;border-radius:6px}
 .pp-sm{padding:3px 10px}
 @media (max-width:900px){.pp-stats{grid-template-columns:1fr 1fr}}
+.pp-stats b.ok{color:var(--ok)}
+.pp-sm-b{font-size:calc(16px * var(--fz,1)) !important}
+.pp-log{padding:8px 0;border-bottom:1px solid var(--line)}
+.pp-log:last-child{border-bottom:0}
+.pp-pctrow{display:flex;align-items:center;gap:8px}.pp-pctrow .pp-prog{flex:1;margin:0;height:8px}

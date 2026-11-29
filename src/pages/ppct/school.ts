@@ -74,9 +74,11 @@ export const weekDates = (start: Date, w: number) => {
 }
 
 /** Bản của trường trong năm học kèm bản chuẩn, chủ đề, phần trường không chọn, tuần nghỉ và dời tuần */
-export async function loadSchoolBundles(orgId: string, year: string): Promise<{ list: SchoolBundle[]; error: string }> {
+export async function loadSchoolBundles(orgId: string | null, year: string): Promise<{ list: SchoolBundle[]; error: string }> {
   await supabase.rpc('ppct_school_apply_due', { p_org: orgId })
-  const s = await supabase.from('ppct_school_plans').select('*').eq('org_id', orgId).eq('school_year', year).order('grade')
+  let sq = supabase.from('ppct_school_plans').select('*').eq('school_year', year)
+  if (orgId) sq = sq.eq('org_id', orgId)
+  const s = await sq.order('grade')
   if (s.error) return { list: [], error: /ppct_school|schema cache/i.test(s.error.message) ? 'Hãy chạy migration 171–172 trên Supabase.' : s.error.message }
   const sps = (s.data ?? []) as SchoolPlan[]
   if (!sps.length) return { list: [], error: '' }
@@ -85,18 +87,18 @@ export async function loadSchoolBundles(orgId: string, year: string): Promise<{ 
   const [p, it, sk, r, m] = await Promise.all([
     supabase.from('ppct_plans').select(PLAN_COLS).in('id', planIds),
     supabase.from('ppct_plan_items').select('plan_id, seq, track_code, slot, topic_id, periods, week_from, week_to').in('plan_id', [...new Set(sps.map(x => x.plan_id))]),
-    supabase.from('school_packages').select('id, package_id, full_package, school_package_skips(track_code, grade, slot, topic_id)').eq('org_id', orgId).eq('school_year', year).is('ends_on', null),
+    supabase.from('school_packages').select('id, org_id, package_id, full_package, school_package_skips(track_code, grade, slot, topic_id)').in('org_id', [...new Set(sps.map(x => x.org_id))]).eq('school_year', year).is('ends_on', null),
     supabase.from('ppct_school_rest').select('school_plan_id, week, label').in('school_plan_id', spIds),
     supabase.from('ppct_school_moves').select('school_plan_id, slot, topic_id, week_from').in('school_plan_id', spIds),
   ])
   const plans = new Map(((p.data ?? []) as Plan[]).map(x => [x.id, x]))
   const items = (it.data ?? []) as (PlanItem & { plan_id: string })[]
   type Sk = { track_code: string; grade: number; slot: number | null; topic_id: string | null }
-  const pkgs = (sk.data ?? []) as { package_id: string; full_package: boolean; school_package_skips: Sk[] }[]
+  const pkgs = (sk.data ?? []) as { org_id: string; package_id: string; full_package: boolean; school_package_skips: Sk[] }[]
   const rests = (r.data ?? []) as { school_plan_id: string; week: number; label: string }[]
   const moves = (m.data ?? []) as (Move & { school_plan_id: string })[]
   const list = sps.filter(x => plans.has(x.plan_id)).map(x => {
-    const pk = pkgs.find(k => k.package_id === x.package_id)
+    const pk = pkgs.find(k => k.package_id === x.package_id && k.org_id === x.org_id)
     const skips = new Set<string>()
     if (pk && !pk.full_package) for (const k of pk.school_package_skips ?? []) {
       if (k.grade !== x.grade) continue
@@ -126,4 +128,24 @@ export function lagOf(items: SItem[], taught: Taught[], classIds: string[], now:
     if (first && first.week_to < now) lag = Math.max(lag, now - first.week_to)
   }
   return lag
+}
+
+/** Tuần hiện tại của nhiều trường một lần */
+export async function currentWeeks(orgIds: string[], year: string) {
+  const m = new Map<string, number>()
+  if (!orgIds.length) return m
+  const { data } = await supabase.from('academic_years').select('org_id, starts_on').in('org_id', orgIds).eq('name', year)
+  const first = new Map<string, string>()
+  for (const d of (data ?? []) as { org_id: string; starts_on: string | null }[]) if (d.starts_on && (!first.has(d.org_id) || d.starts_on < first.get(d.org_id)!)) first.set(d.org_id, d.starts_on)
+  for (const o of orgIds) {
+    const start = new Date((first.get(o) ?? `${year.slice(0, 4)}-09-05`) + 'T00:00:00')
+    m.set(o, Math.floor((Date.now() - start.getTime()) / (7 * 86400000)) + 1)
+  }
+  return m
+}
+export type LogRow = { id: number; school_plan_id: string; actor_name: string; by_kdi: boolean; action: string; created_at: string }
+export async function loadLogs(spIds: string[]) {
+  if (!spIds.length) return [] as LogRow[]
+  const { data } = await supabase.from('ppct_school_log').select('id, school_plan_id, actor_name, by_kdi, action, created_at').in('school_plan_id', spIds).order('created_at', { ascending: false })
+  return (data ?? []) as LogRow[]
 }

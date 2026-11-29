@@ -76,6 +76,9 @@ export function ProgramPackages() {
   const [topics, setTopics] = useState<ProgramTopic[]>([])
   const [msg, setMsg] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
+  // Thẻ gói thu gọn khi đang xem / so sánh gói (mặc định); tắt trong nút ⋮ để luôn hiện đủ nội dung thẻ. Nhớ theo máy.
+  const [fullCards, setFullCardsS] = useState(() => { try { return localStorage.getItem('pkg-full-cards') === '1' } catch { return false } })
+  const setFullCards = (v: boolean) => { setFullCardsS(v); try { localStorage.setItem('pkg-full-cards', v ? '1' : '0') } catch { /* bỏ qua */ } }
   const [cmpShow, setCmpShow] = useState(false)   // bảng so sánh nhanh dưới thẻ khi chưa chọn gói: bấm nút để mở / thu gọn
   const [trackOpen, setTrackOpen] = useState(false)   // ngăn bên phải: các loại chương trình
   const [formSlot, setFormSlot] = useState<HTMLElement | null>(null)   // chỗ đặt nút Lưu / Huỷ trên hàng tiêu đề khi sửa gói
@@ -175,17 +178,25 @@ export function ProgramPackages() {
   return <>
     <HeadAction>
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
-      <button type="button" onClick={() => setTrackOpen(true)}>☰ Loại chương trình</button>
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
+      {/* Thao tác ít dùng gom vào nút ⋮ cuối hàng */}
+      <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) }]} label="Gói STEM" /></span>
     </HeadAction>
     {msg && !cur && <p className="msg" role="status">{msg}</p>}
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
-      <div className="pkgcards">
+      {/* Đang xem một gói: thẻ thu gọn còn phần đầu để chi tiết gói vừa một màn hình */}
+      {/* Nút nhỏ cuối hàng thẻ: mở to / thu gọn các thẻ khi đang xem hoặc so sánh gói (nhớ theo máy) */}
+      <div className="pkgcardsrow">
+      <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
+      </div>
+      {(cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
+        title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
+        <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: fullCards ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       </div>
       {cur && <PackageDetail key={cur.id} pkg={cur} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}
         slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]}
@@ -345,7 +356,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
   </div>
   const Overview = () => empty ? guide : !allGrades.length ? <p className="sub">Gói chưa có học phần ở khối đang lọc.</p> : <>
     <div className="panel" style={{ padding: 0, overflowX: 'auto' }}>
-      <div className="pkggrid" style={{ gridTemplateColumns: `170px 96px repeat(${allGrades.length}, minmax(76px, 1fr))` }}>
+      <div className="pkggrid gon" style={{ gridTemplateColumns: `200px 64px repeat(${allGrades.length}, minmax(64px, 1fr))` }}>
         <div className="hd lb"><b>Loại chương trình (CT)</b></div><div className="hd" title="Học phần / Chủ đề">Phần</div>
         {allGrades.map(g => <div key={g} className="hd">{gradeName(g)}</div>)}
         {tracks.filter(t => !tf.length || tf.includes(t.code)).map((t, ti) => { const c = PROGRAM_COLOR[t.code] ?? 'var(--line)'
@@ -360,16 +371,27 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
           return [
           <div key={t.code} className={'lb grp lbclick' + band} role="button" tabIndex={0} title={`Xem chi tiết ${trackLabel(t.code)}`} onClick={() => { setSel(null); setInfoT(t) }} onKeyDown={e => { if (e.key === 'Enter') setInfoT(t) }} style={{ boxShadow: `inset 4px 0 0 ${c}`, gridRow: `span ${slots.length || 1}` }}>
             {chip(t.code)}<b>{t.name}</b></div>,
-          ...slots.flatMap(sl => [<div key={t.code + sl + '-hp'} className={'hpl' + band + (sl === slots[0] ? ' grp' : '')}>{sl === 0 ? 'Chủ đề' : 'HP' + sl}</div>, ...allGrades.map(g => {
-            const list = mine.filter(i => i.track_code === t.code && i.grade === g && (sl === 0 || i.slot === sl))
-            const on = sel?.t === t.code && sel.g === g && sel.sl === sl
+          ...slots.flatMap(sl => {
+            // Học phần giống nhau ở các khối liền nhau gộp thành một ô (vd. Sáng chế · Khối 1–12) cho bảng gọn
+            const runs: { gs: number[]; list: PackageItem[]; key: string }[] = []
+            for (const g of allGrades) {
+              const list = mine.filter(i => i.track_code === t.code && i.grade === g && (sl === 0 || i.slot === sl))
+              const key = sl === 0 || !list.length ? 'g' + g : list[0].module_id
+              const last = runs[runs.length - 1]
+              if (last && key === last.key && sl > 0 && last.gs[last.gs.length - 1] === allGrades[allGrades.indexOf(g) - 1]) last.gs.push(g)
+              else runs.push({ gs: [g], list, key })
+            }
+            return [<div key={t.code + sl + '-hp'} className={'hpl' + band + (sl === slots[0] ? ' grp' : '')}>{sl === 0 ? 'Chủ đề' : 'HP' + sl}</div>, ...runs.map(({ gs, list }) => {
+            const g = gs[0]
+            const on = sel?.t === t.code && gs.includes(sel.g) && sel.sl === sl
             return <button key={t.code + sl + '-' + g} type="button" className={'gc' + band + (sl === slots[0] ? ' grp' : '') + (on ? ' on' : '')} aria-pressed={on} disabled={!list.length}
-              title={`${trackLabel(t.code)} · ${gradeName(g)}: bấm để xem chủ đề`} onClick={() => { setOpenTopic(null); setSel(on ? null : { t: t.code, g, sl }) }}>
+              style={gs.length > 1 ? { gridColumn: `span ${gs.length}` } : undefined}
+              title={`${trackLabel(t.code)} · ${gs.length > 1 ? fmtGrades(gs) : gradeName(g)}: bấm để xem chủ đề`} onClick={() => { setOpenTopic(null); setSel(on ? null : { t: t.code, g, sl }) }}>
               {!list.length ? <span className="sub">—</span>
                 : sl === 0 ? <span className="num" title="Số chủ đề"><b>{nTopics(list)}</b></span>
-                : <span className="hp">{mod(list[0].module_id)?.name ?? '?'}</span>}
+                : <span className="hp">{mod(list[0].module_id)?.name ?? '?'}{gs.length > 1 && <i> · {fmtGrades(gs)}</i>}</span>}
             </button>
-          })])] })}
+          })] })] })}
       </div>
     </div>
   </>
@@ -403,6 +425,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
     <section className="pkgdet" style={{ '--c': color } as React.CSSProperties} aria-label={'Chi tiết ' + pkg.name}>
     <div className="pkgdet-h">
       <h3>{pkg.name}</h3>
+      {!empty && allGrades.length > 0 && <small className="sub pkgdet-sum">{new Set(mine.map(i => i.track_code)).size} loại CT · {fmtGrades(allGrades)} · {nTopics(mine.filter(i => allGrades.includes(i.grade)))} chủ đề</small>}
       <span style={{ flex: 1 }} />
       {!edit && <span className="pkgdet-lv">{levelFilter}</span>}
       {!edit && !empty && <span className="pkgdet-tools">

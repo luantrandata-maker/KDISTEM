@@ -4367,3 +4367,29 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .main .cmpcard>.cmpfilter>.lvextra{gap:6px}
 .main .cmpcard>.cmpfilter>.lvextra>.lvgrp{margin-right:4px}
 .main .cmpcard>.cmpfilter>.lvextra>.field.inline{margin-right:10px}
+/* Chi tiết gói · Tổng quan gọn: dòng thấp, số chủ đề cỡ chữ thường, tên học phần một dòng, học phần giống nhau ở các khối liền nhau gộp một ô */
+.pkgdet-h .pkgdet-sum{margin:0 0 0 10px;align-self:center;white-space:nowrap}
+.pkggrid.gon{font-size:calc(13px * var(--fz,1))}
+.pkggrid.gon>*{padding:5px 8px}
+.pkggrid.gon .hd{padding:7px 6px}
+.pkggrid.gon .lb{flex-direction:row;align-items:center;gap:6px;padding-left:12px}
+.pkggrid.gon .lb b{font-size:calc(13px * var(--fz,1));line-height:1.25}
+.main .pkggrid.gon button.gc{padding:5px 8px;min-height:calc(32px * var(--fz,1))}
+.pkggrid.gon .num b{font-size:calc(14px * var(--fz,1));font-weight:700}
+.pkggrid.gon .hp{font-size:calc(13px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkggrid.gon .hp i{font-size:calc(11.5px * var(--fz,1))}
+.pkggrid.gon .grp{border-top:1px solid #cbd5e1}
+.pkggrid.gon .hd.lb{justify-content:flex-start}
+/* Nút ⋮ ở hàng tab Gói STEM: cùng cỡ các nút đầu khung */
+.main .pfact .headmore>button.trowmenu{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+/* Đang xem một gói: các thẻ gói chỉ còn phần đầu (tên, mô tả ngắn) */
+.pkgcards.mini{gap:10px}
+.pkgcards.mini .pkgc-body{display:none}
+.pkgcards.mini .pkgc-head{padding:8px 12px;border-radius:11px}
+.pkgcards.mini .pkgc-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Hàng thẻ gói + nút mở to / thu gọn thẻ ở cuối hàng */
+.pkgcardsrow{display:flex;gap:8px;align-items:stretch}
+.pkgcardsrow>.pkgcards{flex:1;min-width:0}
+.main .pkgcardsrow>button.pkgcardtgl{flex:0 0 28px;width:28px;min-height:0;padding:0;margin-top:10px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
+.main .pkgcardsrow>button.pkgcardtgl:hover{color:var(--primary);border-color:var(--primary)}
+/* Dải mỏng dưới hàng thẻ: Hiện đủ / Thu gọn thẻ gói */

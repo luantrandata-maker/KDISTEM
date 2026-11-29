@@ -345,7 +345,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
   </div>
   const Overview = () => empty ? guide : !allGrades.length ? <p className="sub">Gói chưa có học phần ở khối đang lọc.</p> : <>
     <div className="panel" style={{ padding: 0, overflowX: 'auto' }}>
-      <div className="pkggrid" style={{ gridTemplateColumns: `170px 96px repeat(${allGrades.length}, minmax(76px, 1fr))` }}>
+      <div className="pkggrid gon" style={{ gridTemplateColumns: `200px 64px repeat(${allGrades.length}, minmax(64px, 1fr))` }}>
         <div className="hd lb"><b>Loại chương trình (CT)</b></div><div className="hd" title="Học phần / Chủ đề">Phần</div>
         {allGrades.map(g => <div key={g} className="hd">{gradeName(g)}</div>)}
         {tracks.filter(t => !tf.length || tf.includes(t.code)).map((t, ti) => { const c = PROGRAM_COLOR[t.code] ?? 'var(--line)'
@@ -360,16 +360,27 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
           return [
           <div key={t.code} className={'lb grp lbclick' + band} role="button" tabIndex={0} title={`Xem chi tiết ${trackLabel(t.code)}`} onClick={() => { setSel(null); setInfoT(t) }} onKeyDown={e => { if (e.key === 'Enter') setInfoT(t) }} style={{ boxShadow: `inset 4px 0 0 ${c}`, gridRow: `span ${slots.length || 1}` }}>
             {chip(t.code)}<b>{t.name}</b></div>,
-          ...slots.flatMap(sl => [<div key={t.code + sl + '-hp'} className={'hpl' + band + (sl === slots[0] ? ' grp' : '')}>{sl === 0 ? 'Chủ đề' : 'HP' + sl}</div>, ...allGrades.map(g => {
-            const list = mine.filter(i => i.track_code === t.code && i.grade === g && (sl === 0 || i.slot === sl))
-            const on = sel?.t === t.code && sel.g === g && sel.sl === sl
+          ...slots.flatMap(sl => {
+            // Học phần giống nhau ở các khối liền nhau gộp thành một ô (vd. Sáng chế · Khối 1–12) cho bảng gọn
+            const runs: { gs: number[]; list: PackageItem[]; key: string }[] = []
+            for (const g of allGrades) {
+              const list = mine.filter(i => i.track_code === t.code && i.grade === g && (sl === 0 || i.slot === sl))
+              const key = sl === 0 || !list.length ? 'g' + g : list[0].module_id
+              const last = runs[runs.length - 1]
+              if (last && key === last.key && sl > 0 && last.gs[last.gs.length - 1] === allGrades[allGrades.indexOf(g) - 1]) last.gs.push(g)
+              else runs.push({ gs: [g], list, key })
+            }
+            return [<div key={t.code + sl + '-hp'} className={'hpl' + band + (sl === slots[0] ? ' grp' : '')}>{sl === 0 ? 'Chủ đề' : 'HP' + sl}</div>, ...runs.map(({ gs, list }) => {
+            const g = gs[0]
+            const on = sel?.t === t.code && gs.includes(sel.g) && sel.sl === sl
             return <button key={t.code + sl + '-' + g} type="button" className={'gc' + band + (sl === slots[0] ? ' grp' : '') + (on ? ' on' : '')} aria-pressed={on} disabled={!list.length}
-              title={`${trackLabel(t.code)} · ${gradeName(g)}: bấm để xem chủ đề`} onClick={() => { setOpenTopic(null); setSel(on ? null : { t: t.code, g, sl }) }}>
+              style={gs.length > 1 ? { gridColumn: `span ${gs.length}` } : undefined}
+              title={`${trackLabel(t.code)} · ${gs.length > 1 ? fmtGrades(gs) : gradeName(g)}: bấm để xem chủ đề`} onClick={() => { setOpenTopic(null); setSel(on ? null : { t: t.code, g, sl }) }}>
               {!list.length ? <span className="sub">—</span>
                 : sl === 0 ? <span className="num" title="Số chủ đề"><b>{nTopics(list)}</b></span>
-                : <span className="hp">{mod(list[0].module_id)?.name ?? '?'}</span>}
+                : <span className="hp">{mod(list[0].module_id)?.name ?? '?'}{gs.length > 1 && <i> · {fmtGrades(gs)}</i>}</span>}
             </button>
-          })])] })}
+          })] })] })}
       </div>
     </div>
   </>
@@ -403,6 +414,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
     <section className="pkgdet" style={{ '--c': color } as React.CSSProperties} aria-label={'Chi tiết ' + pkg.name}>
     <div className="pkgdet-h">
       <h3>{pkg.name}</h3>
+      {!empty && allGrades.length > 0 && <small className="sub pkgdet-sum">{new Set(mine.map(i => i.track_code)).size} loại CT · {fmtGrades(allGrades)} · {nTopics(mine.filter(i => allGrades.includes(i.grade)))} chủ đề</small>}
       <span style={{ flex: 1 }} />
       {!edit && <span className="pkgdet-lv">{levelFilter}</span>}
       {!edit && !empty && <span className="pkgdet-tools">

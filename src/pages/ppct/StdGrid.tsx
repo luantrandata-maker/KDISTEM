@@ -5,8 +5,9 @@ import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type Pr
 import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
 import { schoolYear } from '../department/Governance'
-import { createPlan, DEFAULT_REST, LEVELS, loadPlans, PKG_C, pkgTopics, planErr, weeksNeeded, type Plan, type PkgTopic, type RestWeek } from './lib'
+import { createPlan, DEFAULT_REST, LEVELS, loadPlans, PKG_C, pkgTopics, weeksNeeded, type Plan, type PkgTopic, type RestWeek, loadSchoolPlans, type SchoolPlan } from './lib'
 import { PlanDetail } from './PlanDetail'
+import { PublishForm } from './Publish'
 import '../../styles/ppct.css'
 
 // Bản chuẩn theo gói (v254): hàng Khối 1–12 nhóm theo cấp, cột Gói STEM. Mỗi ô là một bản phân phối chuẩn của Gói × Khối
@@ -34,6 +35,8 @@ export function StdGrid() {
   const [form, setForm] = useState<{ pkg: string; grade: number } | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [sps, setSps] = useState<SchoolPlan[]>([])
+  const [pub, setPub] = useState<Plan[] | null>(null)
 
   useEffect(() => {
     supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data))
@@ -42,7 +45,7 @@ export function StdGrid() {
       if (f.error || p.error) setMsg([f.error || p.error, true])
     })
   }, [])
-  const reload = () => loadPlans(year).then(r => { setPlans(r.plans); if (r.error) setMsg([r.error, true]) })
+  const reload = () => Promise.all([loadPlans(year), loadSchoolPlans(year)]).then(([r, s]) => { setPlans(r.plans); setSps(s); if (r.error) setMsg([r.error, true]) })
   useEffect(() => { reload(); setSel(new Set()) }, [year])
 
   const full: Ctx = { ...ctx, tracks }
@@ -76,12 +79,8 @@ export function StdGrid() {
     await reload(); setSel(new Set()); setBusy(false)
     if (n) setMsg([`Đã tạo ${n} bản nháp và xếp chủ đề vào tuần.`, false])
   }
-  async function publish(ids: string[]) {
-    setBusy(true); setMsg(null)
-    const { data, error } = await supabase.rpc('ppct_plan_publish', { p_plans: ids })
-    await reload(); setSel(new Set()); setBusy(false)
-    setMsg(error ? [planErr(error.message), true] : [`Đã phát hành ${data} bản.`, false])
-  }
+  const publish = (ids: string[]) => { setMsg(null); setPub(plans.filter(p => ids.includes(p.id))) }
+  const nSchools = (pkg: string, g: number) => sps.filter(x => x.package_id === pkg && x.grade === g).length
 
   if (open) return <PlanDetail id={open} ctx={full} admin={admin} onBack={() => { setOpen(null); reload() }} onOpen={setOpen} />
 
@@ -138,7 +137,7 @@ export function StdGrid() {
                     <div className="pp-cell" role="button" tabIndex={0} onClick={() => setOpen((s.draft ?? s.pub)!.id)} onKeyDown={e => e.key === 'Enter' && setOpen((s.draft ?? s.pub)!.id)}>
                       {admin && s.draft && <input type="checkbox" checked={sel.has(key)} onClick={e => e.stopPropagation()} onChange={() => tog(key)} aria-label={`Chọn ${shown.name}`} />}
                       <span className="pp-name">{shown.name}</span>
-                      {s.pub && <span className="pp-st"><i className="pp-dot" />v{s.pub.version}<span className="pp-sch" title="Số trường đang dùng"> · <SchoolIco /> 0</span></span>}
+                      {s.pub && <span className="pp-st"><i className="pp-dot" />v{s.pub.version}<span className="pp-sch" title="Số trường đang dùng"> · <SchoolIco /> {nSchools(p.id, g)}</span></span>}
                       {s.draft && <span className="pp-draft">Nháp{s.pub ? ` v${s.draft.version}` : ''}</span>}
                     </div></td>
                 })}
@@ -148,6 +147,9 @@ export function StdGrid() {
         </table>
       </div>
       <p className="pp-legend sub"><i className="pp-dot" /> Đã phát hành · v1 · <SchoolIco /> số trường đang dùng <span className="pp-draft">Nháp</span></p>
+      {pub && <Drawer title="Phát hành bản phân phối chuẩn" closeOnOutside={false} onClose={() => setPub(null)}>
+        <PublishForm plans={pub} onCancel={() => setPub(null)} onDone={m => { setPub(null); setSel(new Set()); reload().then(() => setMsg([m, false])) }} />
+      </Drawer>}
       {form && fp && <Drawer title="Tạo bản phân phối chuẩn" closeOnOutside={false} onClose={() => setForm(null)}>
         <CreateForm pkg={fp} grade={form.grade} year={year} topics={topicsOf(fp.id, form.grade)} tracks={tracks}
           onCancel={() => setForm(null)} onSaved={id => { setForm(null); reload(); setOpen(id) }} />

@@ -112,3 +112,10 @@
 .pp .pp-v.on,.pp .pp-v.on:hover,.pp .pp-v.on:focus{background:var(--navy);color:#fff;border-color:var(--navy);opacity:1}
 .pp-bang td:first-child{white-space:nowrap}
 .pp-plus{display:grid;place-items:center;padding:0}
+.pp-radios{display:grid;gap:6px}
+.pp-radio{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+.pp-radio.on{border-color:var(--primary);background:#f3f7ff}
+.pp-radio>span{display:grid;gap:2px}
+.pp-radio input{margin-top:3px}
+.pp-schools{display:grid;gap:4px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.pp-schools .pp-chk .sub{display:inline;margin-left:4px}

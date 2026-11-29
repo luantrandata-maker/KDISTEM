@@ -142,6 +142,7 @@
 .pp .pp-plus{display:inline-grid;place-items:center;padding:0;width:26px;height:26px;min-height:0;line-height:0;flex-shrink:0}
 /* Lưới bản chuẩn: vừa một màn hình, tiêu đề cột đứng yên khi cuộn */
 .pp-gridwrap{overflow:auto}
+.pp .pp-grid{overflow:visible}
 .pp-grid thead th{position:sticky;top:0;z-index:2}
 .pp-grid thead th.pp-k{background:var(--soft)}
 .pp-grid td{padding:3px 8px}

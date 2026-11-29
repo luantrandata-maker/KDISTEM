@@ -179,10 +179,6 @@ export function ProgramPackages() {
     <HeadAction>
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
-      {/* Nút nhỏ trên hàng đầu: hiện đủ / thu gọn thẻ gói khi đang xem hoặc so sánh gói (nhớ theo máy) */}
-      {(cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
-        title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
-        <svg aria-hidden width="16" height="16" viewBox="0 0 14 14"><path d={fullCards ? 'M4 1.5l3 3 3-3M4 12.5l3-3 3 3' : 'M4 4.5l3-3 3 3M4 9.5l3 3 3-3'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       {/* Thao tác ít dùng gom vào nút ⋮ cuối hàng */}
       <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) }]} label="Gói STEM" /></span>
     </HeadAction>
@@ -191,6 +187,10 @@ export function ProgramPackages() {
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
       {/* Đang xem một gói: thẻ thu gọn còn phần đầu để chi tiết gói vừa một màn hình */}
       <div className="pkgcardsrow">
+      {/* Nút tròn nhỏ ở góc trên phải hàng thẻ: hiện đủ / thu gọn thẻ gói khi đang xem hoặc so sánh gói (nhớ theo máy) */}
+      {(cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
+        title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
+        <svg aria-hidden width="12" height="12" viewBox="0 0 14 14"><path d={fullCards ? 'M4 1.5l3 3 3-3M4 12.5l3-3 3 3' : 'M4 4.5l3-3 3 3M4 9.5l3 3 3-3'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)}

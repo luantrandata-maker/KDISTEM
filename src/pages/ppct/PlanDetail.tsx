@@ -155,14 +155,13 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         <span className="pp-sp" />
         <div className="pp-actions">
           {edit && <><button type="button" className="ghost" disabled={busy || !dirty} onClick={load}>Huỷ</button>
-            <button type="button" className={dirty ? 'primary' : undefined} disabled={busy || !dirty} onClick={save}>Lưu nháp</button>
-            <span className="pp-vsep" /></>}
-          {edit && <button type="button" disabled={busy} onClick={refill}>Rải lại tự động</button>}
+            <button type="button" disabled={busy || !dirty} onClick={save}>Lưu nháp</button></>}
           {admin && plan.status !== 'draft' && <button type="button" disabled={busy} onClick={newVersion}>{versions.some(v => v.status === 'draft') ? 'Mở bản nháp mới' : 'Tạo phiên bản mới'}</button>}
           {edit && <button type="button" className="primary" disabled={busy} onClick={publish}>Phát hành</button>}
           {admin && <span className="pp-more">
             <button type="button" aria-label="Thêm thao tác" onClick={() => { setMore(m => !m); setDelAsk(false) }}>⋯</button>
             {more && <div className="pp-menu">
+              {edit && <button type="button" disabled={busy} onClick={() => { setMore(false); refill() }}>Rải lại tự động</button>}
               {edit && <button type="button" onClick={() => { setMore(false); setEditMeta(true) }}>Sửa thông tin, tuần nghỉ</button>}
               <button type="button" onClick={() => { setMore(false); setCopyOpen(true) }}>Nhân bản sang năm học khác</button>
               {!edit ? null : !delAsk ? <button type="button" className="bad" onClick={() => setDelAsk(true)}>Xoá bản nháp</button>
@@ -172,10 +171,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         </div>
       </div>
       {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
-      <div className="pp-strip">
-        <div><span>Gói</span><b>{pkg?.name ?? '—'}</b></div>
-        <div><span>Khối</span><b>K{plan.grade}</b></div>
-        <div><span>Năm học</span><b>{plan.school_year}</b></div>
+      <div className="pp-strip pp-strip4">
         <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
         <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
         <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
@@ -216,7 +212,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
             <span className="pp-sp" />
             {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
           </div>
-          {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{edit && ' Bấm "Rải lại tự động" để xếp chủ đề của gói vào tuần.'}</p>}
+          {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{edit && ' Bấm ⋯ › "Rải lại tự động" để xếp chủ đề của gói vào tuần.'}</p>}
           {items.length > 0 && view === 'list' && <ListView plan={plan} items={sorted} restOf={restOf} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={ctx.tracks}
             drag={drag} setDrag={setDrag} drop={drop} topicById={topicById}
             setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
@@ -225,7 +221,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         <aside className="pp-side">
           <section className="panel"><h4>Kiểm tra trước khi phát hành</h4>
             {chk.checks.map(([ok, l, v]) => <div key={l} className={'pp-chkrow' + (ok ? '' : ' bad')}><span>{ok ? '✓' : '✗'} {l}</span><b>{v}</b></div>)}
-            {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm "Rải lại tự động" để cập nhật theo gói.</p>}
+            {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm ⋯ › "Rải lại tự động" để cập nhật theo gói.</p>}
           </section>
           <section className="panel"><h4>Phân bổ theo loại</h4>
             <div className="pp-mix">{usedTracks.map(t => <i key={t.code} style={{ background: TRACK_COLOR[t.code], flex: items.filter(i => i.track_code === t.code).reduce((a, i) => a + i.periods, 0) }} />)}</div>
@@ -236,7 +232,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
             <li>Danh sách: kéo ⋮⋮ để đổi thứ tự chủ đề, các tuần tự xếp lại.</li>
             <li>Lịch: bấm chọn một hay nhiều ô (Shift, Ctrl), cầm kéo sang tuần khác.</li>
             <li>Đổi số tiết của một chủ đề ở cột Số tiết.</li>
-            <li>"Rải lại tự động" xếp lại toàn bộ theo gói.</li>
+            <li>⋯ › "Rải lại tự động" xếp lại toàn bộ theo gói.</li>
             <li>Chủ đề loại "Trường chọn": trường không chọn thì tự bỏ, lịch dồn lên.</li>
           </ul></section>}
           <section className="panel"><h4>Ghi chú</h4>

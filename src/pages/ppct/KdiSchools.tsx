@@ -49,8 +49,14 @@ export function KdiAdjustments() {
   const [open, setOpen] = useState<string | null>(null)
   if (!d) return <p className="sub">Đang tải…</p>
   const adj = (b: SchoolBundle) => b.rests.length > 0 || b.moves.length > 0
-  const rows = d.list.filter(b => (!kind || (kind === 'adj') === adj(b)) && (!g || b.sp.grade === g)
-    && (!q.trim() || (d.names.get(b.sp.org_id) ?? '').toLowerCase().includes(q.trim().toLowerCase())))
+  const ql = q.trim().toLowerCase()
+  // Mỗi trường một dòng: các khối của trường hiện thành ô nhỏ, bấm vào ô để xem chi tiết khối đó
+  const bySchool = new Map<string, SchoolBundle[]>()
+  for (const b of [...d.list].sort((x, y) => x.sp.grade - y.sp.grade)) bySchool.set(b.sp.org_id, [...(bySchool.get(b.sp.org_id) ?? []), b])
+  const rows = [...bySchool.entries()].map(([org, bs]) => ({ org, name: d.names.get(org) ?? '—', bs, nAdj: bs.filter(adj).length }))
+    .filter(r => (!kind || (kind === 'adj') === r.nAdj > 0) && (!g || r.bs.some(b => b.sp.grade === g)) && (!ql || r.name.toLowerCase().includes(ql)))
+    .sort((x, y) => y.nAdj - x.nAdj || x.name.localeCompare(y.name, 'vi'))
+  const nAdjSchools = [...bySchool.values()].filter(bs => bs.some(adj)).length
   const cur = d.list.find(b => b.sp.id === open)
   if (cur) return <AdjustDetail b={cur} d={d} onBack={() => setOpen(null)} onReset={async () => { await reload() }} />
   const grades = [...new Set(d.list.map(b => b.sp.grade))].sort((a, b) => a - b)
@@ -60,21 +66,26 @@ export function KdiAdjustments() {
       <YearSelect value={year} onChange={setYear} />
       <select value={g} onChange={e => setG(+e.target.value)} aria-label="Khối"><option value={0}>Khối: Tất cả</option>{grades.map(x => <option key={x} value={x}>K{x}</option>)}</select>
       <select value={kind} onChange={e => setKind(e.target.value as '' | 'adj' | 'std')} aria-label="Tình trạng"><option value="">Tất cả trường</option><option value="adj">Có điều chỉnh</option><option value="std">Theo chuẩn</option></select>
-      <span className="pp-sp" /><span className="sub">{d.list.length} bản · {d.list.filter(adj).length} có điều chỉnh</span>
+      <span className="pp-sp" /><span className="sub">{bySchool.size} trường · {nAdjSchools} có điều chỉnh</span>
     </div>
     {d.error && <p className="msg err">{d.error}</p>}
-    <div className="pp-note">Mỗi trường dùng bản chuẩn theo gói và khối của mình. Trường chỉ được thêm tuần nghỉ hoặc dời tuần, không đổi nội dung. Mỗi thay đổi ghi lại ai sửa, lúc nào.</div>
+    <div className="pp-note">Mỗi dòng là một trường. Bấm ô khối để xem chi tiết; ô màu cam là khối trường đã thêm tuần nghỉ hoặc dời tuần.</div>
     {!rows.length ? <p className="sub pp-empty">{!d.list.length ? 'Chưa có trường nào dùng bản phân phối trong năm học này.' : kind === 'adj' ? 'Chưa có trường nào điều chỉnh lịch.' : 'Không có trường nào khớp bộ lọc.'}</p> : <table className="table pp-tbl">
-      <thead><tr><th>Trường</th><th>Khối</th><th>Bản đang dùng</th><th>Tình trạng</th><th>Thay đổi</th><th>Người sửa · ngày</th><th /></tr></thead>
-      <tbody>{rows.map(b => {
-        const last = d.logs.find(l => l.school_plan_id === b.sp.id)
-        return <tr key={b.sp.id}>
-          <td><b>{d.names.get(b.sp.org_id) ?? '—'}</b></td><td>K{b.sp.grade}</td>
-          <td className="pp-nowrap">{b.plan.name} <span className="sub">· v{b.plan.version}</span></td>
-          <td>{adj(b) ? <span className="pp-pill warn">Có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
-          <td>{!adj(b) ? '—' : [b.moves.length && `${b.moves.length} chủ đề`, b.rests.length && `tuần nghỉ ${b.rests.map(r => r.week).join(', ')}`].filter(Boolean).join(' · ')}</td>
-          <td className="sub">{last ? `${last.actor_name || 'Không rõ'}${last.by_kdi ? ' (KDI)' : ''} · ${day(last.created_at)}` : '—'}</td>
-          <td><button type="button" className="linkbtn" onClick={() => setOpen(b.sp.id)}>Xem chi tiết ›</button></td>
+      <thead><tr><th>Trường</th><th>Gói</th><th>Các khối · bản đang dùng</th><th>Tình trạng</th><th>Lần sửa gần nhất</th></tr></thead>
+      <tbody>{rows.map(r => {
+        const ids = new Set(r.bs.map(b => b.sp.id))
+        const last = d.logs.find(l => ids.has(l.school_plan_id))
+        const pk = [...new Set(r.bs.map(b => d.pkgs.find(p => p.id === b.sp.package_id)?.name ?? ''))].filter(Boolean).join(', ')
+        return <tr key={r.org}>
+          <td className="pp-nowrap"><b>{r.name}</b></td>
+          <td className="pp-nowrap">{pk || '—'}</td>
+          <td><div className="pp-gchips">{r.bs.map(b => {
+            const ch = [b.moves.length && `${b.moves.length} chủ đề dời`, b.rests.length && `tuần nghỉ ${b.rests.map(x => x.week).join(', ')}`].filter(Boolean).join(' · ')
+            return <button key={b.sp.id} type="button" className={'pp-gchip' + (adj(b) ? ' adj' : '') + (g === b.sp.grade ? ' on' : '')} onClick={() => setOpen(b.sp.id)}
+              title={`${b.plan.name} · v${b.plan.version}${ch ? ' · ' + ch : ' · theo chuẩn'}. Bấm để xem chi tiết`}>K{b.sp.grade} <span>v{b.plan.version}</span>{adj(b) && <i>✎</i>}</button>
+          })}</div></td>
+          <td className="pp-nowrap">{r.nAdj ? <span className="pp-pill warn">{r.nAdj}/{r.bs.length} khối có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
+          <td className="sub pp-nowrap">{last ? `${last.actor_name || 'Không rõ'}${last.by_kdi ? ' (KDI)' : ''} · ${day(last.created_at)}` : '—'}</td>
         </tr>
       })}</tbody>
     </table>}

@@ -4408,3 +4408,4 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .tdacts button{border:0;background:none;padding:0;font:inherit;font-size:calc(12.5px * var(--fz,1));color:var(--primary);cursor:pointer}
 .tdacts button:disabled{color:var(--muted);cursor:default}
 .ttrngin input[type=date]{min-width:0}
+.trng,.trng>*{min-width:0}.ttrngin input{flex:1 1 0;width:0}

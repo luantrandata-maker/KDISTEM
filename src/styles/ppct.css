@@ -192,3 +192,17 @@
 .pp-calkey li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp-calkey li small{color:var(--muted);white-space:nowrap}
 .pp .pp-strip.pp-strip4{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* v310: chế độ sửa dạng form, nút biểu tượng */
+.pp .pp-ic{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;background:#fff;color:#1d4ed8;font-size:16px;cursor:pointer}
+.pp .pp-ic:hover{background:#eff4ff;border-color:#bcd0f7}
+.pp .pp-ic.bad{color:#c0392b}
+.pp .pp-ic.bad:hover{background:#fdeeee;border-color:#f2c4c0}
+.pp .pp-mform{display:grid;grid-template-columns:2fr 1fr 1.4fr;gap:10px 14px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#fafbfd;margin-bottom:10px}
+.pp .pp-mform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5b6675;font-weight:600}
+.pp .pp-mform label input,.pp .pp-mform label select,.pp .pp-mform label textarea{font-weight:400;font-size:14px;color:#1f2733}
+.pp .pp-mform .w4{grid-column:1/-1}
+.pp .pp-mform input.ro{background:#f0f2f5;color:#5b6675}
+.pp .pp-mform .rorow{display:flex;gap:8px;align-items:center}
+.pp .pp-mform .rorow input{flex:1}
+@media (max-width:720px){.pp .pp-mform{grid-template-columns:1fr}}

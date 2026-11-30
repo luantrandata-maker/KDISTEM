@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramTopic } from '../../lib/programFrame'
 import { Drawer, FormActions } from '../../components/Drawer'
-import { autoOrder, checkPlan, layout, PLAN_COLS, pkgTopics, planErr, savePlan, totalWeeks, type Plan, type PlanItem, type RestWeek, APPLY_NAME, loadSchoolPlans, type SchoolPlan } from './lib'
+import { calendarWeeks, autoOrder, checkPlan, layout, PLAN_COLS, pkgTopics, planErr, savePlan, totalWeeks, type Plan, type PlanItem, type RestWeek, APPLY_NAME, loadSchoolPlans, type SchoolPlan } from './lib'
 import type { Ctx } from './StdGrid'
 import { PublishForm, type UsingSchool } from './Publish'
 import { YearSelect } from '../../components/YearSelect'
@@ -28,9 +28,9 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState(false)
-  const [more, setMore] = useState(false)
-  const [delAsk, setDelAsk] = useState(false)
-  const [editMeta, setEditMeta] = useState(false)
+  // Chế độ sửa (v310): bấm ✎ mới cho sửa; khi sửa chỉ còn Rải lại tự động · Huỷ · Lưu
+  const [editing, setEditing] = useState(false)
+  const [cal, setCal] = useState<'loading' | 'ok' | 'none'>('loading')
   const [drag, setDrag] = useState<number | null>(null)
   const [schools, setSchools] = useState<(SchoolPlan & { name: string })[]>([])
   const [pubOpen, setPubOpen] = useState(false)
@@ -62,7 +62,8 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
   const topicById = useMemo(() => new Map(ctx.topics.map(t => [t.id, t])), [ctx.topics])
   if (!plan) return <div className="pp"><button type="button" className="linkbtn" onClick={onBack}>‹ Phân phối theo gói</button>{msg && <p className="msg err">{msg[0]}</p>}</div>
 
-  const edit = admin && plan.status === 'draft'
+  const canEdit = admin && plan.status === 'draft'
+  const edit = canEdit && editing
   const sorted = [...items].sort((a, b) => a.seq - b.seq)
   const chk = checkPlan(plan, items, topics)
   const W = totalWeeks(plan)
@@ -78,12 +79,30 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     change(layout(autoOrder(topics, ctx.tracks).map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic.id,
       periods: per.get(x.slot + '|' + x.topic.id) ?? Math.max(1, x.topic.periods || 1) })), plan!))
   }
+  // Bấm ✎: lấy số tuần, tuần nghỉ theo Lịch năm học; khác bản đang lưu thì cập nhật và xếp lại tuần
+  async function startEdit() {
+    setEditing(true); setMsg(null); setCal('loading')
+    const c = await calendarWeeks(plan!.school_year)
+    if (!c) return setCal('none')
+    setCal('ok')
+    const same = c.weeks_hk1 === plan!.weeks_hk1 && c.weeks_hk2 === plan!.weeks_hk2 && JSON.stringify(c.rest_weeks) === JSON.stringify(plan!.rest_weeks)
+    if (same) return
+    const np = { ...plan!, ...c }; setPlan(np); change(relayout(sorted, np))
+    setMsg(['Đã cập nhật tuần học, tuần nghỉ theo Lịch năm học ' + plan!.school_year + '. Bấm Lưu để giữ.', false])
+  }
+  async function cancelEdit() { if (dirty) await load(); setEditing(false); setMsg(null) }
+  async function saveEdit() {
+    if (!plan!.name.trim()) return setMsg(['Nhập tên bản phân phối.', true])
+    if (dirty) { const ok = await save(); if (!ok) return }
+    setEditing(false)
+  }
+  async function delDraft() { if (confirm(`Xoá bản nháp "${plan!.name}"? Không khôi phục được.`)) await del() }
   async function save() {
     setBusy(true)
     const e = await savePlan(plan!.id, metaOf(plan!), items)
     setBusy(false)
-    if (e) return setMsg([e, true])
-    await load(); setMsg(['Đã lưu bản nháp.', false])
+    if (e) { setMsg([e, true]); return false }
+    await load(); setMsg(['Đã lưu bản nháp.', false]); return true
   }
   async function publish() {
     if (!chk.ok) return setMsg(['Bản chưa hợp lệ, xem mục Kiểm tra trước khi phát hành.', true])
@@ -154,29 +173,38 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         </div>
         <span className="pp-sp" />
         <div className="pp-actions">
-          {edit && <><button type="button" className="ghost" disabled={busy || !dirty} onClick={load}>Huỷ</button>
-            <button type="button" disabled={busy || !dirty} onClick={save}>Lưu nháp</button></>}
-          {admin && plan.status !== 'draft' && <button type="button" disabled={busy} onClick={newVersion}>{versions.some(v => v.status === 'draft') ? 'Mở bản nháp mới' : 'Tạo phiên bản mới'}</button>}
-          {edit && <button type="button" className="primary" disabled={busy} onClick={publish}>Phát hành</button>}
-          {admin && <span className="pp-more">
-            <button type="button" aria-label="Thêm thao tác" onClick={() => { setMore(m => !m); setDelAsk(false) }}>⋯</button>
-            {more && <div className="pp-menu">
-              {edit && <button type="button" disabled={busy} onClick={() => { setMore(false); refill() }}>Rải lại tự động</button>}
-              {edit && <button type="button" onClick={() => { setMore(false); setEditMeta(true) }}>Sửa thông tin, tuần nghỉ</button>}
-              <button type="button" onClick={() => { setMore(false); setCopyOpen(true) }}>Nhân bản sang năm học khác</button>
-              {!edit ? null : !delAsk ? <button type="button" className="bad" onClick={() => setDelAsk(true)}>Xoá bản nháp</button>
-                : <div className="pp-ask">Xoá bản nháp này? <button type="button" className="bad" onClick={del}>Xoá</button><button type="button" onClick={() => setDelAsk(false)}>Không</button></div>}
-            </div>}
-          </span>}
+          {edit ? <>
+            <button type="button" disabled={busy} onClick={refill}>Rải lại tự động</button>
+            <span className="pp-vsep" />
+            <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
+            <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+          </> : <>
+            {canEdit && <button type="button" disabled={busy} onClick={publish}>Phát hành</button>}
+            {admin && plan.status !== 'draft' && <button type="button" className="primary" disabled={busy} onClick={newVersion}>{versions.some(v => v.status === 'draft') ? 'Mở bản nháp mới' : 'Tạo phiên bản mới'}</button>}
+            {admin && <button type="button" disabled={busy} onClick={() => setCopyOpen(true)} title="Nhân bản sang năm học khác">Nhân bản</button>}
+            {canEdit && <button type="button" className="pp-ic" disabled={busy} onClick={startEdit} title="Chỉnh sửa" aria-label="Chỉnh sửa">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13 7l4 4" /></svg></button>}
+            {canEdit && <button type="button" className="pp-ic bad" disabled={busy} onClick={delDraft} title="Xoá bản nháp" aria-label="Xoá bản nháp">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>}
+          </>}
         </div>
       </div>
       {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
-      <div className="pp-strip pp-strip4">
+      {edit ? <div className="pp-mform">
+        <label className="w2"><span>Tên bản phân phối *</span><input value={plan.name} maxLength={200} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
+        <label><span>Số tiết/tuần *</span><select value={plan.periods_per_week} onChange={e => { const np = { ...plan, periods_per_week: Number(e.target.value) }; setPlan(np); change(relayout(sorted, np)) }}>
+          {[...new Set([1, 2, 3, 4, 5, 6, plan.periods_per_week])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label><span>Tuần học</span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} />
+          <small>{cal === 'loading' ? 'Đang đọc Lịch năm học…' : cal === 'ok' ? `Lấy từ Lịch năm học ${plan.school_year}` : `Chưa có Lịch năm học ${plan.school_year}, đang dùng số tuần đã lưu`}
+            {' · '}<button type="button" className="linkbtn" onClick={() => window.dispatchEvent(new CustomEvent('go-page', { detail: 'Thiết lập chung' }))}>Mở ›</button></small></label>
+        <label className="w4"><span>Ghi chú cho trường</span><textarea rows={2} value={plan.note} placeholder="Mục tiêu, lưu ý cho trường..." onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
+      </div>
+      : <div className="pp-strip pp-strip4">
         <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
         <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
         <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
         <div><span>Trường dùng</span><b>{usingThis}</b><i> · {plan.status === 'draft' ? 'chưa phát hành' : pendingThis ? `${pendingThis} trường chờ lên` : `cả chuỗi ${schools.length}`}</i></div>
-      </div>
+      </div>}
       <div className="pp-tabs" role="tablist">
         {([['weeks', 'Lịch theo tuần'], ['schools', `Trường đang dùng (${schools.length})`], ['history', 'Lịch sử phiên bản']] as [Tab, string][]).map(([k, l]) =>
           <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
@@ -212,7 +240,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
             <span className="pp-sp" />
             {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
           </div>
-          {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{edit && ' Bấm ⋯ › "Rải lại tự động" để xếp chủ đề của gói vào tuần.'}</p>}
+          {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{edit && ' Bấm ✎ rồi "Rải lại tự động" để xếp chủ đề của gói vào tuần.'}</p>}
           {items.length > 0 && view === 'list' && <ListView plan={plan} items={sorted} restOf={restOf} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={ctx.tracks}
             drag={drag} setDrag={setDrag} drop={drop} topicById={topicById}
             setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
@@ -221,7 +249,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         <aside className="pp-side">
           <section className="panel"><h4>Kiểm tra trước khi phát hành</h4>
             {chk.checks.map(([ok, l, v]) => <div key={l} className={'pp-chkrow' + (ok ? '' : ' bad')}><span>{ok ? '✓' : '✗'} {l}</span><b>{v}</b></div>)}
-            {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm ⋯ › "Rải lại tự động" để cập nhật theo gói.</p>}
+            {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm ✎ rồi "Rải lại tự động" để cập nhật theo gói.</p>}
           </section>
           <section className="panel"><h4>Phân bổ theo loại</h4>
             <div className="pp-mix">{usedTracks.map(t => <i key={t.code} style={{ background: TRACK_COLOR[t.code], flex: items.filter(i => i.track_code === t.code).reduce((a, i) => a + i.periods, 0) }} />)}</div>
@@ -232,13 +260,10 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
             <li>Danh sách: kéo ⋮⋮ để đổi thứ tự chủ đề, các tuần tự xếp lại.</li>
             <li>Lịch: bấm chọn một hay nhiều ô (Shift, Ctrl), cầm kéo sang tuần khác.</li>
             <li>Đổi số tiết của một chủ đề ở cột Số tiết.</li>
-            <li>⋯ › "Rải lại tự động" xếp lại toàn bộ theo gói.</li>
+            <li>"Rải lại tự động" xếp lại toàn bộ theo gói.</li>
             <li>Chủ đề loại "Trường chọn": trường không chọn thì tự bỏ, lịch dồn lên.</li>
           </ul></section>}
-          <section className="panel"><h4>Ghi chú</h4>
-            {edit ? <textarea rows={3} value={plan.note} placeholder="Mục tiêu, lưu ý cho trường..." onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} />
-              : <p className="sub">{plan.note || 'Chưa có ghi chú'}</p>}
-          </section>
+          {!edit && <section className="panel"><h4>Ghi chú</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
         </aside>
       </div>}
       {pubOpen && <Drawer title={`Phát hành ${plan.name} · v${plan.version}`} closeOnOutside={false} onClose={() => setPubOpen(false)}>
@@ -252,9 +277,6 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
           <p>Chép <b>{plan.name} v{plan.version}</b> thành bản nháp của năm học khác (dùng khi phát hành "Từ năm học sau").</p>
           <label className="field">Năm học<YearSelect value={copyYear} onChange={setCopyYear} emptyLabel="Chọn năm học" /></label>
         </div>
-      </Drawer>}
-      {editMeta && <Drawer title="Sửa thông tin bản phân phối" closeOnOutside={false} onClose={() => setEditMeta(false)}>
-        <MetaForm plan={plan} onCancel={() => setEditMeta(false)} onDone={p => { setPlan(p); change(relayout(sorted, p)); setEditMeta(false) }} />
       </Drawer>}
     </div>
   )
@@ -362,39 +384,4 @@ function CalView({ plan, items, restOf, title, tracks, edit, onMove }: VP & { tr
     <ul className="pp-calkey">{items.map(i => <li key={keyOf(i)} className={picked.has(keyOf(i)) ? 'on' : undefined}>
       <b style={{ background: TRACK_COLOR[i.track_code] }}>{i.seq}</b><span>{title(i)}</span><small>{wkLabel(i)}</small></li>)}</ul>
   </>
-}
-function MetaForm({ plan, onCancel, onDone }: { plan: Plan; onCancel: () => void; onDone: (p: Plan) => void }) {
-  const [p, setP] = useState(plan)
-  const [w, setW] = useState('')
-  const [l, setL] = useState('')
-  const [err, setErr] = useState('')
-  const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, +v || lo))
-  function add() {
-    const n = Number(w)
-    if (!n || n < 1 || n > totalWeeks(p)) return setErr(`Tuần nghỉ phải từ 1 đến ${totalWeeks(p)}.`)
-    setErr(''); setP({ ...p, rest_weeks: [...p.rest_weeks.filter(r => r.week !== n), { week: n, label: l.trim() || 'Nghỉ' } as RestWeek].sort((a, b) => a.week - b.week) }); setW(''); setL('')
-  }
-  return <div className="pp-form">
-    <FormActions>
-      <button type="button" className="primary" onClick={() => p.name.trim() ? onDone({ ...p, name: p.name.trim(), rest_weeks: p.rest_weeks.filter(r => r.week <= totalWeeks(p)) }) : setErr('Nhập tên bản.')}>Áp dụng và xếp lại tuần</button>
-      <button type="button" onClick={onCancel}>Huỷ</button>
-    </FormActions>
-    {err && <p className="msg err">{err}</p>}
-    <p className="sub">Thay đổi áp dụng vào bản nháp; bấm Lưu nháp để lưu.</p>
-    <div className="pp-f2">
-      <label className="field">Tên bản *<input value={p.name} maxLength={120} onChange={e => setP({ ...p, name: e.target.value })} /></label>
-      <label className="field">Số tiết mỗi tuần<select value={p.periods_per_week} onChange={e => setP({ ...p, periods_per_week: +e.target.value })}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
-      <label className="field">Số tuần học kỳ 1<input type="number" value={p.weeks_hk1} onChange={e => setP({ ...p, weeks_hk1: num(e.target.value, 1, 30) })} /></label>
-      <label className="field">Số tuần học kỳ 2<input type="number" value={p.weeks_hk2} onChange={e => setP({ ...p, weeks_hk2: num(e.target.value, 1, 30) })} /></label>
-    </div>
-    <div className="field">Tuần nghỉ chung
-      <div className="pp-chips">{p.rest_weeks.map(r => <span key={r.week} className="pp-chip">Tuần {r.week} · {r.label}
-        <button type="button" aria-label={`Bỏ tuần ${r.week}`} onClick={() => setP({ ...p, rest_weeks: p.rest_weeks.filter(x => x.week !== r.week) })}>×</button></span>)}</div>
-      <div className="pp-addrest">
-        <input type="number" placeholder="Tuần" value={w} onChange={e => setW(e.target.value)} aria-label="Tuần nghỉ" />
-        <input placeholder="Lý do (VD Thi HK1)" value={l} onChange={e => setL(e.target.value)} aria-label="Lý do nghỉ" />
-        <button type="button" className="linkbtn" onClick={add}>+ Thêm</button>
-      </div>
-    </div>
-  </div>
 }

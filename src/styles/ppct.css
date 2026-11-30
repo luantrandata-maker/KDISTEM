@@ -156,3 +156,9 @@
 .pp .pp-gchip.adj{background:var(--warn-bg);border-color:#f3d08a;color:var(--warn-fg)}
 .pp .pp-gchip.on{outline:2px solid #3b82f6;outline-offset:1px}
 .pp .pp-gchip:hover{border-color:#3b82f6}
+.pp .pp-school{padding:0;color:inherit;text-align:left}
+.pp .pp-school:hover b{color:#1f4fa8;text-decoration:underline}
+.pp-rows tbody tr{cursor:pointer}
+.pp-rows tbody tr:hover td{background:#f5f8ff}
+.pp .pp-kk{font-size:calc(15px * var(--fz,1))}
+.pp .pp-num{text-align:right;width:80px}

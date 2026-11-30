@@ -47,6 +47,7 @@ export function KdiAdjustments() {
   const [g, setG] = useState(0)
   const [kind, setKind] = useState<'' | 'adj' | 'std'>('')
   const [open, setOpen] = useState<string | null>(null)
+  const [school, setSchool] = useState<string | null>(null)
   if (!d) return <p className="sub">Đang tải…</p>
   const adj = (b: SchoolBundle) => b.rests.length > 0 || b.moves.length > 0
   const ql = q.trim().toLowerCase()
@@ -58,7 +59,11 @@ export function KdiAdjustments() {
     .sort((x, y) => y.nAdj - x.nAdj || x.name.localeCompare(y.name, 'vi'))
   const nAdjSchools = [...bySchool.values()].filter(bs => bs.some(adj)).length
   const cur = d.list.find(b => b.sp.id === open)
-  if (cur) return <AdjustDetail b={cur} d={d} onBack={() => setOpen(null)} onReset={async () => { await reload() }} />
+  const home = () => { setOpen(null); setSchool(null) }
+  if (cur) {
+    return <AdjustDetail key={cur.sp.id} b={cur} d={d} onHome={home} onBack={() => { setSchool(cur.sp.org_id); setOpen(null) }} onReset={async () => { await reload() }} />
+  }
+  if (school && bySchool.has(school)) return <SchoolView org={school} bs={bySchool.get(school)!} d={d} onBack={home} onOpen={setOpen} />
   const grades = [...new Set(d.list.map(b => b.sp.grade))].sort((a, b) => a - b)
   return <div className="pp">
     <div className="pp-bar">
@@ -69,7 +74,7 @@ export function KdiAdjustments() {
       <span className="pp-sp" /><span className="sub">{bySchool.size} trường · {nAdjSchools} có điều chỉnh</span>
     </div>
     {d.error && <p className="msg err">{d.error}</p>}
-    <div className="pp-note">Mỗi dòng là một trường. Bấm ô khối để xem chi tiết; ô màu cam là khối trường đã thêm tuần nghỉ hoặc dời tuần.</div>
+    <div className="pp-note">Mỗi dòng là một trường. Bấm tên trường để xem các khối, bấm ô khối để mở thẳng lịch khối đó; ô màu cam là khối trường đã thêm tuần nghỉ hoặc dời tuần.</div>
     {!rows.length ? <p className="sub pp-empty">{!d.list.length ? 'Chưa có trường nào dùng bản phân phối trong năm học này.' : kind === 'adj' ? 'Chưa có trường nào điều chỉnh lịch.' : 'Không có trường nào khớp bộ lọc.'}</p> : <table className="table pp-tbl">
       <thead><tr><th>Trường</th><th>Gói</th><th>Các khối · bản đang dùng</th><th>Tình trạng</th><th>Lần sửa gần nhất</th></tr></thead>
       <tbody>{rows.map(r => {
@@ -77,11 +82,11 @@ export function KdiAdjustments() {
         const last = d.logs.find(l => ids.has(l.school_plan_id))
         const pk = [...new Set(r.bs.map(b => d.pkgs.find(p => p.id === b.sp.package_id)?.name ?? ''))].filter(Boolean).join(', ')
         return <tr key={r.org}>
-          <td className="pp-nowrap"><b>{r.name}</b></td>
+          <td className="pp-nowrap"><button type="button" className="linkbtn pp-school" onClick={() => setSchool(r.org)} title="Xem phân phối các khối của trường"><b>{r.name}</b></button></td>
           <td className="pp-nowrap">{pk || '—'}</td>
           <td><div className="pp-gchips">{r.bs.map(b => {
             const ch = [b.moves.length && `${b.moves.length} chủ đề dời`, b.rests.length && `tuần nghỉ ${b.rests.map(x => x.week).join(', ')}`].filter(Boolean).join(' · ')
-            return <button key={b.sp.id} type="button" className={'pp-gchip' + (adj(b) ? ' adj' : '') + (g === b.sp.grade ? ' on' : '')} onClick={() => setOpen(b.sp.id)}
+            return <button key={b.sp.id} type="button" className={'pp-gchip' + (adj(b) ? ' adj' : '') + (g === b.sp.grade ? ' on' : '')} onClick={() => { setSchool(b.sp.org_id); setOpen(b.sp.id) }}
               title={`${b.plan.name} · v${b.plan.version}${ch ? ' · ' + ch : ' · theo chuẩn'}. Bấm để xem chi tiết`}>K{b.sp.grade} <span>v{b.plan.version}</span>{adj(b) && <i>✎</i>}</button>
           })}</div></td>
           <td className="pp-nowrap">{r.nAdj ? <span className="pp-pill warn">{r.nAdj}/{r.bs.length} khối có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
@@ -92,7 +97,50 @@ export function KdiAdjustments() {
   </div>
 }
 
-function AdjustDetail({ b, d, onBack, onReset }: { b: SchoolBundle; d: Data; onBack: () => void; onReset: () => Promise<void> }) {
+function SchoolView({ org, bs, d, onBack, onOpen }: { org: string; bs: SchoolBundle[]; d: Data; onBack: () => void; onOpen: (id: string) => void }) {
+  const name = d.names.get(org) ?? ''
+  const adj = (b: SchoolBundle) => b.rests.length > 0 || b.moves.length > 0
+  const nAdj = bs.filter(adj).length
+  const ids = new Set(bs.map(b => b.sp.id))
+  const logs = d.logs.filter(l => ids.has(l.school_plan_id))
+  const pk = [...new Set(bs.map(b => d.pkgs.find(p => p.id === b.sp.package_id)))].filter(Boolean).map(p => p!.name + (p!.description ? ' · ' + p!.description : '')).join(', ')
+  const sch = new Map(bs.map(b => [b.sp.id, schoolSchedule(b)]))
+  const per = (id: string) => sch.get(id)!.items.reduce((x, i) => x + i.periods, 0)
+  const nTopics = [...sch.values()].reduce((a, s) => a + s.items.length, 0)
+  const nPeriods = bs.reduce((a, b) => a + per(b.sp.id), 0)
+  return <div className="pp">
+    <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Phân phối của trường</button> / <b>{short(name)}</b></div>
+    <div className="pp-title"><h2>{name}</h2>{pk && <span className="pp-pill info">{pk}</span>}{nAdj ? <span className="pp-pill warn">{nAdj}/{bs.length} khối có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</div>
+    <div className="pp-stats">
+      <div><span>Khối đang dùng</span><b>{bs.length}</b></div>
+      <div><span>Chủ đề cả năm</span><b>{nTopics}</b><i> · {nPeriods} tiết</i></div>
+      <div><span>Khối có điều chỉnh</span><b>{nAdj}</b></div>
+      <div><span>Lần sửa gần nhất</span><b className="pp-sm-b">{logs[0] ? `${day(logs[0].created_at)} · ${logs[0].actor_name || 'Không rõ'}` : '—'}</b></div>
+    </div>
+    <div className="pp-note">Mỗi dòng là một khối của trường. Bấm vào dòng để xem lịch theo tuần và so sánh với bản chuẩn.</div>
+    <table className="table pp-tbl pp-rows">
+      <thead><tr><th>Khối</th><th>Bản đang dùng</th><th className="pp-num">Chủ đề</th><th className="pp-num">Số tiết</th><th>Tình trạng</th><th>Trường thay đổi</th><th /></tr></thead>
+      <tbody>{bs.map(b => {
+        const s = sch.get(b.sp.id)!
+        const last = d.logs.find(l => l.school_plan_id === b.sp.id)
+        const from = s.items[0]?.week_from, to = s.items.length ? Math.max(...s.items.map(i => i.week_to)) : null
+        const lagged = s.items.filter(i => i.week_from !== i.std_from).length
+        const what = [b.rests.length && `Tuần nghỉ ${b.rests.map(r => r.week).join(', ')}`, b.moves.length && `Dời ${b.moves.length} chủ đề`].filter(Boolean).join(' · ')
+        return <tr key={b.sp.id} tabIndex={0} onClick={() => onOpen(b.sp.id)} onKeyDown={e => e.key === 'Enter' && onOpen(b.sp.id)}>
+          <td><b className="pp-kk">K{b.sp.grade}</b></td>
+          <td className="pp-nowrap">{b.plan.name} <span className="sub">· v{b.plan.version}</span>{from != null && <span className="sub"> · Tuần {from} – {to}</span>}</td>
+          <td className="pp-num">{s.items.length}</td>
+          <td className="pp-num">{per(b.sp.id)}</td>
+          <td>{adj(b) ? <span className="pp-pill warn">Có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
+          <td>{what ? <>{what} <span className="sub">· {lagged} chủ đề đổi tuần{last ? ` · ${last.actor_name || 'Không rõ'}${last.by_kdi ? ' (KDI)' : ''} ${day(last.created_at)}` : ''}</span></> : <span className="sub">—</span>}</td>
+          <td className="pp-nowrap"><span className="linkbtn">Xem lịch ›</span></td>
+        </tr>
+      })}</tbody>
+    </table>
+  </div>
+}
+
+function AdjustDetail({ b, d, onHome, onBack, onReset }: { b: SchoolBundle; d: Data; onHome: () => void; onBack: () => void; onReset: () => Promise<void> }) {
   const [onlyDiff, setOnlyDiff] = useState(false)
   const [ask, setAsk] = useState(false)
   const [err, setErr] = useState('')
@@ -105,7 +153,7 @@ function AdjustDetail({ b, d, onBack, onReset }: { b: SchoolBundle; d: Data; onB
   async function reset() {
     const { error } = await supabase.rpc('ppct_school_save', { p_school_plan: b.sp.id, p_rest: [], p_moves: [] })
     if (error) return setErr(error.message)
-    setAsk(false); await onReset(); onBack()
+    setAsk(false); await onReset()
   }
   // Dòng: chủ đề theo thứ tự, chèn tuần nghỉ riêng của trường vào đúng chỗ
   const rows: React.ReactNode[] = []
@@ -124,9 +172,9 @@ function AdjustDetail({ b, d, onBack, onReset }: { b: SchoolBundle; d: Data; onB
     </tr>)
   }
   return <div className="pp">
-    <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Phân phối của trường</button> / <b>{short(name)} · K{b.sp.grade}</b></div>
+    <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onHome}>Phân phối của trường</button> / <button type="button" className="linkbtn" onClick={onBack}>{short(name)}</button> / <b>K{b.sp.grade}</b></div>
     <div className="pp-actions">
-      <button type="button" onClick={onBack}>← Danh sách trường</button><span className="pp-sp" />
+      <button type="button" onClick={onBack}>← Các khối của trường</button><span className="pp-sp" />
       {!(b.rests.length || b.moves.length) ? null : !ask ? <button type="button" onClick={() => setAsk(true)}>↻ Khôi phục theo chuẩn</button>
         : <span className="pp-ask">Bỏ hết tuần nghỉ và dời tuần của trường? <button type="button" className="primary" onClick={reset}>Khôi phục</button><button type="button" onClick={() => setAsk(false)}>Không</button></span>}
     </div>

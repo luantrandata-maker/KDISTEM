@@ -9,7 +9,7 @@ import { currentWeeks, itemKey, lagOf, loadLogs, loadSchoolBundles, loadTaught, 
 import '../../styles/ppct.css'
 
 // KDI xem các trường (v252, v253, v255):
-// • Bản điều chỉnh của trường: trường có lịch khác bản chuẩn (tuần nghỉ riêng, dời tuần). Bấm "Xem chi tiết": so sánh tuần
+// • Phân phối của trường: mọi trường đang dùng bản phân phối, ghi rõ Theo chuẩn hay Có điều chỉnh (tuần nghỉ riêng, dời tuần). Bấm "Xem chi tiết": so sánh tuần
 //   bản chuẩn với trường, lịch sử ai sửa lúc nào, KDI "Khôi phục theo chuẩn".
 // • Tiến độ các trường: tỷ lệ tiết giáo viên đã ghi nhận so với kế hoạch tới tuần hiện tại, đang ở tuần nào, chậm bao nhiêu tuần.
 
@@ -39,15 +39,17 @@ const short = (n: string) => n.replace(/^Trường\s+/i, '')
 const day = (s: string) => new Date(s).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
 const time = (s: string) => new Date(s).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-// ===== Bản điều chỉnh của trường =====
+// ===== Phân phối của trường =====
 export function KdiAdjustments() {
   const [year, setYear] = useState(schoolYear())
   const { d, reload } = useKdiData(year)
   const [q, setQ] = useState('')
   const [g, setG] = useState(0)
+  const [kind, setKind] = useState<'' | 'adj' | 'std'>('')
   const [open, setOpen] = useState<string | null>(null)
   if (!d) return <p className="sub">Đang tải…</p>
-  const rows = d.list.filter(b => (b.rests.length || b.moves.length) && (!g || b.sp.grade === g)
+  const adj = (b: SchoolBundle) => b.rests.length > 0 || b.moves.length > 0
+  const rows = d.list.filter(b => (!kind || (kind === 'adj') === adj(b)) && (!g || b.sp.grade === g)
     && (!q.trim() || (d.names.get(b.sp.org_id) ?? '').toLowerCase().includes(q.trim().toLowerCase())))
   const cur = d.list.find(b => b.sp.id === open)
   if (cur) return <AdjustDetail b={cur} d={d} onBack={() => setOpen(null)} onReset={async () => { await reload() }} />
@@ -57,18 +59,20 @@ export function KdiAdjustments() {
       <input className="pp-search" placeholder="Tìm trường..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm trường" />
       <YearSelect value={year} onChange={setYear} />
       <select value={g} onChange={e => setG(+e.target.value)} aria-label="Khối"><option value={0}>Khối: Tất cả</option>{grades.map(x => <option key={x} value={x}>K{x}</option>)}</select>
+      <select value={kind} onChange={e => setKind(e.target.value as '' | 'adj' | 'std')} aria-label="Tình trạng"><option value="">Tất cả trường</option><option value="adj">Có điều chỉnh</option><option value="std">Theo chuẩn</option></select>
+      <span className="pp-sp" /><span className="sub">{d.list.length} bản · {d.list.filter(adj).length} có điều chỉnh</span>
     </div>
     {d.error && <p className="msg err">{d.error}</p>}
-    <div className="pp-note">Danh sách các trường có lịch khác bản chuẩn. Trường chỉ được dời tuần, không khác nội dung. Mỗi thay đổi ghi lại ai sửa, lúc nào.</div>
-    {!rows.length ? <p className="sub pp-empty">Chưa có trường nào điều chỉnh lịch.</p> : <table className="table pp-tbl">
-      <thead><tr><th>Trường</th><th>Khối</th><th>Bản gốc</th><th>Loại điều chỉnh</th><th>Thay đổi</th><th>Người sửa · ngày</th><th /></tr></thead>
+    <div className="pp-note">Mỗi trường dùng bản chuẩn theo gói và khối của mình. Trường chỉ được thêm tuần nghỉ hoặc dời tuần, không đổi nội dung. Mỗi thay đổi ghi lại ai sửa, lúc nào.</div>
+    {!rows.length ? <p className="sub pp-empty">{!d.list.length ? 'Chưa có trường nào dùng bản phân phối trong năm học này.' : kind === 'adj' ? 'Chưa có trường nào điều chỉnh lịch.' : 'Không có trường nào khớp bộ lọc.'}</p> : <table className="table pp-tbl">
+      <thead><tr><th>Trường</th><th>Khối</th><th>Bản đang dùng</th><th>Tình trạng</th><th>Thay đổi</th><th>Người sửa · ngày</th><th /></tr></thead>
       <tbody>{rows.map(b => {
         const last = d.logs.find(l => l.school_plan_id === b.sp.id)
         return <tr key={b.sp.id}>
           <td><b>{d.names.get(b.sp.org_id) ?? '—'}</b></td><td>K{b.sp.grade}</td>
           <td>{b.plan.name}<div className="sub">Gốc: bản chuẩn v{b.plan.version}</div></td>
-          <td><span className="pp-pill warn">Trường dời tuần</span></td>
-          <td>{[b.moves.length && `${b.moves.length} chủ đề`, b.rests.length && `tuần nghỉ ${b.rests.map(r => r.week).join(', ')}`].filter(Boolean).join(' · ')}</td>
+          <td>{adj(b) ? <span className="pp-pill warn">Có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
+          <td>{!adj(b) ? '—' : [b.moves.length && `${b.moves.length} chủ đề`, b.rests.length && `tuần nghỉ ${b.rests.map(r => r.week).join(', ')}`].filter(Boolean).join(' · ')}</td>
           <td className="sub">{last ? `${last.actor_name || 'Không rõ'}${last.by_kdi ? ' (KDI)' : ''} · ${day(last.created_at)}` : '—'}</td>
           <td><button type="button" className="linkbtn" onClick={() => setOpen(b.sp.id)}>Xem chi tiết ›</button></td>
         </tr>
@@ -109,14 +113,14 @@ function AdjustDetail({ b, d, onBack, onReset }: { b: SchoolBundle; d: Data; onB
     </tr>)
   }
   return <div className="pp">
-    <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Bản điều chỉnh của trường</button> / <b>{short(name)} · K{b.sp.grade}</b></div>
+    <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Phân phối của trường</button> / <b>{short(name)} · K{b.sp.grade}</b></div>
     <div className="pp-actions">
-      <button type="button" onClick={onBack}>← Danh sách điều chỉnh</button><span className="pp-sp" />
-      {!ask ? <button type="button" onClick={() => setAsk(true)}>↻ Khôi phục theo chuẩn</button>
+      <button type="button" onClick={onBack}>← Danh sách trường</button><span className="pp-sp" />
+      {!(b.rests.length || b.moves.length) ? null : !ask ? <button type="button" onClick={() => setAsk(true)}>↻ Khôi phục theo chuẩn</button>
         : <span className="pp-ask">Bỏ hết tuần nghỉ và dời tuần của trường? <button type="button" className="primary" onClick={reset}>Khôi phục</button><button type="button" onClick={() => setAsk(false)}>Không</button></span>}
     </div>
     {err && <p className="msg err">{err}</p>}
-    <div className="pp-title"><h2>{short(name)} · {b.plan.name}</h2><span className="pp-pill warn">Trường dời tuần</span><span className="pp-pill info">Gốc: bản chuẩn v{b.plan.version}</span></div>
+    <div className="pp-title"><h2>{short(name)} · {b.plan.name}</h2>{b.rests.length || b.moves.length ? <span className="pp-pill warn">Có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}<span className="pp-pill info">Gốc: bản chuẩn v{b.plan.version}</span></div>
     <div className="pp-stats">
       <div><span>Chủ đề trường dời</span><b>{b.moves.length}</b><i> · {changed.length} chủ đề đổi tuần</i></div>
       <div><span>Tuần nghỉ trường thêm</span><b>{b.rests.length}</b></div>

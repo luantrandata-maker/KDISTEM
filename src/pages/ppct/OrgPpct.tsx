@@ -132,7 +132,7 @@ export function OrgPpctKdi() {
       <span className="pp-sp" />
       <button type="button" className="primary" onClick={() => setAdd(true)}>+ Thêm phân phối</button>
     </div>
-    {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
+    {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     {!orgs.length ? <p className="sub pp-empty">{d.slots.length ? 'Không có trường khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${year}. Gán gói ở Chương trình giáo dục › Trường áp dụng.`}</p>
       : <div className="tablewrap"><table className="table pp-tbl">
         <thead><tr><th>Trường</th><th>Gói được gán</th><th>Khối</th><th>Tiến độ theo khối</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead>
@@ -223,7 +223,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
         {canEdit && slots.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => setAdd(true)}>+ Thêm phân phối</button>}
       </div>
     </div>
-    {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
+    {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     {!slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p> : <>
       <div className="pp-strip pp-strip4">
         <div><span>Đã ban hành</span><b>{n('approved')} / {slots.length}</b><i> khối</i></div>
@@ -394,6 +394,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           {items.length > 0 && (valid ? <span className="pp-pill ok">✓ Hợp lệ</span> : <span className="pp-pill bad">Chưa hợp lệ</span>)}</div>
         <div className="sub pp-hsub">{plan.name} · Năm học {plan.school_year} · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
           : st === 'pending' && lastSubmit ? `${lastSubmit.by_name || 'Trường'} gửi duyệt lúc ${fmtAt(lastSubmit.at)}`
+          : st === 'rejected' && log[0]?.action === 'reject' ? <span className="pp-unsaved">Bị trả lại: {log[0].note}</span>
           : st === 'approved' ? `Ban hành lúc ${fmtAt(plan.approved_at)}` : `Lưu lúc ${fmtAt(plan.updated_at)}`}</div>
       </div>
       <span className="pp-sp" />
@@ -419,9 +420,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
         </>}
       </div>
     </div>
-    {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
-    {st === 'pending' && !approver && <p className="msg">Bản đang chờ ban giám hiệu duyệt nên chỉ xem được. Duyệt thì giáo viên nhận thông báo; trả lại thì sửa và gửi lại.</p>}
-    {st === 'rejected' && !edit && log[0]?.action === 'reject' && <p className="msg err">Ban giám hiệu trả lại: {log[0].note}</p>}
+    {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     {edit ? <div className="pp-mform">
       <label className="w2"><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
       <label><span>Số tiết/tuần *</span><select value={plan.periods_per_week} onChange={e => { const np = { ...plan, periods_per_week: Number(e.target.value) }; setPlan(np); change(relayout(sorted, np)) }}>

@@ -246,13 +246,13 @@ const PH2_TABS = {
   lessons: allOrgs(SchoolLessons), elearning: allOrgs(ElearningManage),
 }
 // PPCT các đơn vị gộp vào danh sách bản phân phối (Nguồn: PPCT các đơn vị)
-// Phân phối chương trình (170): Bản chuẩn theo gói (Gói × Khối, phiên bản, phát hành); màn phân phối cũ giữ ở tab cuối
+// Phân phối chương trình (170): Phân phối theo gói (Gói × Khối, phiên bản, phát hành); màn phân phối cũ giữ ở tab cuối
 const PpctStdGrid = lazy(() => import('./pages/ppct/StdGrid').then(m => ({ default: m.StdGrid })))
 const KdiAdjustments = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ default: m.KdiAdjustments })))
 const KdiProgress = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ default: m.KdiProgress })))
 const DistOld = (p: any) => <DistPage {...p} units />
 // FramedTabs: tab nằm trong khung trang, hàng tab và nút của màn cũ (Danh sách / Gán & áp dụng, + Tạo bản phân phối) không bị đẩy lên trên
-const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={[['Bản chuẩn theo gói', PpctStdGrid], ['Bản điều chỉnh của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phân phối (màn cũ)', DistOld]]} />
+const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo gói', PpctStdGrid], ['Phân phối của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phân phối (màn cũ)', DistOld]]} />
 // Học liệu các đơn vị gộp vào Danh mục học liệu (Nguồn: Tất cả đơn vị)
 const PlatformLibraryPage = framed(LibraryPage)
 const PlatformElearningPage = framed(PH2_TABS.elearning)

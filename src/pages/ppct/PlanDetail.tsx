@@ -60,7 +60,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
   const pkg = ctx.packages.find(p => p.id === plan?.package_id)
   const topics = useMemo(() => plan ? pkgTopics(ctx.topics, ctx.items, plan.package_id, plan.grade, ctx.tracks) : [], [plan, ctx])
   const topicById = useMemo(() => new Map(ctx.topics.map(t => [t.id, t])), [ctx.topics])
-  if (!plan) return <div className="pp"><button type="button" className="linkbtn" onClick={onBack}>‹ Bản chuẩn theo gói</button>{msg && <p className="msg err">{msg[0]}</p>}</div>
+  if (!plan) return <div className="pp"><button type="button" className="linkbtn" onClick={onBack}>‹ Phân phối theo gói</button>{msg && <p className="msg err">{msg[0]}</p>}</div>
 
   const edit = admin && plan.status === 'draft'
   const sorted = [...items].sort((a, b) => a.seq - b.seq)
@@ -133,7 +133,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
 
   return (
     <div className="pp pp-detail">
-      <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Bản chuẩn theo gói</button> / <b>{plan.name}</b></div>
+      <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Phân phối theo gói</button> / <b>{plan.name}</b></div>
       <div className="pp-actions">
         {edit && <><button type="button" className="primary" disabled={busy || !dirty} onClick={save}>Lưu nháp</button>
           <button type="button" disabled={busy || !dirty} onClick={load}>Huỷ</button></>}

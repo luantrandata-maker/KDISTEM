@@ -4448,3 +4448,9 @@ main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) th
 main.main:has(.frmode){padding:4px 6px 6px!important}
 main.main:has(.frmode)>.pframe>.pfhead{padding:0 8px!important}
 main.main:has(.frmode)>.pframe>.pfbody .ttprotools,main.main:has(.frmode) .frgridbar{padding:5px 8px!important}
+
+/* Phân hệ 1 (thử): thanh công cụ bảng cùng cao 32px; bảng chỉ kẻ ngang, bỏ đường kẻ dọc */
+main.main[data-ph="1"] .frmode>button{height:32px!important}
+main.main[data-ph="1"] table.ttable,main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable){border-left:0}
+main.main[data-ph="1"] table.ttable :is(th,td),main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border-right:0}
+main.main[data-ph="1"] table.ttable>thead>tr>th:not(.c-stick){box-shadow:none}

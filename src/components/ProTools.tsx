@@ -47,23 +47,62 @@ export function RowMenu({ items, label }: { items: RowAction[]; label: string })
   </>
 }
 
-export type FilterDef = { key: string; label: string; options: [string, number][] }
+export type FilterKind = 'text' | 'num' | 'date' | 'few'
+export type Rng = [string, string]
+export type FilterDef = { key: string; label: string; options: [string, number][]; kind?: FilterKind; lo?: string; hi?: string }
 
-/** Ngăn kéo "Bộ lọc" bên phải: mỗi cột một nhóm giá trị có ô tick; nút Ghim đưa bộ lọc ra thanh lọc trên bảng. */
-export function FilterDrawer({ defs, value, pins, onPin, onApply, onClose }: {
-  defs: FilterDef[]; value: Record<string, string[]>; pins: string[]
-  onPin: (key: string) => void; onApply: (v: Record<string, string[]>) => void; onClose: () => void
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** yyyy-mm-dd → dd/mm/yyyy */
+export const fmtD = (s: string) => { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : s }
+/** Chọn nhanh khoảng ngày; năm học tính từ 1/9 */
+export function datePresets(): [string, Rng][] {
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth(), d7 = new Date(t); d7.setDate(t.getDate() - 6)
+  const sy = m >= 8 ? y : y - 1
+  return [['Hôm nay', [iso(t), iso(t)]], ['7 ngày qua', [iso(d7), iso(t)]], ['Tháng này', [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))]],
+    ['Năm học này', [`${sy}-09-01`, `${sy + 1}-08-31`]]]
+}
+/** Chữ ngắn của một khoảng: "a – b", "≥ a", "≤ b" */
+export const rngText = ([a, b]: Rng, date?: boolean) => { const f = (x: string) => date ? fmtD(x) : x
+  return a.trim() && b.trim() ? (a === b ? f(a) : `${f(a)} – ${f(b)}`) : a.trim() ? `≥ ${f(a)}` : `≤ ${f(b)}` }
+export const rngOn = ([a, b]: Rng) => a.trim() !== '' || b.trim() !== ''
+
+/** Ô Từ – Đến (số hoặc ngày, ngày có chọn nhanh) và khoảng giá trị đang có trong bảng */
+export function RangeBox({ label, date, value, onChange, lo, hi, autoFocus }: { label: string; date?: boolean; value: Rng; onChange: (v: Rng) => void; lo?: string; hi?: string; autoFocus?: boolean }) {
+  const [a, b] = value
+  return <div className="trng">
+    {date && <div className="trngpre">{datePresets().map(([l, v]) => { const on = v[0] === a && v[1] === b
+      return <button key={l} type="button" className={on ? 'on' : undefined} aria-pressed={on} onClick={() => onChange(on ? ['', ''] : v)}>{l}</button> })}</div>}
+    <div className="ttrngin"><input autoFocus={autoFocus} type={date ? 'date' : 'number'} placeholder="Từ" value={a} onChange={e => onChange([e.target.value, b])} aria-label={`${label} từ`} />
+      <span>–</span><input type={date ? 'date' : 'number'} placeholder="Đến" value={b} onChange={e => onChange([a, e.target.value])} aria-label={`${label} đến`} /></div>
+    {lo != null && hi != null && <small className="sub">Trong bảng: {date ? `${fmtD(lo)} – ${fmtD(hi)}` : `nhỏ nhất ${lo} · lớn nhất ${hi}`}</small>}
+  </div>
+}
+
+const foldD = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase()
+
+/** Ngăn kéo "Bộ lọc" bên phải: mỗi cột một nhóm theo kiểu dữ liệu (chữ: ô tìm + tick; số, ngày: Từ – Đến; ít giá trị: tick);
+ *  nút Ghim đưa bộ lọc ra thanh lọc trên bảng. */
+export function FilterDrawer({ defs, value, rng, pins, onPin, onApply, onClose }: {
+  defs: FilterDef[]; value: Record<string, string[]>; rng: Record<string, Rng>; pins: string[]
+  onPin: (key: string) => void; onApply: (v: Record<string, string[]>, r: Record<string, Rng>) => void; onClose: () => void
 }) {
   const [tmp, setTmp] = useState<Record<string, string[]>>(() => ({ ...value }))
-  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(defs.map(d => [d.key, (value[d.key] ?? []).length > 0])))
+  const [tr, setTr] = useState<Record<string, Rng>>(() => ({ ...rng }))
+  const isRng = (d: FilterDef) => d.kind === 'num' || d.kind === 'date'
+  const cnt = (d: FilterDef) => isRng(d) ? (tr[d.key] && rngOn(tr[d.key]) ? 1 : 0) : (tmp[d.key] ?? []).length
+  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(defs.map(d => [d.key, isRng(d) ? !!rng[d.key] && rngOn(rng[d.key]) : (value[d.key] ?? []).length > 0])))
   const [q, setQ] = useState('')
+  const [gq, setGq] = useState<Record<string, string>>({})
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc)
   }, [onClose])
-  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase()
-  const shown = q.trim() ? defs.filter(d => fold(d.label + ' ' + d.options.map(o => o[0]).join(' ')).includes(fold(q.trim()))) : defs
+  const shown = q.trim() ? defs.filter(d => foldD(d.label + ' ' + (isRng(d) ? '' : d.options.map(o => o[0]).join(' '))).includes(foldD(q.trim()))) : defs
   const flip = (k: string, o: string) => setTmp(t => { const cur = t[k] ?? []; return { ...t, [k]: cur.includes(o) ? cur.filter(x => x !== o) : [...cur, o] } })
+  const opts = (d: FilterDef) => {
+    const s = (gq[d.key] ?? '').trim()
+    return s ? d.options.filter(([o]) => foldD(o).includes(foldD(s))) : d.options
+  }
   return createPortal(<>
     <div className="tscrim" onClick={onClose} />
     <aside className="tdrawer" role="dialog" aria-label="Bộ lọc">
@@ -72,22 +111,33 @@ export function FilterDrawer({ defs, value, pins, onPin, onApply, onClose }: {
         <input type="search" className="tdsearch" placeholder="Tìm bộ lọc" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm bộ lọc" />
         <p className="tdhint">Bấm <b>Ghim</b> ở cuối dòng để bộ lọc đó hiện sẵn trên thanh lọc, lần sau lọc nhanh không cần mở bảng này.</p>
         {shown.map(d => {
-          const n = (tmp[d.key] ?? []).length, isOpen = open[d.key] || !!q.trim(), pinned = pins.includes(d.key)
+          const n = cnt(d), isOpen = open[d.key] || !!q.trim(), pinned = pins.includes(d.key)
+          const list = isRng(d) ? [] : opts(d), sq = (gq[d.key] ?? '').trim(), sel = tmp[d.key] ?? []
           return <div key={d.key} className={'tdsec' + (isOpen ? ' open' : '')}>
             <div className="tdh">
               <button type="button" className="tdt" aria-expanded={isOpen} onClick={() => setOpen(o => ({ ...o, [d.key]: !isOpen }))}>
-                {d.label}{n > 0 && <span className="tdn">{n}</span>}<span className="tdcar" aria-hidden="true">›</span></button>
+                {d.label}{n > 0 && <span className="tdn">{isRng(d) ? rngText(tr[d.key], d.kind === 'date') : n}</span>}<span className="tdcar" aria-hidden="true">›</span></button>
               <button type="button" className="tdpin" aria-pressed={pinned} onClick={() => onPin(d.key)} title={`Hiện bộ lọc ${d.label} ngay trên thanh lọc của bảng`}>
                 <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z" /><path d="M12 14v7" /></svg>{pinned ? 'Đã ghim' : 'Ghim'}</button>
             </div>
-            {isOpen && <div className="tdopts">{d.options.map(([o, c]) => <label key={o}>
-              <input type="checkbox" checked={(tmp[d.key] ?? []).includes(o)} onChange={() => flip(d.key, o)} /><span>{o}</span><small>{c}</small></label>)}
-              {!d.options.length && <small className="sub">Không có giá trị.</small>}</div>}
+            {isOpen && (isRng(d)
+              ? <div className="tdopts tdrng"><RangeBox label={d.label} date={d.kind === 'date'} value={tr[d.key] ?? ['', '']} onChange={v => setTr(t => ({ ...t, [d.key]: v }))} lo={d.lo} hi={d.hi} /></div>
+              : <div className="tdopts">
+                {d.kind === 'text' && <input type="search" className="tdgq" placeholder={`Tìm ${d.label.toLowerCase()}`} value={gq[d.key] ?? ''} onChange={e => setGq(g => ({ ...g, [d.key]: e.target.value }))} aria-label={`Tìm trong ${d.label}`} />}
+                {list.slice(0, 200).map(([o, c]) => <label key={o}>
+                  <input type="checkbox" checked={sel.includes(o)} onChange={() => flip(d.key, o)} /><span>{o}</span><small>{c}</small></label>)}
+                {list.length > 200 && <small className="sub">Còn {list.length - 200} giá trị, gõ để tìm.</small>}
+                {!d.options.length ? <small className="sub">Không có giá trị.</small> : !list.length && <small className="sub">Không có giá trị nào khớp.</small>}
+                {d.kind === 'text' && <div className="tdacts">
+                  <button type="button" disabled={!list.length} onClick={() => setTmp(t => ({ ...t, [d.key]: [...new Set([...sel, ...list.map(([o]) => o)])] }))}>{sq ? 'Chọn các mục tìm thấy' : 'Chọn tất cả'}</button>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" disabled={!sel.length} onClick={() => setTmp(t => ({ ...t, [d.key]: [] }))}>Bỏ chọn</button></div>}
+              </div>)}
           </div>
         })}
         {!shown.length && <p className="sub">Không có bộ lọc nào khớp.</p>}
       </div>
-      <footer><button type="button" onClick={() => setTmp({})}>Xoá hết bộ lọc</button><button type="button" className="primary" onClick={() => onApply(tmp)}>Lọc</button></footer>
+      <footer><button type="button" onClick={() => { setTmp({}); setTr({}) }}>Xoá hết bộ lọc</button><button type="button" className="primary" onClick={() => onApply(tmp, tr)}>Lọc</button></footer>
     </aside>
   </>, document.body)
 }

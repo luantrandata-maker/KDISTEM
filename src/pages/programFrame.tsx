@@ -352,7 +352,6 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
     aside={<nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>
       <TreeHead title={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>Số = số chủ đề, dòng nhỏ = tổng số tiết.<br />Bấm tên: lọc bảng và mở; bấm lại lần nữa để bỏ chọn.<br />Bấm ▸: chỉ mở / đóng.</TreeHead>
-      <div className="gtcolhead">Số chủ đề</div>
       {roots.map(n => item(n, 0))}
     </nav>} /></div>
 }

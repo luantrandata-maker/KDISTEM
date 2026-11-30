@@ -3022,8 +3022,8 @@ button,input,select,textarea{font-size:calc(14px * var(--fz,1))}
 .tsrch .tsin svg{position:absolute;left:10px;color:var(--muted);pointer-events:none}
 .main .tsrch input{width:100%;height:36px;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;padding:0 10px 0 34px;margin:0;font-size:calc(14px * var(--fz,1));background:var(--surface)}
 .main .tsrch input:focus{outline:0;border-color:var(--primary)}
-.main .ttpro .tdd,.main .lvgrp .tdd{height:36px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:500;white-space:nowrap}
-.main .ttpro .tdd:hover,.main .lvgrp .tdd:hover{border-color:var(--primary);color:var(--primary);background:var(--surface)}
+.main .ttpro .tdd,.main .lvgrp .tdd,.main .frgridbar .tdd{height:36px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:500;white-space:nowrap}
+.main .ttpro .tdd:hover,.main .lvgrp .tdd:hover,.main .frgridbar .tdd:hover{border-color:var(--primary);color:var(--primary);background:var(--surface)}
 .main .ttpro .tdd.on,.main .lvgrp .tdd.on{border-color:var(--primary);color:var(--primary);background:#eef4fd}
 .main .ttpro .tdd .ticon{color:var(--muted)}
 .main .tsrch .tby{border-radius:0 8px 8px 0}
@@ -4409,3 +4409,9 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .tdacts button:disabled{color:var(--muted);cursor:default}
 .ttrngin input[type=date]{min-width:0}
 .trng,.trng>*{min-width:0}.ttrngin input{flex:1 1 0;width:0}
+
+/* Phân hệ 1: chip lọc gọn (một hàng thấp) */
+.tchips.sm{gap:6px;padding:0 14px 6px}
+.tchips.sm .tchip{padding:1px 2px 1px 8px;font-size:calc(12px * var(--fz,1))}
+.main .tchips.sm .tchip button{font-size:14px;padding:0 5px}
+.tchips.sm .tlink{font-size:calc(12px * var(--fz,1))}

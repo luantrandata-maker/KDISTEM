@@ -34,6 +34,8 @@ const load = (id: string, cols: Col<unknown>[]): View => {
 }
 const fold = (s: string) => norm(s).toLowerCase()
 const BLANK = '(Trống)'
+/** Phân hệ 1: tạm ẩn nút Bộ lọc, ghim, Lưu bộ lọc / Bộ lọc đã lưu (người dùng yêu cầu 30/11/2026). false = hiện lại */
+const HIDE_FILTERS_PH1 = true
 const valsOf = <T,>(c: Col<T>, r: T) => { const v = (c.values ? c.values(r) : [c.text!(r)]).map(x => (x ?? '').trim()).filter(Boolean); return v.length ? v : [BLANK] }
 const DATE_RE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/
 const isoOf = (t: string) => { const d = t.match(DATE_RE); return d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : '' }
@@ -302,6 +304,10 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
   // Phân hệ 1: bảng luôn gọn (dòng thấp, 1 dòng), bỏ nút thu gọn dòng; vẫn có nút thu gọn cột cho vừa màn hình
   const ph1 = typeof document !== 'undefined' && document.querySelector('main.main')?.getAttribute('data-ph') === '1'
   const vfit = view.fit, vdense = !!view.dense || ph1
+  // Phân hệ 1: TẠM ẨN ngăn Bộ lọc, ghim, Lưu bộ lọc (mã vẫn giữ nguyên); mọi bảng dùng Lọc theo cột.
+  // Muốn mở lại: đặt HIDE_FILTERS_PH1 = false ở đầu file.
+  const hideF = ph1 && HIDE_FILTERS_PH1
+  const cf = colFilter || hideF
   const fixedW = !vfit && shownCols.length > 0 && shownCols.every(c => view.widths[c.key])
     ? shownCols.reduce((a, c) => a + view.widths[c.key], 0) + (head && !(pro && !bulk && lead) ? 36 : 0) + (rowMenu ? 48 : 0) : 0
   // Cột đầu (tên) đứng yên khi cuộn ngang
@@ -404,11 +410,11 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
         </div>}
         {left && <div className="ttleft">{left}</div>}
         <span className="tspacer" />
-        {pins.map(k => { const c = cols.find(x => x.key === k)!; return isRngCol(k) ? rngCtl(c, true) : <ColFilter key={k} pin fewNoSearch label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}
-        {colFilter && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Hiện hàng lọc dưới tiêu đề cột'}>{ico(IC.filter)}Lọc theo cột{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
-        {fcols.length > 0 && <button type="button" className={'tdd' + (nExtra ? ' on' : '')} onClick={() => setDrawer(true)}>{ico(IC.filter)}Bộ lọc{nExtra > 0 && <span className="ttbadge">{nExtra}</span>}</button>}
-        <button type="button" className="tsave" disabled={!hasFilter} onClick={e => { setSaveName(''); setPop({ k: 'save', el: e.currentTarget }) }} title={hasFilter ? 'Lưu bộ lọc đang dùng để lần sau chọn lại nhanh' : 'Chọn bộ lọc hoặc gõ từ tìm trước khi lưu'}>Lưu bộ lọc</button>
-        {saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}
+        {!hideF && pins.map(k => { const c = cols.find(x => x.key === k)!; return isRngCol(k) ? rngCtl(c, true) : <ColFilter key={k} pin fewNoSearch label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}
+        {cf && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Hiện hàng lọc dưới tiêu đề cột'}>{ico(IC.filter)}Lọc theo cột{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
+        {!hideF && fcols.length > 0 && <button type="button" className={'tdd' + (nExtra ? ' on' : '')} onClick={() => setDrawer(true)}>{ico(IC.filter)}Bộ lọc{nExtra > 0 && <span className="ttbadge">{nExtra}</span>}</button>}
+        {!hideF && <button type="button" className="tsave" disabled={!hasFilter} onClick={e => { setSaveName(''); setPop({ k: 'save', el: e.currentTarget }) }} title={hasFilter ? 'Lưu bộ lọc đang dùng để lần sau chọn lại nhanh' : 'Chọn bộ lọc hoặc gõ từ tìm trước khi lưu'}>Lưu bộ lọc</button>}
+        {!hideF && saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}
         <div className="ticons" role="group" aria-label="Tuỳ chỉnh bảng">
           <button type="button" className={'tsq' + (view.sort ? ' on' : '')} title="Sắp xếp" aria-label="Sắp xếp" aria-expanded={pop?.k === 'sort'} onClick={e => setPop(pop?.k === 'sort' ? null : { k: 'sort', el: e.currentTarget })}>{ico(IC.sort)}</button>
           {<button type="button" className={'tsq' + (view.fit ? ' on' : '')} aria-pressed={view.fit} title={view.fit ? 'Bỏ thu gọn cột' : 'Thu gọn cột cho vừa màn hình'} aria-label="Thu gọn cột" onClick={() => setView(v => ({ ...v, fit: !v.fit }))}>{ico(IC.fitc)}</button>}
@@ -445,7 +451,7 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
       {selRows.length > 0
         ? <div className="tbulk" role="region" aria-label="Thao tác với các dòng đã chọn"><b>Đã chọn {selRows.length} {noun}</b>{bulk!(selRows, clearSel)}<span className="tspacer" />
           <small className="tbhint">Shift + bấm: chọn liên tiếp · Ctrl + bấm: chọn thêm</small><button type="button" className="tlink" onClick={clearSel}>Bỏ chọn</button></div>
-        : (active.length > 0 || rngOn.length > 0) && <div className="tchips">
+        : (active.length > 0 || rngOn.length > 0) && <div className={'tchips' + (ph1 ? ' sm' : '')}>
           {active.map(([k, v]) => { const c = cols.find(x => x.key === k)!; return <span key={k} className="tchip">{c.label}: <b>{v.join(', ')}</b>
             <button type="button" aria-label={'Bỏ lọc ' + c.label} onClick={() => setFlt(f => ({ ...f, [k]: [] }))}>×</button></span> })}
           {rngOn.map(([k, ab]) => { const c = cols.find(x => x.key === k)!; return <span key={k} className="tchip">{c.label}: <b>{rngText(ab, kinds[k] === 'date')}</b>

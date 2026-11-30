@@ -10,7 +10,7 @@ import { Tabs } from './teacher/common'
 import { useProgramOptions, unitTree, progLabel } from './library/common'
 import { GradePicker, SubjectPicker } from '../components/Pickers'
 import { Drawer } from '../components/Drawer'
-import { ElView } from '../components/ElView'
+import { ElView, HeadSave } from '../components/ElView'
 import { DetailHead } from '../components/DetailHead'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { gradeName } from '../lib/eduLevels'
@@ -627,9 +627,10 @@ function CatalogTab({ orgId, rights }: { orgId: string | null; rights: Rights })
   const canEdit = (c: Cat) => (c.org_id === orgId || !!every) && rights.canWrite
   const toForm = (c: Cat) => setForm({ ...c, price: c.unit_price != null ? String(c.unit_price) : '' })
   const msgEl = msg && <p className={msg[1] ? 'msg' : 'sub'}>{msg[0]}</p>
-  if (form) return <ElView back={open ? 'Chi tiết vật tư' : 'Danh mục vật tư'} onBack={() => setForm(null)} title={form.id ? 'Sửa vật tư' : 'Thêm vật tư'} sub={form.id ? form.name : undefined}>
+  if (form) return <ElView back={open ? 'Chi tiết vật tư' : 'Danh mục vật tư'} onBack={() => setForm(null)} title={form.id ? 'Sửa vật tư' : 'Thêm vật tư'} sub={form.id ? form.name : undefined}
+    actions={<HeadSave onCancel={() => setForm(null)} form="catform" />}>
     {msgEl}
-        <form className="panel formgrid" onSubmit={save} >
+        <form id="catform" className="panel formgrid" onSubmit={save} >
           {!form.id && <OrgPick kind="any" value={form.org_id ?? orgId ?? ''} onChange={v => setForm({ ...form, org_id: v })} />}
           <label className="field"><span>Mã</span><input value={form.code ?? ''} onChange={e => setForm({ ...form, code: e.target.value })} /></label>
           <label className="field" style={{ gridColumn: 'span 2' }}><span>Tên *</span><input required value={form.name ?? ''} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
@@ -640,7 +641,6 @@ function CatalogTab({ orgId, rights }: { orgId: string | null; rights: Rights })
           <label className="field"><span>Dùng lại được</span><select value={(form.reusable ?? form.kind !== 'supply') ? '1' : '0'} onChange={e => setForm({ ...form, reusable: e.target.value === '1' })}><option value="1">Có (không nhân theo buổi)</option><option value="0">Không</option></select></label>
           {!rights.isSchool && <label className="field"><span>Phạm vi</span><select value={form.scope ?? 'children'} onChange={e => setForm({ ...form, scope: e.target.value as Cat['scope'] })}><option value="children">Dùng chung cho đơn vị trực thuộc</option><option value="own">Chỉ đơn vị mình</option></select></label>}
           {form.id && <label className="field"><span>Trạng thái</span><select value={form.active === false ? '0' : '1'} onChange={e => setForm({ ...form, active: e.target.value === '1' })}><option value="1">Đang dùng</option><option value="0">Ngừng dùng</option></select></label>}
-          <div className="formactions"><button className="primary" type="submit">Lưu</button> <button type="button" onClick={() => setForm(null)}>Huỷ</button></div>
         </form>
   </ElView>
   const cur = open ? all.find(c => c.id === open) : undefined

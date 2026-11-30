@@ -4437,3 +4437,8 @@ main.main[data-ph="1"] table.ttable td .tdc{line-height:18px;max-height:36px}
 main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:collapse;border-spacing:0}
 main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border:1px solid #cfd8e3;border-radius:0}
 main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) thead th{background:#e9eef5;font-weight:600}
+
+/* Nút thu gọn thẻ gói: mũi tên trơn, không viền (như mũi tên cạnh tên dự án) */
+.main .pkgcardsrow>button.pkgcardtgl{border:0;background:transparent;box-shadow:none;width:26px;height:24px;border-radius:6px;color:#5b6675}
+.main .pkgcardsrow>button.pkgcardtgl:hover{background:#eef1f5;color:var(--text,#1f2733);border:0}
+.main .pkgcardsrow>button.pkgcardtgl svg{width:16px;height:16px}

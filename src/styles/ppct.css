@@ -148,3 +148,4 @@
 .pp-grid td{padding:3px 8px}
 .pp-cell{min-height:30px;padding:2px 8px}
 .pp-grid .pp-lv td{padding:5px 12px}
+.pp .pp-nowrap{white-space:nowrap}

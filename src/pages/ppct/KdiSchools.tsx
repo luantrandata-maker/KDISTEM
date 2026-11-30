@@ -70,7 +70,7 @@ export function KdiAdjustments() {
         const last = d.logs.find(l => l.school_plan_id === b.sp.id)
         return <tr key={b.sp.id}>
           <td><b>{d.names.get(b.sp.org_id) ?? '—'}</b></td><td>K{b.sp.grade}</td>
-          <td>{b.plan.name}<div className="sub">Gốc: bản chuẩn v{b.plan.version}</div></td>
+          <td className="pp-nowrap">{b.plan.name} <span className="sub">· v{b.plan.version}</span></td>
           <td>{adj(b) ? <span className="pp-pill warn">Có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
           <td>{!adj(b) ? '—' : [b.moves.length && `${b.moves.length} chủ đề`, b.rests.length && `tuần nghỉ ${b.rests.map(r => r.week).join(', ')}`].filter(Boolean).join(' · ')}</td>
           <td className="sub">{last ? `${last.actor_name || 'Không rõ'}${last.by_kdi ? ' (KDI)' : ''} · ${day(last.created_at)}` : '—'}</td>

@@ -251,9 +251,12 @@ const PH2_TABS = {
 const PpctStdGrid = lazy(() => import('./pages/ppct/StdGrid').then(m => ({ default: m.StdGrid })))
 const KdiAdjustments = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ default: m.KdiAdjustments })))
 const KdiProgress = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ default: m.KdiProgress })))
+// Phương án 1 (176): phân phối theo trường, trường tự tạo từ gói (KDI tạo giúp), KDI duyệt thì ban hành
+const OrgPpctKdi = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctKdi })))
+const OrgPpctSchool = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctSchool })))
 const DistOld = (p: any) => <DistPage {...p} units />
 // FramedTabs: tab nằm trong khung trang, hàng tab và nút của màn cũ (Danh sách / Gán & áp dụng, + Tạo bản phân phối) không bị đẩy lên trên
-const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo gói', PpctStdGrid], ['Phân phối của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phân phối (màn cũ)', DistOld]]} />
+const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo gói', PpctStdGrid], ['Phân phối của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phương án 1 · Theo trường', OrgPpctKdi], ['Phân phối (màn cũ)', DistOld]]} />
 // Học liệu các đơn vị gộp vào Danh mục học liệu (Nguồn: Tất cả đơn vị)
 const PlatformLibraryPage = framed(LibraryPage)
 const PlatformElearningPage = framed(PH2_TABS.elearning)
@@ -346,7 +349,7 @@ const SCHOOL: PageMap = {
   'Gói STEM': Packages,
   'Kế hoạch GD toàn trường': EduPlan,
   'Phân công GV dạy STEM': StemAssign,
-  'Phân phối chương trình': ppctTabs('school', [], [['Bản phân phối của trường', SchoolPpct]]),
+  'Phân phối chương trình': ppctTabs('school', [], [['Bản phân phối của trường', SchoolPpct], ['Phương án 1 · Theo gói', OrgPpctSchool]]),
   'Chương trình giáo dục': eduProgramTabs('school'),
   'Hồ sơ Trường học': SchoolProfile,
   'Chương trình đào tạo': TrainingProgramsPage,

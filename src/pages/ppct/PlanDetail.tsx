@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramTopic } from '../../lib/programFrame'
@@ -121,6 +121,18 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     setDrag(null); change(relayout(list))
   }
 
+  // Lịch: dời các chủ đề đã chọn tới tuần `to` (chèn trước chủ đề đầu tiên bắt đầu từ tuần đó), hoặc đổi chỗ với chủ đề ngay trước / sau
+  function moveSel(keys: Set<string>, to: number | 'up' | 'down') {
+    const isK = (x: PlanItem) => keys.has(x.slot + '|' + x.topic_id)
+    const pick = sorted.filter(isK), rest = sorted.filter(x => !isK(x))
+    let at: number
+    if (to === 'up') { const first = sorted.findIndex(isK); at = Math.max(0, rest.indexOf(sorted.slice(0, first).filter(x => !isK(x)).pop()!)) ; if (first <= 0) return }
+    else if (to === 'down') { const lastK = sorted.length - 1 - [...sorted].reverse().findIndex(isK); const nx = sorted.slice(lastK + 1).find(x => !isK(x)); if (!nx) return; at = rest.indexOf(nx) + 1 }
+    else { at = rest.findIndex(x => x.week_from >= to); if (at < 0) at = rest.length }
+    const list = [...rest.slice(0, at), ...pick, ...rest.slice(at)]
+    if (list.every((x, k) => x === sorted[k])) return
+    change(relayout(list))
+  }
   const usingThis = schools.filter(x => x.plan_id === plan.id).length
   const pendingThis = schools.filter(x => x.pending_plan_id === plan.id).length
   const verOf = (id: string | null) => versions.find(v => v.id === id)?.version
@@ -208,7 +220,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
           {items.length > 0 && view === 'list' && <ListView plan={plan} items={sorted} restOf={restOf} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={ctx.tracks}
             drag={drag} setDrag={setDrag} drop={drop} topicById={topicById}
             setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
-          {items.length > 0 && view === 'cal' && <CalView plan={plan} items={sorted} restOf={restOf} title={title} tracks={usedTracks} />}
+          {items.length > 0 && view === 'cal' && <CalView plan={plan} items={sorted} restOf={restOf} title={title} tracks={usedTracks} edit={edit} onMove={moveSel} />}
         </div>
         <aside className="pp-side">
           <section className="panel"><h4>Kiểm tra trước khi phát hành</h4>
@@ -221,7 +233,8 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
               return <div key={t.code} className="pp-chkrow"><span>{t.name}</span><b>{l.length} chủ đề · {l.reduce((a, i) => a + i.periods, 0)} tiết</b></div> })}
           </section>
           {edit && <section className="panel"><h4>Cách sửa</h4><ul className="pp-help">
-            <li>Kéo ⋮⋮ để đổi thứ tự chủ đề, các tuần tự xếp lại.</li>
+            <li>Danh sách: kéo ⋮⋮ để đổi thứ tự chủ đề, các tuần tự xếp lại.</li>
+            <li>Lịch: bấm chọn một hay nhiều ô (Shift, Ctrl), cầm kéo sang tuần khác.</li>
             <li>Đổi số tiết của một chủ đề ở cột Số tiết.</li>
             <li>"Rải lại tự động" xếp lại toàn bộ theo gói.</li>
             <li>Chủ đề loại "Trường chọn": trường không chọn thì tự bỏ, lịch dồn lên.</li>
@@ -292,22 +305,67 @@ function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, 
     <tbody>{rows}</tbody></table></div>
 }
 
-function CalView({ plan, items, restOf, title, tracks }: VP & { tracks: StemTrack[] }) {
+const keyOf = (i: PlanItem) => i.slot + '|' + i.topic_id
+/** Lịch theo tuần (v293): mỗi ô ghi số thứ tự + số tiết (chủ đề dài ghi thêm tên), chú thích số bên dưới.
+ *  Bản nháp: bấm chọn (Shift: chọn liền nhau, Ctrl: chọn thêm), kéo khối đã chọn thả vào tuần khác hoặc Lùi / Tiến; các chủ đề sau tự dồn. */
+function CalView({ plan, items, restOf, title, tracks, edit, onMove }: VP & { tracks: StemTrack[]; edit?: boolean; onMove?: (keys: Set<string>, to: number | 'up' | 'down') => void }) {
   const W = Math.max(totalWeeks(plan), ...items.map(i => i.week_to))
-  const cols = `150px repeat(${W}, minmax(14px, 1fr))`
-  return <div className="pp-cal" style={{ gridTemplateColumns: cols }}>
-    <div className="pp-cal-h" />
-    <div className="pp-cal-hk" style={{ gridColumn: `2 / ${plan.weeks_hk1 + 2}` }}>Học kỳ 1</div>
-    <div className="pp-cal-hk two" style={{ gridColumn: `${plan.weeks_hk1 + 2} / ${W + 2}` }}>Học kỳ 2</div>
-    <div className="pp-cal-h" style={{ gridRow: 2 }} />
-    {Array.from({ length: W }, (_, k) => <div key={k} className={'pp-cal-w' + (restOf.has(k + 1) ? ' rest' : '')} title={restOf.get(k + 1)}>{k + 1}</div>)}
-    {tracks.map((t, r) => <Fragment key={t.code}>
-      <div className="pp-cal-t" style={{ gridRow: r + 3 }}>{chip(t.code)}<span>{t.name}</span></div>
-      {[...restOf.keys()].filter(w => w <= W).map(w => <div key={'r' + w} className="pp-cal-rest" style={{ gridRow: r + 3, gridColumn: w + 1 }} />)}
-      {items.filter(i => i.track_code === t.code).map(i => <div key={i.slot + i.topic_id} className="pp-cal-b" title={`${wkLabel(i)} · ${title(i)} · ${i.periods} tiết`}
-        style={{ gridRow: r + 3, gridColumn: `${i.week_from + 1} / ${i.week_to + 2}`, background: TRACK_COLOR[t.code] }}>{title(i)}</div>)}
-    </Fragment>)}
-  </div>
+  const cols = `150px repeat(${W}, minmax(22px, 1fr))`
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [anchor, setAnchor] = useState<number | null>(null)
+  const [over, setOver] = useState<number | null>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const ids = new Set(items.map(keyOf))
+  const picked = new Set([...sel].filter(k => ids.has(k)))
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(new Set()) }
+    document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc)
+  }, [])
+  const click = (i: PlanItem, e: React.MouseEvent) => {
+    if (!edit) return
+    const k = keyOf(i), n = items.indexOf(i)
+    if (e.shiftKey && anchor != null) { const [a, b] = [Math.min(anchor, n), Math.max(anchor, n)]; setSel(new Set([...picked, ...items.slice(a, b + 1).map(keyOf)])); return }
+    setAnchor(n)
+    if (e.ctrlKey || e.metaKey) { const x = new Set(picked); x.has(k) ? x.delete(k) : x.add(k); setSel(x); return }
+    setSel(picked.size === 1 && picked.has(k) ? new Set() : new Set([k]))
+  }
+  // Tuần dưới con trỏ khi kéo: theo các ô số tuần ở đầu lịch
+  const weekAt = (x: number) => { const ws = grid.current?.querySelectorAll<HTMLElement>('.pp-cal-w') ?? []
+    for (let k = 0; k < ws.length; k++) { const r = ws[k].getBoundingClientRect(); if (x >= r.left - 1 && x <= r.right + 1) return k + 1 } return null }
+  const nums = items.filter(i => picked.has(keyOf(i))).map(i => i.seq)
+  return <>
+    {edit && picked.size > 0 && <div className="pp-calsel">
+      <b title={`Số ${nums.join(', ')}`}>Đã chọn {picked.size} chủ đề</b><small className="sub">Kéo sang tuần khác hoặc</small>
+      <button type="button" title="Đổi chỗ với chủ đề ngay trước" onClick={() => onMove?.(picked, 'up')}>← Lùi lên trước</button>
+      <button type="button" title="Đổi chỗ với chủ đề ngay sau" onClick={() => onMove?.(picked, 'down')}>Tiến ra sau →</button>
+      <span className="pp-sp" /><button type="button" className="linkbtn" onClick={() => setSel(new Set())}>Bỏ chọn</button></div>}
+    {edit && !picked.size && <p className="sub pp-calhint">Bấm một ô để chọn (Shift + bấm: chọn liền nhau, Ctrl + bấm: chọn thêm), rồi cầm kéo sang tuần khác.</p>}
+    <div ref={grid} className="pp-cal" style={{ gridTemplateColumns: cols }}
+      onDragOver={e => { if (!edit) return; e.preventDefault(); const w = weekAt(e.clientX); if (w !== over) setOver(w) }}
+      onDragLeave={e => { if (!grid.current?.contains(e.relatedTarget as Node)) setOver(null) }}
+      onDrop={e => { e.preventDefault(); const w = weekAt(e.clientX); setOver(null); if (w && picked.size) onMove?.(picked, w) }}>
+      <div className="pp-cal-h" />
+      <div className="pp-cal-hk" style={{ gridColumn: `2 / ${plan.weeks_hk1 + 2}` }}>Học kỳ 1</div>
+      <div className="pp-cal-hk two" style={{ gridColumn: `${plan.weeks_hk1 + 2} / ${W + 2}` }}>Học kỳ 2</div>
+      <div className="pp-cal-h" style={{ gridRow: 2 }} />
+      {Array.from({ length: W }, (_, k) => <div key={k} className={'pp-cal-w' + (restOf.has(k + 1) ? ' rest' : '') + (over === k + 1 ? ' over' : '')} title={restOf.get(k + 1)}>{k + 1}</div>)}
+      {over != null && <div className="pp-cal-drop" style={{ gridRow: `3 / ${tracks.length + 3}`, gridColumn: over + 1 }}><span>Thả vào tuần {over}</span></div>}
+      {tracks.map((t, r) => <Fragment key={t.code}>
+        <div className="pp-cal-t" style={{ gridRow: r + 3 }}>{chip(t.code)}<span>{t.name}</span></div>
+        {[...restOf.keys()].filter(w => w <= W).map(w => <div key={'r' + w} className="pp-cal-rest" style={{ gridRow: r + 3, gridColumn: w + 1 }} />)}
+        {items.filter(i => i.track_code === t.code).map(i => { const k = keyOf(i), span = i.week_to - i.week_from + 1
+          return <div key={k} className={'pp-cal-b' + (picked.has(k) ? ' on' : '') + (edit ? ' mv' : '')} title={`${i.seq}. ${title(i)} · ${wkLabel(i)} · ${i.periods} tiết`}
+            draggable={edit} onClick={e => click(i, e)}
+            onDragStart={e => { if (!picked.has(k)) { setSel(new Set([k])); setAnchor(items.indexOf(i)) } e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k) }}
+            onDragEnd={() => setOver(null)}
+            style={{ gridRow: r + 3, gridColumn: `${i.week_from + 1} / ${i.week_to + 2}`, background: TRACK_COLOR[t.code] }}>
+            <b>{i.seq}{span >= 3 ? ' · ' + title(i) : ''}</b><small>{i.periods} tiết</small></div> })}
+      </Fragment>)}
+    </div>
+    <h4 className="pp-calkh">Chú thích số trên lịch</h4>
+    <ul className="pp-calkey">{items.map(i => <li key={keyOf(i)} className={picked.has(keyOf(i)) ? 'on' : undefined}>
+      <b style={{ background: TRACK_COLOR[i.track_code] }}>{i.seq}</b><span>{title(i)}</span><small>{wkLabel(i)}</small></li>)}</ul>
+  </>
 }
 function MetaForm({ plan, onCancel, onDone }: { plan: Plan; onCancel: () => void; onDone: (p: Plan) => void }) {
   const [p, setP] = useState(plan)

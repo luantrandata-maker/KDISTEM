@@ -172,3 +172,22 @@
 .pp .pp-unsaved{color:#b45309;font-weight:600}
 .pp .pp-vsep{width:1px;height:26px;background:var(--line);margin:0 4px}
 .pp .pp-actions button.ghost{border-color:transparent;background:none}
+/* Lịch kéo thả (v293) */
+.pp-cal{position:relative}
+.pp-cal-b{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:4px 2px!important;min-height:38px}
+.pp-cal-b b{font-weight:700;font-size:calc(12.5px * var(--fz,1));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-cal-b small{font-size:calc(10px * var(--fz,1));opacity:.85;white-space:nowrap}
+.pp-cal-b.mv{cursor:grab;user-select:none}
+.pp-cal-b.on{outline:3px solid #f59e0b;outline-offset:1px;z-index:1}
+.pp-cal-w.over{color:#b45309;font-weight:700}
+.pp-cal-drop{border:2px dashed #f59e0b;background:rgba(255,248,230,.7);border-radius:5px;z-index:2;pointer-events:none;display:flex;align-items:flex-start;justify-content:center}
+.pp-cal-drop span{background:#f59e0b;color:#fff;font-size:11px;border-radius:4px;padding:1px 6px;white-space:nowrap;margin-top:-10px}
+.pp-calsel{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;margin:0 0 10px;background:#eef4ff;border:1px solid #c7d8fb;border-radius:8px;padding:8px 12px}
+.pp-calhint{margin:0 0 8px}
+.pp-calkh{margin:14px 0 6px;font-size:calc(13px * var(--fz,1));color:var(--muted);font-weight:600}
+.pp-calkey{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 14px}
+.pp-calkey li{display:flex;gap:8px;align-items:center;padding:3px 6px;border-radius:6px;min-width:0}
+.pp-calkey li.on{background:#fff3d6}
+.pp-calkey li b{color:#fff;border-radius:4px;min-width:22px;text-align:center;font-size:12px;padding:1px 4px;flex:none}
+.pp-calkey li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-calkey li small{color:var(--muted);white-space:nowrap}

@@ -4442,3 +4442,8 @@ main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) th
 .main .pkgcardsrow>button.pkgcardtgl{border:0;background:transparent;box-shadow:none;width:26px;height:24px;border-radius:6px;color:#5b6675}
 .main .pkgcardsrow>button.pkgcardtgl:hover{background:#eef1f5;color:var(--text,#1f2733);border:0}
 .main .pkgcardsrow>button.pkgcardtgl svg{width:16px;height:16px}
+
+/* Khung chương trình (thử): thu gọn khoảng cách quanh khung, hàng tab, hàng công cụ (v319) */
+main.main:has(.frmode){padding:4px 6px 6px!important}
+main.main:has(.frmode)>.pframe>.pfhead{padding:0 8px!important}
+main.main:has(.frmode)>.pframe>.pfbody .ttprotools,main.main:has(.frmode) .frgridbar{padding:5px 8px!important}

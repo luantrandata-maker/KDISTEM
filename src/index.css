@@ -4394,3 +4394,5 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .main .pkgcardsrow>button.pkgcardtgl:hover{color:var(--primary);border-color:var(--primary)}
 /* Dải mỏng dưới hàng thẻ: Hiện đủ / Thu gọn thẻ gói */
 .main tr.grprow td{background:var(--soft,#f6f8fb);padding:8px 12px}
+.ttfpop.ttrng{gap:8px}
+.ttrngin{display:flex;align-items:center;gap:6px}.ttrngin input{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:4px;font-size:calc(13px * var(--fz,1))}

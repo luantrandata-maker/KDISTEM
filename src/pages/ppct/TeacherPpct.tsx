@@ -84,7 +84,7 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
     {msg && <p className="msg err">{msg}</p>}
     {!rows.length ? <p className="sub pp-empty">{!list.length ? 'Trường chưa có bản phân phối nào trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : 'Không có chủ đề nào từ tuần ' + Math.max(1, week - 2) + ' đến tuần ' + week + '.'}</p>
       : <table className="table pp-tbl">
-        <thead><tr><th>Tuần</th><th>Chủ đề</th><th>Loại</th><th>Lớp</th><th>Trạng thái</th><th>Ghi nhận</th></tr></thead>
+        <thead><tr><th>Tuần</th><th>Chủ đề/ Dự án</th><th>Loại</th><th>Lớp</th><th>Trạng thái</th><th>Ghi nhận</th></tr></thead>
         <tbody>{rows.map(r => {
           const d = isDone(r)
           const state = d ? <span className="pp-pill ok">Đã dạy</span> : r.it.week_to < now ? <span className="pp-pill warn">Chưa ghi nhận</span>

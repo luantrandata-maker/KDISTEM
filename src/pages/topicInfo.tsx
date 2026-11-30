@@ -29,8 +29,10 @@ export function TopicOverview({ t, module, textbook }: { t: ProgramTopic; module
   </div>
 }
 
-export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveRef, bare }: {
+export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveRef, bare, onNewModule }: {
   t: TopicDraft; track?: StemTrack; modules?: ProgramModule[]; nextSeq?: (mod: string, g: number) => number; onCancel: () => void; onSaved: (next?: boolean) => void
+  /** Chọn "+ Học phần mới…": mở form học phần, giữ bản nháp chủ đề đang nhập */
+  onNewModule?: (draft: TopicDraft) => void
   /** Trang chủ đề: nút Lưu nằm trên đầu ngăn, gọi lưu qua ref này; bare = không vẽ hàng nút Lưu / Huỷ trong form */
   saveRef?: React.MutableRefObject<(() => void) | null>; bare?: boolean
 }) {
@@ -44,7 +46,7 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
   const [err, setErr] = useState('')
   const gradeList = useMemo(() => [...new Set([...grades, f.grade])].sort((a, b) => a - b), [grades, f.grade])
   async function save(next?: boolean) {
-    if (!f.title.trim()) return setErr('Nhập tên chủ đề.')
+    if (!f.title.trim()) return setErr('Nhập tên chủ đề/ dự án.')
     setBusy(true); setErr('')
     const row = { module_id: f.module_id, grade: f.grade, seq: Number(f.seq) || 1, code: f.code, title: f.title, periods: Number(f.periods) || 0,
       objectives: f.objectives, product: f.product ?? '', main_subject: f.main_subject, subjects: f.subjects, textbook_ref: f.textbook_ref, active: f.active, part: track?.use_modules === false ? null : (f.part ?? null) }
@@ -60,14 +62,14 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
   return <section className="panel">
     {added > 0 && <p className="msg" role="status" style={{ marginTop: 0 }}>Đã thêm {added} chủ đề. Nhập chủ đề tiếp theo.</p>}
     <div className="formgrid">
-      {modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => setF({ ...f, module_id: e.target.value })}>
-        {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+      {modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>
+        {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>}
       <label className="field"><span>Khối *</span><select value={f.grade} onChange={e => setF({ ...f, grade: Number(e.target.value) })}>
         {gradeList.map(g => <option key={g} value={g}>{gradeName(g)}</option>)}</select></label>
       <label className="field"><span>Thứ tự bài</span><input type="number" min={1} max={999} value={f.seq} onChange={e => { setSeqTouched(true); setF({ ...f, seq: Number(e.target.value) }) }} /></label>
-      <label className="field"><span>Mã chủ đề</span><input value={f.code ?? ''} maxLength={40} placeholder="VD: G1-01" onChange={e => setF({ ...f, code: e.target.value })} /></label>
+      <label className="field"><span>Mã chủ đề/ dự án</span><input value={f.code ?? ''} maxLength={40} placeholder="VD: G1-01" onChange={e => setF({ ...f, code: e.target.value })} /></label>
       <label className="field"><span>Số tiết</span><input type="number" min={0} max={200} value={f.periods} onChange={e => setF({ ...f, periods: Number(e.target.value) })} /></label>
-      <label className="field wide"><span>Tên chủ đề *</span><input value={f.title} maxLength={200} onChange={e => setF({ ...f, title: e.target.value })} /></label>
+      <label className="field wide"><span>Tên chủ đề/ dự án *</span><input value={f.title} maxLength={200} onChange={e => setF({ ...f, title: e.target.value })} /></label>
       <label className="field"><span>Môn chủ trì</span><SubjectPicker value={f.main_subject} onChange={v => setF({ ...f, main_subject: v || null })} emptyLabel="— Không —" /></label>
       <div className="field" style={{ gridColumn: 'span 2' }}><span>Môn phối hợp</span>
         <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} exclude={f.main_subject ? [f.main_subject] : []} ariaLabel="Môn phối hợp" /></div>

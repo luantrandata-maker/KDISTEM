@@ -158,7 +158,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         <div><span>Khối</span><b>K{plan.grade}</b></div>
         <div><span>Năm học</span><b>{plan.school_year}</b></div>
         <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
-        <div><span>Chủ đề</span><b>{items.length}</b></div>
+        <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
         <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
         <div><span>Trường dùng</span><b>{usingThis}</b><i> · {plan.status === 'draft' ? 'chưa phát hành' : pendingThis ? `${pendingThis} trường chờ lên` : `cả chuỗi ${schools.length}`}</i></div>
       </div>
@@ -282,7 +282,7 @@ function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, 
     }
   }
   return <div className="tablewrap"><table className="table pp-list">
-    <thead><tr><th style={{ width: 28 }} /><th style={{ width: 110 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề</th><th style={{ width: 200 }}>Loại</th><th style={{ width: 80 }}>Số tiết</th><th style={{ width: 100 }} /></tr></thead>
+    <thead><tr><th style={{ width: 28 }} /><th style={{ width: 110 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 200 }}>Loại</th><th style={{ width: 80 }}>Số tiết</th><th style={{ width: 100 }} /></tr></thead>
     <tbody>{rows}</tbody></table></div>
 }
 

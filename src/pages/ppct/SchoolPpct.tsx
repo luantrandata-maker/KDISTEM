@@ -4,7 +4,7 @@ import { useStemTracks, trackLabel, TRACK_COLOR } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { YearSelect } from '../../components/YearSelect'
 import { schoolYear } from '../department/Governance'
-import { totalWeeks, type RestWeek } from './lib'
+import { SCHOOL_STATUS, statusOf, totalWeeks, type RestWeek } from './lib'
 import { currentWeek, itemKey, lagOf, loadSchoolBundles, loadTaught, moveRange, schoolSchedule, type Move, type SchoolBundle, type Taught } from './school'
 import '../../styles/ppct.css'
 
@@ -26,6 +26,7 @@ export function SchoolPpct({ orgId }: { orgId: string | null }) {
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [noCal, setNoCal] = useState(false)
 
   async function load() {
     if (!orgId) return
@@ -40,7 +41,7 @@ export function SchoolPpct({ orgId }: { orgId: string | null }) {
     Promise.all([loadFrame(), loadPackages()]).then(([f, p]) => { setTopics(new Map(f.topics.map(t => [t.id, t]))); setPkgs(p.packages) })
     supabase.from('classes').select('id, name, grade').eq('org_id', orgId).order('name').then(({ data }) => setClasses((data ?? []) as Cls[]))
   }, [orgId])
-  useEffect(() => { setOpen(null); setMsg(null); load(); if (orgId) currentWeek(orgId, year).then(w => setNow(w.week)) }, [orgId, year])
+  useEffect(() => { setOpen(null); setMsg(null); load(); if (orgId) currentWeek(orgId, year).then(w => { setNow(w.week); setNoCal(w.missing) }) }, [orgId, year])
 
   const rows = useMemo(() => list.map(b => {
     const s = schoolSchedule(b)
@@ -66,7 +67,9 @@ export function SchoolPpct({ orgId }: { orgId: string | null }) {
   return <div className="pp">
     <div className="pp-bar"><h2 className="pp-h2">Phân phối chương trình năm học</h2><YearSelect value={year} onChange={setYear} /></div>
     {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
-    <div className="pp-note">Trường dùng <b>{pkgNames || 'gói STEM'}</b>. Bản phân phối do KDI phát hành, tự áp dụng cho mọi lớp của khối. Trường chỉ được dời tuần, không thêm bớt hay đổi thứ tự chủ đề.</div>
+    {noCal && <p className="msg err">Chưa có lịch năm học {year}, cả lịch riêng của trường lẫn lịch chung của KDI. Chưa tính được tuần hiện tại và tiến độ.</p>}
+    {list.some(b => statusOf(b.sp) !== 'approved') && <p className="msg">Có {list.filter(b => statusOf(b.sp) !== 'approved').length} khối chưa ban hành. Mở từng khối, điều chỉnh nếu cần rồi bấm <b>Gửi duyệt</b>. Giáo viên chỉ thấy lịch dạy khi bản đã được duyệt.</p>}
+    <div className="pp-note">Trường dùng <b>{pkgNames || 'gói STEM'}</b>. Bản phân phối do KDI phát hành, tự áp dụng cho mọi lớp của khối. Trường chỉ được dời tuần, không thêm bớt hay đổi thứ tự chủ đề. Điều chỉnh xong (hoặc giữ nguyên) thì gửi duyệt; duyệt xong bản được ban hành và giáo viên nhận thông báo.</div>
     <div className="pp-stats">
       <div><span>Khối đang học</span><b>{list.length}</b></div>
       <div><span>Lớp áp dụng</span><b>{rows.reduce((a, r) => a + r.cls.length, 0)}</b></div>
@@ -75,7 +78,7 @@ export function SchoolPpct({ orgId }: { orgId: string | null }) {
     </div>
     {loaded && !list.length && !msg && <p className="sub pp-empty">Trường chưa có bản phân phối nào trong năm học này. Khi KDI gán gói STEM và phát hành bản chuẩn của khối, bản của trường tự có ở đây.</p>}
     {list.length > 0 && <table className="table pp-tbl">
-      <thead><tr><th>Khối</th><th>Bản phân phối</th><th>Gói</th><th>Phiên bản</th><th>Lớp</th><th style={{ width: 240 }}>Đã dạy</th><th>Tiến độ</th><th>Điều chỉnh</th><th /></tr></thead>
+      <thead><tr><th>Khối</th><th>Bản phân phối</th><th>Gói</th><th>Phiên bản</th><th>Trạng thái</th><th>Lớp</th><th style={{ width: 240 }}>Đã dạy</th><th>Tiến độ</th><th>Điều chỉnh</th><th /></tr></thead>
       <tbody>{rows.map(({ b, s, cls, doneTopics, lag }) => {
         const pick = s.total < s.all
         const nMove = b.moves.length
@@ -89,6 +92,7 @@ export function SchoolPpct({ orgId }: { orgId: string | null }) {
               {b.sp.pending_mode === 'confirm' ? (canEdit ? <button type="button" className="linkbtn" onClick={() => accept(b.sp.id)}>Lên v{b.pending.version}</button> : <span className="sub">chờ xác nhận</span>)
                 : <span className="sub">từ học kỳ sau</span>}
               {b.sp.pending_deadline && <span className="sub"> · hạn {new Date(b.sp.pending_deadline).toLocaleDateString('vi-VN')}</span>}</div>}</td>
+          <td>{(() => { const st = SCHOOL_STATUS[statusOf(b.sp)]; return <span className={'pp-pill ' + st[1]}>{st[0]}</span> })()}</td>
           <td>{cls.length} lớp</td>
           <td><div className="pp-prog"><i style={{ width: `${s.total ? Math.min(100, doneTopics / s.total * 100) : 0}%` }} /></div>
             <span className="sub">{doneTopics}/{s.total} chủ đề · tuần {Math.max(0, Math.min(now, totalWeeks(s.plan)))}/{totalWeeks(s.plan)}</span></td>
@@ -113,7 +117,10 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
   const [rw, setRw] = useState('')
   const [rl, setRl] = useState('')
   const [err, setErr] = useState('')
+  const [ok, setOk] = useState('')
   const [busy, setBusy] = useState(false)
+  const st = statusOf(b.sp)
+  const ed = canEdit && st !== 'pending'   // đang chờ duyệt thì không sửa
   const dirty = JSON.stringify(rests) !== JSON.stringify(b.rests) || JSON.stringify(moves) !== JSON.stringify(b.moves)
   const s = schoolSchedule({ ...b, rests, moves })
   const W = totalWeeks(s.plan)
@@ -137,7 +144,18 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
     const { error } = await supabase.rpc('ppct_school_save', { p_school_plan: b.sp.id, p_rest: rests, p_moves: moves })
     setBusy(false)
     if (error) return setErr(error.message)
-    await onSaved('Đã lưu điều chỉnh của trường.')
+    const m1 = st === 'approved' ? 'Đã lưu. Bản về nháp, bấm Gửi duyệt để ban hành lại.' : 'Đã lưu điều chỉnh của trường. Bấm Gửi duyệt khi xong.'
+    setOk(m1); await onSaved(st === 'approved' ? 'Đã lưu. Bản về nháp, bấm Gửi duyệt để ban hành lại.' : 'Đã lưu điều chỉnh của trường. Bấm Gửi duyệt khi xong.')
+  }
+  async function submit() {
+    setBusy(true); setErr('')
+    const { data, error } = await supabase.rpc('ppct_school_submit', { p_school_plan: b.sp.id })
+    setBusy(false)
+    if (error) return setErr(/ppct_school_submit|schema cache/i.test(error.message) ? 'Hãy chạy migration 174 trên Supabase.' : error.message)
+    setOk(data === 'approved' ? 'Đã gửi duyệt và được duyệt ngay (loại hồ sơ này đang tạm tắt duyệt). Bản đã ban hành, giáo viên đã nhận thông báo.'
+      : 'Đã gửi duyệt. Bản sẽ ban hành khi được duyệt trong Hộp phê duyệt.')
+    await onSaved(data === 'approved' ? 'Đã gửi duyệt và được duyệt ngay (loại hồ sơ này đang tạm tắt duyệt). Bản đã ban hành, giáo viên đã nhận thông báo.'
+      : 'Đã gửi duyệt. Bản sẽ ban hành khi được duyệt trong Hộp phê duyệt.')
   }
   const reset = () => { setRests([]); setMoves([]) }
 
@@ -149,7 +167,7 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
     const r = restOf.get(w)
     if (r) {
       rows.push(<tr key={'r' + w} className="pp-rest"><td>Tuần {w}</td><td /><td colSpan={2}>⛔ Tuần nghỉ · {r.label}{schoolRest.has(w) && <span className="sub"> · trường đánh dấu, các chủ đề sau lùi 1 tuần</span>}</td>
-        <td>{canEdit && schoolRest.has(w) && <button type="button" className="linkbtn" onClick={() => setRests(x => x.filter(y => y.week !== w))}>Bỏ tuần nghỉ</button>}</td></tr>)
+        <td>{ed && schoolRest.has(w) && <button type="button" className="linkbtn" onClick={() => setRests(x => x.filter(y => y.week !== w))}>Bỏ tuần nghỉ</button>}</td></tr>)
       continue
     }
     for (const k of byStart.get(w) ?? []) {
@@ -162,7 +180,7 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
         <td>{title(i.topic_id)} <span className="progchip" style={{ background: TRACK_COLOR[i.track_code], color: '#fff', marginLeft: 6 }}>{trackLabel(i.track_code)}</span>
           {pick(i.track_code) && <span className="pp-pill warn">Trường chọn</span>}</td>
         <td>{i.periods}</td>
-        <td>{canEdit ? <select value={i.week_from} aria-label="Đổi tuần" title="Lùi chủ đề sang tuần sau, các chủ đề sau lùi theo" onChange={e => setMove(k, +e.target.value)}>
+        <td>{ed ? <select value={i.week_from} aria-label="Đổi tuần" title="Lùi chủ đề sang tuần sau, các chủ đề sau lùi theo" onChange={e => setMove(k, +e.target.value)}>
           {range.map(x => <option key={x} value={x}>Tuần {x}{x === i.natural && i.moved ? ' (bỏ dời)' : ''}</option>)}
         </select> : null}</td>
       </tr>)
@@ -172,15 +190,20 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
   return <div className="pp">
     <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Phân phối chương trình</button> / <b>{b.plan.name}</b></div>
     {canEdit && <div className="pp-actions">
-      <button type="button" className="primary" disabled={busy || !dirty} onClick={save}>Lưu</button>
-      <button type="button" disabled={busy || !dirty} onClick={() => { setRests(b.rests); setMoves(b.moves) }}>Huỷ</button>
+      {dirty ? <>
+        <button type="button" disabled={busy} onClick={() => { setRests(b.rests); setMoves(b.moves) }}>Huỷ</button>
+        <button type="button" className="primary" disabled={busy} onClick={save}>Lưu</button>
+      </> : (st === 'draft' || st === 'rejected') && <button type="button" className="primary" disabled={busy} onClick={submit}
+        title="Không điều chỉnh gì thì gửi luôn bản theo chuẩn KDI">Gửi duyệt</button>}
+      {st === 'pending' && <span className="sub">Đang chờ duyệt, chưa sửa được. Rút hồ sơ trong Hộp phê duyệt nếu cần sửa.</span>}
       <span className="pp-sp" />
-      <button type="button" className="linkbtn" disabled={!rests.length && !moves.length} onClick={reset}>↻ Khôi phục theo chuẩn KDI</button>
+      {ed && <button type="button" className="linkbtn" disabled={!rests.length && !moves.length} onClick={reset}>↻ Khôi phục theo chuẩn KDI</button>}
     </div>}
-    <div className="pp-title"><h2>{b.plan.name}</h2><span className="pp-pill info">Chuẩn KDI · v{b.plan.version}</span>
+    {canEdit && dirty && st === 'approved' && <p className="msg">Bản này đã ban hành. Lưu thay đổi thì bản về nháp và cần gửi duyệt lại; giáo viên tạm không thấy lịch cho tới khi được duyệt.</p>}
+    <div className="pp-title"><h2>{b.plan.name}</h2><span className="pp-pill info">Chuẩn KDI · v{b.plan.version}</span><span className={'pp-pill ' + SCHOOL_STATUS[st][1]}>{SCHOOL_STATUS[st][0]}</span>
       {(moves.length > 0 || rests.length > 0) && <span className="pp-pill warn">{[moves.length && `Trường đã dời ${moves.length} chủ đề`, rests.length && `nghỉ ${rests.length} tuần`].filter(Boolean).join(' · ')}</span>}
       <span className="pp-sp" />
-      {canEdit && <button type="button" onClick={() => setAddRest(a => !a)}>⛔ Đánh dấu tuần nghỉ</button>}
+      {ed && <button type="button" onClick={() => setAddRest(a => !a)}>⛔ Đánh dấu tuần nghỉ</button>}
     </div>
     {addRest && <div className="pp-addrest pp-box">
       <input type="number" placeholder="Tuần" value={rw} onChange={e => setRw(e.target.value)} aria-label="Tuần nghỉ" />
@@ -188,6 +211,7 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
       <button type="button" className="primary" onClick={markRest}>Đánh dấu</button><button type="button" onClick={() => setAddRest(false)}>Huỷ</button>
     </div>}
     {err && <p className="msg err">{err}</p>}
+    {ok && <p className="msg ok">{ok}</p>}
     {s.items.some(i => i.week_to > W) && <p className="msg err">Lịch đã vượt tuần {W} cuối năm. Bỏ bớt tuần nghỉ hoặc dời tuần để kịp dạy hết chủ đề.</p>}
     <div className="pp-note"><b>Trường chỉ được đánh dấu tuần nghỉ hoặc dời tuần.</b> Dời một chủ đề sang tuần sau thì các chủ đề sau lùi theo. Không thêm, bớt hay đổi thứ tự chủ đề. Muốn đổi nội dung thì liên hệ KDI.
       {pkg && <> Gói: <b>{pkg.name}</b>.</>}{s.total < s.all && <> Trường chọn {s.total}/{s.all} chủ đề, lịch đã dồn lên.</>}</div>
@@ -196,7 +220,7 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
       <button type="button" className={'pp-v' + (hk === 2 ? ' on' : '')} onClick={() => setHk(2)}>Học kỳ 2</button>
     </div>
     <div className="tablewrap"><table className="table pp-list">
-      <thead><tr><th style={{ width: 170 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 190 }}>{canEdit ? 'Đổi tuần' : ''}</th></tr></thead>
+      <thead><tr><th style={{ width: 170 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 190 }}>{ed ? 'Đổi tuần' : ''}</th></tr></thead>
       <tbody>{rows}</tbody>
     </table></div>
   </div>

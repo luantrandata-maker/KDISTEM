@@ -57,12 +57,20 @@ export function moveRange(it: SItem2, plan: Plan) {
   return res
 }
 
-/** Tuần học hiện tại theo ngày bắt đầu năm học của trường (academic_years); chưa khai báo thì lấy ngày 5/9 */
+/** Lịch tuần của năm học: lịch riêng của trường, không có thì lịch chung của KDI (curriculum_calendar, 095). Không còn mặc định 5/9. */
+async function calendarStarts(orgId: string, year: string) {
+  const { data } = await supabase.rpc('curriculum_calendar', { p_org: orgId, p_year: year })
+  return ((data ?? []) as { starts_on: string }[]).map(r => r.starts_on).filter(Boolean).sort()
+}
+const weekFrom = (starts: string[]) => {
+  const today = new Date().toISOString().slice(0, 10)
+  return starts.filter(d => d <= today).length
+}
+/** Tuần học hiện tại (tính cả tuần nghỉ, như số tuần của bản phân phối). missing: chưa có lịch năm học nào, kể cả lịch chung */
 export async function currentWeek(orgId: string, year: string) {
-  const { data } = await supabase.from('academic_years').select('starts_on').eq('org_id', orgId).eq('name', year)
-  const starts = ((data ?? []) as { starts_on: string | null }[]).map(d => d.starts_on).filter(Boolean).sort() as string[]
-  const start = new Date((starts[0] ?? `${year.slice(0, 4)}-09-05`) + 'T00:00:00')
-  return { week: Math.floor((Date.now() - start.getTime()) / (7 * 86400000)) + 1, start }
+  const starts = await calendarStarts(orgId, year)
+  if (!starts.length) return { week: 0, start: null as Date | null, missing: true }
+  return { week: weekFrom(starts), start: new Date(starts[0] + 'T00:00:00') as Date | null, missing: false }
 }
 export const weekDates = (start: Date, w: number) => {
   const a = new Date(start.getTime() + (w - 1) * 7 * 86400000)
@@ -130,17 +138,11 @@ export function lagOf(items: SItem[], taught: Taught[], classIds: string[], now:
   return lag
 }
 
-/** Tuần hiện tại của nhiều trường một lần */
+/** Tuần hiện tại của nhiều trường một lần. Trường chưa có lịch (cả lịch chung) thì không có trong kết quả: không tính chậm tiến độ */
 export async function currentWeeks(orgIds: string[], year: string) {
   const m = new Map<string, number>()
-  if (!orgIds.length) return m
-  const { data } = await supabase.from('academic_years').select('org_id, starts_on').in('org_id', orgIds).eq('name', year)
-  const first = new Map<string, string>()
-  for (const d of (data ?? []) as { org_id: string; starts_on: string | null }[]) if (d.starts_on && (!first.has(d.org_id) || d.starts_on < first.get(d.org_id)!)) first.set(d.org_id, d.starts_on)
-  for (const o of orgIds) {
-    const start = new Date((first.get(o) ?? `${year.slice(0, 4)}-09-05`) + 'T00:00:00')
-    m.set(o, Math.floor((Date.now() - start.getTime()) / (7 * 86400000)) + 1)
-  }
+  const res = await Promise.all(orgIds.map(o => calendarStarts(o, year)))
+  orgIds.forEach((o, i) => { if (res[i].length) m.set(o, weekFrom(res[i])) })
   return m
 }
 export type LogRow = { id: number; school_plan_id: string; actor_name: string; by_kdi: boolean; action: string; created_at: string }

@@ -4459,3 +4459,10 @@ main.main[data-ph="1"] table.ttable>thead>tr>th:not(.c-stick){box-shadow:none}
 main.main[data-ph="1"] .pfbody>.subtabsrow{margin-left:0!important;margin-right:0!important;padding:0 8px}
 main.main[data-ph="1"] .subtabsrow>.subact{padding:5px 0}
 main.main[data-ph="1"] .subact button{height:32px}
+
+/* 175: Trường áp dụng trong bản phân phối (màn cũ) */
+.distapply{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.distapply>.ms,.distapply>div:has(>input){flex:1;min-width:260px}
+.distapply>.distforlab{width:auto;white-space:nowrap}
+.distapply>small{flex-basis:100%}
+@media (max-width:640px){.distapply>small{margin-left:0}}

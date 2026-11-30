@@ -119,7 +119,14 @@ export async function savePlan(id: string, meta: Partial<Plan> | null, items: Pl
 
 // ===== Bản của trường (171) =====
 export type SchoolPlan = { id: string; org_id: string; school_year: string; grade: number; package_id: string; plan_id: string
-  pending_plan_id: string | null; pending_mode: 'next_term' | 'confirm' | null; pending_deadline: string | null; updated_at: string }
+  pending_plan_id: string | null; pending_mode: 'next_term' | 'confirm' | null; pending_deadline: string | null; updated_at: string
+  /** 174: draft trường đang điều chỉnh · pending chờ duyệt · approved đã ban hành (giáo viên thấy) · rejected bị từ chối. Thiếu (chưa chạy 174) = đã ban hành */
+  status?: SchoolStatus; submitted_at?: string | null; approved_at?: string | null }
+export type SchoolStatus = 'draft' | 'pending' | 'approved' | 'rejected'
+export const SCHOOL_STATUS: Record<SchoolStatus, [string, string]> = {
+  draft: ['Chưa gửi duyệt', 'muted'], pending: ['Chờ duyệt', 'warn'], approved: ['Đã ban hành', 'ok'], rejected: ['Bị từ chối', 'bad'],
+}
+export const statusOf = (sp: { status?: SchoolStatus }): SchoolStatus => sp.status ?? 'approved'
 export type ApplyMode = 'now' | 'next_term' | 'next_year' | 'confirm'
 export const APPLY: [ApplyMode, string, string][] = [
   ['now', 'Áp dụng ngay', 'Các trường chuyển sang phiên bản mới ngay khi phát hành.'],

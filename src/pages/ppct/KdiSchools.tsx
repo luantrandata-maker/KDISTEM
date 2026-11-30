@@ -4,7 +4,7 @@ import { loadFrame, loadPackages, type ProgramPackage, type ProgramTopic } from 
 import { YearSelect } from '../../components/YearSelect'
 import { Drawer } from '../../components/Drawer'
 import { schoolYear } from '../department/Governance'
-import { totalWeeks } from './lib'
+import { SCHOOL_STATUS, statusOf, totalWeeks } from './lib'
 import { currentWeeks, itemKey, lagOf, loadLogs, loadSchoolBundles, loadTaught, schoolSchedule, type LogRow, type SchoolBundle, type Taught } from './school'
 import '../../styles/ppct.css'
 
@@ -131,7 +131,8 @@ function SchoolView({ org, bs, d, onBack, onOpen }: { org: string; bs: SchoolBun
           <td className="pp-nowrap">{b.plan.name} <span className="sub">· v{b.plan.version}</span>{from != null && <span className="sub"> · Tuần {from} – {to}</span>}</td>
           <td className="pp-num">{s.items.length}</td>
           <td className="pp-num">{per(b.sp.id)}</td>
-          <td>{adj(b) ? <span className="pp-pill warn">Có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
+          <td>{(() => { const st = SCHOOL_STATUS[statusOf(b.sp)]; return <span className={'pp-pill ' + st[1]}>{st[0]}</span> })()}{' '}
+            {adj(b) ? <span className="pp-pill warn">Có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</td>
           <td>{what ? <>{what} <span className="sub">· {lagged} chủ đề đổi tuần{last ? ` · ${last.actor_name || 'Không rõ'}${last.by_kdi ? ' (KDI)' : ''} ${day(last.created_at)}` : ''}</span></> : <span className="sub">—</span>}</td>
           <td className="pp-nowrap"><span className="linkbtn">Xem lịch ›</span></td>
         </tr>
@@ -213,7 +214,7 @@ export function KdiProgress() {
     if (!d) return []
     const orgs = [...new Set(d.list.map(b => b.sp.org_id))]
     return orgs.map(o => {
-      const now = d.weeks.get(o) ?? 1
+      const now = d.weeks.get(o) ?? 0
       const khoi = d.list.filter(b => b.sp.org_id === o).map(b => {
         const s = schoolSchedule(b)
         const cls = d.classes.filter(c => c.org_id === o && c.grade === b.sp.grade)

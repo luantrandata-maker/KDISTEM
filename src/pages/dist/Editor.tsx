@@ -7,7 +7,7 @@
 import { useColResize } from '../../components/ColResize'
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { DetailHead } from '../../components/DetailHead'
-import { supabase } from '../../lib/supabase'
+import { fetchAll, supabase } from '../../lib/supabase'
 import { fmtGrades, progGrades, useEduLevels } from '../../lib/eduLevels'
 import { useCls } from './cls'
 import { useTiers } from './Tiers'
@@ -53,6 +53,7 @@ export function useBreadcrumb() {
 }
 
 import { ActionBar } from '../../components/ActionBar'
+import { MultiSelect } from '../../components/MultiSelect'
 import { InfoTip } from '../../components/InfoTip'
 import { Drawer } from '../../components/Drawer'
 import { trackLabel } from '../../lib/stemTracks'
@@ -230,6 +231,20 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
   const [sel, setSel] = useState('')        // lọc bảng bài: '' = tất cả, hoặc 'chương trình|môn'
   const [q, setQ] = useState('')
   const [ptab, setPtab] = useState<'plan' | 'apply'>('plan')
+  // 175: trường áp dụng chọn ngay trong form; phát hành thì hệ thống tự gán (trường điều chỉnh, gửi duyệt, ban hành, báo giáo viên)
+  const [apply, setApply] = useState<string[]>([])
+  const [apply0, setApply0] = useState<string[]>([])
+  const [applyOk, setApplyOk] = useState(true)   // false: chưa chạy migration 175
+  const [schools, setSchools] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    supabase.from('dist_plans').select('apply_orgs').eq('id', p0.id).maybeSingle().then(({ data, error }) => {
+      if (error) { setApplyOk(false); return }
+      const a = ((data as { apply_orgs: string[] | null } | null)?.apply_orgs) ?? []; setApply(a); setApply0(a)
+    })
+    fetchAll<{ id: string; name: string }>(() => supabase.from('organizations').select('id, name').eq('type', 'school').order('name'))
+      .then(r => setSchools(r.data ?? [])).catch(() => setSchools([]))
+  }, [p0.id])
+  const applyNames = apply.map(id => schools.find(x => x.id === id)?.name ?? '…')
   const [shut, setShut] = useState<Set<string>>(new Set())          // chương trình đang thu gọn các dòng môn
   const [pick, setPick] = useState<{ pid: string; subj: string } | null>(null)   // môn đang mở "Chọn & sắp bài"
   const [sdrag, setSdrag] = useState<{ pid: string; k: number } | null>(null)
@@ -405,6 +420,11 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
     const fail = (m: string) => { setBusy(false); setToast({ text: errText(m), bad: true }); return false }
     const u = await supabase.from('dist_plans').update({ title: plan.title.trim() || 'Bản phân phối mới', hk1_weeks: plan.hk1_weeks, hk2_weeks: plan.hk2_weeks, note: plan.note?.trim() || null }).eq('id', plan.id)
     if (u.error) return fail(u.error.message)
+    if (applyOk && JSON.stringify(apply) !== JSON.stringify(apply0)) {
+      const a = await supabase.from('dist_plans').update({ apply_orgs: apply.length ? apply : null }).eq('id', plan.id)
+      if (a.error) return fail(/apply_orgs|schema cache/i.test(a.error.message) ? 'Hãy chạy migration 175 trên Supabase để lưu trường áp dụng.' : a.error.message)
+      setApply0(apply)
+    }
     const d1 = await supabase.from('dist_plan_rows').delete().eq('plan_id', plan.id)
     if (d1.error) return fail(d1.error.message)
     const keep = items.map(i => i.program_id)
@@ -431,7 +451,8 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
     if (dirty && !(await save())) return
     const { error } = await supabase.from('dist_plans').update({ status: 'published' }).eq('id', plan.id)
     if (error) return setToast({ text: errText(error.message), bad: true })
-    onChanged(plan.id, `Đã phát hành ${plan.code}. Bản này gán được cho trường.`)
+    onChanged(plan.id, apply.length ? `Đã phát hành ${plan.code} và gán cho ${apply.length} trường. Mỗi trường có PPCT nháp theo bản này, điều chỉnh rồi gửi duyệt; duyệt xong thì ban hành và giáo viên nhận thông báo.`
+      : `Đã phát hành ${plan.code}. Bản này gán được cho trường.`)
   }
   async function setStatus(st: Status, note: string) {
     const { error } = await supabase.from('dist_plans').update({ status: st }).eq('id', plan.id)
@@ -514,6 +535,17 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
       }) : <span className="sub">Chưa chọn chương trình</span>}</span></div>}
   </div>
 
+  /** Trường áp dụng (175): sửa trong chế độ soạn, chỉ xem khi không soạn */
+  const applyStrip = <div className="distapply">
+    <span className="distforlab">Trường áp dụng{apply.length ? ` (${apply.length})` : ''}</span>
+    {editable ? <>
+      <MultiSelect value={apply} onChange={v => { setApply(v); touch() }} options={schools.map(x => [x.id, x.name] as [string, string])}
+        placeholder={schools.length ? 'Chọn trường áp dụng…' : 'Đang tải danh sách trường…'} ariaLabel="Trường áp dụng" show={3} disabled={!applyOk} />
+      <small className="sub">{applyOk ? 'Phát hành xong, hệ thống tự gán cho các trường này. Trường điều chỉnh, gửi duyệt; duyệt xong thì ban hành và báo giáo viên.'
+        : 'Hãy chạy migration 175 trên Supabase để chọn trường áp dụng.'}</small>
+    </> : <span className="distforval">{apply.length ? applyNames.join(', ') : <span className="sub">Chưa chọn trường. {plan.status === 'draft' ? 'Bấm ✎ để chọn.' : 'Gán thêm ở tab "Gán & áp dụng".'}</span>}</span>}
+  </div>
+
   /** Dải tóm tắt: hợp lệ / lỗi, số buổi, số tuần, tải cao nhất, tuần có ngày nghỉ */
   const summary = (withChecks: boolean) => {
     const tone = !withChecks ? '' : errors.length ? 'bad' : warns.length ? 'warn' : 'good'
@@ -534,6 +566,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
     <div className="panel distpanel">
       {head}
       {forStrip}
+      {applyStrip}
       {plan.status !== 'draft' && <div className="distutabs" role="tablist">
         <button type="button" role="tab" aria-selected={ptab === 'plan'} className={ptab === 'plan' ? 'on' : ''} onClick={() => setPtab('plan')}>Phân phối</button>
         <button type="button" role="tab" aria-selected={ptab === 'apply'} className={ptab === 'apply' ? 'on' : ''} onClick={() => setPtab('apply')}>Gán & áp dụng</button>
@@ -551,6 +584,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
     <div className="panel distpanel">
       {head}
       {forStrip}
+      {applyStrip}
       {Programs()}
       <section className="distsec2">
         <h3><i>2</i>Xếp lịch & bản phối<span className="sp" />{frameInputs()}<ViewSwitch view={view} setView={setView} /></h3>

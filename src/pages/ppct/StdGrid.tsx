@@ -6,7 +6,7 @@ import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
 import { FitScreen } from '../../components/FitScreen'
 import { schoolYear } from '../department/Governance'
-import { createPlan, DEFAULT_REST, LEVELS, loadPlans, PKG_C, pkgTopics, weeksNeeded, type Plan, type PkgTopic, type RestWeek, loadSchoolPlans, type SchoolPlan } from './lib'
+import { calendarWeeks, createPlan, DEFAULT_REST, LEVELS, loadPlans, PKG_C, pkgTopics, weeksNeeded, type Plan, type PkgTopic, type RestWeek, loadSchoolPlans, type SchoolPlan } from './lib'
 import { PlanDetail } from './PlanDetail'
 import { PublishForm } from './Publish'
 import '../../styles/ppct.css'
@@ -71,8 +71,11 @@ export function StdGrid() {
       const p = ctx.packages.find(x => x.id === pkg); if (!p) continue
       const tp = topicsOf(pkg, g)
       const total = tp.reduce((a, x) => a + (x.topic.periods || 1), 0)
-      const meta = { package_id: pkg, grade: g, school_year: year, name: defaultName(p, g), weeks_hk1: 18, weeks_hk2: 17,
-        periods_per_week: defaultPpw(total, 35 - DEFAULT_REST.length), rest_weeks: DEFAULT_REST, note: '' }
+      // Tuần học, tuần nghỉ lấy từ Lịch năm học (174); chưa có lịch thì dùng mặc định
+      const cal = await calendarWeeks(year)
+      const wk = cal ?? { weeks_hk1: 18, weeks_hk2: 17, rest_weeks: DEFAULT_REST }
+      const meta = { package_id: pkg, grade: g, school_year: year, name: defaultName(p, g), ...wk,
+        periods_per_week: defaultPpw(total, wk.weeks_hk1 + wk.weeks_hk2 - wk.rest_weeks.length), note: '' }
       const r = await createPlan(meta, tp, tracks, true)
       if (r.error) { setMsg([`${meta.name}: ${r.error}`, true]); break }
       n++
@@ -168,6 +171,14 @@ function CreateForm({ pkg, grade, year: y0, topics, tracks, onCancel, onSaved }:
   const [h1, setH1] = useState(18)
   const [h2, setH2] = useState(17)
   const [rest, setRest] = useState<RestWeek[]>(DEFAULT_REST)
+  // Tuần học và tuần nghỉ lấy từ Lịch năm học (Thiết lập chung); chỉ nhập tay khi năm học chưa có lịch
+  const [cal, setCal] = useState<'loading' | 'ok' | 'none'>('loading')
+  useEffect(() => {
+    let live = true; setCal('loading')
+    calendarWeeks(year).then(c => { if (!live) return; if (c) { setH1(c.weeks_hk1); setH2(c.weeks_hk2); setRest(c.rest_weeks); setCal('ok') } else setCal('none') })
+    return () => { live = false }
+  }, [year])
+  const fromCal = cal === 'ok'
   const [ppw, setPpw] = useState(defaultPpw(total, 35 - DEFAULT_REST.length))
   const [fill, setFill] = useState(true)
   const [note, setNote] = useState('')
@@ -206,20 +217,21 @@ function CreateForm({ pkg, grade, year: y0, topics, tracks, onCancel, onSaved }:
         <label className="field">Khối *<input value={`K${grade}`} disabled /><span className="sub">Lấy theo hàng đã bấm</span></label>
         <label className="field">Tên bản *<input value={name} maxLength={120} onChange={e => setName(e.target.value)} /><span className="sub">Tự đặt, sửa được</span></label>
         <label className="field">Năm học *<YearSelect value={year} onChange={setYear} /></label>
-        <label className="field">Số tuần học kỳ 1<input type="number" min={1} max={30} value={h1} onChange={e => setH1(Math.max(1, Math.min(30, +e.target.value || 1)))} /></label>
-        <label className="field">Số tuần học kỳ 2<input type="number" min={1} max={30} value={h2} onChange={e => setH2(Math.max(1, Math.min(30, +e.target.value || 1)))} /></label>
+        <label className="field">Số tuần học kỳ 1<input type="number" min={1} max={30} value={h1} disabled={fromCal} onChange={e => setH1(Math.max(1, Math.min(30, +e.target.value || 1)))} /></label>
+        <label className="field">Số tuần học kỳ 2<input type="number" min={1} max={30} value={h2} disabled={fromCal} onChange={e => setH2(Math.max(1, Math.min(30, +e.target.value || 1)))} /></label>
         <label className="field">Số tiết mỗi tuần
           <select value={ppw} onChange={e => setPpw(+e.target.value)}>{[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}</select>
           <span className="sub">Mặc định theo số tiết của gói</span></label>
         <div className="field">Tuần nghỉ chung
+          <span className="sub">{cal === 'loading' ? 'Đang lấy Lịch năm học…' : fromCal ? `Lấy từ Lịch năm học ${year} (Thiết lập chung), sửa ở đó` : `Năm học ${year} chưa có Lịch năm học, đang nhập tay`}</span>
           <div className="pp-chips">
-            {rest.map(r => <span key={r.week} className="pp-chip">Tuần {r.week} · {r.label}<button type="button" aria-label={`Bỏ tuần ${r.week}`} onClick={() => setRest(x => x.filter(y => y.week !== r.week))}>×</button></span>)}
+            {rest.map(r => <span key={r.week} className="pp-chip">Tuần {r.week} · {r.label}{!fromCal && <button type="button" aria-label={`Bỏ tuần ${r.week}`} onClick={() => setRest(x => x.filter(y => y.week !== r.week))}>×</button>}</span>)}
           </div>
-          <div className="pp-addrest">
+          {!fromCal && <div className="pp-addrest">
             <input type="number" placeholder="Tuần" value={addW} onChange={e => setAddW(e.target.value)} aria-label="Tuần nghỉ" />
             <input placeholder="Lý do (VD Thi HK1)" value={addL} onChange={e => setAddL(e.target.value)} aria-label="Lý do nghỉ" />
             <button type="button" className="linkbtn" onClick={addRest}>+ Thêm</button>
-          </div>
+          </div>}
         </div>
       </div>
       <h4 className="pp-h">Nội dung lấy từ gói <span className="sub">· không chọn tay, sửa ở Gói STEM</span></h4>

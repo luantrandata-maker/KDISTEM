@@ -662,6 +662,7 @@ function AssignForm({ ctx, modName, year, schools, preset, packages, pkgColor, p
         {allowedAt(i).length ? <GradePick value={l.grades} onChange={v => setLine(i, { grades: v })} allowed={allowedAt(i)} /> : <small className="sub">Các khối đều đã có gói.</small>}
         {l.pkg && l.grades.length > 0 && <ScopePicker ctx={ctx} pkg={l.pkg} grades={l.grades} full={l.full} setFull={v => setLine(i, { full: v })} modName={modName}
           skip={l.skip} setSkip={u => setLines(ls => ls.map((x, k) => k === i ? { ...x, skip: typeof u === 'function' ? u(x.skip) : u } : x))} />}
+        <MissingStd pkg={l.pkg} year={year} grades={l.grades} />
       </section>)}
       {left.length > 0 && lines.every(l => l.grades.length) && <button type="button" style={{ justifySelf: 'start' }}
         onClick={() => setLines(ls => [...ls, { pkg: packages.find(p => !ls.some(l => l.pkg === p.id))?.id ?? packages[0]?.id ?? '', grades: [], full: true, skip: new Set<string>() }])}>+ Thêm gói cho khối khác</button>}
@@ -862,4 +863,20 @@ function ScopePicker({ ctx, pkg, grades, full, setFull, skip, setSkip, modName }
       {!full && <small className="sub" style={{ display: 'block', marginTop: 8 }}>Bấm vào số chủ đề (VD "8/16 chủ đề") để tick từng chủ đề.</small>}
     </>
   </>
+}
+
+
+/** Cảnh báo khi gán gói (174): khối chưa có bản phân phối chuẩn đã phát hành trong năm học. Phát hành bản chuẩn sau đó thì trường tự nhận. */
+function MissingStd({ pkg, year, grades }: { pkg: string; year: string; grades: number[] }) {
+  const [miss, setMiss] = useState<number[]>([])
+  const key = grades.join(',')
+  useEffect(() => {
+    let live = true
+    if (!pkg || !grades.length) { setMiss([]); return }
+    supabase.rpc('ppct_missing_std', { p_package: pkg, p_year: year, p_grades: grades }).then(({ data, error }) => { if (live) setMiss(error ? [] : (data as number[] | null) ?? []) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pkg, year, key])
+  if (!miss.length) return null
+  return <p className="warnline" style={{ margin: '8px 0 0' }}>⚠ Gói chưa có phân phối chuẩn đã phát hành cho năm học {year}, khối {miss.join(', ')}. Vẫn gán được; khi KDI phát hành bản chuẩn của các khối này, trường sẽ tự nhận bản phân phối.</p>
 }

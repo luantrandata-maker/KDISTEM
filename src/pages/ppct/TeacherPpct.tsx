@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { trackLabel, TRACK_COLOR } from '../../lib/stemTracks'
 import { loadFrame, type ProgramTopic } from '../../lib/programFrame'
 import { schoolYear } from '../department/Governance'
-import { totalWeeks } from './lib'
+import { statusOf, totalWeeks } from './lib'
 import { currentWeek, itemKey, loadSchoolBundles, loadTaught, schoolSchedule, weekDates, type SchoolBundle, type SItem, type Taught } from './school'
 import '../../styles/ppct.css'
 
@@ -25,13 +25,15 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
   const [week, setWeek] = useState(1)
   const [msg, setMsg] = useState('')
   const [me, setMe] = useState('')
+  const [hidden, setHidden] = useState(0)   // khối có bản chưa ban hành (chưa duyệt): giáo viên chưa thấy
+  const [noCal, setNoCal] = useState(false)
 
   useEffect(() => {
     if (!orgId) return
     loadFrame().then(f => setTopics(new Map(f.topics.map(t => [t.id, t]))))
     supabase.from('classes').select('id, name, grade').eq('org_id', orgId).order('name').then(({ data }) => setClasses((data ?? []) as Cls[]))
-    currentWeek(orgId, year).then(w => { setNow(w.week); setWeek(Math.max(1, w.week)); setStart(w.start) })
-    loadSchoolBundles(orgId, year).then(async r => { setList(r.list); if (r.error) setMsg(r.error); setTaught(await loadTaught(r.list.map(b => b.sp.id))) })
+    currentWeek(orgId, year).then(w => { setNow(w.week); setWeek(Math.max(1, w.week)); setStart(w.start); setNoCal(w.missing) })
+    loadSchoolBundles(orgId, year).then(async r => { const ok = r.list.filter(b => statusOf(b.sp) === 'approved'); setHidden(r.list.length - ok.length); setList(ok); if (r.error) setMsg(r.error); setTaught(await loadTaught(r.list.map(b => b.sp.id))) })
     supabase.rpc('my_teacher_id').then(async ({ data }) => {
       const tid = data as string | null
       if (!tid) { setOnlyMine(false); return }
@@ -82,6 +84,8 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
     </div>
     <div className="pp-note">Lịch lấy từ bản phân phối của trường. Giáo viên chỉ xem và ghi nhận đã dạy, không sửa lịch. Số liệu "Đã dạy" dùng cho màn Tiến độ, và giữ lại bài đã dạy khi trường dời tuần.</div>
     {msg && <p className="msg err">{msg}</p>}
+    {noCal && <p className="msg">Chưa có lịch năm học nên chưa biết tuần hiện tại. Lịch vẫn xem được theo số tuần.</p>}
+    {hidden > 0 && <p className="sub">Có {hidden} khối đang chờ nhà trường duyệt bản phân phối, sẽ hiện ở đây khi được ban hành.</p>}
     {!rows.length ? <p className="sub pp-empty">{!list.length ? 'Trường chưa có bản phân phối nào trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : 'Không có chủ đề nào từ tuần ' + Math.max(1, week - 2) + ' đến tuần ' + week + '.'}</p>
       : <table className="table pp-tbl">
         <thead><tr><th>Tuần</th><th>Chủ đề/ Dự án</th><th>Loại</th><th>Lớp</th><th>Trạng thái</th><th>Ghi nhận</th></tr></thead>

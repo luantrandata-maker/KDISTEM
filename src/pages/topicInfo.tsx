@@ -72,7 +72,6 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
       {modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>
         {!f.module_id && <option value="">— Chọn học phần —</option>}
         {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>}
-      {!trackPick.value && <p className="sub wide" style={{ margin: 0, gridColumn: '1 / -1' }}>Chọn loại CT trước, form sẽ gợi ý sẵn học phần, khối và thứ tự bài.</p>}
     </div>}
     <fieldset className="formgrid" disabled={!!trackPick && !trackPick.value} style={{ border: 0, padding: 0, margin: trackPick ? '12px 0 0' : 0, minWidth: 0 }}>
       {!trackPick && modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>

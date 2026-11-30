@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MultiSelect } from '../components/MultiSelect'
 import { SubjectMulti } from '../components/Pickers'
 import { supabase } from '../lib/supabase'
 import { PROGRAM_COLOR } from './teacher/common'
 import { useEduLevels } from '../lib/eduLevels'
-import { ElView } from '../components/ElView'
+import { ElView, HeadSave } from '../components/ElView'
 import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
 import { DetailHead } from '../components/DetailHead'
@@ -38,6 +38,7 @@ export function StemTracksCatalog() {
   const [admin, setAdmin] = useState(false)
   const [progs, setProgs] = useState<Prog[]>([])
   const [edit, setEdit] = useState<string | null>(null)
+  const trackSave = useRef<(() => void) | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
   async function remove(t: StemTrack) {
@@ -56,9 +57,10 @@ export function StemTracksCatalog() {
     const t = tracks.find(x => x.code === edit)
     const done = () => { setEdit(null); reload() }
     return <ElView back={open ? 'Chi tiết loại chương trình' : 'Loại chương trình'} onBack={() => setEdit(null)}
-      title={t ? <><span className="progchip" style={{ background: PROGRAM_COLOR[t.code], color: '#fff' }}>{trackLabel(t.code)}</span> Sửa loại chương trình</> : 'Thêm loại chương trình'}>
-      {t ? <TrackForm key={t.code} t={t} onCancel={() => setEdit(null)} onSaved={done} />
-        : <TrackForm t={{ ...BLANK_TRACK, sort: tracks.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1 }} isNew onCancel={() => setEdit(null)} onSaved={done} />}
+      title={t ? <><span className="progchip" style={{ background: PROGRAM_COLOR[t.code], color: '#fff' }}>{trackLabel(t.code)}</span> Sửa loại chương trình</> : 'Thêm loại chương trình'}
+      actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => trackSave.current?.()} />}>
+      {t ? <TrackForm key={t.code} t={t} saveRef={trackSave} onCancel={() => setEdit(null)} onSaved={done} />
+        : <TrackForm t={{ ...BLANK_TRACK, sort: tracks.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1 }} isNew saveRef={trackSave} onCancel={() => setEdit(null)} onSaved={done} />}
     </ElView>
   }
   const cur = open ? tracks.find(x => x.code === open) : undefined
@@ -145,7 +147,7 @@ export function StemTracksCatalog() {
   )
 }
 
-export function TrackForm({ t, isNew = false, onCancel, onSaved }: { t: StemTrack; isNew?: boolean; onCancel: () => void; onSaved: () => void }) {
+export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t: StemTrack; isNew?: boolean; onCancel: () => void; onSaved: () => void; saveRef?: { current: (() => void) | null } }) {
   const [f, setF] = useState<StemTrack>({ ...t, subjects: [...t.subjects], levels: [...t.levels] })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -166,6 +168,7 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved }: { t: StemTrac
     if (!data?.length) return setErr(trackErr('row-level'))
     onSaved()
   }
+  if (saveRef) saveRef.current = () => { if (!busy) save() }
   return (
     <section className="panel">
       <div className="formgrid">
@@ -202,10 +205,10 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved }: { t: StemTrac
       <div className="field" style={{ marginTop: 12, maxWidth: 560 }}><span className="sub">Cấp học áp dụng</span>
         <MultiSelect value={f.levels} onChange={v => setF({ ...f, levels: v as StemLevel[] })} options={STEM_LEVELS.map(([k, l]) => [k, l])} placeholder="Chọn cấp học…" ariaLabel="Cấp học áp dụng" /></div>
       {err && <p className="warnline">{err}</p>}
-      <div className="actions" style={{ marginTop: 12 }}>
+      {!saveRef && <div className="actions" style={{ marginTop: 12 }}>
         <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
         <button onClick={onCancel} disabled={busy}>Huỷ</button>
-      </div>
+      </div>}
     </section>
   )
 }

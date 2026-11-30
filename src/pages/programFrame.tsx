@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useMemo, useState } from 'react'
+import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
 import { fmtGrades, gradeName, gradeShort } from '../lib/eduLevels'
@@ -9,7 +9,7 @@ import { GroupTree, inGroup, useGroupSel } from '../components/GroupTree'
 import { TreeHead } from '../components/TreeHead'
 import { HeadAction } from '../components/PageFrame'
 import { DetailHead } from '../components/DetailHead'
-import { ElView } from '../components/ElView'
+import { ElView, HeadSave } from '../components/ElView'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { Chip } from './dist/Editor'
 import { OneLine } from '../components/LongCell'
@@ -38,6 +38,7 @@ export function ProgramFrame() {
   const [msg, setMsg] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [editMod, setEditMod] = useState<ProgramModule | null>(null)
+  const modSave = useRef<(() => void) | null>(null)
   const [editTopic, setEditTopic] = useState<TopicDraft | null>(null)
   // Thêm học phần mới từ form chủ đề: giữ bản nháp chủ đề, lưu học phần xong quay lại form chủ đề với học phần mới
   const [afterMod, setAfterMod] = useState<TopicDraft | null>(null)
@@ -107,7 +108,8 @@ export function ProgramFrame() {
   // ----- Chi tiết chủ đề, form sửa: mở bên phải cạnh bảng (split view), không chiếm cả trang -----
   const vt = viewId ? topics.find(t => t.id === viewId) : undefined
   let drawer: React.ReactNode = null
-  if (editMod) {
+  const inlineMod = !!editMod?.id && editMod.id === openId   // sửa học phần đang xem: sửa tại chỗ, Huỷ · Lưu trên đầu
+  if (editMod && !inlineMod) {
     drawer = <Drawer closeOnOutside={false} onClose={() => setEditMod(null)}
       title={<>{chip(editMod.track_code)} {editMod.id ? 'Sửa học phần' : 'Thêm học phần'}</>}>
       <ModuleForm m={editMod} onCancel={() => { setEditMod(null); if (afterMod) { setEditTopic(afterMod); setAfterMod(null) } }}
@@ -139,6 +141,12 @@ export function ProgramFrame() {
 
   // ----- Chi tiết học phần: chủ đề theo khối -----
   const cur = openId ? modules.find(m => m.id === openId) : undefined
+  if (cur && inlineMod && editMod) {
+    return <ElView back="Chi tiết học phần" onBack={() => setEditMod(null)} title={<>{chip(cur.track_code)} Sửa học phần</>}
+      actions={<HeadSave onCancel={() => setEditMod(null)} onSave={() => modSave.current?.()} />}>
+      <ModuleForm key={editMod.id} m={editMod} saveRef={modSave} onCancel={() => setEditMod(null)} onSaved={async () => { setEditMod(null); await reload() }} />
+    </ElView>
+  }
   if (cur) {
     const ts = topicsOf(cur.id)
     const gs = [...new Set(ts.map(t => t.grade))]
@@ -448,7 +456,7 @@ function TopicTable({ list, track, admin, showGrade, weeks, hidePart, onOpen, on
     onRow={onOpen} empty="Chưa có chủ đề." />
 }
 
-function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCancel: () => void; onSaved: (id: string) => void; onDelete?: () => void }) {
+function ModuleForm({ m, onCancel, onSaved, onDelete, saveRef }: { m: ProgramModule; onCancel: () => void; onSaved: (id: string) => void; onDelete?: () => void; saveRef?: { current: (() => void) | null } }) {
   const [f, setF] = useState(m)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -464,6 +472,7 @@ function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCa
     if (!data?.length) return setErr(frameErr('row-level'))
     onSaved(data[0].id)
   }
+  if (saveRef) saveRef.current = () => { if (!busy) save() }
   return <section className="panel">
     <div className="formgrid">
       <label className="field wide"><span>Tên học phần *</span><input value={f.name} maxLength={120} onChange={e => setF({ ...f, name: e.target.value })} /></label>
@@ -475,11 +484,11 @@ function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCa
       <label className="field wide"><span>Mô tả</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
     </div>
     {err && <p className="warnline">{err}</p>}
-    <div className="actions" style={{ marginTop: 12 }}>
+    {!saveRef && <div className="actions" style={{ marginTop: 12 }}>
       <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
       <button onClick={onCancel} disabled={busy}>Huỷ</button>
       {onDelete && <button className="danger" style={{ marginLeft: 'auto' }} onClick={onDelete} disabled={busy}>Xoá học phần</button>}
-    </div>
+    </div>}
   </section>
 }
 
@@ -487,6 +496,7 @@ function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCa
 type ModRow = ProgramModule & { nT: number; nP: number; pkgs: string[] }
 export function ModulesCatalog() {
   const { tracks } = useStemTracks()
+  const modSave = useRef<(() => void) | null>(null)
   const [admin, setAdmin] = useState(false)
   const [mods, setMods] = useState<ProgramModule[]>([])
   const [topics, setTopics] = useState<ProgramTopic[]>([])
@@ -523,11 +533,12 @@ export function ModulesCatalog() {
     if (!data?.length) return setMsg(frameErr('row-level'))
     setEdit(null); setMsg(''); load()
   }
-  if (edit) return <ElView back="Học phần" onBack={() => setEdit(null)} title={<>{chip(edit.track_code)} {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}>
+  if (edit) return <ElView back="Học phần" onBack={() => setEdit(null)} title={<>{chip(edit.track_code)} {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}
+    actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => modSave.current?.()} />}>
     {!edit.id && <label className="field" style={{ maxWidth: 360, marginBottom: 12 }}><span>Loại chương trình *</span>
       <select value={edit.track_code} onChange={e => setEdit({ ...edit, track_code: e.target.value, sort: mods.filter(m => m.track_code === e.target.value).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })}>
         {split.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select></label>}
-    <ModuleForm key={edit.track_code} m={edit} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} onDelete={edit.id ? () => remove(edit) : undefined} />
+    <ModuleForm key={edit.track_code} m={edit} saveRef={modSave} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />
   </ElView>
   const cols: Col<ModRow>[] = [
     { key: 'name', label: 'Học phần', fixed: true, thClass: 'c-ttl', text: m => m.name,

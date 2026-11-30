@@ -21,3 +21,12 @@ export function ElView({ back, onBack, title, sub, actions, children }: { back: 
     {children}
   </div>
 }
+
+/** Nút Huỷ · Lưu trên đầu trang sửa (thay cho nút ở cuối form).
+ *  form: id của <form> để nút Lưu gửi form đó; hoặc onSave: gọi thẳng hàm lưu. */
+export function HeadSave({ onCancel, onSave, form }: { onCancel: () => void; onSave?: () => void; form?: string }) {
+  return <>
+    <button type="button" onClick={onCancel}>Huỷ</button>
+    <button type={form ? 'submit' : 'button'} form={form} className="primary" onClick={onSave}>Lưu</button>
+  </>
+}

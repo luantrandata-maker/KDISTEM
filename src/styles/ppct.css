@@ -7,7 +7,7 @@
 .pp .msg.ok{color:var(--ok-fg)}
 .pp-selbar{display:flex;gap:8px;align-items:center;background:#eef4ff;border:1px solid #c9dafb;border-radius:6px;padding:8px 12px}
 .pp-gridwrap{overflow:auto;border:1px solid var(--line);border-radius:8px}
-.pp-grid{border-collapse:collapse;width:100%;font-size:calc(13px * var(--fz,1))}
+.pp-grid{border-collapse:separate;border-spacing:0;width:100%;font-size:calc(13px * var(--fz,1))}
 .pp-grid th{text-align:left;font-weight:600;padding:10px 12px;border-top:4px solid transparent;border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
 .pp-grid th.pp-k,.pp-grid td.pp-k{width:64px;background:var(--soft);border-left:0;border-top-color:var(--soft)}
 .pp-grid td{padding:5px 8px;border-left:1px solid var(--line);border-bottom:1px solid #eef1f5;vertical-align:middle}
@@ -206,3 +206,9 @@
 .pp .pp-mform .rorow{display:flex;gap:8px;align-items:center}
 .pp .pp-mform .rorow input{flex:1}
 @media (max-width:720px){.pp .pp-mform{grid-template-columns:1fr}}
+/* v331: ô lịch cùng một kiểu (số tiết trên, số thứ tự dưới, cùng cỡ chữ, cùng chiều cao với tuần nghỉ); chú thích ghi số tiết trước số thứ tự */
+.pp-cal-b,.pp-cal-rest{min-height:46px;border-radius:5px;margin:0 1px}
+.pp-cal-b{gap:2px}
+.pp-cal-b small{font-size:calc(11.5px * var(--fz,1));font-weight:600;opacity:1!important;color:rgba(255,255,255,.92)!important}
+.pp-cal-b b{font-size:calc(13px * var(--fz,1));font-weight:700}
+.pp-calkey li em{font-style:normal;color:var(--muted);font-size:calc(12px * var(--fz,1));min-width:38px;flex:none}

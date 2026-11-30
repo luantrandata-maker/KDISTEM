@@ -376,11 +376,11 @@ function CalView({ plan, items, restOf, title, tracks, edit, onMove }: VP & { tr
             onDragStart={e => { if (!picked.has(k)) { setSel(new Set([k])); setAnchor(items.indexOf(i)) } e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', k) }}
             onDragEnd={() => setOver(null)}
             style={{ gridRow: r + 3, gridColumn: `${i.week_from + 1} / ${i.week_to + 2}`, background: TRACK_COLOR[t.code] }}>
-            <b>{i.seq}{span >= 3 ? ' · ' + title(i) : ''}</b><small>{i.periods} tiết</small></div> })}
+            <small>{i.periods}{span > 1 ? ' tiết' : 't'}</small><b>{i.seq}{span >= 3 ? ' · ' + title(i) : ''}</b></div> })}
       </Fragment>)}
     </div>
     <h4 className="pp-calkh">Chú thích số trên lịch</h4>
     <ul className="pp-calkey">{items.map(i => <li key={keyOf(i)} className={picked.has(keyOf(i)) ? 'on' : undefined}>
-      <b style={{ background: TRACK_COLOR[i.track_code] }}>{i.seq}</b><span>{title(i)}</span><small>{wkLabel(i)}</small></li>)}</ul>
+      <em>{i.periods} tiết</em><b style={{ background: TRACK_COLOR[i.track_code] }}>{i.seq}</b><span>{title(i)}</span><small>{wkLabel(i)}</small></li>)}</ul>
   </>
 }

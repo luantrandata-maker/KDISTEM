@@ -201,6 +201,7 @@ const EduLevelsCatalog = lazy(() => import('./pages/eduLevels').then(m => ({ def
 // Khung chương trình mới: loại → học phần → chủ đề theo khối; danh mục nhóm vật tư (147)
 const ProgramFrame = lazy(() => import('./pages/programFrame').then(m => ({ default: m.ProgramFrame })))
 const MaterialGroupsCatalog = lazy(() => import('./pages/programFrame').then(m => ({ default: m.MaterialGroupsCatalog })))
+const ModulesCatalog = lazy(() => import('./pages/programFrame').then(m => ({ default: m.ModulesCatalog })))
 // Gói STEM theo khung chương trình: gói gồm chương trình, học phần nào theo khối; so sánh các gói (148)
 const ProgramPackages = lazy(() => import('./pages/programPackages').then(m => ({ default: m.ProgramPackages })))
 const SchoolPackages = lazy(() => import('./pages/schoolPackages').then(m => ({ default: m.SchoolPackages })))
@@ -208,7 +209,7 @@ const SchoolPackages = lazy(() => import('./pages/schoolPackages').then(m => ({ 
 // const PpctStandard = lazy(() => import('./pages/ppctStandard').then(m => ({ default: m.PpctStandard })))
 // Môn học (danh sách chung các đơn vị) nằm trong Danh mục; PH2_TABS khai báo bên dưới, chỉ đọc khi hiển thị
 const SubjectsAllOrgs = (q: any) => { const S = PH2_TABS.subjects; return <S {...q} /> }
-const ProgramCatalogs = (p: any) => <TabbedPages {...p} actsInRow tabs={[['Môn học', SubjectsAllOrgs], ['Nhóm vật tư', MaterialGroupsCatalog], ['Cấp học & khối', EduLevelsCatalog], ['Mức độ phân phối', DistTiersCatalog], ['Khung năng lực', StudentFramework]]} />
+const ProgramCatalogs = (p: any) => <TabbedPages {...p} actsInRow tabs={[['Môn học', SubjectsAllOrgs], ['Học phần', ModulesCatalog], ['Nhóm vật tư', MaterialGroupsCatalog], ['Cấp học & khối', EduLevelsCatalog], ['Mức độ phân phối', DistTiersCatalog], ['Khung năng lực', StudentFramework]]} />
 const ProgressPlatform = (q: any) => <CurriculumProgress {...q} mode="platform" />
 // Định mức vật tư theo bài / chủ đề, danh mục vật tư, dự trù, đề xuất điều chỉnh (059)
 const MaterialNorms = lazy(() => import('./pages/materialNorms').then(m => ({ default: m.MaterialNorms })))

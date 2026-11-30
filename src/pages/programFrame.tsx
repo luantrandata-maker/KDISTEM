@@ -2,7 +2,7 @@ import React, { Fragment, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
 import { fmtGrades, gradeName, gradeShort } from '../lib/eduLevels'
-import { frameErr, loadFrame, type MaterialGroup, type ProgramModule, type ProgramTopic } from '../lib/programFrame'
+import { frameErr, loadFrame, loadPackages, type MaterialGroup, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { PROGRAM_COLOR } from './teacher/common'
 import { DataTable, SideSplit, type Col } from '../components/DataTable'
 import { GroupTree, inGroup, useGroupSel } from '../components/GroupTree'
@@ -39,6 +39,8 @@ export function ProgramFrame() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [editMod, setEditMod] = useState<ProgramModule | null>(null)
   const [editTopic, setEditTopic] = useState<TopicDraft | null>(null)
+  // Thêm học phần mới từ form chủ đề: giữ bản nháp chủ đề, lưu học phần xong quay lại form chủ đề với học phần mới
+  const [afterMod, setAfterMod] = useState<TopicDraft | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
   const [treeSel, setTreeSel] = useState<Record<string, string>>({})
   const reload = () => loadFrame().then(r => { setModules(r.modules); setTopics(r.topics); setMsg(r.error) })
@@ -84,6 +86,7 @@ export function ProgramFrame() {
     if (error || !data?.length) { setMsg(frameErr(error ? error.message + ' ' + (error.code ?? '') : 'row-level')); return null }
     reload(); return data[0].id
   }
+  const newModFor = (code: string): ProgramModule => ({ id: '', track_code: code, name: '', description: '', periods: null, sort: modules.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true })
   const nextSeqOf = (mod: string, g: number) => topics.filter(t => t.module_id === mod && t.grade === g).reduce((x, t) => Math.max(x, t.seq), 0) + 1
   async function addFlatTopic(g: number) {
     const id = await hiddenModule(); if (!id) return
@@ -99,15 +102,17 @@ export function ProgramFrame() {
   if (editMod) {
     drawer = <Drawer closeOnOutside={false} onClose={() => setEditMod(null)}
       title={<>{chip(editMod.track_code)} {editMod.id ? 'Sửa học phần' : 'Thêm học phần'}</>}>
-      <ModuleForm m={editMod} onCancel={() => setEditMod(null)} onSaved={() => { setEditMod(null); reload() }}
+      <ModuleForm m={editMod} onCancel={() => { setEditMod(null); if (afterMod) { setEditTopic(afterMod); setAfterMod(null) } }}
+        onSaved={async id => { const back = afterMod; setEditMod(null); setAfterMod(null); await reload(); if (back) setEditTopic({ ...back, module_id: id, seq: 1 }) }}
         onDelete={editMod.id ? () => { const m = editMod; setEditMod(null); delModule(m) } : undefined} />
     </Drawer>
   } else if (editTopic) {
     const m = modules.find(x => x.id === editTopic.module_id)
     drawer = <Drawer closeOnOutside={false} onClose={() => setEditTopic(null)} onBack={editTopic.id && viewId ? () => setEditTopic(null) : undefined}
-      title={<>{m && chip(m.track_code)} {editTopic.id ? 'Sửa chủ đề' : 'Thêm chủ đề'}</>}>
-      <TopicForm key={editTopic.id ?? 'new'} t={editTopic} track={tracks.find(x => x.code === m?.track_code) ?? track} nextSeq={nextSeqOf}
+      title={<>{m && chip(m.track_code)} {editTopic.id ? 'Sửa chủ đề/ dự án' : 'Thêm chủ đề/ dự án'}</>}>
+      <TopicForm key={editTopic.id ?? 'new-' + editTopic.module_id} t={editTopic} track={tracks.find(x => x.code === m?.track_code) ?? track} nextSeq={nextSeqOf}
         modules={!editTopic.id && m && tracks.find(x => x.code === m.track_code)?.use_modules !== false ? modules.filter(x => x.track_code === m.track_code && x.active !== false).sort((a, b) => a.sort - b.sort) : undefined}
+        onNewModule={!editTopic.id && m ? draft => { setMsg(''); setAfterMod(draft); setEditTopic(null); setEditMod(newModFor(m.track_code)) } : undefined}
         onCancel={() => setEditTopic(null)} onSaved={next => { if (!next) setEditTopic(null); reload() }} />
     </Drawer>
   } else if (vt) {
@@ -129,7 +134,7 @@ export function ProgramFrame() {
     const nextSeq = (g: number) => ts.filter(t => t.grade === g).reduce((x, t) => Math.max(x, t.seq), 0) + 1
     const blank = (g: number): TopicDraft => ({ module_id: cur.id, grade: g, seq: nextSeq(g), code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null })
     const acts: Act[] = admin ? [
-      { key: 'add', label: '+ Thêm chủ đề', kind: 'primary', onClick: () => setEditTopic(blank(gs[gs.length - 1] ?? 1)) },
+      { key: 'add', label: '+ Thêm chủ đề/ dự án', kind: 'primary', onClick: () => setEditTopic(blank(gs[gs.length - 1] ?? 1)) },
       { key: 'edit', label: 'Sửa học phần', icon: 'pencil', onClick: () => setEditMod(cur) },
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => delModule(cur) },
     ] : []
@@ -138,7 +143,7 @@ export function ProgramFrame() {
       <div className="bar"><small className="sub">{ts.length} chủ đề · {sum(ts)} tiết · {gs.length ? fmtGrades(gs) : 'chưa có khối'}{cur.description ? ' · ' + cur.description : ''}</small>
         {acts.length > 0 && <div className="tools"><ActionBar items={acts} /></div>}</div>
       {msg && <p className="msg" role="status">{msg}</p>}
-      {!gs.length && <p className="sub">Học phần chưa có chủ đề.{admin ? ' Bấm "+ Thêm chủ đề".' : ''}</p>}
+      {!gs.length && <p className="sub">Học phần chưa có chủ đề.{admin ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</p>}
       {gs.length > 0 && <ModuleTopicTable ts={ts} grades={gs.sort((a, b) => a - b)} admin={admin} onOpen={t => { setMsg(''); setViewId(t.id) }}
         moveTopic={moveTopic} />}
       {drawer}
@@ -159,14 +164,12 @@ export function ProgramFrame() {
     const ts = topicsOf(m.id), g = selGrade ?? ts[ts.length - 1]?.grade ?? 1
     setEditTopic({ module_id: m.id, grade: g, seq: nextSeqOf(m.id, g), code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null }) }
   const acts = admin && track ? <>
-    <button type="button" className="primary" onClick={addTopic}>+ Thêm chủ đề</button>
-    {!flat && <button type="button" onClick={() => { setMsg(''); newMod() }}>+ Thêm học phần</button>}
-    {!flat && selMod && <button type="button" title={`Sửa học phần ${selMod.name}`} onClick={() => { setMsg(''); setEditMod(selMod) }}>✎ Sửa học phần</button>}
+    <button type="button" className="primary" onClick={addTopic}>+ Thêm chủ đề/ dự án</button>
   </> : undefined
   return <>
     {msg && <p className="msg" role="status">{msg}</p>}
     <FrameTree tracks={active} all={all} modules={modules} topics={topics} sel={sel} onSel={setSel} actions={acts} busy={!!drawer}
-      onAdd={admin && track ? addTopic : undefined} onEditMod={admin && !flat && selMod ? () => { setMsg(''); setEditMod(selMod) } : undefined}
+      onAdd={admin && track ? addTopic : undefined}
       rowMenu={admin ? t => [{ label: 'Sửa', onClick: () => { setMsg(''); setEditTopic(t) } }, { label: 'Xoá', danger: true, onClick: () => delTopic(t) }] : undefined}
       onOpen={t => { setMsg(''); setViewId(t.id) }} />
     {drawer}
@@ -253,7 +256,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
   const partName = (r: R) => !split.has(r.key) ? '' : r.t.part ? `HP${r.t.part}` : 'Dùng chung'
   const cols: Col<R>[] = [
     { key: 'grade', label: 'Khối', text: r => gradeName(r.t.grade), cell: r => gradeName(r.t.grade) },
-    { key: 'title', label: 'Chủ đề', fixed: true, thClass: 'c-ttl', text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
+    { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, thClass: 'c-ttl', text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
     { key: 'seq', label: 'Thứ tự bài', text: r => String(r.t.seq), cell: r => `Bài ${r.t.seq}` },
     { key: 'periods', label: 'Số tiết', text: r => String(r.t.periods), cell: r => r.t.periods },
     { key: 'part', label: 'Phần', text: partName, cell: r => partName(r) || dash },
@@ -264,7 +267,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     { key: 'prod', label: 'Sản phẩm', off: true, text: r => r.t.product ?? '', cell: r => <OneLine text={r.t.product ?? ''} /> },
     { key: 'track', label: 'Loại CT', off: true, text: r => `${trackLabel(r.m.track_code)} · ${trOf(r.m.track_code)?.name ?? ''}`, cell: r => chip(r.m.track_code) },
   ]
-  const BY: [string, string, (r: R) => string][] = [['title', 'Chủ đề', r => r.t.title], ['mod', 'Học phần', r => isFlat(r.m.track_code) ? '' : r.m.name],
+  const BY: [string, string, (r: R) => string][] = [['title', 'Chủ đề/ Dự án', r => r.t.title], ['mod', 'Học phần', r => isFlat(r.m.track_code) ? '' : r.m.name],
     ['subj', 'Môn học', r => [r.t.main_subject ?? '', ...r.t.subjects].join(' ')], ['obj', 'Yêu cầu cần đạt', r => r.t.objectives], ['prod', 'Sản phẩm', r => r.t.product ?? '']]
   const fq = foldVi(q.trim()), fs = BY.filter(b => !by || b[0] === by)
   const allTs = ts, gridTs = fq ? ts.filter(r => fs.some(b => foldVi(b[2](r)).includes(fq))) : ts
@@ -286,13 +289,13 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
       const hp = [1, 2].map(p => list.filter(r => r.t.part === p).length)
       const ccols: Col<R>[] = [
         { key: 'seq', label: '#', thClass: 'fc-no', text: r => String(r.t.seq), cell: r => <span className="sub">{r.t.seq}</span> },
-        { key: 'title', label: 'Chủ đề', fixed: true, text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
+        { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
         { key: 'periods', label: 'Số tiết', thClass: 'fc-per', text: r => String(r.t.periods), cell: r => r.t.periods },
         ...(split.has(cell) ? [{ key: 'part', label: 'Phần', thClass: 'fc-part', text: partName, cell: (r: R) => partName(r) || dash }] : []),
       ]
       side = <Drawer onClose={() => setCell(null)} title={<>{tr && chip(tr.code)} {m ? m.name : tr?.name} · {gradeName(g)}</>}
         actions={<span className="frside-acts">
-          {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề vào {gradeName(g)}</button>}
+          {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề/ dự án vào {gradeName(g)}</button>}
         </span>}>
         <p className="sub" style={{ marginTop: 0 }}>{m && tr ? tr.name + ' · ' : ''}{list.length} chủ đề · {tiet(list)} tiết{hp[0] + hp[1] ? ` · HP1 ${hp[0]} chủ đề, HP2 ${hp[1]} chủ đề` : ''}</p>
         <DataTable id="frame-cell-v2" noTools noFoot rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
@@ -332,7 +335,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
   }
   return <div className="fwtree"><DataTable id="frame-topics-v5" right={rightTools} pro noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
     className="slt" rowMenu={rowMenu ? r => rowMenu(r.t) : undefined}
-    empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề".' : ''}</span>}
+    empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
     aside={<nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>
       <TreeHead title={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>Số = số chủ đề, dòng nhỏ = tổng số tiết.<br />Bấm tên: lọc bảng và mở.<br />Bấm ▸: chỉ mở / đóng.</TreeHead>
       <div className="gtcolhead">Số chủ đề</div>
@@ -368,7 +371,7 @@ function ModuleTopicTable({ ts, grades, admin, onOpen, moveTopic }: {
   const shown = groups.map(x => ({ ...x, parts: x.parts.filter(p => inGroup(cur, String(x.g), String(p.k)) || inGroup(cur, String(x.g))) })).filter(x => x.parts.length)
   return <SideSplit aside={<GroupTree nodes={nodes} total={ts.length} sel={cur} onSel={setSel} label="Khối › Học phần" unit="chủ đề" />}>
     <div className="tablewrap"><table className="table slt ttdense">
-    <thead><tr><th className="c-no">TT</th><th className="c-ttl">Chủ đề</th><th style={{ width: 80 }}>Số tiết</th><th>Môn chủ trì</th><th>Môn phối hợp</th><th>Yêu cầu cần đạt</th><th>Sản phẩm</th></tr></thead>
+    <thead><tr><th className="c-no">TT</th><th className="c-ttl">Chủ đề/ Dự án</th><th style={{ width: 80 }}>Số tiết</th><th>Môn chủ trì</th><th>Môn phối hợp</th><th>Yêu cầu cần đạt</th><th>Sản phẩm</th></tr></thead>
     <tbody>{shown.map(({ g, list, parts }) => <Fragment key={g}>
       <tr className="grouprow"><td colSpan={N}><b>{gradeName(g)}</b> <span style={MUTED}>· {list.length} chủ đề · {sum(list)} tiết</span></td></tr>
       {parts.map(({ k, list: pl }) => <Fragment key={k}>
@@ -416,7 +419,7 @@ function TopicTable({ list, track, admin, showGrade, weeks, hidePart, onOpen, on
       cell: t => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, whiteSpace: 'nowrap' }}>{admin && onMove && dnd.handle(t.id, t.title)}{weeks ? wk.get(t.id) : t.seq}</span> },
     ...(showGrade ? [{ key: 'g', label: 'Khối', text: (t: ProgramTopic) => gradeName(t.grade), values: (t: ProgramTopic) => [gradeName(t.grade)], cell: (t: ProgramTopic) => gradeName(t.grade) }] : []),
     { key: 'code', label: 'Mã', off: true, text: t => t.code ?? '', cell: t => t.code || dash },
-    { key: 'title', label: 'Chủ đề', fixed: true, thClass: 'c-ttl', text: t => t.title,
+    { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, thClass: 'c-ttl', text: t => t.title,
       cell: t => <b>{t.title}</b> },
     { key: 'p', label: 'Số tiết', text: t => String(t.periods), cell: t => t.periods },
     ...(track?.use_modules !== false && !hidePart ? [{ key: 'part', label: 'Phần', text: (t: ProgramTopic) => t.part ? 'HP' + t.part : 'Chung', values: (t: ProgramTopic) => [t.part ? 'HP' + t.part : 'Chung'],
@@ -432,7 +435,7 @@ function TopicTable({ list, track, admin, showGrade, weeks, hidePart, onOpen, on
     onRow={onOpen} empty="Chưa có chủ đề." />
 }
 
-function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCancel: () => void; onSaved: () => void; onDelete?: () => void }) {
+function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCancel: () => void; onSaved: (id: string) => void; onDelete?: () => void }) {
   const [f, setF] = useState(m)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -446,7 +449,7 @@ function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCa
     setBusy(false)
     if (error) return setErr(frameErr(error.message + ' ' + (error.code ?? '')))
     if (!data?.length) return setErr(frameErr('row-level'))
-    onSaved()
+    onSaved(data[0].id)
   }
   return <section className="panel">
     <div className="formgrid">
@@ -465,6 +468,77 @@ function ModuleForm({ m, onCancel, onSaved, onDelete }: { m: ProgramModule; onCa
       {onDelete && <button className="danger" style={{ marginLeft: 'auto' }} onClick={onDelete} disabled={busy}>Xoá học phần</button>}
     </div>
   </section>
+}
+
+// ===== Danh mục học phần: KDI thêm, sửa, ẩn / hiện, xoá học phần; nhóm theo loại chương trình (chỉ loại có chia học phần) =====
+type ModRow = ProgramModule & { nT: number; nP: number; pkgs: string[] }
+export function ModulesCatalog() {
+  const { tracks } = useStemTracks()
+  const [admin, setAdmin] = useState(false)
+  const [mods, setMods] = useState<ProgramModule[]>([])
+  const [topics, setTopics] = useState<ProgramTopic[]>([])
+  const [pk, setPk] = useState<{ packages: ProgramPackage[]; items: PackageItem[] }>({ packages: [], items: [] })
+  const [edit, setEdit] = useState<ProgramModule | null>(null)
+  const [msg, setMsg] = useState('')
+  const [tr, setTr] = useState('')
+  const load = async () => {
+    const [f, p] = await Promise.all([loadFrame(), loadPackages()])
+    setMods(f.modules); setTopics(f.topics); setPk({ packages: p.packages, items: p.items }); setMsg(f.error || p.error)
+  }
+  useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data)); load() }, [])
+  const split = tracks.filter(t => t.use_modules !== false)
+  const order = new Map(split.map((t, i) => [t.code, i]))
+  const rows: ModRow[] = mods.filter(m => order.has(m.track_code) && (!tr || m.track_code === tr))
+    .sort((a, b) => order.get(a.track_code)! - order.get(b.track_code)! || a.sort - b.sort || a.name.localeCompare(b.name, 'vi'))
+    .map(m => {
+      const ts = topics.filter(t => t.module_id === m.id)
+      const used = new Set(pk.items.filter(i => i.module_id === m.id).map(i => i.package_id))
+      return { ...m, nT: ts.length, nP: sum(ts), pkgs: pk.packages.filter(p => used.has(p.id)).map(p => p.name) }
+    })
+  async function save(m: ProgramModule, patch: Partial<ProgramModule>) {
+    const { data, error } = await supabase.from('program_modules').update(patch).eq('id', m.id).select('id')
+    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? '')))
+    if (!data?.length) return setMsg(frameErr('row-level'))
+    setMsg(''); load()
+  }
+  async function remove(m: ModRow | ProgramModule) {
+    const r = rows.find(x => x.id === m.id)
+    if (r && (r.nT || r.pkgs.length)) return setMsg(`Không xoá được "${m.name}": học phần đang có ${r.nT} chủ đề${r.pkgs.length ? ' và được dùng trong ' + r.pkgs.join(', ') : ''}. Có thể chuyển sang Ẩn.`)
+    if (!confirm(`Xoá học phần "${m.name}"?`)) return
+    const { data, error } = await supabase.from('program_modules').delete().eq('id', m.id).select('id')
+    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? '')))
+    if (!data?.length) return setMsg(frameErr('row-level'))
+    setEdit(null); setMsg(''); load()
+  }
+  if (edit) return <ElView back="Học phần" onBack={() => setEdit(null)} title={<>{chip(edit.track_code)} {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}>
+    {!edit.id && <label className="field" style={{ maxWidth: 360, marginBottom: 12 }}><span>Loại chương trình *</span>
+      <select value={edit.track_code} onChange={e => setEdit({ ...edit, track_code: e.target.value, sort: mods.filter(m => m.track_code === e.target.value).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })}>
+        {split.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select></label>}
+    <ModuleForm key={edit.track_code} m={edit} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} onDelete={edit.id ? () => remove(edit) : undefined} />
+  </ElView>
+  const cols: Col<ModRow>[] = [
+    { key: 'name', label: 'Học phần', fixed: true, thClass: 'c-ttl', text: m => m.name,
+      cell: m => admin ? <button type="button" className="namelink" onClick={() => setEdit(m)}>{m.name}</button> : <b>{m.name}</b> },
+    { key: 'desc', label: 'Mô tả', text: m => m.description, cell: m => m.description ? <OneLine text={m.description} /> : <small className="sub">—</small> },
+    { key: 'nt', label: 'Chủ đề/ Dự án', text: m => String(m.nT), cell: m => m.nT },
+    { key: 'np', label: 'Số tiết', text: m => String(m.nP), cell: m => m.nP },
+    { key: 'pkg', label: 'Gói đang dùng', text: m => m.pkgs.join(', '), cell: m => m.pkgs.length ? m.pkgs.join(', ') : <small className="sub">Chưa gói nào</small> },
+    { key: 'st', label: 'Trạng thái', text: m => m.active ? 'Đang dùng' : 'Ẩn', cell: m => <Chip tone={m.active ? 'good' : ''}>{m.active ? 'Đang dùng' : 'Ẩn'}</Chip> },
+  ]
+  const nHidden = rows.filter(m => !m.active).length
+  const groupRows = (r: ModRow, prev: ModRow | undefined, span: number) => prev?.track_code === r.track_code ? null
+    : <tr className="grprow"><td colSpan={span}>{chip(r.track_code)} <b>{tracks.find(t => t.code === r.track_code)?.name}</b> <small className="sub">· {rows.filter(x => x.track_code === r.track_code).length} học phần</small></td></tr>
+  return <>
+    {admin && <HeadAction><button type="button" className="primary ttadd" disabled={!split.length}
+      onClick={() => { const code = tr || split[0].code; setEdit({ id: '', track_code: code, name: '', description: '', periods: null, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true }) }}>+ Thêm học phần</button></HeadAction>}
+    {msg && <p className="msg" role="status">{msg}</p>}
+    <DataTable fit id="program-modules" rows={rows} rowKey={m => m.id} cols={cols} noun="học phần" groupRows={groupRows}
+      left={<select value={tr} onChange={e => setTr(e.target.value)} aria-label="Loại chương trình"><option value="">Loại CT: Tất cả</option>{split.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select>}
+      right={<small className="sub">{rows.length} học phần{nHidden ? ` · ${nHidden} đang ẩn` : ''}</small>}
+      rowMenu={admin ? m => [{ label: 'Sửa', onClick: () => setEdit(m) }, { label: m.active ? 'Ẩn' : 'Hiện lại', onClick: () => save(m, { active: !m.active }) }, { label: 'Xoá', danger: true, onClick: () => remove(m) }] : undefined}
+      empty="Chưa có học phần." />
+    <p className="tablenote sub">Học phần ẩn không hiện khi thêm chủ đề hay ghép gói, chủ đề cũ vẫn giữ. Chỉ xoá được học phần chưa có chủ đề và chưa gói nào dùng.{admin ? '' : ' Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</p>
+  </>
 }
 
 // ===== Danh mục nhóm vật tư (147): KDI thêm, sửa, xếp thứ tự; vật tư của chủ đề sẽ gắn vào các nhóm này =====

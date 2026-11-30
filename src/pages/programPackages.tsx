@@ -374,7 +374,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
           ...slots.flatMap(sl => {
             // Mỗi khối một ô, tên học phần hiện đủ (xuống dòng) cho dễ đọc
             const runs = allGrades.map(g => ({ gs: [g], list: mine.filter(i => i.track_code === t.code && i.grade === g && (sl === 0 || i.slot === sl)) }))
-            return [<div key={t.code + sl + '-hp'} className={'hpl' + band + (sl === slots[0] ? ' grp' : '')}>{sl === 0 ? 'Chủ đề' : 'HP' + sl}</div>, ...runs.map(({ gs, list }) => {
+            return [<div key={t.code + sl + '-hp'} className={'hpl' + band + (sl === slots[0] ? ' grp' : '')}>{sl === 0 ? 'Chủ đề/ Dự án' : 'HP' + sl}</div>, ...runs.map(({ gs, list }) => {
             const g = gs[0]
             const on = sel?.t === t.code && gs.includes(sel.g) && sel.sl === sl
             return <button key={t.code + sl + '-' + g} type="button" className={'gc' + band + (sl === slots[0] ? ' grp' : '') + (on ? ' on' : '')} aria-pressed={on} disabled={!list.length}
@@ -442,7 +442,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
         : <>{(() => { const all = selIts.flatMap(i => topicsOfItem(i)); return <p className="sub" style={{ marginTop: 0 }}>{all.length} chủ đề · {all.reduce((x, t) => x + (t.periods || 0), 0)} tiết · bấm vào chủ đề để xem nội dung</p> })()}
           {selIts.map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 14 }}>
             {selTrack.use_modules !== false && <h4 className="pnhead" style={{ margin: '4px 0 6px' }}>Học phần {i.slot}: {mod(i.module_id)?.name ?? '?'} <small className="sub">· {list.length} chủ đề · {periods(i) || '—'} tiết</small></h4>}
-            {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề</th><th style={{ width: 70 }}>Số tiết</th><th>Môn chủ trì</th></tr></thead>
+            {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th>Môn chủ trì</th></tr></thead>
               <tbody>{list.map((t, k) => <tr key={t.id} className="clickrow" onClick={() => setOpenTopic(t)}><td>{k + 1}</td><td><b>{t.title}</b></td><td>{t.periods}</td><td>{t.main_subject || <small className="sub">—</small>}</td></tr>)}</tbody></table>
               : <p className="sub">Học phần chưa có chủ đề.</p>}
           </div> })}</>}
@@ -458,7 +458,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
               <h4 className="pnhead" style={{ margin: '4px 0 6px' }}>{chip(t.code)} {t.name}</h4>
               {mine.filter(i => i.track_code === t.code && i.grade === gsel).sort((a, b) => a.slot - b.slot).map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 8 }}>
                 {t.use_modules !== false && <div className="sub" style={{ margin: '2px 0 4px' }}>Học phần {i.slot}: <b>{mod(i.module_id)?.name ?? '?'}</b> · {list.length} chủ đề</div>}
-                {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề</th><th style={{ width: 70 }}>Số tiết</th></tr></thead>
+                {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th></tr></thead>
                   <tbody>{list.map((x, k) => <tr key={x.id} className="clickrow" onClick={() => setOpenTopic(x)}><td>{k + 1}</td><td><b>{x.title}</b></td><td>{x.periods}</td></tr>)}</tbody></table>
                   : <p className="sub">Chưa có chủ đề.</p>}</div> })}</div>)}</>}
       </Drawer> })()}
@@ -716,7 +716,7 @@ function CompareView({ tracks, packages: allPkgs, items, topics, skips, modName,
         {groups.map(({ t, gs, n }) => <tbody key={t.code}>{gs.flatMap(({ g, rows }, gi) => rows.map((r, ri) => <tr key={g + '-' + r.s} className={(r.same ? 'same' : '') + (ri === 0 && gi > 0 ? ' k2g' : '')}>
           {gi === 0 && ri === 0 && <td rowSpan={n} className="k2t">{chip(t.code)}<b>{t.name}</b></td>}
           {ri === 0 && <td rowSpan={rows.length} className="k2k">{gradeName(g)}</td>}
-          <td className="k2p">{r.s ? 'HP' + r.s : 'Chủ đề'}</td>
+          <td className="k2p">{r.s ? 'HP' + r.s : 'Chủ đề/ Dự án'}</td>
           {r.vs.map((v, k) => <td key={k} className={'k2v' + (!r.same && v !== r.vs[0] ? ' k2d' : '')}>{cellTxt(v, r.s)}</td>)}
         </tr>))}</tbody>)}
       </table>}

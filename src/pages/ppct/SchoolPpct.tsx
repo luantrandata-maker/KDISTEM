@@ -196,7 +196,7 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
       <button type="button" className={'pp-v' + (hk === 2 ? ' on' : '')} onClick={() => setHk(2)}>Học kỳ 2</button>
     </div>
     <div className="tablewrap"><table className="table pp-list">
-      <thead><tr><th style={{ width: 170 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 190 }}>{canEdit ? 'Đổi tuần' : ''}</th></tr></thead>
+      <thead><tr><th style={{ width: 170 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 190 }}>{canEdit ? 'Đổi tuần' : ''}</th></tr></thead>
       <tbody>{rows}</tbody>
     </table></div>
   </div>

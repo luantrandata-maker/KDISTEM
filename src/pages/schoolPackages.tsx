@@ -199,7 +199,7 @@ export function SchoolPackages() {
               : <th key={t.code} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>)}</tr>
             {/* Tên 4 loại chương trình cùng một hàng; loại không chia học phần ghi "Chủ đề" ở hàng dưới */}
             {two && <tr>{shownT.flatMap(t => nSl(t) > 0 ? Array.from({ length: nSl(t) }, (_, i) => <th key={t.code + i} style={i ? undefined : GAP}>HP{i + 1}</th>)
-              : [<th key={t.code} style={GAP}>Chủ đề</th>])}</tr>}</thead>
+              : [<th key={t.code} style={GAP}>Chủ đề/ Dự án</th>])}</tr>}</thead>
           <tbody>{grades.map(g => { const r = spAt(g)!
             return <tr key={g} style={live.length > 1 ? { boxShadow: `inset 3px 0 0 ${pkgColor(r.package_id)}` } : undefined}><td><b>{gradeShort(g)}</b></td>
             {live.length > 1 && <td><Pk id={r.package_id} /></td>}
@@ -444,7 +444,7 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
         {isOpen && <span className="seg cmpseg" role="group" aria-label="Lọc chủ đề">
           <button type="button" className={open[r.key] ? 'on' : ''} aria-pressed={!!open[r.key]} onClick={() => setOpen(o => ({ ...o, [r.key]: true }))}>Khác nhau <small>({td?.nd})</small></button>
           <button type="button" className={open[r.key] ? '' : 'on'} aria-pressed={!open[r.key]} onClick={() => setOpen(o => ({ ...o, [r.key]: false }))}>Tất cả <small>({nT})</small></button></span>}</>
-        : <>{r.t.use_modules === false ? 'Chủ đề' : `Học phần ${r.slot}`}</>
+        : <>{r.t.use_modules === false ? 'Chủ đề/ Dự án' : `Học phần ${r.slot}`}</>
       for (const k of cols) {
         if (k === spanCol) cells.push(spanCell(k))
         else if (k === 'track') cells.push(<td key={k} style={tint}>{chipOf(r.t)}{r.t.name}{spanCol === 'grade' || !vis.includes('grade') ? <> - {part}</> : null}</td>)
@@ -531,7 +531,7 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
 function ScopeView({ s, sl, track, modName, onTopic }: { s: ReturnType<typeof scopeAt>; sl?: number; track: string; modName: (id: string) => string; onTopic: (t: ProgramTopic) => void }) {
   const tag = (on: boolean) => <ApplyTag on={on} />
   const tbl = (list: TopicState[]) => list.length
-    ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề</th><th style={{ width: 70 }}>Số tiết</th><th>Môn chủ trì</th><th style={{ width: 150 }}>Áp dụng</th></tr></thead>
+    ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th>Môn chủ trì</th><th style={{ width: 150 }}>Áp dụng</th></tr></thead>
       <tbody>{list.map(({ topic, on }, k) => <tr key={topic.id} className="clickrow" onClick={() => onTopic(topic)} style={on ? undefined : { background: 'var(--soft, #f8fafc)' }}>
         <td style={on ? undefined : { color: 'var(--muted)' }}>{k + 1}</td>
         <td>{on ? <b>{topic.title}</b> : <span style={{ ...OFF, textDecorationColor: 'var(--danger, #b42318)' }}>{topic.title}</span>}</td>
@@ -828,7 +828,7 @@ function ScopePicker({ ctx, pkg, grades, full, setFull, skip, setSkip, modName }
         {ctx.tracks.map(t => {
           const tot = gs.reduce((a, gg) => { const [o, n] = onAt(t, gg); return [a[0] + o, a[1] + n] }, [0, 0])
           const allKeys = gs.flatMap(gg => keysAt(t, gg))
-          const unit = t.use_modules !== false ? 'Học phần' : gs.some(gg => scopeAt(ctx, pkg, t, gg, skip).topics.length) ? 'Chủ đề' : 'Khối'
+          const unit = t.use_modules !== false ? 'Học phần' : gs.some(gg => scopeAt(ctx, pkg, t, gg, skip).topics.length) ? 'Chủ đề/ Dự án' : 'Khối'
           return <fieldset key={t.code} className="panel" style={{ margin: 0, padding: 10, minWidth: 0 }}>
             <legend>{tchip(t.code)} {t.name}</legend>
             {box(!!tot[1] && tot[0] === tot[1], v => flip(allKeys, v), <>{g ? unit : 'Chọn tất cả khối'} ({tot[0]}/{tot[1]})</>, true, 0, full || !tot[1])}

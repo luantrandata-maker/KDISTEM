@@ -224,7 +224,7 @@ function CreateForm({ pkg, grade, year: y0, topics, tracks, onCancel, onSaved }:
       </div>
       <h4 className="pp-h">Nội dung lấy từ gói <span className="sub">· không chọn tay, sửa ở Gói STEM</span></h4>
       <table className="table pp-tbl">
-        <thead><tr><th>Loại chương trình</th><th>Chủ đề</th><th>Tiết</th><th>Phạm vi</th></tr></thead>
+        <thead><tr><th>Loại chương trình</th><th>Chủ đề/ Dự án</th><th>Tiết</th><th>Phạm vi</th></tr></thead>
         <tbody>
           {byTrack.map(({ t, list }) => <tr key={t.code}>
             <td><span className="progchip" style={{ background: TRACK_COLOR[t.code], color: '#fff' }}>{trackLabel(t.code)}</span>{t.name}</td>

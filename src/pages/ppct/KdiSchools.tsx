@@ -113,13 +113,13 @@ function SchoolView({ org, bs, d, onBack, onOpen }: { org: string; bs: SchoolBun
     <div className="pp-title"><h2>{name}</h2>{pk && <span className="pp-pill info">{pk}</span>}{nAdj ? <span className="pp-pill warn">{nAdj}/{bs.length} khối có điều chỉnh</span> : <span className="pp-pill ok">Theo chuẩn</span>}</div>
     <div className="pp-stats">
       <div><span>Khối đang dùng</span><b>{bs.length}</b></div>
-      <div><span>Chủ đề cả năm</span><b>{nTopics}</b><i> · {nPeriods} tiết</i></div>
+      <div><span>Chủ đề/ Dự án cả năm</span><b>{nTopics}</b><i> · {nPeriods} tiết</i></div>
       <div><span>Khối có điều chỉnh</span><b>{nAdj}</b></div>
       <div><span>Lần sửa gần nhất</span><b className="pp-sm-b">{logs[0] ? `${day(logs[0].created_at)} · ${logs[0].actor_name || 'Không rõ'}` : '—'}</b></div>
     </div>
     <div className="pp-note">Mỗi dòng là một khối của trường. Bấm vào dòng để xem lịch theo tuần và so sánh với bản chuẩn.</div>
     <table className="table pp-tbl pp-rows">
-      <thead><tr><th>Khối</th><th>Bản đang dùng</th><th className="pp-num">Chủ đề</th><th className="pp-num">Số tiết</th><th>Tình trạng</th><th>Trường thay đổi</th><th /></tr></thead>
+      <thead><tr><th>Khối</th><th>Bản đang dùng</th><th className="pp-num">Chủ đề/ Dự án</th><th className="pp-num">Số tiết</th><th>Tình trạng</th><th>Trường thay đổi</th><th /></tr></thead>
       <tbody>{bs.map(b => {
         const s = sch.get(b.sp.id)!
         const last = d.logs.find(l => l.school_plan_id === b.sp.id)
@@ -190,7 +190,7 @@ function AdjustDetail({ b, d, onHome, onBack, onReset }: { b: SchoolBundle; d: D
       <div className="pp-main">
         <div className="pp-vbar"><b>So sánh với bản chuẩn</b><span className="pp-sp" />
           <button type="button" className={'pp-v' + (onlyDiff ? ' on' : '')} onClick={() => setOnlyDiff(x => !x)}>Chỉ hiện dòng thay đổi</button></div>
-        <table className="table pp-tbl"><thead><tr><th>Chủ đề</th><th>Bản chuẩn</th><th>Trường</th><th /></tr></thead><tbody>{rows}</tbody></table>
+        <table className="table pp-tbl"><thead><tr><th>Chủ đề/ Dự án</th><th>Bản chuẩn</th><th>Trường</th><th /></tr></thead><tbody>{rows}</tbody></table>
         <p className="sub">Nội dung và thứ tự chủ đề giữ nguyên, chỉ khác tuần. "Lùi theo": chủ đề lùi vì tuần nghỉ hoặc chủ đề trước bị dời.</p>
       </div>
       <aside className="pp-side"><section className="panel"><h4>Lịch sử thay đổi</h4>

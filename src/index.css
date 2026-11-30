@@ -4425,8 +4425,9 @@ main.main[data-ph="1"] .pfhead .pfact{padding:4px 0}
 main.main[data-ph="1"] .ttprotools{padding:6px 10px;gap:6px}
 main.main[data-ph="1"] .ttprotools .tdd,main.main[data-ph="1"] .ttprotools .tsq,main.main[data-ph="1"] .tsrch input,main.main[data-ph="1"] .tsrch .tby{height:32px}
 main.main[data-ph="1"] .tchips{padding:0 10px 6px}
-main.main[data-ph="1"] table.ttable{border-collapse:collapse;border-spacing:0}
-main.main[data-ph="1"] table.ttable th,main.main[data-ph="1"] table.ttable td{border:1px solid #cfd8e3;border-radius:0}
+/* Kẻ ô bằng viền phải + dưới (không dùng border-collapse: collapse) để tiêu đề dính không bị lộ dòng phía sau khi cuộn */
+main.main[data-ph="1"] table.ttable{border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
+main.main[data-ph="1"] table.ttable th,main.main[data-ph="1"] table.ttable td{border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
 main.main[data-ph="1"] table.ttable thead th{background:#e9eef5;padding:5px 8px;font-weight:600}
 main.main[data-ph="1"] table.ttable td{padding:3px 8px}
 main.main[data-ph="1"] .ttfoot{padding:4px 10px}
@@ -4434,8 +4435,8 @@ main.main[data-ph="1"] .gtree{padding:6px 6px}
 main.main[data-ph="1"] .trowmenu{height:22px!important;width:24px!important;min-height:0!important}
 main.main[data-ph="1"] table.ttable td{line-height:18px}
 main.main[data-ph="1"] table.ttable td .tdc{line-height:18px;max-height:36px}
-main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:collapse;border-spacing:0}
-main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border:1px solid #cfd8e3;border-radius:0}
+main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
+main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
 main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) thead th{background:#e9eef5;font-weight:600}
 
 /* Nút thu gọn thẻ gói: mũi tên trơn, không viền (như mũi tên cạnh tên dự án) */

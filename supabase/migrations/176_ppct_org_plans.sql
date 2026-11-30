@@ -2,7 +2,7 @@
 -- Trường được gán gói (school_packages) tự tạo phân phối cho từng khối từ chủ đề của gói; KDI tạo giúp được.
 -- Không có bản chuẩn của KDI: trường xếp chủ đề vào tuần, đánh dấu tuần nghỉ, đổi số tiết.
 -- Quy trình mỗi khối: Nháp → Gửi duyệt → Ban giám hiệu trường Duyệt (ban hành, báo giáo viên) hoặc Trả lại (sửa, gửi lại).
--- Người duyệt: quản trị trường (is_admin) hoặc cán bộ có quyền duyệt chương trình (curriculum · approve) của chính trường đó.
+-- Người duyệt: quản trị trường (is_admin), cán bộ có quyền duyệt chương trình (curriculum · approve) của chính trường đó, hoặc KDI.
 -- Bản đã ban hành mà sửa thì về Nháp và phải duyệt lại.
 -- • ppct_org_plans: một bản cho mỗi Trường × Gói × Khối × Năm học. ppct_org_plan_items: chủ đề xếp vào tuần (như 170).
 -- • ppct_org_plan_log: lịch sử tạo, gửi duyệt, duyệt, trả lại (ghi người làm, KDI hay trường, lời nhắn).
@@ -62,10 +62,11 @@ create table if not exists ppct_org_plan_log (
 );
 create index if not exists ppct_org_plan_log_plan on ppct_org_plan_log (plan_id, at desc);
 
--- Ai duyệt được: ban giám hiệu / người có quyền duyệt chương trình của chính trường (KDI không duyệt thay)
+-- Ai duyệt được: ban giám hiệu / người có quyền duyệt chương trình của chính trường, và KDI
 create or replace function public.ppct_org_can_approve(p_org uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce(p_org = public.my_org_id() and public.is_staff() and (public.is_admin() or public.has_perm('curriculum', 'approve')), false)
+  select public.is_platform_admin()
+      or coalesce(p_org = public.my_org_id() and public.is_staff() and (public.is_admin() or public.has_perm('curriculum', 'approve')), false)
 $$;
 revoke all on function public.ppct_org_can_approve(uuid) from public, anon;
 grant execute on function public.ppct_org_can_approve(uuid) to authenticated;
@@ -203,7 +204,7 @@ declare p ppct_org_plans; t record;
 begin
   select * into p from ppct_org_plans where id = p_plan for update;
   if p.id is null then raise exception 'Không tìm thấy bản phân phối' using errcode = '22023'; end if;
-  if not public.ppct_org_can_approve(p.org_id) then raise exception 'Chỉ ban giám hiệu của trường duyệt phân phối' using errcode = '42501'; end if;
+  if not public.ppct_org_can_approve(p.org_id) then raise exception 'Chỉ ban giám hiệu của trường hoặc KDI duyệt phân phối' using errcode = '42501'; end if;
   if p.status <> 'pending' then raise exception 'Bản không ở trạng thái chờ duyệt' using errcode = '22023'; end if;
   if not p_ok and btrim(coalesce(p_note, '')) = '' then raise exception 'Nhập lý do trả lại' using errcode = '22023'; end if;
   update ppct_org_plans set status = case when p_ok then 'approved' else 'rejected' end,

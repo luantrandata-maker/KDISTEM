@@ -98,8 +98,8 @@ export function OrgPpctKdi() {
   const reload = () => loadData(year, null).then(r => { setD(r); if (r.error) setMsg([r.error, true]) })
   useEffect(() => { setOrg(null); setOpen(null); reload() }, [year])
 
-  if (org && open) return <GradeDetail id={open} fr={fr} d={d} admin approver={false} canEdit onBack={() => { setOpen(null); reload() }} />
-  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver={false} canEdit onBack={() => { setOrg(null); setMsg(null) }}
+  if (org && open) return <GradeDetail id={open} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} />
+  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOrg(null); setMsg(null) }}
     onOpen={setOpen} reload={reload} />
 
   const orgs = [...new Set(d.slots.map(s => s.org_id))].map(o => {
@@ -120,7 +120,7 @@ export function OrgPpctKdi() {
   return <div className="pp">
     <div className="pp-head">
       <div className="pp-hname"><div className="pp-title"><h2>Phân phối chương trình theo trường</h2></div>
-        <div className="sub">Mỗi trường được gán gói STEM có phân phối riêng cho từng khối. Trường tự tạo từ gói, hoặc KDI tạo giúp. Ban giám hiệu trường duyệt thì ban hành cho giáo viên.</div></div>
+        <div className="sub">Mỗi trường được gán gói STEM có phân phối riêng cho từng khối. Trường tự tạo từ gói, hoặc KDI tạo giúp. Ban giám hiệu trường (hoặc KDI) duyệt thì ban hành cho giáo viên.</div></div>
     </div>
     <div className="pp-vbar" style={{ margin: '12px 0' }}>
       <input className="pp-search sm" placeholder="Tìm trường..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm trường" />

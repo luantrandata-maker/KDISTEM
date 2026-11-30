@@ -45,8 +45,8 @@ export function ProgramFrame() {
   const [treeSel, setTreeSel] = useState<Record<string, string>>({})
   const reload = () => loadFrame().then(r => { setModules(r.modules); setTopics(r.topics); setMsg(r.error) })
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data)); reload() }, [])
-  // Chỉ còn view Tất cả loại CT: loại CT đang làm việc = nhánh gốc đang chọn trên cây
-  const allSel = treeSel['*'] ?? active[0]?.code ?? ''
+  // Mặc định không chọn mục nào trên cây (bảng hiện mọi loại CT); loại CT đang làm việc = nhánh gốc đang chọn, chưa chọn thì lấy loại đầu
+  const allSel = treeSel['*'] ?? ''
   const track = tracks.find(t => t.code === allSel.split('/')[0]) ?? active[0]
   const mods = modules.filter(m => m.track_code === track?.code)
   const topicsOf = (id: string) => topics.filter(t => t.module_id === id).sort((a, b) => a.grade - b.grade || a.seq - b.seq)
@@ -153,7 +153,8 @@ export function ProgramFrame() {
   // ----- Danh sách: cây bên trái (Khối · Học phần › Khối · Loại CT › Khối › Học phần), bảng chủ đề bên phải, vừa một màn hình -----
   const all = true
   const sel = allSel
-  const setSel = (k: string) => setTreeSel({ ...treeSel, '*': k })
+  // Bấm mục đang chọn lần nữa thì bỏ chọn (giống cây Học liệu)
+  const setSel = (k: string) => setTreeSel({ ...treeSel, '*': k === sel ? '' : k })
   const selGrade = (() => { const m = /\/g?(\d+)$/.exec(sel); return m ? Number(m[1]) : null })()
   const selMod = mods.find(m => m.id === sel.split('/')[1])
   const newMod = () => setEditMod({ id: '', track_code: track!.code, name: '', description: '', periods: null, sort: mods.reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true })
@@ -180,10 +181,10 @@ type FNode = { key: string; label: React.ReactNode; sub?: string; count: number;
 const keyOfTopic = (t: ProgramTopic, m: ProgramModule | undefined, flat: boolean) => flat ? `${m?.track_code}/${t.grade}` : `${m?.track_code}/${t.module_id}/${t.grade}`
 const under = (k: string, sel: string) => k === sel || k.startsWith(sel + '/')
 /** Chủ đề (khoá k, khối g) có thuộc mục đang chọn không; mục khối của cây Tất cả có dạng `${loại}/g${khối}` */
-const inSel = (k: string, g: number, sel: string) => { const m = /^(.+)\/g(\d+)$/.exec(sel)
+const inSel = (k: string, g: number, sel: string) => { if (!sel) return true; const m = /^(.+)\/g(\d+)$/.exec(sel)
   return m ? k.startsWith(m[1] + '/') && g === Number(m[2]) : under(k, sel) }
 /** Nút cây có chứa mục đang chọn không (để tự mở nhánh) */
-const has = (n: FNode, sel: string): boolean => sel.startsWith(n.key + '/') || !!n.kids?.some(k => k.key === sel || has(k, sel))
+const has = (n: FNode, sel: string): boolean => !!sel && sel.startsWith(n.key + '/') || !!n.kids?.some(k => k.key === sel || has(k, sel))
 
 /** Khung chương trình dạng cây: trái là cây (đếm số chủ đề, dòng nhỏ là số tiết), phải là bảng chủ đề của mục đang chọn.
  *  Cả khung vừa một màn hình; cây và bảng cuộn riêng bên trong. */
@@ -238,7 +239,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
   const item = (n: FNode, depth: number): React.ReactNode => {
     const inside = sel !== n.key && has(n, sel), isOpen = open[n.key] ?? inside
     const btn = <button type="button" className={'gtitem' + (sel === n.key ? ' on' : '') + (n.dim ? ' gtnone' : '')} aria-pressed={sel === n.key}
-      title={`${n.count} chủ đề`} onClick={() => { onSel(n.key); if (n.kids?.length) setOpen({ ...open, [n.key]: true }) }}>
+      title={`${n.count} chủ đề`} onClick={() => { onSel(n.key); if (sel !== n.key && n.kids?.length) setOpen({ ...open, [n.key]: true }) }}>
       <span className="gtlbl">{n.label}{n.sub && <small className="gtsubl">{n.sub}</small>}</span><span className="gtcnt" title={`${n.count} chủ đề`}>{n.count}</span></button>
     if (!n.kids?.length) return <div key={n.key} className="gtrow">{depth > 0 || all ? <span className="gtcaret" aria-hidden /> : null}{btn}</div>
     return <div key={n.key} className="gtlv">
@@ -276,7 +277,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     const gs = [...new Set(allTs.map(r => r.t.grade))].sort((a, b) => a - b)
     const all0 = allTs, ts = gridTs
     // Bấm ô: chọn mục đó (để nút thêm / sửa điền sẵn) và mở ngăn bên phải với danh sách chủ đề, không chuyển sang Danh sách
-    const pick = (k: string) => { onSel(k); setCell(k) }
+    const pick = (k: string) => { if (sel !== k) onSel(k); setCell(k) }
     const cellOf = (l: typeof ts, k: (g: number) => string, c: string) => gs.map(g => { const x = l.filter(r => r.t.grade === g), key = k(g)
       return <td key={g} style={{ textAlign: 'center' }}>{x.length ? <button type="button" className={'frcell' + (cell === key || sel === key ? ' on' : '')} style={{ '--k': c } as React.CSSProperties}
         title={`Xem ${x.length} chủ đề`} aria-pressed={cell === key} onClick={() => pick(key)}>
@@ -337,7 +338,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     className="slt" rowMenu={rowMenu ? r => rowMenu(r.t) : undefined}
     empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
     aside={<nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>
-      <TreeHead title={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>Số = số chủ đề, dòng nhỏ = tổng số tiết.<br />Bấm tên: lọc bảng và mở.<br />Bấm ▸: chỉ mở / đóng.</TreeHead>
+      <TreeHead title={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>Số = số chủ đề, dòng nhỏ = tổng số tiết.<br />Bấm tên: lọc bảng và mở; bấm lại lần nữa để bỏ chọn.<br />Bấm ▸: chỉ mở / đóng.</TreeHead>
       <div className="gtcolhead">Số chủ đề</div>
       {roots.map(n => item(n, 0))}
     </nav>} /></div>

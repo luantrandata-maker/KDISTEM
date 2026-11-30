@@ -8,7 +8,7 @@ import { SubjectMulti, SubjectPicker } from '../components/Pickers'
 // Thông tin chung của một chủ đề (v71): phần xem (thẻ Học phần → Khối → Số tiết → Thứ tự bài → Mã, môn, sản phẩm, yêu cầu cần đạt)
 // và form sửa. Dùng ở Khung chương trình (thêm / sửa chủ đề) và đầu trang chi tiết chủ đề (bấm ✎ để sửa tại chỗ).
 
-export type TopicDraft = Omit<ProgramTopic, 'id'> & { id?: string }
+export type TopicDraft = Omit<ProgramTopic, 'id'> & { id?: string; /** Loại CT đã chọn trong form (khi chưa có học phần) */ track_code?: string }
 
 export function TopicOverview({ t, module, textbook }: { t: ProgramTopic; module?: string; textbook?: boolean }) {
   const req = (t.objectives ?? '').split(/\n+/).map(x => x.replace(/^\s*[-–•*+]\s*/, '').trim()).filter(Boolean)
@@ -29,10 +29,12 @@ export function TopicOverview({ t, module, textbook }: { t: ProgramTopic; module
   </div>
 }
 
-export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveRef, bare, onNewModule }: {
+export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveRef, bare, onNewModule, trackPick }: {
   t: TopicDraft; track?: StemTrack; modules?: ProgramModule[]; nextSeq?: (mod: string, g: number) => number; onCancel: () => void; onSaved: (next?: boolean) => void
   /** Chọn "+ Học phần mới…": mở form học phần, giữ bản nháp chủ đề đang nhập */
   onNewModule?: (draft: TopicDraft) => void
+  /** Ô Loại CT đầu form: có onChange thì chọn được (thêm mới), không thì chỉ hiển thị. Chưa chọn loại thì các ô khác khoá */
+  trackPick?: { tracks: StemTrack[]; value: string; onChange?: (code: string, draft: TopicDraft) => void }
   /** Trang chủ đề: nút Lưu nằm trên đầu ngăn, gọi lưu qua ref này; bare = không vẽ hàng nút Lưu / Huỷ trong form */
   saveRef?: React.MutableRefObject<(() => void) | null>; bare?: boolean
 }) {
@@ -46,6 +48,8 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
   const [err, setErr] = useState('')
   const gradeList = useMemo(() => [...new Set([...grades, f.grade])].sort((a, b) => a - b), [grades, f.grade])
   async function save(next?: boolean) {
+    if (trackPick && !trackPick.value) return setErr('Chọn loại CT.')
+    if (!f.module_id) return setErr('Chọn học phần.')
     if (!f.title.trim()) return setErr('Nhập tên chủ đề/ dự án.')
     setBusy(true); setErr('')
     const row = { module_id: f.module_id, grade: f.grade, seq: Number(f.seq) || 1, code: f.code, title: f.title, periods: Number(f.periods) || 0,
@@ -61,8 +65,16 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
   if (saveRef) saveRef.current = () => { if (!busy) save() }
   return <section className="panel">
     {added > 0 && <p className="msg" role="status" style={{ marginTop: 0 }}>Đã thêm {added} chủ đề. Nhập chủ đề tiếp theo.</p>}
-    <div className="formgrid">
+    {trackPick && <div className="formgrid">
+      <label className="field wide"><span>Loại CT *</span><select value={trackPick.value} disabled={!trackPick.onChange} onChange={e => trackPick.onChange?.(e.target.value, f)}>
+        {!trackPick.value && <option value="">— Chọn loại chương trình —</option>}
+        {trackPick.tracks.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>
       {modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>
+        {!f.module_id && <option value="">— Chọn học phần —</option>}
+        {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>}
+    </div>}
+    <fieldset className="formgrid" disabled={!!trackPick && !trackPick.value} style={{ border: 0, padding: 0, margin: trackPick ? '12px 0 0' : 0, minWidth: 0 }}>
+      {!trackPick && modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>
         {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>}
       <label className="field"><span>Khối *</span><select value={f.grade} onChange={e => setF({ ...f, grade: Number(e.target.value) })}>
         {gradeList.map(g => <option key={g} value={g}>{gradeName(g)}</option>)}</select></label>
@@ -81,11 +93,11 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
         <input value={f.textbook_ref} onChange={e => setF({ ...f, textbook_ref: e.target.value })} placeholder="VD: Toán 1 – Bài 12: Hình vuông, hình tròn" /></label>}
       <label className="field wide"><span>Mục tiêu, yêu cầu cần đạt</span><textarea rows={3} value={f.objectives} onChange={e => setF({ ...f, objectives: e.target.value })} /></label>
       <label className="field wide"><span>Sản phẩm</span><input value={f.product ?? ''} maxLength={300} placeholder="VD: Mô hình ngôi nhà mơ ước bằng bìa giấy" onChange={e => setF({ ...f, product: e.target.value })} /></label>
-    </div>
+    </fieldset>
     {err && <p className="warnline">{err}</p>}
     {!bare && <div className="actions" style={{ marginTop: 12 }}>
-      <button className="primary" onClick={() => save()} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-      {!f.id && <button onClick={() => save(true)} disabled={busy}>Lưu và thêm tiếp</button>}
+      <button className="primary" onClick={() => save()} disabled={busy || (!!trackPick && !trackPick.value)}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+      {!f.id && <button onClick={() => save(true)} disabled={busy || (!!trackPick && !trackPick.value)}>Lưu và thêm tiếp</button>}
       <button onClick={onCancel} disabled={busy}>{added ? 'Đóng' : 'Huỷ'}</button>
     </div>}
   </section>

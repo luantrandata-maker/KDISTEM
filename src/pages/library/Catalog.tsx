@@ -21,6 +21,8 @@ const ext = (n: string | null) => (n ?? '').split('.').pop()!.toLowerCase()
 const form = (i: Row) => i.exam_id ? '📝 Đề' : i.file_path ? ({ docx: '📄 Word', doc: '📄 Word', pptx: '📊 PowerPoint', ppt: '📊 PowerPoint', pdf: '📕 PDF' } as Record<string, string>)[ext(i.file_name)] ?? '📎 Tệp'
   : i.url ? '🔗 Link' : i.content?.steps?.length ? '📋 Các hoạt động' : '—'
 const fmtDate = (s: string | null) => s ? new Date(s).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''
+// Chữ để lọc / sắp xếp: đủ ngày tháng năm (dd/mm/yyyy) để bộ lọc nhận ra cột ngày
+const dmy = (s: string | null) => { if (!s) return ''; const d = new Date(s); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}` }
 
 /** Cột bảng học liệu (dùng chung cho Danh mục và màn Học liệu gộp): Vật tư có cột Định mức thay cho Dạng / Xem */
 export function itemCols(kind: Kind, tp: (i: Row) => ProgramTopic, modOf: Map<string, { track_code: string; name: string }>, flat: (t: ProgramTopic) => boolean, topicLink: (t: ProgramTopic) => React.ReactNode): Col<Row>[] {
@@ -35,7 +37,7 @@ export function itemCols(kind: Kind, tp: (i: Row) => ProgramTopic, modOf: Map<st
   const norm = (i: Row) => `${i.qty ?? ''} ${i.unit ?? ''}`.trim() + (i.per ? ` / ${PER[i.per] ?? i.per}` : '')
   if (kind === 'material') cols.push({ key: 'qty', label: 'Định mức', text: norm, cell: i => norm(i) || <span className="sub">—</span> })
   else cols.push({ key: 'form', label: 'Dạng', text: i => form(i), cell: i => form(i) })
-  cols.push({ key: 'upd', label: 'Cập nhật', text: i => fmtDate(i.updated_at), cell: i => fmtDate(i.updated_at) })
+  cols.push({ key: 'upd', label: 'Cập nhật', text: i => dmy(i.updated_at), cell: i => fmtDate(i.updated_at) })
   if (kind !== 'material') cols.push({ key: 'view', label: 'Xem', fixed: true, cell: () => <span className="linkbtn">Xem ›</span> })
   return cols
 }
@@ -82,7 +84,7 @@ export function LibraryCatalog({ orgId }: { orgId: string | null }) {
     { key: 'mod', label: 'Học phần', text: i => flat(tp(i)) ? '' : modOf.get(tp(i).module_id)!.name, cell: i => flat(tp(i)) ? <span className="sub">—</span> : <small>{modOf.get(tp(i).module_id)!.name}</small> },
     { key: 'grade', label: 'Khối', text: i => gradeName(tp(i).grade), cell: i => gradeName(tp(i).grade) },
     { key: 'form', label: 'Dạng', text: i => form(i), cell: i => form(i) },
-    { key: 'upd', label: 'Cập nhật', text: i => fmtDate(i.updated_at), cell: i => fmtDate(i.updated_at) },
+    { key: 'upd', label: 'Cập nhật', text: i => dmy(i.updated_at), cell: i => fmtDate(i.updated_at) },
     { key: 'view', label: 'Xem', fixed: true, cell: () => <span className="linkbtn">Xem ›</span> },
   ]
   // Vật tư: mỗi dòng là một vật tư của một chủ đề (như các tab khác); cột Định mức thay cho Dạng / Xem

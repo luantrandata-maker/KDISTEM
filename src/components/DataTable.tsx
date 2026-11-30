@@ -35,7 +35,7 @@ const load = (id: string, cols: Col<unknown>[]): View => {
 const fold = (s: string) => norm(s).toLowerCase()
 const BLANK = '(Trống)'
 const valsOf = <T,>(c: Col<T>, r: T) => { const v = (c.values ? c.values(r) : [c.text!(r)]).map(x => (x ?? '').trim()).filter(Boolean); return v.length ? v : [BLANK] }
-const DATE_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/
+const DATE_RE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/
 const isoOf = (t: string) => { const d = t.match(DATE_RE); return d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : '' }
 const foldVi = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 

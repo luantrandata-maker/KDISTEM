@@ -88,7 +88,6 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     const same = c.weeks_hk1 === plan!.weeks_hk1 && c.weeks_hk2 === plan!.weeks_hk2 && JSON.stringify(c.rest_weeks) === JSON.stringify(plan!.rest_weeks)
     if (same) return
     const np = { ...plan!, ...c }; setPlan(np); change(relayout(sorted, np))
-    setMsg(['Đã cập nhật tuần học, tuần nghỉ theo Lịch năm học ' + plan!.school_year + '. Bấm Lưu để giữ.', false])
   }
   async function cancelEdit() { if (dirty) await load(); setEditing(false); setMsg(null) }
   async function saveEdit() {

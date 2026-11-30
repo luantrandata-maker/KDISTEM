@@ -37,8 +37,36 @@ const BLANK = '(Trống)'
 const valsOf = <T,>(c: Col<T>, r: T) => { const v = (c.values ? c.values(r) : [c.text!(r)]).map(x => (x ?? '').trim()).filter(Boolean); return v.length ? v : [BLANK] }
 const foldVi = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
+/** Ô lọc cột số: Từ – Đến, ghi khoảng giá trị đang có trong bảng */
+export function RangeFilter({ label, vals, value, onChange }: { label: string; vals: number[]; value: [string, string]; onChange: (v: [string, string]) => void }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!pos) return
+    const close = (e: Event) => { if (!box.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setPos(null) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPos(null) }
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [pos])
+  const open = () => { if (pos) return setPos(null); const r = btn.current!.getBoundingClientRect(); setPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 230)) }) }
+  const ok = vals.filter(v => !isNaN(v)), lo = ok.length ? Math.min(...ok) : null, hi = ok.length ? Math.max(...ok) : null
+  const [a, b] = value, on = a.trim() !== '' || b.trim() !== ''
+  return <>
+    <button type="button" ref={btn} className={'ttfbtn' + (on ? ' on' : '')} aria-expanded={!!pos} aria-label={`Lọc cột ${label}`} onClick={open}>
+      {!on ? 'Tất cả' : a.trim() && b.trim() ? `${a} – ${b}` : a.trim() ? `≥ ${a}` : `≤ ${b}`}</button>
+    {pos && <div ref={box} className="ttfpop ttrng" role="dialog" aria-label={`Lọc ${label}`} style={{ top: pos.top, left: pos.left, width: 220 }}>
+      <b>{label}</b>
+      <div className="ttrngin"><input autoFocus type="number" placeholder="Từ" value={a} onChange={e => onChange([e.target.value, b])} aria-label={`${label} từ`} />
+        <span>–</span><input type="number" placeholder="Đến" value={b} onChange={e => onChange([a, e.target.value])} aria-label={`${label} đến`} /></div>
+      {lo != null && <small className="sub">Trong bảng: {lo} – {hi}</small>}
+      <div className="ttfacts"><button type="button" disabled={!on} onClick={() => onChange(['', ''])}>Bỏ lọc</button></div>
+    </div>}
+  </>
+}
+
 /** Ô lọc một cột: bấm mở danh sách giá trị có ô tìm, tick chọn nhiều */
-export function ColFilter({ label, options, value, onChange, pin }: { label: string; options: [string, number][]; value: string[]; onChange: (v: string[]) => void; pin?: boolean }) {
+export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }: { label: string; options: [string, number][]; value: string[]; onChange: (v: string[]) => void; pin?: boolean; fewNoSearch?: boolean }) {
+  const few = !!fewNoSearch && options.length <= 8
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null)
@@ -64,7 +92,7 @@ export function ColFilter({ label, options, value, onChange, pin }: { label: str
     : <button type="button" ref={btn} className={'ttfbtn' + (value.length ? ' on' : '')} aria-expanded={!!pos} aria-label={`Lọc cột ${label}`} onClick={open}
       title={value.join(', ') || undefined}>{value.length === 0 ? 'Tất cả' : value.length === 1 ? value[0] : `${value.length} đã chọn`}</button>}
     {pos && <div ref={box} className="ttfpop" role="dialog" aria-label={`Lọc ${label}`} style={{ top: pos.top, left: pos.left }}>
-      <input autoFocus placeholder="Tìm…" value={q} onChange={e => setQ(e.target.value)} aria-label={`Tìm giá trị ${label}`} />
+      {!few && <input autoFocus placeholder="Tìm…" value={q} onChange={e => setQ(e.target.value)} aria-label={`Tìm giá trị ${label}`} />}
       <div className="ttfacts">
         <button type="button" disabled={!list.length} onClick={() => onChange([...new Set([...value, ...list.map(([o]) => o)])])}>{q.trim() ? 'Chọn các mục tìm thấy' : 'Chọn tất cả'}</button>
         <button type="button" disabled={!value.length} onClick={() => onChange([])}>Bỏ chọn</button>
@@ -76,7 +104,7 @@ export function ColFilter({ label, options, value, onChange, pin }: { label: str
   </>
 }
 
-export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot }: {
+export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Thuộc tính thêm cho từng dòng (vd: kéo thả) */
   rowProps?: (r: T) => HTMLAttributes<HTMLTableRowElement>
@@ -111,12 +139,15 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
   /** Dòng tiêu đề nhóm chèn trước một dòng (vd. Học phần › Khối), nhận dòng trước đó, số cột và các dòng đang hiện.
    *  Chỉ dùng khi bảng đang ở thứ tự mặc định (người dùng chưa chọn sắp xếp). */
   groupRows?: (r: T, prev: T | undefined, span: number, shown: T[]) => ReactNode
+  /** Lọc ngay dưới tiêu đề cột (thay ngăn kéo Bộ lọc): cột chữ có ô tìm, cột số lọc Từ – Đến, cột ít giá trị chỉ tick */
+  colFilter?: boolean
 }) {
   // Phân hệ 1, 2: bảng tự dùng dạng mới (ProDefault), trừ bảng nhỏ `simple` hoặc trang đặt pro={false}
   const pro = proProp ?? (useContext(ProDefault) && !simple)
   const [view, setViewS] = useState<View>(() => load(id, cols as Col<unknown>[]))
   const setView = (f: (v: View) => View) => setViewS(v => { const n = { ...f(v), seen: [...new Set([...(v.seen ?? []), ...cols.map(c => c.key)])] }; try { localStorage.setItem('tt:' + id, JSON.stringify(n)) } catch { /* chỉ trong phiên */ } return n })
   const [filterOn, setFilterOn] = useState(false)
+  const [rng, setRng] = useState<Record<string, [string, string]>>({})
   // Ô tìm trong bảng: luôn có, trừ khi trang đã đặt ô tìm của riêng nó ở thanh công cụ (left)
   const [q, setQ] = useState('')
   const toolsRef = useRef<HTMLDivElement>(null)
@@ -146,11 +177,17 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
   }, [cols, view.order])
   const shownCols = ordered.filter(c => c.fixed || !view.hidden.includes(c.key))
   const active = Object.entries(flt).filter(([k, v]) => v.length && (pro ? cols.some(c => c.key === k) : shownCols.some(c => c.key === k)))
+  const rngOn = Object.entries(rng).filter(([k, [a, b]]) => (a.trim() !== '' || b.trim() !== '') && cols.some(c => c.key === k))
+  const inRng = (r: T, k: string, [a, b]: [string, string]) => { const c = cols.find(x => x.key === k)!; const n = Number((c.text!(r) ?? '').replace(',', '.'))
+    return !isNaN(n) && (a.trim() === '' || n >= Number(a)) && (b.trim() === '' || n <= Number(b)) }
   const match = (r: T, skip?: string) => active.every(([k, v]) => { if (k === skip) return true; const c = cols.find(x => x.key === k); return !c?.text || valsOf(c, r).some(x => v.includes(x)) })
+    && rngOn.every(([k, ab]) => k === skip || inRng(r, k, ab))
+  // Cột số (lọc Từ – Đến): mọi giá trị là số và có hơn 8 giá trị khác nhau
+  const numCol = (c: Col<T>) => { if (!colFilter || !c.text || c.values) return false; const vs = new Set(rows.map(r => (c.text!(r) ?? '').trim()).filter(Boolean)); return vs.size > 8 && [...vs].every(v => /^-?\d+([.,]\d+)?$/.test(v)) }
   const qk = ownSearch ? '' : foldVi(q.trim())
   const [by, setBy] = useState('')
   const hit = (r: T) => !qk || cols.some(c => c.text && (!by || c.key === by) && valsOf(c, r).some(v => foldVi(v).includes(qk)))
-  const filtered = active.length || qk ? rows.filter(r => match(r) && hit(r)) : rows
+  const filtered = active.length || rngOn.length || qk ? rows.filter(r => match(r) && hit(r)) : rows
   // Sắp xếp (bảng pro): theo chữ của cột, so số tự nhiên; ngày dd/mm/yyyy so theo năm-tháng-ngày
   const sortKey = (c: Col<T>, r: T) => { const t = c.text!(r) ?? ''; const d = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : t }
   const sc = pro && view.sort ? cols.find(c => c.key === view.sort![0] && c.text) : undefined
@@ -231,7 +268,8 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
   const [saveName, setSaveName] = useState('')
   const fcols = cols.filter(c => c.text)
   const nExtra = active.filter(([k]) => !pins.includes(k)).length
-  const hasFilter = active.length > 0 || !!q.trim()
+  const hasFilter = active.length > 0 || rngOn.length > 0 || !!q.trim()
+  const nCol = active.length + rngOn.length
   const fill = useFillHeight(!!pro, 76)
 
   const lead = shownCols.find(c => !/c-no|c-sel/.test(c.thClass ?? '') && c.key !== 'no')
@@ -295,7 +333,8 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
           <span className="ttresize" role="separator" aria-label={`Đổi độ rộng cột ${c.label}`} onMouseDown={e => resize(c.key, e)} onClick={e => e.stopPropagation()}
             onDoubleClick={e => { e.stopPropagation(); setView(v => { const w = { ...v.widths }; delete w[c.key]; return { ...v, widths: w } }) }} /></th>)}{rowMenu && <th className="c-menu"><span className="sronly">Thao tác</span></th>}</tr>
         {filterOn && <tr className="ttfilter">{sideHead && <th />}{shownCols.map(c => <th key={c.key} className={stick(c) ? 'c-stick' : undefined}>{c.text
-          ? <ColFilter label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />
+          ? numCol(c) ? <RangeFilter label={c.label} vals={rows.filter(r => match(r, c.key)).map(r => Number(c.text!(r)))} value={rng[c.key] ?? ['', '']} onChange={v => setRng(x => ({ ...x, [c.key]: v }))} />
+          : <ColFilter fewNoSearch={colFilter} label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />
           : null}</th>)}</tr>}
       </thead>
       <tbody>{shown.map((r, i) => pro
@@ -341,6 +380,7 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
         {left && <div className="ttleft">{left}</div>}
         <span className="tspacer" />
         {pins.map(k => { const c = cols.find(x => x.key === k)!; return <ColFilter key={k} pin label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}
+        {colFilter && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => { if (filterOn) setRng({}); setFilterOn(!filterOn) }} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Hiện hàng lọc dưới tiêu đề cột'}>{ico(IC.filter)}Lọc theo cột{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
         {fcols.length > 0 && <button type="button" className={'tdd' + (nExtra ? ' on' : '')} onClick={() => setDrawer(true)}>{ico(IC.filter)}Bộ lọc{nExtra > 0 && <span className="ttbadge">{nExtra}</span>}</button>}
         <button type="button" className="tsave" disabled={!hasFilter} onClick={e => { setSaveName(''); setPop({ k: 'save', el: e.currentTarget }) }} title={hasFilter ? 'Lưu bộ lọc đang dùng để lần sau chọn lại nhanh' : 'Chọn bộ lọc hoặc gõ từ tìm trước khi lưu'}>Lưu bộ lọc</button>
         {saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}

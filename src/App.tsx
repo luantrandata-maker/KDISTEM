@@ -680,6 +680,9 @@ function Shell({ session }: { session: Session }) {
 
   const brand = useBranding(access.profile?.org_id, !!role && role !== 'platform')
 
+  // Trang con mở trang khác (vd. PlanDetail → Thiết lập chung) qua sự kiện 'go-page'
+  const goRef = useRef<(p: string) => void>(() => {})
+  useEffect(() => { const f = (e: Event) => goRef.current((e as CustomEvent<string>).detail); window.addEventListener('go-page', f); return () => window.removeEventListener('go-page', f) }, [])
   if (access.loading) return null
   if (changingPw) return <SetPassword onDone={() => setChangingPw(false)} />
   if (access.profile?.locked_at) {
@@ -756,6 +759,7 @@ function Shell({ session }: { session: Session }) {
   const toggleGroup = (key: string, sub: boolean) => setAcc({ ...cur, ...(sub ? { sub: isShut(key, true) ? key : null } : { top: isShut(key, false) ? key : null }) })
   const Page: ComponentType<any> | undefined = PAGES[role]?.[page] ?? (role === 'platform' ? PlannedPage : undefined)
   const goPage = (p: string) => show(role, role === 'platform' ? PLATFORM_ALIAS[p] ?? p : p)
+  goRef.current = goPage
   // Tài khoản mã: hiện tên đăng nhập thay cho email nội bộ
   const email = (session.user.user_metadata?.login as string | undefined) ?? session.user.email ?? ''
 

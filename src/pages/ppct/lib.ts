@@ -141,3 +141,18 @@ export async function publishPlans(ids: string[], mode: ApplyMode = 'now', orgs:
   const { data, error } = await supabase.rpc('ppct_plan_publish', { p_plans: ids, p_mode: mode, p_orgs: orgs, p_deadline: deadline })
   return { n: (data as number) ?? 0, error: error ? planErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
+
+/** Tuần học của năm học theo Cài đặt › Lịch năm học (chuẩn chung của KDI): số tuần HK1, HK2 và các tuần nghỉ cả tuần.
+ *  Tuần đánh số liên tục từ tuần khai giảng (tính cả tuần nghỉ), như cách bản phân phối đánh số. null = chưa có lịch. */
+export async function calendarWeeks(year: string): Promise<{ weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[] } | null> {
+  const { data: std } = await supabase.rpc('platform_org_id')
+  if (!std) return null
+  const { data } = await supabase.rpc('curriculum_calendar', { p_org: std as string, p_year: year })
+  const rows = ((data as { week: number | null; term: number; holiday: string | null }[]) ?? [])
+  if (!rows.length) return null
+  return {
+    weeks_hk1: rows.filter(r => r.term === 1).length,
+    weeks_hk2: rows.filter(r => r.term !== 1).length,
+    rest_weeks: rows.map((r, i) => ({ r, i })).filter(x => x.r.week == null).map(x => ({ week: x.i + 1, label: x.r.holiday || 'Nghỉ' })),
+  }
+}

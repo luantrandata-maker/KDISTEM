@@ -330,8 +330,8 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   const ed = admin && infoEdit
   const stopEdit = () => { setInfoEdit(false); setEdit(null); setAsk(false) }
   const bar = admin ? <span className="tcbar2">{ed ? <>
-      <button type="button" className="primary" onClick={() => saveRef.current?.()}>Lưu</button>
-      <button type="button" onClick={stopEdit}>Huỷ</button></>
+      <button type="button" onClick={stopEdit}>Huỷ</button>
+      <button type="button" className="primary" onClick={() => saveRef.current?.()}>Lưu</button></>
     : <button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={() => setInfoEdit(true)}><Icon n="pencil" size={17} /></button>}</span> : null
 
   return <div className="tconewrap" ref={wrapRef}>

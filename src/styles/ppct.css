@@ -225,3 +225,7 @@
 .pp-restadd select,.pp-restadd input{height:32px;border:1px solid var(--line);border-radius:6px;padding:0 6px;font:inherit;min-width:0}
 .pp-log>div{padding:6px 0;border-bottom:1px dashed var(--line);font-size:calc(12.5px * var(--fz,1))}
 .pp-log>div:last-child{border-bottom:0}
+.pp-addgr{display:grid;gap:6px;margin-top:6px}
+.pp-addgr label{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:400}
+.pp-addgr label .sub{margin-left:auto;font-size:12px}
+.pp-addgr label{flex-direction:row!important;align-items:center!important}.pp-addgr label .sub{align-self:center}

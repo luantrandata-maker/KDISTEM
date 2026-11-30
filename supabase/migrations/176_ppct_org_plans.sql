@@ -1,7 +1,8 @@
 -- 176: Phương án 1 · Phân phối chương trình theo trường (thiết kế pa1-moi-*).
 -- Trường được gán gói (school_packages) tự tạo phân phối cho từng khối từ chủ đề của gói; KDI tạo giúp được.
 -- Không có bản chuẩn của KDI: trường xếp chủ đề vào tuần, đánh dấu tuần nghỉ, đổi số tiết.
--- Quy trình mỗi khối: Nháp → Gửi duyệt → KDI Duyệt (ban hành, báo giáo viên) hoặc Trả lại (trường sửa, gửi lại).
+-- Quy trình mỗi khối: Nháp → Gửi duyệt → Ban giám hiệu trường Duyệt (ban hành, báo giáo viên) hoặc Trả lại (sửa, gửi lại).
+-- Người duyệt: quản trị trường (is_admin) hoặc cán bộ có quyền duyệt chương trình (curriculum · approve) của chính trường đó.
 -- Bản đã ban hành mà sửa thì về Nháp và phải duyệt lại.
 -- • ppct_org_plans: một bản cho mỗi Trường × Gói × Khối × Năm học. ppct_org_plan_items: chủ đề xếp vào tuần (như 170).
 -- • ppct_org_plan_log: lịch sử tạo, gửi duyệt, duyệt, trả lại (ghi người làm, KDI hay trường, lời nhắn).
@@ -61,6 +62,14 @@ create table if not exists ppct_org_plan_log (
 );
 create index if not exists ppct_org_plan_log_plan on ppct_org_plan_log (plan_id, at desc);
 
+-- Ai duyệt được: ban giám hiệu / người có quyền duyệt chương trình của chính trường (KDI không duyệt thay)
+create or replace function public.ppct_org_can_approve(p_org uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(p_org = public.my_org_id() and public.is_staff() and (public.is_admin() or public.has_perm('curriculum', 'approve')), false)
+$$;
+revoke all on function public.ppct_org_can_approve(uuid) from public, anon;
+grant execute on function public.ppct_org_can_approve(uuid) to authenticated;
+
 -- Ai soạn được: KDI, hoặc cán bộ của trường có quyền soạn chương trình
 create or replace function public.ppct_org_can(p_org uuid) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -74,13 +83,13 @@ alter table ppct_org_plan_items enable row level security;
 alter table ppct_org_plan_log enable row level security;
 drop policy if exists ppct_org_plans_read on ppct_org_plans;
 create policy ppct_org_plans_read on ppct_org_plans for select to authenticated
-  using (public.ppct_org_can(org_id) or (status = 'approved' and org_id in (select public.my_org_tree())));
+  using (public.ppct_org_can(org_id) or public.ppct_org_can_approve(org_id) or (status = 'approved' and org_id in (select public.my_org_tree())));
 drop policy if exists ppct_org_plan_items_read on ppct_org_plan_items;
 create policy ppct_org_plan_items_read on ppct_org_plan_items for select to authenticated
   using (exists (select 1 from ppct_org_plans p where p.id = plan_id));
 drop policy if exists ppct_org_plan_log_read on ppct_org_plan_log;
 create policy ppct_org_plan_log_read on ppct_org_plan_log for select to authenticated
-  using (exists (select 1 from ppct_org_plans p where p.id = plan_id and public.ppct_org_can(p.org_id)));
+  using (exists (select 1 from ppct_org_plans p where p.id = plan_id and (public.ppct_org_can(p.org_id) or public.ppct_org_can_approve(p.org_id))));
 grant select on ppct_org_plans, ppct_org_plan_items, ppct_org_plan_log to authenticated;
 
 create or replace function public.ppct_org_log(p_plan uuid, p_action text, p_note text default '') returns void
@@ -165,7 +174,7 @@ grant execute on function public.ppct_org_save(uuid, jsonb, jsonb) to authentica
 -- ===== Gửi duyệt =====
 create or replace function public.ppct_org_submit(p_plan uuid, p_note text default '') returns void
 language plpgsql security definer set search_path = public as $$
-declare p ppct_org_plans;
+declare p ppct_org_plans; t record;
 begin
   select * into p from ppct_org_plans where id = p_plan for update;
   if p.id is null then raise exception 'Không tìm thấy bản phân phối' using errcode = '22023'; end if;
@@ -178,18 +187,24 @@ begin
          note = case when btrim(coalesce(p_note, '')) <> '' then btrim(p_note) else note end
    where id = p_plan;
   perform public.ppct_org_log(p_plan, 'submit', p_note);
+  -- báo ban giám hiệu của trường
+  for t in select distinct m.user_id from memberships m join roles r on r.id = m.role_id
+            where m.org_id = p.org_id and r.key in ('principal', 'vice_principal') loop
+    perform public.notify_user(t.user_id, p.org_id, 'approval', 'Phân phối khối ' || p.grade || ' chờ duyệt', p.name, 'Phân phối chương trình', 'school', p.id);
+  end loop;
 end $$;
 revoke all on function public.ppct_org_submit(uuid, text) from public, anon;
 grant execute on function public.ppct_org_submit(uuid, text) to authenticated;
 
--- ===== KDI duyệt (ban hành, báo giáo viên của khối) hoặc trả lại =====
+-- ===== Trường duyệt (ban hành, báo giáo viên của khối) hoặc trả lại =====
 create or replace function public.ppct_org_review(p_plan uuid, p_ok boolean, p_note text default '') returns void
 language plpgsql security definer set search_path = public as $$
 declare p ppct_org_plans; t record;
 begin
-  if not public.is_platform_admin() then raise exception 'Chỉ KDI duyệt phân phối của trường' using errcode = '42501'; end if;
   select * into p from ppct_org_plans where id = p_plan for update;
-  if p.id is null or p.status <> 'pending' then raise exception 'Bản không ở trạng thái chờ duyệt' using errcode = '22023'; end if;
+  if p.id is null then raise exception 'Không tìm thấy bản phân phối' using errcode = '22023'; end if;
+  if not public.ppct_org_can_approve(p.org_id) then raise exception 'Chỉ ban giám hiệu của trường duyệt phân phối' using errcode = '42501'; end if;
+  if p.status <> 'pending' then raise exception 'Bản không ở trạng thái chờ duyệt' using errcode = '22023'; end if;
   if not p_ok and btrim(coalesce(p_note, '')) = '' then raise exception 'Nhập lý do trả lại' using errcode = '22023'; end if;
   update ppct_org_plans set status = case when p_ok then 'approved' else 'rejected' end,
          reviewed_at = now(), reviewed_by = auth.uid(), approved_at = case when p_ok then now() else approved_at end

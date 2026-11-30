@@ -12,7 +12,7 @@ import { YearSelect } from '../../components/YearSelect'
 // tên + thẻ trạng thái, dải tóm tắt, 3 tab. Lịch theo tuần có 3 dạng: Danh sách (cả 2 học kỳ, kéo ⋮⋮ để đổi thứ tự, đổi số tiết),
 // Lịch (các loại chương trình là hàng, cả năm trên một hàng ngang), Bảng (HK1 và HK2 cạnh nhau). Bản đã phát hành chỉ xem.
 
-type View = 'list' | 'cal' | 'table'
+type View = 'list' | 'cal'
 type Tab = 'weeks' | 'schools' | 'history'
 const STATUS: Record<Plan['status'], string> = { draft: 'Nháp', published: 'Đã phát hành', superseded: 'Đã thay thế' }
 const metaOf = (p: Plan) => ({ name: p.name, note: p.note, weeks_hk1: p.weeks_hk1, weeks_hk2: p.weeks_hk2, periods_per_week: p.periods_per_week, rest_weeks: p.rest_weeks })
@@ -133,25 +133,32 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
 
   return (
     <div className="pp pp-detail">
-      <div className="pp-crumb"><button type="button" className="linkbtn" onClick={onBack}>Phân phối theo gói</button> / <b>{plan.name}</b></div>
-      <div className="pp-actions">
-        {edit && <><button type="button" className="primary" disabled={busy || !dirty} onClick={save}>Lưu nháp</button>
-          <button type="button" disabled={busy || !dirty} onClick={load}>Huỷ</button></>}
+      <div className="pp-head">
+        <button type="button" className="pdicon pp-back" onClick={onBack} title="Quay lại: Phân phối theo gói" aria-label="Quay lại: Phân phối theo gói">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg></button>
+        <div className="pp-hname">
+          <div className="pp-title"><h2>{plan.name}</h2>{tags}</div>
+          <div className="sub pp-hsub">{pkg?.name ?? '—'} · Khối {plan.grade} · Năm học {plan.school_year} · <span className={dirty ? 'pp-unsaved' : undefined}>{dirty ? 'Có thay đổi chưa lưu' : 'Đã lưu lúc ' + fmt(plan.updated_at)}</span></div>
+        </div>
         <span className="pp-sp" />
-        {edit && <button type="button" disabled={busy} onClick={refill}>Rải lại tự động</button>}
-        {admin && plan.status !== 'draft' && <button type="button" disabled={busy} onClick={newVersion}>{versions.some(v => v.status === 'draft') ? 'Mở bản nháp mới' : 'Tạo phiên bản mới'}</button>}
-        {edit && <button type="button" className="primary" disabled={busy} onClick={publish}>Phát hành</button>}
-        {admin && <span className="pp-more">
-          <button type="button" aria-label="Thêm thao tác" onClick={() => { setMore(m => !m); setDelAsk(false) }}>⋯</button>
-          {more && <div className="pp-menu">
-            {edit && <button type="button" onClick={() => { setMore(false); setEditMeta(true) }}>Sửa thông tin, tuần nghỉ</button>}
-            <button type="button" onClick={() => { setMore(false); setCopyOpen(true) }}>Nhân bản sang năm học khác</button>
-            {!edit ? null : !delAsk ? <button type="button" className="bad" onClick={() => setDelAsk(true)}>Xoá bản nháp</button>
-              : <div className="pp-ask">Xoá bản nháp này? <button type="button" className="bad" onClick={del}>Xoá</button><button type="button" onClick={() => setDelAsk(false)}>Không</button></div>}
-          </div>}
-        </span>}
+        <div className="pp-actions">
+          {edit && <><button type="button" className="ghost" disabled={busy || !dirty} onClick={load}>Huỷ</button>
+            <button type="button" className={dirty ? 'primary' : undefined} disabled={busy || !dirty} onClick={save}>Lưu nháp</button>
+            <span className="pp-vsep" /></>}
+          {edit && <button type="button" disabled={busy} onClick={refill}>Rải lại tự động</button>}
+          {admin && plan.status !== 'draft' && <button type="button" disabled={busy} onClick={newVersion}>{versions.some(v => v.status === 'draft') ? 'Mở bản nháp mới' : 'Tạo phiên bản mới'}</button>}
+          {edit && <button type="button" className="primary" disabled={busy} onClick={publish}>Phát hành</button>}
+          {admin && <span className="pp-more">
+            <button type="button" aria-label="Thêm thao tác" onClick={() => { setMore(m => !m); setDelAsk(false) }}>⋯</button>
+            {more && <div className="pp-menu">
+              {edit && <button type="button" onClick={() => { setMore(false); setEditMeta(true) }}>Sửa thông tin, tuần nghỉ</button>}
+              <button type="button" onClick={() => { setMore(false); setCopyOpen(true) }}>Nhân bản sang năm học khác</button>
+              {!edit ? null : !delAsk ? <button type="button" className="bad" onClick={() => setDelAsk(true)}>Xoá bản nháp</button>
+                : <div className="pp-ask">Xoá bản nháp này? <button type="button" className="bad" onClick={del}>Xoá</button><button type="button" onClick={() => setDelAsk(false)}>Không</button></div>}
+            </div>}
+          </span>}
+        </div>
       </div>
-      <div className="pp-title"><h2>{plan.name}</h2>{tags}<span className="sub pp-saved">{dirty ? 'Có thay đổi chưa lưu' : 'Đã lưu lúc ' + fmt(plan.updated_at)}</span></div>
       {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
       <div className="pp-strip">
         <div><span>Gói</span><b>{pkg?.name ?? '—'}</b></div>
@@ -191,7 +198,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
       {tab === 'weeks' && <div className="pp-body">
         <div className="pp-main">
           <div className="pp-vbar">
-            {([['list', '☰ Danh sách'], ['cal', '▦ Lịch'], ['table', '⊞ Bảng']] as [View, string][]).map(([k, l]) =>
+            {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as [View, string][]).map(([k, l]) =>
               <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
             {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
             <span className="pp-sp" />
@@ -202,7 +209,6 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
             drag={drag} setDrag={setDrag} drop={drop} topicById={topicById}
             setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
           {items.length > 0 && view === 'cal' && <CalView plan={plan} items={sorted} restOf={restOf} title={title} tracks={usedTracks} />}
-          {items.length > 0 && view === 'table' && <TableView plan={plan} items={sorted} restOf={restOf} title={title} tracks={usedTracks} />}
         </div>
         <aside className="pp-side">
           <section className="panel"><h4>Kiểm tra trước khi phát hành</h4>
@@ -303,20 +309,6 @@ function CalView({ plan, items, restOf, title, tracks }: VP & { tracks: StemTrac
     </Fragment>)}
   </div>
 }
-
-function TableView({ plan, items, restOf, title, tracks }: VP & { tracks: StemTrack[] }) {
-  const W = Math.max(totalWeeks(plan), ...items.map(i => i.week_to))
-  const half = (from: number, to: number, n: number) => <table className="table pp-tbl pp-bang">
-    <thead><tr><th colSpan={tracks.length + 1}>Học kỳ {n}</th></tr><tr><th style={{ width: 70 }}>Tuần</th>{tracks.map(t => <th key={t.code}>{chip(t.code)}</th>)}</tr></thead>
-    <tbody>{Array.from({ length: to - from + 1 }, (_, k) => from + k).map(w => restOf.has(w)
-      ? <tr key={w} className="pp-rest"><td>Tuần {w}</td><td colSpan={tracks.length}>⛔ {restOf.get(w)}</td></tr>
-      : <tr key={w}><td><b>Tuần {w}</b></td>{tracks.map(t => {
-        const here = items.filter(i => i.track_code === t.code && i.week_from <= w && i.week_to >= w)
-        return <td key={t.code}>{here.map(i => <div key={i.topic_id} className={i.week_from === w ? '' : 'sub'}>{i.week_from === w ? title(i) : '↳ tiếp'}</div>)}</td>
-      })}</tr>)}</tbody></table>
-  return <div className="pp-bang2">{half(1, plan.weeks_hk1, 1)}{half(plan.weeks_hk1 + 1, W, 2)}</div>
-}
-
 function MetaForm({ plan, onCancel, onDone }: { plan: Plan; onCancel: () => void; onDone: (p: Plan) => void }) {
   const [p, setP] = useState(plan)
   const [w, setW] = useState('')

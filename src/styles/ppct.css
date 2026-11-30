@@ -162,3 +162,13 @@
 .pp-rows tbody tr:hover td{background:#f5f8ff}
 .pp .pp-kk{font-size:calc(15px * var(--fz,1))}
 .pp .pp-num{text-align:right;width:80px}
+/* Đầu trang chi tiết gói (v292): ← cạnh tên, dòng nhỏ có giờ lưu, nút thao tác bên phải */
+.pp .pp-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.pp .pp-back{width:36px;height:36px;flex:none;display:grid;place-items:center;border:1px solid var(--primary);border-radius:8px;background:var(--surface);color:var(--primary);cursor:pointer;padding:0}
+.pp .pp-back svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pp .pp-back:hover{background:var(--soft)}
+.pp .pp-hname{min-width:0}
+.pp .pp-hsub{margin-top:4px}
+.pp .pp-unsaved{color:#b45309;font-weight:600}
+.pp .pp-vsep{width:1px;height:26px;background:var(--line);margin:0 4px}
+.pp .pp-actions button.ghost{border-color:transparent;background:none}

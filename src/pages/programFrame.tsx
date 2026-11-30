@@ -80,14 +80,22 @@ export function ProgramFrame() {
   const moveTopic = (list: ProgramTopic[]) => (from: string, to: string) => reorder('program_topics', 'seq', list, from, to, (t: ProgramTopic) => t.seq)
   const flat = track?.use_modules === false
   // Loại không chia học phần: chủ đề nằm trong học phần ẩn (học phần đầu tiên của loại; chưa có thì tạo "CHUNG")
-  async function hiddenModule(): Promise<string | null> {
-    if (mods[0]) return mods[0].id
-    const { data, error } = await supabase.from('program_modules').insert({ track_code: track!.code, name: 'CHUNG', sort: 1 }).select('id')
+  async function hiddenModule(code = track!.code): Promise<string | null> {
+    const first = modules.filter(m => m.track_code === code).sort((a, b) => a.sort - b.sort)[0]
+    if (first) return first.id
+    const { data, error } = await supabase.from('program_modules').insert({ track_code: code, name: 'CHUNG', sort: 1 }).select('id')
     if (error || !data?.length) { setMsg(frameErr(error ? error.message + ' ' + (error.code ?? '') : 'row-level')); return null }
     reload(); return data[0].id
   }
   const newModFor = (code: string): ProgramModule => ({ id: '', track_code: code, name: '', description: '', periods: null, sort: modules.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true })
   const nextSeqOf = (mod: string, g: number) => topics.filter(t => t.module_id === mod && t.grade === g).reduce((x, t) => Math.max(x, t.seq), 0) + 1
+  // Đổi loại CT trong form thêm chủ đề: loại chỉ có chủ đề dùng học phần ẩn; loại có học phần lấy học phần đầu (chưa có thì để trống)
+  async function pickTrack(code: string, draft: TopicDraft) {
+    const tr = tracks.find(x => x.code === code)
+    const id = tr?.use_modules === false ? await hiddenModule(code) : modules.filter(m => m.track_code === code && m.active !== false).sort((a, b) => a.sort - b.sort)[0]?.id ?? ''
+    if (id == null) return
+    setEditTopic({ ...draft, track_code: code, module_id: id, seq: id ? nextSeqOf(id, draft.grade) : 1 })
+  }
   async function addFlatTopic(g: number) {
     const id = await hiddenModule(); if (!id) return
     const inG = trackTopics.filter(t => t.grade === g)
@@ -108,11 +116,14 @@ export function ProgramFrame() {
     </Drawer>
   } else if (editTopic) {
     const m = modules.find(x => x.id === editTopic.module_id)
+    // Loại CT của form: theo học phần, chưa có học phần thì theo loại đã chọn trong form (trống khi chưa chọn gì trên cây)
+    const tc = m?.track_code ?? editTopic.track_code ?? '', ft = tracks.find(x => x.code === tc)
     drawer = <Drawer closeOnOutside={false} onClose={() => setEditTopic(null)} onBack={editTopic.id && viewId ? () => setEditTopic(null) : undefined}
-      title={<>{m && chip(m.track_code)} {editTopic.id ? 'Sửa chủ đề/ dự án' : 'Thêm chủ đề/ dự án'}</>}>
-      <TopicForm key={editTopic.id ?? 'new-' + editTopic.module_id} t={editTopic} track={tracks.find(x => x.code === m?.track_code) ?? track} nextSeq={nextSeqOf}
-        modules={!editTopic.id && m && tracks.find(x => x.code === m.track_code)?.use_modules !== false ? modules.filter(x => x.track_code === m.track_code && x.active !== false).sort((a, b) => a.sort - b.sort) : undefined}
-        onNewModule={!editTopic.id && m ? draft => { setMsg(''); setAfterMod(draft); setEditTopic(null); setEditMod(newModFor(m.track_code)) } : undefined}
+      title={<>{tc && chip(tc)} {editTopic.id ? 'Sửa chủ đề/ dự án' : 'Thêm chủ đề/ dự án'}</>}>
+      <TopicForm key={editTopic.id ?? 'new-' + tc + '-' + editTopic.module_id} t={editTopic} track={ft} nextSeq={nextSeqOf}
+        trackPick={{ tracks: active, value: tc, onChange: editTopic.id ? undefined : (code, draft) => pickTrack(code, draft) }}
+        modules={!editTopic.id && ft && ft.use_modules !== false ? modules.filter(x => x.track_code === tc && x.active !== false).sort((a, b) => a.sort - b.sort) : undefined}
+        onNewModule={!editTopic.id && tc ? draft => { setMsg(''); setAfterMod({ ...draft, track_code: tc }); setEditTopic(null); setEditMod(newModFor(tc)) } : undefined}
         onCancel={() => setEditTopic(null)} onSaved={next => { if (!next) setEditTopic(null); reload() }} />
     </Drawer>
   } else if (vt) {
@@ -159,7 +170,9 @@ export function ProgramFrame() {
   const selMod = mods.find(m => m.id === sel.split('/')[1])
   const newMod = () => setEditMod({ id: '', track_code: track!.code, name: '', description: '', periods: null, sort: mods.reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true })
   // Thêm chủ đề: điền sẵn học phần, khối theo mục đang chọn trên cây (chưa chọn học phần thì lấy học phần đầu)
-  const addTopic = () => { setMsg(''); if (flat) return addFlatTopic(selGrade ?? 1)
+  const addTopic = () => { setMsg('')
+    if (!sel) return setEditTopic({ module_id: '', grade: 1, seq: 1, code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null })
+    if (flat) return addFlatTopic(selGrade ?? 1)
     const m = selMod ?? mods.filter(x => x.active !== false).sort((a, b) => a.sort - b.sort)[0]
     if (!m) return newMod()
     const ts = topicsOf(m.id), g = selGrade ?? ts[ts.length - 1]?.grade ?? 1

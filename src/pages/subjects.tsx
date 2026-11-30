@@ -183,7 +183,7 @@ export function SubjectsCatalog({ orgId, mode = 'school' }: { orgId: string | nu
             <input placeholder="Tìm mã, tên, lĩnh vực…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
             <label className="chk"><input type="checkbox" checked={old} onChange={e => setOld(e.target.checked)} /> Hiện môn ngừng dùng</label>
             <small className="sub">{own.length} môn</small>
-          </>, canEdit && orgId && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ levels: [], ct_codes: [], scope: mode === 'school' ? 'own' : 'children', active: true }) }}>+ Thêm môn học</button></HeadAction>)}
+          </>, canEdit && orgId && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ levels: [], ct_codes: [], scope: mode === 'school' ? 'own' : 'children', active: true, sort: subjects.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1 }) }}>+ Thêm môn học</button></HeadAction>)}
           {!every && <><h3>Dùng chung từ KDI / cấp trên ({shared.length})</h3>
           {table(shared, false, <small className="sub">Chưa có môn dùng chung.</small>)}</>}
         </>

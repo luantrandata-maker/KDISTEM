@@ -4454,3 +4454,8 @@ main.main[data-ph="1"] .frmode>button{height:32px!important}
 main.main[data-ph="1"] table.ttable,main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable){border-left:0}
 main.main[data-ph="1"] table.ttable :is(th,td),main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border-right:0}
 main.main[data-ph="1"] table.ttable>thead>tr>th:not(.c-stick){box-shadow:none}
+
+/* Phân hệ 1: hàng tab con thẳng hàng với tab cha; nút Thêm có khoảng thở trên dưới (như nút Thêm gói) */
+main.main[data-ph="1"] .pfbody>.subtabsrow{margin-left:0!important;margin-right:0!important;padding:0 8px}
+main.main[data-ph="1"] .subtabsrow>.subact{padding:5px 0}
+main.main[data-ph="1"] .subact button{height:32px}

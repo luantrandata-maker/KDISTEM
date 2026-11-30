@@ -172,7 +172,6 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
       empty={<span className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Trường chưa được gán Gói STEM cho năm học hiện tại.' : 'Không có chủ đề phù hợp.'}</span>}
       aside={<nav className="gtree" aria-label="Loại CT › Khối › Học phần">
         <TreeHead title="Loại CT › Khối › Học phần">Số = số chủ đề, dòng nhỏ = tổng số tiết.<br />Bấm tên: lọc bảng và mở; bấm lần nữa: bỏ chọn.<br />Bấm ▸: chỉ mở / đóng.</TreeHead>
-        <div className="gtcolhead">Số chủ đề</div>
         {tree.map(({ tr, n: tn, gs, ti, nMod }) => { const tk = 't:' + tr.code, to = isOpen(tk, selTr === tr.code && sel !== tk), withMod = tr.use_modules !== false
           return <div key={tr.code} className="gtlv">
             {node(tk, <>{chip(tr.code)} {tr.name}</>, tn, to ? 'open' : 'shut', withMod ? `${nMod} học phần · ${ti} tiết` : `chỉ có chủ đề · ${ti} tiết`)}

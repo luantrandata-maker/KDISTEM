@@ -224,11 +224,11 @@ const PlatformLessonTemplates = lazy(() => import('./pages/lessons/Admin').then(
 // 172: trường có tab "Bản phân phối của trường" (theo khối, dời tuần), giáo viên có "Lịch dạy STEM của tôi" (Đã dạy) đứng đầu
 const SchoolPpct = lazy(() => import('./pages/ppct/SchoolPpct').then(m => ({ default: m.SchoolPpct })))
 const TeacherPpct = lazy(() => import('./pages/ppct/TeacherPpct').then(m => ({ default: m.TeacherPpct })))
-const ppctTabs = (mode: 'school' | 'authority' | 'platform', extra: [string, ComponentType<any>][] = [], first: [string, ComponentType<any>][] = []) => {
+const ppctTabs = (mode: 'school' | 'authority' | 'platform', extra: [string, ComponentType<any>][] = [], first: [string, ComponentType<any>][] = [], books?: ComponentType<any>) => {
   const tabs: [string, ComponentType<any>][] = [
     ...first,
     [mode === 'school' ? 'Kế hoạch năm' : 'Tổng quan theo khối', (q: any) => <YearPlan {...q} mode={mode} />],
-    [mode === 'platform' ? 'Mẫu PPCT của KDI' : mode === 'authority' ? 'PPCT & mẫu ban hành' : 'Phân phối chương trình', (q: any) => <CurriculumBooks {...q} mode={mode} />],
+    [mode === 'platform' ? 'Mẫu PPCT của KDI' : mode === 'authority' ? 'PPCT & mẫu ban hành' : 'Phân phối chương trình', books ?? ((q: any) => <CurriculumBooks {...q} mode={mode} />)],
     ['Phân bổ tiết', (q: any) => <Allocation {...q} mode={mode} />],
     ['Lịch dự kiến', (q: any) => <Schedule {...q} mode={mode} />],
     mode === 'school' ? ['Lớp × môn', (q: any) => <ClassCoverage {...q} />] : ['Gán cho trường', (q: any) => <AssignPrograms {...q} mode={mode} />],
@@ -251,9 +251,11 @@ const PH2_TABS = {
 const PpctStdGrid = lazy(() => import('./pages/ppct/StdGrid').then(m => ({ default: m.StdGrid })))
 const KdiAdjustments = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ default: m.KdiAdjustments })))
 const KdiProgress = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ default: m.KdiProgress })))
-const DistOld = (p: any) => <DistPage {...p} units />
+// Phân phối theo trường (176, thay màn phân phối cũ): phân phối theo trường, trường tự tạo từ gói (KDI tạo giúp), KDI duyệt thì ban hành
+const OrgPpctKdi = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctKdi })))
+const OrgPpctSchool = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctSchool })))
 // FramedTabs: tab nằm trong khung trang, hàng tab và nút của màn cũ (Danh sách / Gán & áp dụng, + Tạo bản phân phối) không bị đẩy lên trên
-const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo gói', PpctStdGrid], ['Phân phối của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phân phối (màn cũ)', DistOld]]} />
+const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo gói', PpctStdGrid], ['Phân phối của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phân phối theo trường', OrgPpctKdi]]} />
 // Học liệu các đơn vị gộp vào Danh mục học liệu (Nguồn: Tất cả đơn vị)
 const PlatformLibraryPage = framed(LibraryPage)
 const PlatformElearningPage = framed(PH2_TABS.elearning)
@@ -346,7 +348,7 @@ const SCHOOL: PageMap = {
   'Gói STEM': Packages,
   'Kế hoạch GD toàn trường': EduPlan,
   'Phân công GV dạy STEM': StemAssign,
-  'Phân phối chương trình': ppctTabs('school', [], [['Bản phân phối của trường', SchoolPpct]]),
+  'Phân phối chương trình': ppctTabs('school', [], [['Bản phân phối của trường', SchoolPpct]], OrgPpctSchool),
   'Chương trình giáo dục': eduProgramTabs('school'),
   'Hồ sơ Trường học': SchoolProfile,
   'Chương trình đào tạo': TrainingProgramsPage,

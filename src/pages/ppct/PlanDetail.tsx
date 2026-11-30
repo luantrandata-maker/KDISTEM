@@ -286,8 +286,8 @@ const isPick = (tracks: StemTrack[], code: string) => !!(tracks.find(t => t.code
 const chip = (code: string) => <span className="progchip" style={{ background: TRACK_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
 const wkLabel = (i: PlanItem) => i.week_from === i.week_to ? `Tuần ${i.week_from}` : `Tuần ${i.week_from}–${i.week_to}`
 
-function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, drop, setPeriods, topicById }: VP & {
-  q: string; edit: boolean; tracks: StemTrack[]; drag: number | null; setDrag: (k: number | null) => void; drop: (k: number) => void
+export function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, drop, setPeriods, topicById, ownRest }: VP & {
+  ownRest?: Set<number>; q: string; edit: boolean; tracks: StemTrack[]; drag: number | null; setDrag: (k: number | null) => void; drop: (k: number) => void
   setPeriods: (k: number, n: number) => void; topicById: Map<string, ProgramTopic>
 }) {
   const W = totalWeeks(plan)
@@ -299,7 +299,7 @@ function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, 
   const rows: React.ReactNode[] = [<Fragment key="h1">{hk(1)}</Fragment>]
   for (let w = 1; w <= last; w++) {
     if (w === plan.weeks_hk1 + 1) rows.push(<Fragment key="h2">{hk(2)}</Fragment>)
-    if (restOf.has(w)) { rows.push(<tr key={'r' + w} className="pp-rest"><td /><td>Tuần {w}</td><td colSpan={5}>⛔ Tuần nghỉ chung · {restOf.get(w)}</td></tr>); continue }
+    if (restOf.has(w)) { rows.push(<tr key={'r' + w} className="pp-rest"><td /><td>Tuần {w}</td><td colSpan={5}>⛔ {ownRest?.has(w) ? 'Tuần nghỉ của trường' : 'Tuần nghỉ chung'} · {restOf.get(w)}</td></tr>); continue }
     const ks = startAt.get(w) ?? []
     if (!ks.length && !covered.has(w)) { if (!q) rows.push(<tr key={'e' + w} className="pp-gap"><td /><td>Tuần {w}</td><td /><td colSpan={4} className="sub">Trống</td></tr>); continue }
     for (const k of ks) {
@@ -325,7 +325,7 @@ function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, 
 const keyOf = (i: PlanItem) => i.slot + '|' + i.topic_id
 /** Lịch theo tuần (v293): mỗi ô ghi số thứ tự + số tiết (chủ đề dài ghi thêm tên), chú thích số bên dưới.
  *  Bản nháp: bấm chọn (Shift: chọn liền nhau, Ctrl: chọn thêm), kéo khối đã chọn thả vào tuần khác hoặc Lùi / Tiến; các chủ đề sau tự dồn. */
-function CalView({ plan, items, restOf, title, tracks, edit, onMove }: VP & { tracks: StemTrack[]; edit?: boolean; onMove?: (keys: Set<string>, to: number | 'up' | 'down') => void }) {
+export function CalView({ plan, items, restOf, title, tracks, edit, onMove }: VP & { tracks: StemTrack[]; edit?: boolean; onMove?: (keys: Set<string>, to: number | 'up' | 'down') => void }) {
   const W = Math.max(totalWeeks(plan), ...items.map(i => i.week_to))
   const cols = `150px repeat(${W}, minmax(22px, 1fr))`
   const [sel, setSel] = useState<Set<string>>(new Set())

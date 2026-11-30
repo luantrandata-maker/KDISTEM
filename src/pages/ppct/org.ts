@@ -1,0 +1,99 @@
+import { supabase } from '../../lib/supabase'
+import type { PackageItem, ProgramPackage, ProgramTopic } from '../../lib/programFrame'
+import type { StemTrack } from '../../lib/stemTracks'
+import { autoOrder, itemsFrom, pkgTopics, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
+
+// Phương án 1 (176): phân phối chương trình của trường theo Gói × Khối, trường tự tạo từ gói (KDI tạo giúp được),
+// gửi duyệt, KDI duyệt thì ban hành và báo giáo viên. Không có bản chuẩn của KDI.
+
+export type OrgStatus = 'draft' | 'pending' | 'approved' | 'rejected'
+export type OrgRest = RestWeek & { own?: boolean }
+export type OrgPlan = {
+  id: string; org_id: string; package_id: string; grade: number; school_year: string; status: OrgStatus; name: string
+  weeks_hk1: number; weeks_hk2: number; periods_per_week: number; rest_weeks: OrgRest[]; note: string
+  submitted_at: string | null; reviewed_at: string | null; approved_at: string | null; created_by_kdi: boolean
+  created_at: string; updated_at: string
+}
+export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen'; note: string; by_name: string; by_kdi: boolean; at: string }
+/** Một khối trường được gán gói trong năm học */
+export type OrgSlot = { org_id: string; package_id: string; grade: number; full_package: boolean; sp_id: string }
+export type Skip = { school_package_id: string; track_code: string; grade: number; slot: number | null; topic_id: string | null }
+
+export const ORG_STATUS: Record<OrgStatus | 'none', [string, string]> = {
+  none: ['Chưa tạo', 'muted'], draft: ['Đang soạn', 'info'], pending: ['Chờ duyệt', 'warn'], approved: ['Đã ban hành', 'ok'], rejected: ['Bị trả lại', 'bad'],
+}
+export const LOG_NAME: Record<OrgLog['action'], [string, string]> = {
+  create: ['Tạo từ gói', 'info'], submit: ['Gửi duyệt', 'warn'], approve: ['Duyệt & ban hành', 'ok'], reject: ['Trả lại', 'bad'], reopen: ['Mở lại để sửa', 'muted'],
+}
+
+export const orgErr = (m: string) => (/ppct_org|schema cache/i.test(m) && /exist|cache|find|function/i.test(m) ? 'Hãy chạy migration 176 trên Supabase.'
+  : /row-level|42501/i.test(m) ? 'Bạn không có quyền với phân phối của trường này.'
+  : /23505|duplicate/i.test(m) ? 'Khối này đã có bản phân phối trong năm học.'
+  : m.replace(/^.*?ERROR:\s*/, ''))
+
+export const fmtAt = (s: string | null) => s ? new Date(s).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''
+export const fmtDay = (s: string | null) => s ? new Date(s).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''
+
+/** Chủ đề trường học ở khối theo gói, bỏ phần trường không áp dụng (không dùng trọn gói) */
+export function orgTopics(topics: ProgramTopic[], items: PackageItem[], s: OrgSlot, skips: Skip[], tracks: StemTrack[]): PkgTopic[] {
+  const all = pkgTopics(topics, items, s.package_id, s.grade, tracks)
+  if (s.full_package) return all
+  const sk = skips.filter(k => k.school_package_id === s.sp_id && k.grade === s.grade)
+  return all.filter(t => !sk.some(k => k.topic_id ? k.topic_id === t.topic.id : k.track_code === t.track_code && k.slot === t.slot))
+}
+
+/** Lịch năm học của trường (curriculum_calendar tự lấy lịch chung của KDI khi trường chưa có lịch riêng) */
+export async function orgCalendar(org: string, year: string): Promise<{ weeks_hk1: number; weeks_hk2: number; rest_weeks: OrgRest[] } | null> {
+  const { data } = await supabase.rpc('curriculum_calendar', { p_org: org, p_year: year })
+  const rows = ((data as { week: number | null; term: number; holiday: string | null }[]) ?? [])
+  if (!rows.length) return null
+  return {
+    weeks_hk1: rows.filter(r => r.term === 1).length,
+    weeks_hk2: rows.filter(r => r.term !== 1).length,
+    rest_weeks: rows.map((r, i) => ({ r, i })).filter(x => x.r.week == null).map(x => ({ week: x.i + 1, label: x.r.holiday || 'Nghỉ' })),
+  }
+}
+
+/** Khối trường được gán gói (bản gán chưa kết thúc) và phần trường không áp dụng */
+export async function loadSlots(year: string, org: string | null) {
+  let q = supabase.from('school_packages').select('id, org_id, package_id, grades, full_package, school_package_skips(track_code, grade, slot, topic_id)')
+    .eq('school_year', year).is('ends_on', null)
+  if (org) q = q.eq('org_id', org)
+  const { data, error } = await q
+  type Row = { id: string; org_id: string; package_id: string; grades: number[] | null; full_package: boolean; school_package_skips: Omit<Skip, 'school_package_id'>[] | null }
+  const rows = (data ?? []) as Row[]
+  const slots: OrgSlot[] = rows.flatMap(r => (r.grades ?? []).map(g => ({ org_id: r.org_id, package_id: r.package_id, grade: g, full_package: r.full_package, sp_id: r.id })))
+  const skips: Skip[] = rows.flatMap(r => (r.school_package_skips ?? []).map(k => ({ ...k, school_package_id: r.id })))
+  return { slots: slots.sort((a, b) => a.grade - b.grade), skips, error: error ? error.message : '' }
+}
+
+export async function loadOrgPlans(year: string, org: string | null) {
+  let q = supabase.from('ppct_org_plans').select('*').eq('school_year', year)
+  if (org) q = q.eq('org_id', org)
+  const { data, error } = await q
+  return { plans: (data ?? []) as OrgPlan[], error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
+}
+
+export const slotKey = (x: { org_id: string; package_id: string; grade: number }) => `${x.org_id}|${x.package_id}|${x.grade}`
+
+export const defaultPpw = (periods: number, teach: number) => Math.max(1, Math.ceil(periods / Math.max(1, teach)))
+
+/** Tạo từ gói: tuần học và tuần nghỉ theo lịch năm học của trường, chủ đề xếp tự động (các loại chương trình đan xen đều) */
+export async function createFromPackage(s: OrgSlot, year: string, pkg: ProgramPackage | undefined, topics: PkgTopic[], tracks: StemTrack[]) {
+  if (!topics.length) return { id: '', error: `Gói không có chủ đề nào ở khối ${s.grade}.` }
+  const cal = (await orgCalendar(s.org_id, year)) ?? { weeks_hk1: 18, weeks_hk2: 17, rest_weeks: [] }
+  const periods = topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
+  const meta = { ...cal, periods_per_week: defaultPpw(periods, teachWeeks(cal).length), name: `${pkg?.name ?? 'Gói'} K${s.grade}`, note: '' }
+  const items = itemsFrom(autoOrder(topics, tracks), meta)
+  const { data, error } = await supabase.rpc('ppct_org_create', { p_org: s.org_id, p_package: s.package_id, p_grade: s.grade, p_year: year, p_meta: meta, p_items: items })
+  return { id: (data as string) ?? '', error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
+}
+
+export async function saveOrgPlan(id: string, meta: Partial<OrgPlan>, items: PlanItem[]) {
+  const { data, error } = await supabase.rpc('ppct_org_save', { p_plan: id, p_meta: meta, p_items: items })
+  return { status: data as OrgStatus | null, error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
+}
+export async function orgRpc(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete', args: Record<string, unknown>) {
+  const { error } = await supabase.rpc(fn, args)
+  return error ? orgErr(error.message + ' ' + (error.code ?? '')) : ''
+}

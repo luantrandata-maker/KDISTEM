@@ -278,3 +278,23 @@
 .pp-body.pp-body-full>.pp-side{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
 .pp-body.pp-body-full>.pp-side>.panel{margin:0}
 .pp-yc-card{background:color-mix(in srgb,var(--k) 8%,#fff)}
+/* v16: học kỳ thành khung riêng có thanh tiêu đề, panel dưới lịch 3 cột + lịch sử một dòng */
+.pp .pp-mform .pp-lbh{font-style:normal;font-weight:400;color:var(--muted)}
+.pp-yc{gap:12px}
+.pp-yc-sem{border:1px solid #c7d4e8;border-radius:8px;background:#f5f8fd;overflow:hidden}
+.pp-yc-hk{display:flex;align-items:baseline;gap:8px;background:#13336b;color:#fff;padding:7px 12px;margin:0}
+.pp-yc-hk b{font-size:14px}.pp-yc-hk span{flex:1}
+.pp-yc-hk small{color:#c9d6ee;margin:0;font-size:12px}.pp-yc-hk small:last-child{color:#fff}
+.pp-yc-sem>.pp-yc-grid{padding:8px 10px 10px}
+.pp-yc-wh{background:#e3eaf5;border-radius:4px;font-weight:600;color:#475569}
+.pp-yc-cell{background:#fff}
+.pp-body.pp-body-full>.pp-side{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pp-body.pp-body-full>.pp-side>.pp-hist{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pp-body.pp-body-full>.pp-side>.pp-hist h4{margin:0}
+.pp-body.pp-body-full>.pp-side>.pp-hist .pp-log{display:flex;gap:6px 18px;flex-wrap:wrap}
+@media (max-width:900px){.pp-body.pp-body-full>.pp-side{grid-template-columns:1fr}}
+.pp-body.pp-body-full>.pp-side>.pp-hist{padding:8px 14px}
+.pp-body.pp-body-full>.pp-side>.pp-hist .pp-log{padding:0;border:0}
+.pp-body.pp-body-full>.pp-side>.pp-hist .pp-log>div{padding:0;border:0}
+.pp-body.pp-body-full .pp-restadd{grid-template-columns:90px 1fr auto}
+.pp-body.pp-body-full .pp-restadd button{grid-column:auto}

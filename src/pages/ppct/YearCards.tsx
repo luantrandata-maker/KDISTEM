@@ -34,6 +34,8 @@ export function YearCards({ plan, items, title, edit, moved, canTo, onShift }: {
 
   const sem = (a: number, b: number, label: string) => {
     const n = b - a + 1
+    const learn = Array.from({ length: n }, (_, j) => a + j).filter(w => !rest.has(w))
+    const mine = items.filter(i => i.week_from >= a && i.week_from <= b)
     // Mỗi tuần chia thành ô tiết (tiết/tuần): thẻ dài đúng số tiết, hai chủ đề chung một tuần nằm cạnh nhau trên một hàng.
     const segs: Seg[] = []
     items.forEach((i, k) => {
@@ -52,7 +54,8 @@ export function YearCards({ plan, items, title, edit, moved, canTo, onShift }: {
       return a + Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / (r.width / n))))
     }
     return <div className="pp-yc-sem">
-      <div className="pp-yc-hk">{label} <small>tuần {a}–{b} · {Array.from({ length: n }, (_, j) => a + j).filter(w => !rest.has(w)).length} tuần học</small></div>
+      <div className="pp-yc-hk"><b>{label}</b><small>tuần {a}–{b} · {learn.length} tuần học</small><span />
+        <small>{mine.length} chủ đề · {mine.reduce((s, i) => s + i.periods, 0)} tiết · còn trống {learn.filter(w => !items.some(i => i.week_from <= w && w <= i.week_to)).length} tuần</small></div>
       <div className="pp-yc-grid" style={{ gridTemplateColumns: `repeat(${n * ppw}, minmax(0, 1fr))`, gridTemplateRows: '18px 92px' }}
         onDragOver={e => { if (drag == null) return; e.preventDefault(); setHover(wkAt(e)) }}
         onDragLeave={() => setHover(null)}

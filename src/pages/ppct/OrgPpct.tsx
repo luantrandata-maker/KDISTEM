@@ -8,7 +8,7 @@ import { DataTable } from '../../components/DataTable'
 import { ElView } from '../../components/ElView'
 import { HeadAction } from '../../components/PageFrame'
 import { schoolYear } from '../department/Governance'
-import { autoOrder, checkPlan, gapsOf, layout, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
+import { autoOrder, checkPlan, gapsOf, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
 import { ListView } from './PlanDetail'
 import { YearCards } from './YearCards'
 import {
@@ -347,8 +347,6 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
     }
     setEditing(false)
   }
-  /** Xếp sát lại từ tuần 1, bỏ các tuần trống; giữ nguyên thứ tự chủ đề */
-  function refill() { change(layout(bare(sorted), plan!)); setMoved(null) }
   async function act(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete', args: Record<string, unknown>, ok: string) {
     setBusy(true)
     const e = await orgRpc(fn, args)
@@ -378,8 +376,6 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <span className="pp-sp" />
       <div className="pp-actions">
         {edit ? <>
-          <button type="button" disabled={busy} onClick={refill}>Xếp sát lại</button>
-          <span className="pp-vsep" />
           <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
           <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
         </> : <>
@@ -403,7 +399,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <label className="w2"><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
       <label><span>Số tiết/tuần *</span><select value={plan.periods_per_week} onChange={e => { const np = { ...plan, periods_per_week: Number(e.target.value) }; setPlan(np); change(relayout(sorted, np)) }}>
         {[...new Set([1, 2, 3, 4, 5, 6, plan.periods_per_week])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}</select></label>
-      <label><span>Tuần học</span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /><small>Theo lịch năm học của trường</small></label>
+      <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học của trường</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
       <label className="w4"><span>Ghi chú (ban giám hiệu xem khi duyệt)</span><textarea rows={2} value={plan.note} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
     </div>
     : <div className="pp-strip pp-strip5">
@@ -423,7 +419,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           <span className="pp-sp" />
           {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
         </div>
-        {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{mayEdit && ' Bấm ✎ rồi "Xếp sát lại" để xếp chủ đề vào tuần.'}</p>}
+        {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.</p>}
         {items.length > 0 && view === 'list' && <ListView noPick noReorder plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
           drag={null} setDrag={() => {}} drop={() => {}} topicById={topicById}
           setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
@@ -438,6 +434,8 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           <div className="pp-mix">{usedTracks.map(t => <i key={t.code} style={{ background: TRACK_COLOR[t.code], flex: items.filter(i => i.track_code === t.code).reduce((a, i) => a + i.periods, 0) }} />)}</div>
           {usedTracks.map(t => { const l = items.filter(i => i.track_code === t.code)
             return <div key={t.code} className="pp-chkrow"><span>{t.name}</span><b>{l.length} chủ đề · {l.reduce((a, i) => a + i.periods, 0)} tiết</b></div> })}
+          {plan.weeks_hk2 > 0 && <div className="pp-chkrow"><span>HK1 / HK2</span><b>{[items.filter(i => i.week_from <= plan.weeks_hk1), items.filter(i => i.week_from > plan.weeks_hk1)]
+            .map(l => `${l.length} · ${l.reduce((a, i) => a + i.periods, 0)} tiết`).join(' / ')}</b></div>}
         </section>
         {edit && <section className="panel"><h4>Tuần nghỉ của trường</h4>
           {plan.rest_weeks.filter(r => r.own).map(r => <div key={r.week} className="pp-chkrow"><span>Tuần {r.week} · {r.label}</span>
@@ -451,14 +449,8 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           </div>
           <p className="sub">Tuần nghỉ chung (thi, Tết) lấy từ lịch năm học. Đánh dấu thêm tuần nghỉ thì các chủ đề sau tự lùi.</p>
         </section>}
-        {edit && <section className="panel"><h4>Cách sửa</h4><ul className="pp-help">
-          <li>Thứ tự chủ đề giữ theo gói, không đổi được.</li>
-          <li>Lịch: kéo thẻ sang tuần khác để dời; các chủ đề sau dời theo.</li>
-          <li>Đổi số tiết ở cột Số tiết (Danh sách), đổi số tiết/tuần ở trên.</li>
-          <li>"Xếp sát lại" bỏ hết tuần trống, xếp liền từ tuần 1.</li>
-        </ul></section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
-        <section className="panel"><h4>Lịch sử duyệt</h4>
+        <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
           {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>
             <span className={'pp-pill ' + LOG_NAME[l.action][1]} style={{ marginLeft: 0 }}>{LOG_NAME[l.action][0]}</span> {l.by_name || '—'}{l.by_kdi ? ' (KDI)' : ''} · {fmtAt(l.at)}
             {l.note && <div className="sub">{l.note}</div>}</div>)}</div>}

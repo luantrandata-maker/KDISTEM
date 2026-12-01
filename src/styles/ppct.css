@@ -251,3 +251,30 @@
 .pp .pp-list th{padding:6px 10px;font-size:calc(13px * var(--fz,1));line-height:1.35}
 .pp .pp-list td{padding:4px 10px;line-height:1.35}
 .pp .pp-list .pp-hk td,.pp .pp-list tr.pp-hk td{padding:5px 10px}
+/* v364 · độ rộng cột mặc định: cột tên theo nội dung, cột c-grow nhận phần còn lại */
+.main .ttable.ppw>thead>tr:first-child>th.c-grow{width:100%!important;white-space:normal}
+.main .ttable.ppw .tdc{max-width:none!important}
+.pp.pp-tight .pp-head{align-items:center}
+.pp.pp-tight .pp-head .pp-hsub{margin-top:2px}
+.main .ttable.ppw>thead>tr:first-child>th.c-fit{width:1%!important;min-width:0!important;white-space:nowrap}
+/* v365 · Lịch năm dạng thẻ tuần (phân phối theo trường) */
+.pp-yc{display:grid;gap:10px}
+.pp-yc-hk{font-weight:600;margin-bottom:4px}.pp-yc-hk small{color:var(--muted);font-weight:400;margin-left:6px}
+.pp-yc-grid{display:grid;column-gap:4px;row-gap:4px}
+.pp-yc-wh{font-size:11px;color:var(--muted);text-align:center;line-height:18px}
+.pp-yc-cell{border:1px dashed #cbd5e1;border-radius:6px;background:#f8fafc}
+.pp-yc-cell.rest{border:0;background:repeating-linear-gradient(135deg,#f1f5f9 0 4px,#e2e8f0 4px 6px);display:flex;align-items:center;justify-content:center}
+.pp-yc-cell.rest span{writing-mode:vertical-rl;font-size:11px;color:var(--muted)}
+.pp-yc-cell.drop{border:2px solid #f59e0b;background:#fffbeb}
+.pp-yc-cell.nodrop{border:2px dashed #ef4444;background:#fef2f2}
+.pp-yc-card{position:relative;z-index:1;min-width:0;border-radius:6px;background:var(--bg);border:1px solid var(--bd);border-left:4px solid var(--k);padding:5px 6px;display:flex;flex-direction:column;gap:2px;overflow:hidden;color:var(--text)}
+.pp-yc-card[draggable=true]{cursor:grab}
+.pp-yc-card.drag{opacity:.4}
+.pp-yc-card.sel{outline:2px solid #f59e0b;outline-offset:1px}
+.pp-yc-card.over{border-style:dashed}
+.pp-yc-t{font-size:calc(11.5px * var(--fz,1));line-height:1.25;font-weight:500;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.pp-yc-card small{margin-top:auto;font-size:10.5px;color:var(--k);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-body.pp-body-full{grid-template-columns:1fr}
+.pp-body.pp-body-full>.pp-side{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
+.pp-body.pp-body-full>.pp-side>.panel{margin:0}
+.pp-yc-card{background:color-mix(in srgb,var(--k) 8%,#fff)}

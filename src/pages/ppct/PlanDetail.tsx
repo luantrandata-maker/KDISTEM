@@ -286,8 +286,8 @@ const isPick = (tracks: StemTrack[], code: string) => !!(tracks.find(t => t.code
 const chip = (code: string) => <span className="progchip" style={{ background: TRACK_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
 const wkLabel = (i: PlanItem) => i.week_from === i.week_to ? `Tuần ${i.week_from}` : `Tuần ${i.week_from}–${i.week_to}`
 
-export function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, drop, setPeriods, topicById, ownRest }: VP & {
-  ownRest?: Set<number>; q: string; edit: boolean; tracks: StemTrack[]; drag: number | null; setDrag: (k: number | null) => void; drop: (k: number) => void
+export function ListView({ plan, items, restOf, title, q, edit, tracks, drag, setDrag, drop, setPeriods, topicById, ownRest, noPick, noReorder }: VP & {
+  ownRest?: Set<number>; noPick?: boolean; noReorder?: boolean; q: string; edit: boolean; tracks: StemTrack[]; drag: number | null; setDrag: (k: number | null) => void; drop: (k: number) => void
   setPeriods: (k: number, n: number) => void; topicById: Map<string, ProgramTopic>
 }) {
   const W = totalWeeks(plan)
@@ -305,11 +305,11 @@ export function ListView({ plan, items, restOf, title, q, edit, tracks, drag, se
     for (const k of ks) {
       const i = items[k]; const t = title(i)
       if (q && !t.toLowerCase().includes(q)) continue
-      rows.push(<tr key={i.slot + i.topic_id} className={(drag === k ? 'pp-drag ' : '') + (w > W ? 'pp-over' : '')} draggable={edit}
+      rows.push(<tr key={i.slot + i.topic_id} className={(drag === k ? 'pp-drag ' : '') + (w > W ? 'pp-over' : '')} draggable={edit && !noReorder}
         onDragStart={() => setDrag(k)} onDragOver={e => e.preventDefault()} onDrop={() => drop(k)} onDragEnd={() => setDrag(null)}>
-        <td className="pp-hdl">{edit ? '⋮⋮' : ''}</td>
+        <td className="pp-hdl">{edit && !noReorder ? '⋮⋮' : ''}</td>
         <td><b>{wkLabel(i)}</b></td><td>{i.seq}</td><td>{t}</td>
-        <td>{chip(i.track_code)}{isPick(tracks, i.track_code) && <span className="pp-pill warn">Trường chọn</span>}</td>
+        <td>{chip(i.track_code)}{!noPick && isPick(tracks, i.track_code) && <span className="pp-pill warn">Trường chọn</span>}</td>
         <td>{edit ? <select value={i.periods} aria-label="Số tiết" onChange={e => setPeriods(k, +e.target.value)}>
           {[...new Set([1, 2, 3, 4, 5, 6, 8, 10, 12, i.periods, topicById.get(i.topic_id)?.periods ?? 1])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}
         </select> : i.periods}</td>

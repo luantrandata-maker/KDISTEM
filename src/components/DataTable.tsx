@@ -523,6 +523,13 @@ export function SideSplit({ aside, children }: { aside: ReactNode; children: Rea
     const ro = new ResizeObserver(() => setGripX(el.offsetWidth))
     ro.observe(el); return () => ro.disconnect()
   }, [side.off])
+  // Tiêu đề cây cao bằng hàng tiêu đề cột của bảng bên phải (--tthh)
+  useEffect(() => {
+    const el = box.current, th = el?.querySelector(':scope > :not(.ttaside) thead')
+    if (!el || !th || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => el.style.setProperty('--tthh', `${(th as HTMLElement).offsetHeight}px`))
+    ro.observe(th); return () => ro.disconnect()
+  })
   const show = () => { setOpenNarrow(true); setSide({ ...side0, off: false }) }
   const hide = () => { setOpenNarrow(false); setSide({ ...side0, off: true }) }
   const drag = (e: React.MouseEvent) => {

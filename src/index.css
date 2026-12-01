@@ -4464,3 +4464,11 @@ main.main[data-ui="std"] table.ttable>thead>tr>th:not(.c-stick){box-shadow:none}
 main.main[data-ui="std"] .pfbody>.subtabsrow{margin-left:0!important;margin-right:0!important;padding:0 8px}
 main.main[data-ui="std"] .subtabsrow>.subact{padding:5px 0}
 main.main[data-ui="std"] .subact button{height:32px}
+
+/* Giao diện chuẩn: tiêu đề cây bên trái ngang hàng, cao bằng hàng tiêu đề cột; nền trắng, kẻ mảnh bên dưới */
+main.main[data-ui="std"] .ttaside:has(.gthead){padding-top:0}
+main.main[data-ui="std"] .ttaside .gtree:has(>.gthead){padding-top:0}
+main.main[data-ui="std"] .ttaside .gthead{position:sticky;top:0;margin:0 -14px 6px;padding:0 8px 0 18px;height:var(--tthh,calc(31px * var(--fz,1)));box-sizing:border-box;display:flex;align-items:center;background:var(--surface);border-bottom:1px solid #cfd8e3}
+main.main[data-ui="std"] .ttaside .gtheadrow{flex:1;font-size:calc(13px * var(--fz,1));font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
+main.main[data-ui="std"] .ttaside .gtheadrow>span:first-child{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"] .ttaside .gtheadrow>button{flex:none}

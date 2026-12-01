@@ -343,3 +343,6 @@
 .pp .pp-yl-g{grid-template-rows:78px}
 .pp .pp-yl .pp-yc-card.hm .pp-yc-t{-webkit-line-clamp:2}
 .pp .pp-ln-c{flex-wrap:nowrap}.pp .pp-ln-c span{flex:1;min-width:0}
+.pp .pp-pk-h>*{margin:0;line-height:28px}
+.pp .pp-pk-h>.sub{font-size:12px}
+.pp .pp-pk-h .pp-seg2 button{line-height:20px}

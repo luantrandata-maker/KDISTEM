@@ -438,8 +438,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <label><span>Tổng tiết/tuần <i className="pp-lbh">· cộng từ các loại</i></span><input readOnly className="ro" value={`${plan.periods_per_week} tiết` + (usedCodes(items).length > 1 ? ` (${usedCodes(items).map(c => laneOf(vlay, c).ppw).join(' + ')})` : '')} /></label>
       <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học của trường</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
       <label className="w4"><span>Ghi chú</span><textarea rows={2} value={plan.note} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
-    </div>
-    <PickPanel topics={topics} tracks={fr.tracks} modules={fr.modules} chosen={chosen} lay={vlay} cal={plan} onPick={pick} onLay={setLayout} /></>
+      <PickPanel topics={topics} tracks={fr.tracks} modules={fr.modules} chosen={chosen} lay={vlay} cal={plan} onPick={pick} onLay={setLayout} />
+    </div></>
     : <div className="pp-strip pp-strip5">
       <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>

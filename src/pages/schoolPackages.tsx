@@ -8,7 +8,7 @@ import { allGrades, currentYear, fmtDay, gradesOfLevel, kRange, loadSchoolPkgs, 
 import { ColFilter, DataTable } from '../components/DataTable'
 import { ElView } from '../components/ElView'
 import { HeadAction } from '../components/PageFrame'
-import { PPCT_OPEN } from './ppct/openTarget'
+import { PPCT_OPEN, takeCtgdOpen } from './ppct/openTarget'
 import { ApplyTag } from '../components/ApplyTag'
 import { useColResize } from '../components/ColResize'
 import { LevelTicks } from '../components/LevelTicks'
@@ -72,7 +72,8 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   const { tracks: allTracks } = useStemTracks()
   useEduLevels() // vẽ lại khi danh mục cấp học tải xong (khối Mầm, Chồi, Lá khi bật cấp Mầm non)
   const tracks = allTracks.filter(t => t.active !== false && t.code !== 'DX' && t.code !== 'KDI-SC')
-  const [year, setYear] = useState(currentYear)
+  const [pre] = useState(takeCtgdOpen)   // quay lại từ Phân phối chương trình: mở lại đúng trường
+  const [year, setYear] = useState(pre?.year ?? currentYear())
   const [rows, setRows] = useState<SchoolPkgRow[]>([])
   const [skips, setSkips] = useState<PkgSkip[]>([])
   const [packages, setPackages] = useState<ProgramPackage[]>([])
@@ -84,7 +85,7 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   const [loaded, setLoaded] = useState(false)
   const [prov, setProv] = useState('')
   const [fPkg, setFPkg] = useState('')
-  const [openOrg, setOpenOrg] = useState<string | null>(null)
+  const [openOrg, setOpenOrg] = useState<string | null>(pre?.org ?? null)
   const [edit, setEdit] = useState<string | null>(null)        // bản gán đang sửa phạm vi
   const [assign, setAssign] = useState<string | boolean>(false) // true = gán mới; org_id = thêm gói cho khối khác của trường đó
   const [upgrade, setUpgrade] = useState<string | null>(null)  // bản gán đang nâng cấp
@@ -196,8 +197,13 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
         const nSl = (t: StemTrack) => t.use_modules === false ? 0 : Math.max(0, ...grades.flatMap(g => sc(t, g).slots.map(x => x.slot)))
         const two = shownT.some(t => nSl(t) > 0)
         const rs = two ? 2 : 1
+        // Mỗi loại chương trình rộng bằng nhau; loại có học phần chia đều phần đó cho HP1, HP2…
+        const fixedPct = live.length > 1 ? 11 : 4
+        const grpPct = (100 - fixedPct) / Math.max(1, shownT.length)
         return <div className="tablewrap">
-        <table className="table cmplined">
+        <table className="table cmplined" style={{ tableLayout: 'fixed', width: '100%', minWidth: 900 }}>
+          <colgroup><col style={{ width: live.length > 1 ? '4%' : `${fixedPct}%` }} />{live.length > 1 && <col style={{ width: '7%' }} />}
+            {shownT.flatMap(t => { const n = Math.max(1, nSl(t)); return Array.from({ length: n }, (_, i) => <col key={t.code + i} style={{ width: `${grpPct / n}%` }} />) })}</colgroup>
           <thead><tr><th rowSpan={rs} style={{ width: 70 }}>Khối</th>{live.length > 1 && <th rowSpan={rs} style={{ width: 110 }}>Gói</th>}
             {shownT.map(t => nSl(t) > 0
               ? <th key={t.code} colSpan={nSl(t)} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>

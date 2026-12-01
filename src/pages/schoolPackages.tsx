@@ -8,6 +8,7 @@ import { allGrades, currentYear, fmtDay, gradesOfLevel, kRange, loadSchoolPkgs, 
 import { ColFilter, DataTable } from '../components/DataTable'
 import { ElView } from '../components/ElView'
 import { HeadAction } from '../components/PageFrame'
+import { PPCT_OPEN } from './ppct/openTarget'
 import { ApplyTag } from '../components/ApplyTag'
 import { useColResize } from '../components/ColResize'
 import { LevelTicks } from '../components/LevelTicks'
@@ -67,7 +68,7 @@ const byGrade = (a: SchoolPkgRow, b: SchoolPkgRow) => (a.grades?.[0] ?? 0) - (b.
 /** Khối đã có gói (bản gán chưa kết thúc) của trường */
 const takenGrades = (s: School | undefined, except?: string) => (s?.sps ?? []).filter(x => x.sp_id !== except && spState(x) !== 'ended').flatMap(x => x.grades ?? [])
 
-export function SchoolPackages() {
+export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   const { tracks: allTracks } = useStemTracks()
   useEduLevels() // vẽ lại khi danh mục cấp học tải xong (khối Mầm, Chồi, Lá khi bật cấp Mầm non)
   const tracks = allTracks.filter(t => t.active !== false && t.code !== 'DX' && t.code !== 'KDI-SC')
@@ -170,16 +171,20 @@ export function SchoolPackages() {
       actions={<><button type="button" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button>
         {admin && <button type="button" className="primary" onClick={() => setAssign(cur.org_id)}>+ Thêm gói</button>}</>}>
       {msg && <p className="msg" role="status">{msg}</p>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 12, marginBottom: 14 }}>
+      {/* Mỗi gói một thanh ngang hết chiều rộng: thông tin bên trái, nút bên phải */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
         {active.map(r => { const from = upgradedFrom(r); const st = spState(r)
-          return <section key={r.sp_id} className="panel" style={{ margin: 0, padding: 12, borderTop: `4px solid ${pkgColor(r.package_id)}` }}>
-            <div className="bar" style={{ margin: 0 }}><Pk id={r.package_id} k={kRange(r.grades ?? [])} />
-              <span className={'pill ' + (st === 'next' ? 'maintenance' : 'active')} style={{ marginLeft: 'auto' }}>{st === 'next' ? 'Sắp áp dụng' : r.full_package ? 'Đủ gói' : 'Một phần'}</span></div>
-            <small className="sub" style={{ display: 'block', margin: '6px 0 8px' }}>{r.starts_on ? `Từ ${fmtDay(r.starts_on)}` : 'Từ đầu năm học'}{from ? ` · nâng cấp từ ${pkgName(from.package_id)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
-            {admin && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => setEdit(r.sp_id)}>Chỉnh sửa</button>
-              {st === 'live' && <button type="button" onClick={() => setUpgrade(r.sp_id)}>Nâng cấp</button>}
-              <button type="button" onClick={() => unassign(r)}>Bỏ gán</button></div>}
+          return <section key={r.sp_id} className="panel" style={{ margin: 0, padding: '10px 14px 10px 18px', borderLeft: `5px solid ${pkgColor(r.package_id)}`, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 14px' }}>
+            <Pk id={r.package_id} k={kRange(r.grades ?? [])} />
+            <span className={'pill ' + (st === 'next' ? 'maintenance' : 'active')}>{st === 'next' ? 'Sắp áp dụng' : r.full_package ? 'Đủ gói' : 'Một phần'}</span>
+            <small className="sub">{r.starts_on ? `Từ ${fmtDay(r.starts_on)}` : 'Từ đầu năm học'}{from ? ` · nâng cấp từ ${pkgName(from.package_id)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' }}>
+              {go && <button type="button" style={{ color: 'var(--primary, #1d4ed8)', borderColor: '#93b4f0', background: '#eff6ff', fontWeight: 500 }}
+                onClick={() => { try { sessionStorage.setItem(PPCT_OPEN, JSON.stringify({ org: cur.org_id, year })) } catch { /* bỏ qua */ } go('Phân phối chương trình') }}>Phân phối chương trình ›</button>}
+              {admin && <>
+                <button type="button" onClick={() => setEdit(r.sp_id)}>Chỉnh sửa</button>
+                {st === 'live' && <button type="button" onClick={() => setUpgrade(r.sp_id)}>Nâng cấp</button>}
+                <button type="button" onClick={() => unassign(r)}>Bỏ gán</button></>}</div>
           </section> })}
       </div>
       {grades.length > 0 && (() => {
@@ -219,7 +224,6 @@ export function SchoolPackages() {
           })}</tr> })}</tbody>
         </table>
       </div> })()}
-      <p className="sub framefoot">{live.length > 1 ? 'Mỗi khối dùng một gói. ' : ''}Phần gạch ngang có trong gói nhưng trường không áp dụng. Bấm vào ô để xem chủ đề.</p>
       {hist && <>
         <h4 style={{ margin: '16px 0 6px' }}>Lịch sử gói của trường</h4>
         <div className="tablewrap" style={{ maxWidth: 900 }}><table className="table cmplined">

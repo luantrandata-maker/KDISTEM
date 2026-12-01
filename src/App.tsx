@@ -255,7 +255,10 @@ const KdiProgress = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ de
 const OrgPpctKdi = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctKdi })))
 const OrgPpctSchool = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctSchool })))
 // FramedTabs: tab nằm trong khung trang, hàng tab và nút của màn cũ (Danh sách / Gán & áp dụng, + Tạo bản phân phối) không bị đẩy lên trên
-const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo gói', PpctStdGrid], ['Phân phối của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phân phối theo trường', OrgPpctKdi]]} />
+// Tạm ẩn 3 tab (Phân phối theo gói, Phân phối của trường, Tiến độ các trường): bỏ tên khỏi DIST_HIDDEN để hiện lại
+const DIST_HIDDEN = ['Phân phối theo gói', 'Phân phối của trường', 'Tiến độ các trường']
+const DIST_TABS: [string, ComponentType<any>][] = [['Phân phối theo gói', PpctStdGrid], ['Phân phối của trường', KdiAdjustments], ['Tiến độ các trường', KdiProgress], ['Phân phối theo trường', OrgPpctKdi]]
+const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={DIST_TABS.filter(t => !DIST_HIDDEN.includes(t[0]))} />
 // Học liệu các đơn vị gộp vào Danh mục học liệu (Nguồn: Tất cả đơn vị)
 const PlatformLibraryPage = framed(LibraryPage)
 const PlatformElearningPage = framed(PH2_TABS.elearning)

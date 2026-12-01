@@ -229,3 +229,25 @@
 .pp-addgr label{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:400}
 .pp-addgr label .sub{margin-left:auto;font-size:12px}
 .pp-addgr label{flex-direction:row!important;align-items:center!important}.pp-addgr label .sub{align-self:center}
+
+/* v360 · Phân phối theo trường dùng bảng chuẩn phân hệ 1 */
+.pp-gline{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pp-gline .pp-gbar{margin:0}
+.pp-rowact{display:inline-flex;gap:6px;justify-content:flex-end;white-space:nowrap}
+.pp-rowact button{height:28px;padding:0 10px;font-size:13px}
+.pp-pick{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.pp-pickg{border:1px solid var(--line,#e2e8f0);border-radius:8px;overflow:hidden}
+.pp-pickg label{display:flex;align-items:center;gap:8px;padding:6px 10px;font-weight:400;margin:0;cursor:pointer}
+.pp-pickh{background:var(--soft,#f1f5f9)}
+.pp-pickh i{width:10px;height:10px;border-radius:2px;flex:none}
+.pp-pickh .sub,.pp-picki .sub{margin-left:auto;white-space:nowrap}
+.pp-picki{border-top:1px solid var(--line,#e2e8f0);padding-left:28px!important}
+.pp-gline .sub{display:inline;margin:0;line-height:1}
+.pp-form .pp-pick label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:5px 10px;margin:0;min-height:0;line-height:1.35}
+.pp-form .pp-pick label .sub{align-self:center;line-height:1.35;margin:0 0 0 auto;font-size:13px}
+.pp-form .pp-pick input[type=checkbox]{margin:0;flex:none}
+/* v363 · khoảng cách gọn và bảng danh sách theo cỡ thu gọn phân hệ 1 */
+.pp.pp-tight{gap:8px}
+.pp .pp-list th{padding:6px 10px;font-size:calc(13px * var(--fz,1));line-height:1.35}
+.pp .pp-list td{padding:4px 10px;line-height:1.35}
+.pp .pp-list .pp-hk td,.pp .pp-list tr.pp-hk td{padding:5px 10px}

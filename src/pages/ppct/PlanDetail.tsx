@@ -318,7 +318,7 @@ export function ListView({ plan, items, restOf, title, q, edit, tracks, drag, se
     }
   }
   return <div className="tablewrap"><table className="table pp-list">
-    <thead><tr><th style={{ width: 28 }} /><th style={{ width: 110 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 200 }}>Loại</th><th style={{ width: 80 }}>Số tiết</th><th style={{ width: 100 }} /></tr></thead>
+    <thead><tr><th style={{ width: 28 }} /><th style={{ width: 110 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Loại</th><th style={{ width: 64 }}>Số tiết</th><th style={{ width: 1 }} /></tr></thead>
     <tbody>{rows}</tbody></table></div>
 }
 

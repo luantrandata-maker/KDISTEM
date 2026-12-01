@@ -838,8 +838,8 @@ function ScopePicker({ ctx, pkg, grades, full, setFull, skip, setSkip, modName }
               const ek = `${t.code}|${gg}`, isOpen = exp.has(ek)
               const tog = () => setExp(cur => { const x = new Set(cur); if (x.has(ek)) x.delete(ek); else x.add(ek); return x })
               const cnt = !s.mods && s.topics.length > 0
-              const head = !g && <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                {box(!!n && o === n, v => flip(keysAt(t, gg), v), <><b>{gradeShort(gg)}</b>{(!s.slots.length || (!s.mods && !s.topics.length)) && <> <small className="sub">
+              const head = !g && <div style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 28 }}>
+                {box(!!n && o === n, v => flip(keysAt(t, gg), v), <><b style={{ display: 'inline-block', minWidth: '2.4em' }}>{gradeShort(gg)}</b>{(!s.slots.length || (!s.mods && !s.topics.length)) && <> <small className="sub">
                   {!s.slots.length ? 'không có trong gói' : 'chưa có chủ đề, tick theo cả khối'}</small></>}</>, false, 18, full || !n)}
                 {cnt && <button type="button" className={'scopecnt' + (isOpen ? ' on' : '')} aria-expanded={isOpen} onClick={tog}
                   title={isOpen ? 'Đóng danh sách chủ đề' : full ? 'Xem chủ đề' : 'Chọn từng chủ đề'}>{o}/{n} chủ đề {isOpen ? '▴' : '▾'}</button>}</div>

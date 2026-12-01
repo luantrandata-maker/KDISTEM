@@ -9,7 +9,7 @@ export function TreeHead({ title, children }: { title: ReactNode; children: Reac
   const open = pin || hov
   const hide = useContext(TreeHide)
   return <div className="gthead">
-    <div className="gtheadrow"><span>{title}</span>
+    <div className="gtheadrow"><span title={typeof title === 'string' ? title : undefined}>{title}</span>
       <button type="button" className="gthint" aria-expanded={open} aria-label="Cách đọc cây nhóm"
         onClick={() => setPin(!pin)} onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}>ⓘ</button>
       {hide && <button type="button" className="ttsidebtn gthide" onClick={hide} title="Ẩn cây nhóm" aria-label="Ẩn cây nhóm">«</button>}</div>

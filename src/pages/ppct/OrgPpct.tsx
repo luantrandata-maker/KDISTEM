@@ -167,7 +167,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
         { key: 'per', label: 'Số tiết', cell: ({ topics }) => topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0) || '—' },
-        { key: 'by', label: 'Người soạn', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI (tạo giúp)' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI (tạo giúp)' : 'Trường') : <span className="sub">—</span> },
+        { key: 'by', label: 'Người soạn', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
         { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[stOf(r.plan)][0], cell: ({ plan }) => { const st = stOf(plan)
           return <><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
             {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },

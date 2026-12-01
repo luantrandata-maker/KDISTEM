@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { useSettings, menuOf, orderItems } from './lib/settings'
 import { applyLevelLabels } from './lib/levels'
+import { peekCtgdOpen } from './pages/ppct/openTarget'
 import { CatalogLists, PageButtons, PageCtx } from './components/PageButtons'
 import { NAV, ROLE_LABEL, MODULE_OF, ENT_MODULE_OF, RoleKey, UPSELL_PORTALS, PHASE_OF, labelOf, renamedPage } from './lib/nav'
 import { LockedModule } from './components/LockedModule'
@@ -269,7 +270,8 @@ function PlatformEduProgramsPage(p: any) {
   return track
     // Nút quay lại nằm ở góc hàng tab (như nút Theo dõi thực hiện), không chiếm một hàng riêng
     ? <FramedTabs {...p} tabs={TRACK_TABS} actions={back} />
-    : <FramedTabs {...p} tabs={[['Gói STEM', ProgramPackages], ['Trường áp dụng', SchoolPackages], ['Khung chương trình', ProgramFrame], ['Danh mục', ProgramCatalogs]]}
+    // Quay lại từ Phân phối chương trình (nút ở thẻ gói của trường): mở sẵn tab Trường áp dụng
+    : <FramedTabs {...p} start={peekCtgdOpen() ? 'Trường áp dụng' : undefined} tabs={[['Gói STEM', ProgramPackages], ['Trường áp dụng', SchoolPackages], ['Khung chương trình', ProgramFrame], ['Danh mục', ProgramCatalogs]]}
       // Nút "Theo dõi thực hiện" tạm ẩn (màn theo dõi vẫn giữ, bật lại bằng actions khi cần)
       />
 }

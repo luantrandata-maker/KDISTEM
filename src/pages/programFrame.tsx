@@ -558,7 +558,7 @@ export function ModulesCatalog() {
     {msg && <p className="msg" role="status">{msg}</p>}
     <DataTable fit id="program-modules" rows={rows} rowKey={m => m.id} cols={cols} noun="học phần" groupRows={groupRows}
       left={<select value={tr} onChange={e => setTr(e.target.value)} aria-label="Loại chương trình"><option value="">Loại CT: Tất cả</option>{split.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select>}
-      right={<small className="sub">{rows.length} học phần{nHidden ? ` · ${nHidden} đang ẩn` : ''}</small>}
+      right={nHidden ? <small className="sub">{nHidden} học phần đang ẩn</small> : undefined}
       rowMenu={admin ? m => [{ label: 'Sửa', onClick: () => setEdit(m) }, { label: m.active ? 'Ẩn' : 'Hiện lại', onClick: () => save(m, { active: !m.active }) }, { label: 'Xoá', danger: true, onClick: () => remove(m) }] : undefined}
       empty="Chưa có học phần." />
     <p className="tablenote sub">Học phần ẩn không hiện khi thêm chủ đề hay ghép gói, chủ đề cũ vẫn giữ. Chỉ xoá được học phần chưa có chủ đề và chưa gói nào dùng.{admin ? '' : ' Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</p>

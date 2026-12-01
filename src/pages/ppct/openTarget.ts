@@ -8,3 +8,13 @@ export function takePpctOpen(): { org: string; year: string } | null {
     return v && typeof v.org === 'string' && typeof v.year === 'string' ? v : null
   } catch { return null }
 }
+
+// Ngược lại: từ "Phân phối theo trường" bấm quay lại → về Chương trình giáo dục › Trường áp dụng, mở lại đúng trường
+export const CTGD_OPEN = 'ctgd.open'
+const readCtgd = (): { org: string; year: string } | null => {
+  try { const v = JSON.parse(sessionStorage.getItem(CTGD_OPEN) ?? 'null'); return v && typeof v.org === 'string' && typeof v.year === 'string' ? v : null } catch { return null }
+}
+/** Xem (không xoá): trang Chương trình giáo dục dùng để mở sẵn tab Trường áp dụng */
+export const peekCtgdOpen = readCtgd
+/** Đọc một lần rồi xoá: màn Trường áp dụng dùng để mở lại trường */
+export function takeCtgdOpen() { const v = readCtgd(); try { sessionStorage.removeItem(CTGD_OPEN) } catch { /* bỏ qua */ } return v }

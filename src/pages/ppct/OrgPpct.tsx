@@ -7,7 +7,7 @@ import { YearSelect } from '../../components/YearSelect'
 import { DataTable } from '../../components/DataTable'
 import { ElView } from '../../components/ElView'
 import { schoolYear } from '../department/Governance'
-import { takePpctOpen } from './openTarget'
+import { CTGD_OPEN, takePpctOpen } from './openTarget'
 import { gapsOf, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
 import { arrange, itemKey, LaneList, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearLanes, type Layout } from './OrgPick'
 import { ListView } from './PlanDetail'
@@ -48,7 +48,7 @@ async function loadData(year: string, org: string | null): Promise<Data & { erro
 export const NEW = 'new:'
 
 /** KDI: danh sách trường → trường → khối */
-export function OrgPpctKdi() {
+export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const fr = useFrame()
   const [pre] = useState(takePpctOpen)   // mở thẳng trường từ thẻ gói (Chương trình giáo dục › Trường áp dụng)
   const [year, setYear] = useState(pre?.year ?? schoolYear())
@@ -63,7 +63,10 @@ export function OrgPpctKdi() {
   useEffect(() => { if (yearRef.current !== year) { yearRef.current = year; setOrg(null); setOpen(null) } reload() }, [year])
 
   if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
-  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOrg(null); setMsg(null) }}
+  // Mở từ thẻ gói (Chương trình giáo dục › Trường áp dụng): quay lại thì về đúng màn trường đó
+  const fromPkg = !!go && !!pre && pre.org === org && pre.year === year
+  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver canEdit backLabel={fromPkg ? 'Chương trình giáo dục' : undefined}
+    onBack={fromPkg ? () => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go!('Chương trình giáo dục') } : () => { setOrg(null); setMsg(null) }}
     onOpen={setOpen} reload={reload} />
 
   const orgs = [...new Set(d.slots.map(s => s.org_id))].map(o => {
@@ -122,9 +125,9 @@ export function OrgPpctSchool({ orgId }: { orgId: string | null }) {
     <SchoolView org={orgId} year={year} setYear={setYear} fr={fr} d={d} admin={false} approver={approver} canEdit={canEdit} onOpen={setOpen} reload={reload} /></>
 }
 
-function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBack, onOpen, reload }: {
+function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBack, backLabel, onOpen, reload }: {
   org: string; year: string; setYear?: (y: string) => void; fr: ReturnType<typeof useFrame>; d: Data; admin: boolean; approver: boolean; canEdit: boolean
-  onBack?: () => void; onOpen: (id: string) => void; reload: () => Promise<unknown>
+  onBack?: () => void; backLabel?: string; onOpen: (id: string) => void; reload: () => Promise<unknown>
 }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -172,7 +175,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const sub = <>{pkgNames || 'Chưa được gán gói'} · Năm học {year}{stat}</>
   return <div className="pp pp-detail">
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    {onBack ? <ElView back="Danh sách trường" onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} >{table}</ElView>
+    {onBack ? <ElView back={backLabel ?? "Danh sách trường"} onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} >{table}</ElView>
       : <><p className="sub" style={{ margin: '0 0 8px' }}>{sub}</p>{table}</>}
     {rej && <RejectForm plan={rej} busy={busy} onCancel={() => setRej(null)} onOk={note => review(rej, false, note)} />}
   </div>

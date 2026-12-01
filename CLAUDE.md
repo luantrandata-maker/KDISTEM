@@ -1,0 +1,64 @@
+# KDISTEM: hướng dẫn cho Claude
+
+Trả lời người dùng bằng tiếng Việt, ngắn gọn. Chữ trên giao diện viết tiếng Việt có dấu, chính tả **Xoá, Huỷ**.
+Thay đổi lớn: gửi bản tóm tắt / hình xem trước, chờ người dùng nhắn "chốt" rồi mới làm. Chỉ merge PR khi người dùng nhắn "merge".
+
+# Quy tắc giao diện
+
+Áp dụng cho **mọi view mới** và mọi màn ở phân hệ 1 (Chương trình & học liệu). Rút từ các lần chỉnh phân hệ 1 (PR #477–#576).
+Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu, không đợi người dùng nhắc từng chỗ.
+
+## 0. Giao diện chuẩn được bật thế nào
+- `App.tsx` đặt `data-ui="std"` trên `<main>` khi trang thuộc phân hệ 1 hoặc **không** có trong `LEGACY_PAGES` (`src/lib/uiStd.ts`). Trang mới thêm vào menu tự có giao diện chuẩn.
+- `LEGACY_PAGES` là các màn cũ ở phân hệ 2–5 và cổng khác, giữ giao diện cũ tới khi soát lại. Khi làm lại một màn cũ: xoá tên màn khỏi danh sách rồi soát theo quy tắc. Không thêm màn mới vào danh sách này.
+- CSS chuẩn viết dưới `.main[data-ui="std"]` (trong `src/index.css`); JS kiểm tra `getAttribute('data-ui') === 'std'`. Không viết quy tắc mới theo `[data-ph="1"]`.
+- Một quy tắc giao diện mới người dùng chốt cho một màn: sửa ở thành phần chung hoặc CSS `[data-ui="std"]` để mọi màn cùng đổi, rồi cập nhật file này.
+
+## 1. Khung trang
+- Mỗi trang dùng `PageFrame` / `FramedTabs`: đường dẫn nhỏ phía trên, một khung trắng chứa hàng tab + nội dung. Không tự vẽ tiêu đề trang, không thêm dòng mô tả / hướng dẫn dưới tiêu đề.
+- Nhiều màn con trong một mục → tab (`FramedTabs`, hoặc `TabbedPages actsInRow` cho tab con). Tab con thẳng hàng tab cha.
+- Khoảng cách gọn: lề trang 4–6px, khoảng giữa các khối 8px, thanh công cụ cao 32px. Không thêm `style={{ margin… }}` riêng lẻ, dùng class có sẵn.
+- Không có dòng chú thích dưới bảng (`tablenote`), không có câu "Bấm một dòng để…". Giải thích nếu cần thì đặt vào nút ⓘ (`InfoTip`).
+
+## 2. Nút
+- **Nút thêm mới** "+ Thêm …" (nút xanh `primary ttadd`) luôn bọc trong `HeadAction`: tự nằm ở góc phải hàng tab (hoặc cuối hàng tab con). Không đặt nút thêm trong thanh công cụ bảng hay cuối trang.
+- **Sửa / Xoá**: nút biểu tượng bút chì / thùng rác (`ActionBar` với `icon: 'pencil'`, `icon: 'trash'`), luôn nằm cuối bên phải, bút trước thùng rác. Không dùng chữ "Sửa" / "Xoá" đứng riêng, không nền đỏ đặc. Trong menu ⋮ thì giữ chữ.
+- **Thanh nút đầu trang chi tiết**: dùng `ActionBar`, hiện hết ra ngoài (không gom vào ⋯ trừ khi rất nhiều nút). Nút chính bên trái, biểu tượng bên phải.
+- **Đang sửa**: chỉ còn `Huỷ · Lưu` trên đầu trang (`HeadSave`), không có nút ở cuối form.
+- Không lặp nút: một thao tác chỉ có một chỗ bấm trên màn.
+- Chính tả: **Xoá, Huỷ** (không viết Xóa, Hủy).
+
+## 3. Bảng danh sách
+- Mọi danh sách dùng `DataTable` (không tự viết `<table>`), có `fit` để bảng vừa một màn hình, cuộn bên trong, tiêu đề cột đứng yên, chỉ một thanh kéo.
+- Mật độ: chữ 13px, dòng 30px, một dòng mỗi ô (dài thì cắt "…", rê chuột xem đủ), tiêu đề nền `#e9eef5`, chỉ kẻ ngang (không kẻ dọc).
+- Cột rộng vừa nội dung, phần dư dồn cho cột tên. Có "Thu gọn cột", kéo mép đổi độ rộng, ẩn/hiện + kéo đổi thứ tự cột; cột tên `fixed`.
+- **Bấm cả dòng để mở chi tiết** (`onRow`); bấm vào tên trong dòng cũng mở. Không có cột nút Sửa / Xoá / Xem trong bảng.
+- Cột trạng thái dùng `pill` (good / warn / inactive); có / không dùng ✓ / —; ô trống ghi "—".
+- Tên dài không kèm mã (mã chỉ hiện khi rê chuột); số đếm ghi gọn "x/y", "N CĐ".
+
+## 4. Lọc và tìm
+- Lọc bằng **Lọc theo cột** của `DataTable` (mỗi cột tick chọn **nhiều** giá trị, cột số / ngày lọc Từ – Đến). Cột nào cần lọc thì khai báo `text` (và `values` nếu một dòng có nhiều giá trị).
+- Bộ lọc riêng trên thanh công cụ (khi bắt buộc): luôn chọn được nhiều giá trị (`ColFilter pin`, `MultiSelect`, `LevelTicks` cho Cấp › Khối). Không dùng `<select>` một giá trị cho bộ lọc. Không tick gì = tất cả.
+- Thanh lọc một hàng, ô tìm bên trái, bộ lọc kế bên, nằm cùng hàng công cụ bảng.
+
+## 5. Chi tiết, thêm, sửa
+- Bấm dòng → **trang chi tiết tại chỗ** (`DetailHead` / `ElView`): nút ← nhỏ cạnh tiêu đề, Esc để quay lại, thanh nút cùng hàng tiêu đề, nội dung dạng `pdgrid` (cột chính + cột phụ là các thẻ `panel pdcard`).
+- Khung trượt phải (`Drawer`) chỉ dùng cho xem nhanh trong một màn phức tạp; mở ở cỡ thu gọn, có nút ⤢ toàn màn hình, không phủ menu trái.
+- Thêm / sửa mở **trang riêng** (`ElView` + `HeadSave`), không mở form ngay dưới bảng, không hộp thoại cho form dài.
+- Mặc định **chỉ xem**; muốn sửa bấm ✎ rồi mới thành form.
+
+## 6. Kiểu chữ và màu
+- Dùng biến có sẵn (`--primary`, `--muted`, `--soft`, `--fz` cho nút Aa). Mọi cỡ chữ / chiều cao viết `calc(Npx * var(--fz,1))` để co theo nút Aa.
+- Màu gói / loại chương trình lấy theo màu đã cài (`program_packages.color`, `PROGRAM_COLOR`), không đặt màu cứng.
+- Biểu tượng dùng `Icon` (nét mảnh), không dùng emoji trên nút.
+
+## 7. Khi làm view mới
+1. Copy trang mẫu `src/pages/_mau/MauDanhSach.tsx` (danh sách → chi tiết → thêm / sửa đã đúng quy tắc trên).
+2. Chỉ dùng thành phần chung ở mục 1–5; thiếu thì thêm vào `src/components` cho mọi trang cùng dùng, không vá CSS riêng cho một trang.
+3. Trước khi tạo PR: soát lại danh sách kiểm tra:
+   - [ ] Nút thêm trong `HeadAction`, sửa / xoá là biểu tượng bên phải
+   - [ ] Bảng `DataTable fit`, bấm dòng mở chi tiết, không cột nút
+   - [ ] Bộ lọc chọn được nhiều giá trị
+   - [ ] Không có dòng mô tả / chú thích thừa
+   - [ ] Sửa: Huỷ · Lưu trên đầu trang
+   - [ ] Chụp hình, đặt vào `/mnt/project-files/…` kèm PR

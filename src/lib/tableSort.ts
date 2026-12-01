@@ -1,7 +1,7 @@
-// Bấm tiêu đề cột để sắp xếp bảng (Phân hệ 1 và 2: .main[data-ph="1"|"2"]). Bấm lần 1: tăng dần, lần 2: giảm dần, lần 3: bỏ sắp xếp.
+// Bấm tiêu đề cột để sắp xếp bảng (giao diện chuẩn .main[data-ui="std"] và phân hệ 2 .main[data-ph="2"]). Bấm lần 1: tăng dần, lần 2: giảm dần, lần 3: bỏ sắp xếp.
 // Chỉ áp cho bảng đơn giản: một hàng tiêu đề, một tbody, mỗi dòng đủ số ô (không gộp ô / dòng nhóm) để không làm rối bảng có nhóm.
 // Sắp xếp ngay trên DOM; khi React vẽ lại dòng (thêm, bớt, đổi dữ liệu) thì tự sắp lại theo cột đang chọn.
-const SCOPE = '.main:is([data-ph="1"],[data-ph="2"])'
+const SCOPE = '.main:is([data-ui="std"],[data-ph="2"])'
 const TABLES = 'table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb)'
 const SKIP = 'a, button, input, select, textarea, label, summary, [role="button"], .ttresize'
 

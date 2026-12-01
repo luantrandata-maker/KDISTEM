@@ -5,6 +5,7 @@ import { supabase } from './lib/supabase'
 import { useSettings, menuOf, orderItems } from './lib/settings'
 import { applyLevelLabels } from './lib/levels'
 import { CatalogLists, PageButtons, PageCtx } from './components/PageButtons'
+import { isStdPage } from './lib/uiStd'
 import { NAV, ROLE_LABEL, MODULE_OF, ENT_MODULE_OF, RoleKey, UPSELL_PORTALS, PHASE_OF, labelOf, renamedPage } from './lib/nav'
 import { LockedModule } from './components/LockedModule'
 import { useAccess, switchOrg } from './lib/auth'
@@ -745,6 +746,8 @@ function Shell({ session }: { session: Session }) {
   const inGroup = (t: (title: string) => boolean) => NAV[role].some(g => t(g.title) && g.items.includes(page))
   const ph = inGroup(t => t.includes('Chương trình & học liệu')) ? '1'
     : inGroup(t => t.includes('Đào tạo & đánh giá năng lực nhà giáo') || t === 'Đào tạo giáo viên') ? '2' : undefined
+  // Giao diện chuẩn (CLAUDE.md): phân hệ 1 và mọi trang mới; màn cũ phân hệ 2–5 giữ nguyên (lib/uiStd.ts)
+  const std = isStdPage(page, ph)
   const groups = NAV[role]
     .map(g => ({ ...g, label: menu.groups[g.title] || g.title,
       items: orderItems(g.items, menu.order[g.title]).filter(i => roleOk(i) && (inPlan(i) || locked.has(i)) && (i === 'Thiết lập chung' || !menu.hidden.includes(i))) }))
@@ -881,7 +884,7 @@ function Shell({ session }: { session: Session }) {
               onPassword={() => setChangingPw(true)} onSignOut={() => supabase.auth.signOut()} />
           </div>
         </header>
-        <main className="main" data-ph={ph}><ProDefault.Provider value={!!ph}><PageCtx.Provider value={page}><CatalogLists />
+        <main className="main" data-ph={ph} data-ui={std ? 'std' : undefined}><ProDefault.Provider value={!!ph || std}><PageCtx.Provider value={page}><CatalogLists />
           <div className="pagehead" data-group={groups.find(g => g.items.includes(page))?.label}><h1>{lab(page)}</h1><PageButtons page={page} title={lab(page)} go={goPage} /></div>
           {locked.has(page) ? <LockedModule name={lab(page)} phase={PHASE_OF[ENT_MODULE_OF[page]] ?? null} entitlement={access.entitlement} go={goPage} />
             : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (yrs.year?.id ?? '') + (studentId ?? '')} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}

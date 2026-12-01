@@ -22,7 +22,7 @@ export function Drawer({ title, onClose, onBack, children, closeOnOutside = true
   const wrap = useRef<HTMLDivElement>(null)
   const [canFull, setCanFull] = useState(false)
   const [full, setFull] = useState(false)
-  useLayoutEffect(() => { setCanFull(!!wrap.current?.closest('.main[data-ph="1"]')) }, [])
+  useLayoutEffect(() => { setCanFull(!!wrap.current?.closest('.main[data-ui="std"]')) }, [])
   const isFull = canFull && full
   // Không phủ lên thanh menu bên trái: độ rộng tối đa (kéo hay phóng to) = màn hình trừ phần menu
   const sideW = () => { const r = document.querySelector('.app > .side')?.getBoundingClientRect(); return r && r.right < window.innerWidth / 2 ? Math.max(0, r.right) : 0 }

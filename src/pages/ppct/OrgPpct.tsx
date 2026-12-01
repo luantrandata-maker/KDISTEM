@@ -105,7 +105,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
-      aside={<GroupTree label="Năm học / Tỉnh, thành phố" unit="trường" nodes={nodes} total={orgsAll.length} sel={tsel} onSel={setTsel} defOpen={schoolYear()} />}
+      aside={<GroupTree label="Năm học › Tỉnh, thành phố" unit="trường" nodes={nodes} total={orgsAll.length} sel={tsel} onSel={setTsel} defOpen={schoolYear()} />}
       empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
       cols={[

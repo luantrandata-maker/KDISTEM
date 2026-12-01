@@ -4,6 +4,9 @@ import { useStemTracks, TRACK_COLOR } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
+import { DataTable } from '../../components/DataTable'
+import { ElView } from '../../components/ElView'
+import { HeadAction } from '../../components/PageFrame'
 import { schoolYear } from '../department/Governance'
 import { autoOrder, checkPlan, layout, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
 import { CalView, ListView } from './PlanDetail'
@@ -56,28 +59,40 @@ async function createMany(list: Cand[], year: string, fr: ReturnType<typeof useF
   return { ok, last, error }
 }
 
-/** + Thêm phân phối: chọn trường (KDI) và các khối chưa có phân phối, tạo từ gói đã gán */
-function AddForm({ cands, names, showSchool, busy, onCancel, onOk }: {
-  cands: Cand[]; names: Map<string, string>; showSchool: boolean; busy: boolean; onCancel: () => void; onOk: (list: Cand[]) => void
+/** + Thêm phân phối / Tạo từ gói: chọn trường (KDI), khối, rồi chọn nội dung của gói đưa vào phân phối (không mặc định lấy hết) */
+function AddForm({ cands, names, tracks, showSchool, preset, busy, onCancel, onOk }: {
+  cands: Cand[]; names: Map<string, string>; tracks: ReturnType<typeof useFrame>['tracks']; showSchool: boolean; preset?: string; busy: boolean; onCancel: () => void; onOk: (list: Cand[]) => void
 }) {
   const orgs = [...new Set(cands.map(c => c.s.org_id))].sort((a, b) => (names.get(a) ?? '').localeCompare(names.get(b) ?? '', 'vi'))
-  const [org, setOrg] = useState(showSchool ? '' : orgs[0] ?? '')
+  const pre = cands.find(c => slotKey(c.s) === preset)
+  const [org, setOrg] = useState(pre?.s.org_id ?? (showSchool ? '' : orgs[0] ?? ''))
   const list = cands.filter(c => c.s.org_id === org)
-  const [sel, setSel] = useState<Set<string>>(new Set(showSchool ? [] : list.map(c => slotKey(c.s))))
-  const pick = (o: string) => { setOrg(o); setSel(new Set(cands.filter(c => c.s.org_id === o).map(c => slotKey(c.s)))) }
-  const chosen = list.filter(c => sel.has(slotKey(c.s)))
-  return <Drawer title="Thêm phân phối chương trình" closeOnOutside={false} onClose={onCancel}>
+  const [key, setKey] = useState(pre ? slotKey(pre.s) : list.length === 1 ? slotKey(list[0].s) : '')
+  const cur = list.find(c => slotKey(c.s) === key)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const tk = (t: PkgTopic) => t.topic.id
+  const flip = (ids: string[], on: boolean) => { const x = new Set(sel); ids.forEach(i => on ? x.add(i) : x.delete(i)); setSel(x) }
+  const chosen = cur ? cur.topics.filter(t => sel.has(tk(t))) : []
+  const per = chosen.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
+  const groups = cur ? tracks.map(t => ({ t, list: cur.topics.filter(x => x.track_code === t.code) })).filter(g => g.list.length) : []
+  return <Drawer title="Tạo phân phối từ gói" closeOnOutside={false} onClose={onCancel}>
     <div className="pp-form">
-      <FormActions><button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => onOk(chosen)}>{busy ? 'Đang tạo…' : chosen.length > 1 ? `Tạo ${chosen.length} khối` : 'Tạo'}</button>
+      <FormActions><button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => cur && onOk([{ ...cur, topics: chosen }])}>{busy ? 'Đang tạo…' : chosen.length ? `Tạo phân phối · ${chosen.length} chủ đề` : 'Tạo phân phối'}</button>
         <button type="button" onClick={onCancel}>Huỷ</button></FormActions>
       {!cands.length ? <p className="sub">Mọi khối được gán gói đều đã có phân phối. Muốn thêm khối, hãy gán gói cho khối đó ở Chương trình giáo dục › Trường áp dụng.</p> : <>
-        <p className="sub">Phân phối được tạo từ chủ đề của gói đã gán, xếp tự động theo lịch năm học của trường. Sau đó chỉnh tuần, tiết rồi gửi ban giám hiệu duyệt.</p>
-        {showSchool && <label className="field">Trường *<select value={org} onChange={e => pick(e.target.value)}>
+        {showSchool && <label className="field">Trường *<select value={org} onChange={e => { setOrg(e.target.value); setKey(''); setSel(new Set()) }}>
           <option value="">Chọn trường</option>{orgs.map(o => <option key={o} value={o}>{names.get(o) ?? o}</option>)}</select></label>}
-        {org && <div className="field">Khối *
-          <div className="pp-addgr">{list.map(c => { const k = slotKey(c.s)
-            return <label key={k}><input type="checkbox" checked={sel.has(k)} onChange={() => { const x = new Set(sel); x.has(k) ? x.delete(k) : x.add(k); setSel(x) }} />
-              <b>Khối {c.s.grade}</b><span className="sub">{c.pkg?.name ?? 'Gói'} · {c.topics.length} chủ đề · {c.topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)} tiết</span></label> })}</div></div>}
+        {org && <label className="field">Khối *<select value={key} onChange={e => { setKey(e.target.value); setSel(new Set()) }}>
+          <option value="">Chọn khối</option>{list.map(c => <option key={slotKey(c.s)} value={slotKey(c.s)}>Khối {c.s.grade} · {c.pkg?.name ?? 'Gói'}</option>)}</select></label>}
+        {cur && <div className="field">Nội dung đưa vào phân phối * <span className="sub" style={{ margin: 0 }}>· đã chọn {chosen.length}/{cur.topics.length} chủ đề · {per} tiết</span>
+          <div className="pp-pick">{groups.map(({ t, list: l }) => { const on = l.filter(x => sel.has(tk(x))).length
+            return <div key={t.code} className="pp-pickg">
+              <label className="pp-pickh"><input type="checkbox" checked={on === l.length} ref={el => { if (el) el.indeterminate = on > 0 && on < l.length }} onChange={e => flip(l.map(tk), e.target.checked)} />
+                <i style={{ background: TRACK_COLOR[t.code] }} /><b>{t.name}</b><span className="sub">{on}/{l.length} chủ đề</span></label>
+              {l.map(x => <label key={tk(x)} className="pp-picki"><input type="checkbox" checked={sel.has(tk(x))} onChange={e => flip([tk(x)], e.target.checked)} />
+                <span>{x.topic.title}</span><span className="sub">{Math.max(1, x.topic.periods || 1)} tiết</span></label>)}
+            </div> })}</div></div>}
+        {cur && <p className="sub">Chủ đề đã chọn được xếp tự động theo lịch năm học của trường. Sau đó chỉnh tuần, tiết rồi gửi ban giám hiệu duyệt.</p>}
       </>}
     </div>
   </Drawer>
@@ -117,36 +132,28 @@ export function OrgPpctKdi() {
       .filter(([k]) => r.n(k)).map(([k, l]) => `${r.n(k)} ${l}`)
     return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? 'Chưa tạo khối nào' : parts.join(' · ')
   }
+  type R = typeof orgs[number]
   return <div className="pp">
-    <div className="pp-head">
-      <div className="pp-hname"><div className="pp-title"><h2>Phân phối chương trình theo trường</h2></div>
-        <div className="sub">Mỗi trường được gán gói STEM có phân phối riêng cho từng khối. Trường tự tạo từ gói, hoặc KDI tạo giúp. Ban giám hiệu trường (hoặc KDI) duyệt thì ban hành cho giáo viên.</div></div>
-    </div>
-    <div className="pp-vbar" style={{ margin: '12px 0' }}>
-      <input className="pp-search sm" placeholder="Tìm trường..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm trường" />
-      <YearSelect value={year} onChange={setYear} />
-      <select value={st} onChange={e => setSt(e.target.value)} aria-label="Trạng thái">
-        <option value="">Tất cả trạng thái</option>
-        {(['pending', 'rejected', 'draft', 'approved', 'none'] as const).map(k => <option key={k} value={k}>{ORG_STATUS[k][0]}</option>)}
-      </select>
-      <span className="pp-sp" />
-      <button type="button" className="primary" onClick={() => setAdd(true)}>+ Thêm phân phối</button>
-    </div>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    {!orgs.length ? <p className="sub pp-empty">{d.slots.length ? 'Không có trường khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${year}. Gán gói ở Chương trình giáo dục › Trường áp dụng.`}</p>
-      : <div className="tablewrap"><table className="table pp-tbl">
-        <thead><tr><th>Trường</th><th>Gói được gán</th><th>Khối</th><th>Tiến độ theo khối</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead>
-        <tbody>{orgs.map(r => <tr key={r.o} className="pp-orgrow" onClick={() => setOrg(r.o)}>
-          <td><button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); setOrg(r.o) }}><b>{r.name}</b></button></td>
-          <td>{[...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ')}</td>
-          <td>{r.slots.map(s => s.grade).join(', ')}</td>
-          <td><div className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</div>
-            <small className="sub">{summary(r)}</small></td>
-          <td><Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill></td>
-          <td>{r.last ? fmtDay(r.last) : '—'}</td>
-        </tr>)}</tbody>
-      </table></div>}
-    {add && <AddForm cands={candidates(fr, d)} names={d.names} showSchool busy={busy} onCancel={() => setAdd(false)}
+    <DataTable<R> id="ppct-org-kdi" rows={orgs} rowKey={r => r.o} noun="trường" onRow={r => setOrg(r.o)}
+      empty={d.slots.length ? 'Không có trường khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${year}. Gán gói ở Chương trình giáo dục › Trường áp dụng.`}
+      left={<><YearSelect value={year} onChange={setYear} />
+        <select value={st} onChange={e => setSt(e.target.value)} aria-label="Trạng thái">
+          <option value="">Tất cả trạng thái</option>
+          {(['pending', 'rejected', 'draft', 'approved', 'none'] as const).map(k => <option key={k} value={k}>{ORG_STATUS[k][0]}</option>)}
+        </select></>}
+      right={<HeadAction><button type="button" className="primary" onClick={() => setAdd(true)}>+ Thêm phân phối</button></HeadAction>}
+      cols={[
+        { key: 'name', label: 'Trường', fixed: true, text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}</button> },
+        { key: 'pkg', label: 'Gói được gán', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
+          cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
+        { key: 'grades', label: 'Khối', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
+        { key: 'prog', label: 'Tiến độ theo khối', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
+          <span className="sub">{summary(r)}</span></span> },
+        { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
+        { key: 'at', label: 'Cập nhật', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
+      ]} />
+    {add && <AddForm cands={candidates(fr, d)} names={d.names} tracks={fr.tracks} showSchool busy={busy} onCancel={() => setAdd(false)}
       onOk={async list => { setBusy(true); const r = await createMany(list, year, fr); setBusy(false); setAdd(false); await reload()
         if (r.error) return setMsg([r.error, true])
         setOrg(list[0].s.org_id); if (r.ok === 1) setOpen(r.last); else setMsg([`Đã tạo phân phối cho ${r.ok} khối.`, false]) }} />}
@@ -191,7 +198,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
       .then(x => setCounts(new Map(x)))
   }, [d.plans, org])
 
-  const [add, setAdd] = useState(false)
+  const [add, setAdd] = useState<boolean | string>(false)
   async function create(list: Cand[]) {
     setBusy(true); setMsg(null)
     const { ok, last, error } = await createMany(list, year, fr)
@@ -210,55 +217,32 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   }
   const pkgNames = [...new Set(rows.map(r => r.pkg?.name).filter(Boolean))].join(', ')
 
-  return <div className="pp pp-detail">
-    <div className="pp-head">
-      {onBack && <button type="button" className="pdicon pp-back" onClick={onBack} title="Quay lại danh sách trường" aria-label="Quay lại danh sách trường"><BackIco /></button>}
-      <div className="pp-hname">
-        <div className="pp-title"><h2>{admin ? d.names.get(org) ?? '(trường)' : 'Phân phối chương trình của trường'}</h2></div>
-        <div className="sub pp-hsub">{pkgNames || 'Chưa được gán gói'} · Năm học {year} · Tuần học theo lịch năm học của trường</div>
-      </div>
-      <span className="pp-sp" />
-      <div className="pp-actions">
-        {setYear && <YearSelect value={year} onChange={setYear} />}
-        {canEdit && slots.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => setAdd(true)}>+ Thêm phân phối</button>}
-      </div>
-    </div>
-    {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    {!slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p> : <>
-      <div className="pp-strip pp-strip4">
-        <div><span>Đã ban hành</span><b>{n('approved')} / {slots.length}</b><i> khối</i></div>
-        <div><span>Chờ duyệt</span><b>{n('pending')}</b><i> khối</i></div>
-        <div><span>Đang soạn · bị trả lại</span><b>{n('draft') + n('rejected')}</b><i> khối</i></div>
-        <div><span>Chưa tạo</span><b>{n('none')}</b><i> khối</i></div>
-      </div>
-      <div className="tablewrap" style={{ marginTop: 12 }}><table className="table pp-tbl">
-        <thead><tr><th>Khối</th><th>Gói · chương trình trong gói</th><th style={{ whiteSpace: 'nowrap' }}>Số tiết</th><th>Người soạn</th><th>Trạng thái</th><th style={{ textAlign: 'right' }}>Thao tác</th></tr></thead>
-        <tbody>{rows.map(({ s, plan, topics, pkg }) => {
+  type R = typeof rows[number]
+  const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> chưa tạo</> : ''}</> : null
+  const addBtn = canEdit && slots.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => setAdd(true)}>+ Thêm phân phối</button>
+  const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
+    : <DataTable<R> id="ppct-org-school" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
+      onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length) setAdd(slotKey(r.s)) }}
+      left={setYear && <YearSelect value={year} onChange={setYear} />}
+      right={!onBack && addBtn ? <HeadAction>{addBtn}</HeadAction> : undefined}
+      cols={[
+        { key: 'g', label: 'Khối', fixed: true, text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
+        { key: 'pkg', label: 'Gói · chương trình trong gói', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
-          const per = topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
-          const st = stOf(plan)
-          return <tr key={slotKey(s)}>
-            <td style={{ whiteSpace: 'nowrap' }}><b>Khối {s.grade}</b></td>
-            <td>{pkg?.name ?? '—'}<div className="sub">{tr || 'Gói không có chủ đề ở khối này'}</div></td>
-            <td>{per || '—'}</td>
-            <td style={{ whiteSpace: 'nowrap' }}>{plan ? (plan.created_by_kdi ? 'KDI (tạo giúp)' : 'Trường') : '—'}</td>
-            <td><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
-              {plan && counts.has(plan.id) && st === 'approved' && <div className="sub" style={{ whiteSpace: 'nowrap' }}>{counts.get(plan.id)} giáo viên đã nhận thông báo</div>}</td>
-            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-              {!plan ? (canEdit && topics.length ? <button type="button" className="primary" disabled={busy} onClick={() => create([{ s, topics, pkg }])}>Tạo từ gói</button> : <span className="sub">—</span>)
-                : <>
-                  {approver && st === 'pending' && <><button type="button" disabled={busy} onClick={() => setRej(plan)}>Trả lại</button>{' '}
-                    <button type="button" className="primary" disabled={busy} onClick={() => review(plan, true)}>Duyệt &amp; ban hành</button>{' '}</>}
-                  <button type="button" onClick={() => onOpen(plan.id)}>{canEdit && (st === 'draft' || st === 'rejected') ? 'Mở để soạn' : 'Xem'}</button>
-                </>}
-            </td>
-          </tr>
-        })}</tbody>
-      </table></div>
-      <p className="sub" style={{ marginTop: 10 }}>Quy trình mỗi khối: Tạo từ gói → chỉnh tuần, tiết, tuần nghỉ → Gửi duyệt → Ban giám hiệu Duyệt &amp; ban hành (giáo viên nhận thông báo) hoặc Trả lại để sửa.</p>
-    </>}
+          return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
+        { key: 'per', label: 'Số tiết', cell: ({ topics }) => topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0) || '—' },
+        { key: 'by', label: 'Người soạn', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI (tạo giúp)' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI (tạo giúp)' : 'Trường') : <span className="sub">—</span> },
+        { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[stOf(r.plan)][0], cell: ({ plan }) => { const st = stOf(plan)
+          return <><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
+            {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
+      ]} />
+  const sub = <>{pkgNames || 'Chưa được gán gói'} · Năm học {year}{stat}</>
+  return <div className="pp pp-detail">
+    {msg?.[1] && <p className="msg err">{msg[0]}</p>}
+    {onBack ? <ElView back="Danh sách trường" onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} actions={addBtn || undefined}>{table}</ElView>
+      : <><p className="sub" style={{ margin: '0 0 8px' }}>{sub}</p>{table}</>}
     {rej && <RejectForm plan={rej} busy={busy} onCancel={() => setRej(null)} onOk={note => review(rej, false, note)} />}
-    {add && <AddForm cands={candidates(fr, d, org)} names={d.names} showSchool={false} busy={busy} onCancel={() => setAdd(false)} onOk={create} />}
+    {add !== false && <AddForm cands={candidates(fr, d, org)} names={d.names} tracks={fr.tracks} showSchool={false} preset={add === true ? undefined : add} busy={busy} onCancel={() => setAdd(false)} onOk={create} />}
   </div>
 }
 
@@ -313,11 +297,11 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
   const mayEdit = canEdit && st !== 'pending'
   const edit = mayEdit && editing
   const sorted = [...items].sort((a, b) => a.seq - b.seq)
+  // Trường chọn một phần nội dung của gói: kiểm tra các chủ đề đã chọn thuộc gói, không đòi đủ cả gói
   const chk = checkPlan(P, items, topics)
-  const need = topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
   const total = items.reduce((a, i) => a + i.periods, 0)
-  const checks: [boolean, string, string][] = [...chk.checks, [total >= need, 'Đủ số tiết của gói', `${total}/${need}`]]
-  const valid = chk.ok && total >= need
+  const checks: [boolean, string, string][] = [[items.length > 0 && chk.extra === 0, 'Chủ đề đã chọn thuộc gói', `${items.length - chk.extra}/${items.length}`], ...chk.checks.slice(1)]
+  const valid = checks.every(c => c[0])
   const W = totalWeeks(plan)
   const restOf = new Map(plan.rest_weeks.map(r => [r.week, r.label]))
   const own = new Set(plan.rest_weeks.filter(r => r.own).map(r => r.week))
@@ -354,7 +338,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
   }
   function refill() {
     const per = new Map(items.map(i => [i.slot + '|' + i.topic_id, i.periods]))
-    change(layout(autoOrder(topics, fr.tracks).map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic.id,
+    change(layout(autoOrder(topics.filter(t => per.has(t.slot + '|' + t.topic.id)), fr.tracks).map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic.id,
       periods: per.get(x.slot + '|' + x.topic.id) ?? Math.max(1, x.topic.periods || 1) })), plan!))
   }
   async function act(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete', args: Record<string, unknown>, ok: string) {
@@ -432,7 +416,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
       <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
-      <div><span>Chủ đề của gói đã xếp</span><b>{checks[0][2]}</b><i> · {checks[0][0] ? 'đủ' : 'chưa đủ'}</i></div>
+      <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}
 
@@ -454,7 +438,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <aside className="pp-side">
         <section className="panel"><h4>Kiểm tra trước khi {approver && st === 'pending' ? 'duyệt' : 'gửi duyệt'}</h4>
           {checks.map(([ok, l, v]) => <div key={l} className={'pp-chkrow' + (ok ? ' ok' : ' bad')}><span>{ok ? '✓' : '✗'} {l}</span><b>{v}</b></div>)}
-          {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm ✎ rồi "Rải lại tự động" để cập nhật theo gói.</p>}
+          {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm ✎ để bỏ các chủ đề này.</p>}
         </section>
         <section className="panel"><h4>Phân bổ theo loại</h4>
           <div className="pp-mix">{usedTracks.map(t => <i key={t.code} style={{ background: TRACK_COLOR[t.code], flex: items.filter(i => i.track_code === t.code).reduce((a, i) => a + i.periods, 0) }} />)}</div>

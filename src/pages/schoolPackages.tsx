@@ -226,7 +226,7 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
                   : on === s.topics.length ? <>{on}/{s.topics.length} chủ đề</> : <><b>{on}</b>/{s.topics.length} chủ đề</>}</button></td>]
             }
             return Array.from({ length: nSl(t) }, (_, i) => { const x = s.slots.find(y => y.slot === i + 1)
-              return <td key={t.code + i} style={i ? undefined : GAP}>{x ? <button type="button" className="cellbtn" style={x.on ? undefined : OFF} onClick={() => setView({ t: t.code, g, sl: x.slot })} title="Xem học phần và chủ đề">{modName(x.module_id)}</button> : <span className="sub">—</span>}</td> })
+              return <td key={t.code + i} style={i ? undefined : GAP}>{x ? <button type="button" className="cellbtn" style={x.on ? undefined : OFF} onClick={() => setView({ t: t.code, g, sl: x.slot })} title={modName(x.module_id)}>{modName(x.module_id)}</button> : <span className="sub">—</span>}</td> })
           })}</tr> })}</tbody>
         </table>
       </div> })()}
@@ -525,7 +525,7 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
         <thead><tr>{vis.map(k => k === 'pkg'
           ? <th key={k} className="cmpvl"><span className="cmphead">{pkg && <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: pkgColor(pkg), flex: 'none' }} />}
               <select className="cmphsel" aria-label="Gói để so sánh" value={pkg} onChange={e => setPkg(e.target.value)}>
-                {packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><span>có</span>
+                {packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
               <button type="button" className="cmphx" title="Bỏ gói, so các trường với nhau" aria-label="Bỏ gói" onClick={() => setPkg('')}>×</button></span></th>
           : /^s\d$/.test(k) ? <th key={k} className="cmpvl"><span className="cmphead">{schoolSel(Number(k.slice(1)))}
               <button type="button" className="cmphx" title="Bỏ trường này" aria-label="Bỏ trường này" onClick={() => setOrgs(orgs.filter((_, j) => j !== Number(k.slice(1))))}>×</button>

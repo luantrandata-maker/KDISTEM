@@ -8,8 +8,9 @@ import { DataTable } from '../../components/DataTable'
 import { ElView } from '../../components/ElView'
 import { HeadAction } from '../../components/PageFrame'
 import { schoolYear } from '../department/Governance'
-import { autoOrder, checkPlan, layout, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
-import { CalView, ListView } from './PlanDetail'
+import { autoOrder, checkPlan, gapsOf, layout, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
+import { ListView } from './PlanDetail'
+import { YearCards } from './YearCards'
 import {
   createFromPackage, fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type Skip,
@@ -268,7 +269,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
   const [editing, setEditing] = useState(false)
   const [view, setView] = useState<'list' | 'cal'>('list')
   const [q, setQ] = useState('')
-  const [drag, setDrag] = useState<number | null>(null)
+  const [moved, setMoved] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState(false)
@@ -307,7 +308,17 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
   const own = new Set(plan.rest_weeks.filter(r => r.own).map(r => r.week))
   const usedTracks = fr.tracks.filter(t => items.some(i => i.track_code === t.code))
   const title = (i: PlanItem) => topicById.get(i.topic_id)?.title ?? '(chủ đề đã xoá)'
-  const relayout = (list: PlanItem[], p: OrgPlan = plan) => layout(list.map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic_id, periods: x.periods })), p)
+  // Giữ tuần trống người dùng đã kéo ra trước mỗi chủ đề khi đổi số tiết, tiết/tuần hay tuần nghỉ
+  const gapMap = new Map(sorted.map((x, j) => [x.slot + '|' + x.topic_id, gapsOf(sorted, plan)[j]]))
+  const bare = (list: PlanItem[]) => list.map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic_id, periods: x.periods }))
+  const relayout = (list: PlanItem[], p: OrgPlan = plan) => layoutGaps(bare(list), p, list.map(x => gapMap.get(x.slot + '|' + x.topic_id) ?? 0))
+  /** Kéo chủ đề k sang tuần w: đổi số tuần trống trước nó, các chủ đề sau giữ khoảng cách nên dời theo */
+  const gaps0 = gapsOf(sorted, plan)
+  const canTo = (k: number, w: number) => !restOf.has(w) && gaps0[k] + teachIdx(plan, w) - teachIdx(plan, sorted[k].week_from) >= 0 && w !== sorted[k].week_from
+  function shift(k: number, w: number) {
+    const g = [...gaps0]; g[k] = Math.max(0, g[k] + teachIdx(plan!, w) - teachIdx(plan!, sorted[k].week_from))
+    change(layoutGaps(bare(sorted), plan!, g)); setMoved(k)
+  }
   const change = (list: PlanItem[]) => { setItems(list); setDirty(true); setMsg(null) }
   const setRests = (rests: OrgRest[]) => { const np = { ...plan, rest_weeks: rests.sort((a, b) => a.week - b.week) }; setPlan(np); change(relayout(sorted, np)) }
   const schoolName = d.names.get(plan.org_id) ?? '(trường)'
@@ -336,11 +347,8 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
     }
     setEditing(false)
   }
-  function refill() {
-    const per = new Map(items.map(i => [i.slot + '|' + i.topic_id, i.periods]))
-    change(layout(autoOrder(topics.filter(t => per.has(t.slot + '|' + t.topic.id)), fr.tracks).map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic.id,
-      periods: per.get(x.slot + '|' + x.topic.id) ?? Math.max(1, x.topic.periods || 1) })), plan!))
-  }
+  /** Xếp sát lại từ tuần 1, bỏ các tuần trống; giữ nguyên thứ tự chủ đề */
+  function refill() { change(layout(bare(sorted), plan!)); setMoved(null) }
   async function act(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete', args: Record<string, unknown>, ok: string) {
     setBusy(true)
     const e = await orgRpc(fn, args)
@@ -348,20 +356,6 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
     if (e) return setMsg([e, true])
     if (fn === 'ppct_org_delete') return onBack()
     setRej(false); await load(); setMsg([ok, false])
-  }
-  function drop(to: number) {
-    if (drag == null || drag === to) return setDrag(null)
-    const list = [...sorted]; const [x] = list.splice(drag, 1); list.splice(to, 0, x)
-    setDrag(null); change(relayout(list))
-  }
-  function moveSel(keys: Set<string>, to: number | 'up' | 'down') {
-    const isK = (x: PlanItem) => keys.has(x.slot + '|' + x.topic_id)
-    const pick = sorted.filter(isK), rest = sorted.filter(x => !isK(x))
-    let at: number
-    if (to === 'up') { const first = sorted.findIndex(isK); if (first <= 0) return; at = Math.max(0, rest.indexOf(sorted.slice(0, first).filter(x => !isK(x)).pop()!)) }
-    else if (to === 'down') { const lastK = sorted.length - 1 - [...sorted].reverse().findIndex(isK); const nx = sorted.slice(lastK + 1).find(x => !isK(x)); if (!nx) return; at = rest.indexOf(nx) + 1 }
-    else { at = rest.findIndex(x => x.week_from >= to); if (at < 0) at = rest.length }
-    change(relayout([...rest.slice(0, at), ...pick, ...rest.slice(at)]))
   }
   function addRest() {
     if (!rw.week || restOf.has(rw.week)) return
@@ -384,7 +378,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <span className="pp-sp" />
       <div className="pp-actions">
         {edit ? <>
-          <button type="button" disabled={busy} onClick={refill}>Rải lại tự động</button>
+          <button type="button" disabled={busy} onClick={refill}>Xếp sát lại</button>
           <span className="pp-vsep" />
           <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
           <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
@@ -420,7 +414,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}
 
-    <div className="pp-body">
+    <div className={'pp-body' + (view === 'cal' && items.length ? ' pp-body-full' : '')}>
       <div className="pp-main">
         <div className="pp-vbar">
           {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>
@@ -429,11 +423,11 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           <span className="pp-sp" />
           {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
         </div>
-        {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{mayEdit && ' Bấm ✎ rồi "Rải lại tự động" để xếp chủ đề của gói vào tuần.'}</p>}
-        {items.length > 0 && view === 'list' && <ListView noPick plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
-          drag={drag} setDrag={setDrag} drop={drop} topicById={topicById}
+        {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{mayEdit && ' Bấm ✎ rồi "Xếp sát lại" để xếp chủ đề vào tuần.'}</p>}
+        {items.length > 0 && view === 'list' && <ListView noPick noReorder plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
+          drag={null} setDrag={() => {}} drop={() => {}} topicById={topicById}
           setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
-        {items.length > 0 && view === 'cal' && <CalView plan={P} items={sorted} restOf={restOf} title={title} tracks={usedTracks} edit={edit} onMove={moveSel} />}
+        {items.length > 0 && view === 'cal' && <YearCards plan={plan} items={sorted} title={title} edit={edit} moved={moved} canTo={canTo} onShift={shift} />}
       </div>
       <aside className="pp-side">
         <section className="panel"><h4>Kiểm tra trước khi {approver && st === 'pending' ? 'duyệt' : 'gửi duyệt'}</h4>
@@ -458,10 +452,10 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           <p className="sub">Tuần nghỉ chung (thi, Tết) lấy từ lịch năm học. Đánh dấu thêm tuần nghỉ thì các chủ đề sau tự lùi.</p>
         </section>}
         {edit && <section className="panel"><h4>Cách sửa</h4><ul className="pp-help">
-          <li>Danh sách: kéo ⋮⋮ để đổi thứ tự chủ đề, các tuần tự xếp lại.</li>
-          <li>Lịch: bấm chọn ô, kéo sang tuần khác.</li>
-          <li>Đổi số tiết ở cột Số tiết, đổi số tiết/tuần ở trên.</li>
-          <li>"Rải lại tự động" xếp lại toàn bộ theo gói.</li>
+          <li>Thứ tự chủ đề giữ theo gói, không đổi được.</li>
+          <li>Lịch: kéo thẻ sang tuần khác để dời; các chủ đề sau dời theo.</li>
+          <li>Đổi số tiết ở cột Số tiết (Danh sách), đổi số tiết/tuần ở trên.</li>
+          <li>"Xếp sát lại" bỏ hết tuần trống, xếp liền từ tuần 1.</li>
         </ul></section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
         <section className="panel"><h4>Lịch sử duyệt</h4>

@@ -67,6 +67,47 @@ export function layout<T extends { periods: number }>(list: T[], p: { weeks_hk1:
   })
 }
 
+/** Xếp theo thứ tự, mỗi chủ đề lùi thêm gaps[i] tuần dạy (tuần trống trước nó). gaps rỗng = xếp sát như layout. */
+export function layoutGaps<T extends { periods: number }>(list: T[], p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }, gaps: number[]) {
+  const weeks = teachWeeks(p)
+  const ppw = Math.max(1, p.periods_per_week)
+  const wk = (k: number) => weeks[k] ?? (weeks.length ? weeks[weeks.length - 1] : 0) + (k - weeks.length + 1)
+  let k = 0, left = ppw
+  return list.map((x, i) => {
+    const g = Math.max(0, gaps[i] ?? 0)
+    if (g > 0) { k += g; left = ppw }
+    const from = wk(k); let need = Math.max(1, x.periods)
+    while (need > 0) {
+      const take = Math.min(need, left); need -= take; left -= take
+      if (need > 0) { k++; left = ppw }
+    }
+    const to = wk(k)
+    if (left === 0) { k++; left = ppw }
+    return { ...x, seq: i + 1, week_from: from, week_to: to }
+  })
+}
+
+/** Vị trí tuần dạy (0, 1, …) của một tuần; tuần nghỉ thì lấy tuần dạy kế sau */
+export const teachIdx = (p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[] }, week: number) => {
+  const weeks = teachWeeks(p); const i = weeks.findIndex(w => w >= week)
+  return i < 0 ? weeks.length + (week - (weeks[weeks.length - 1] ?? 0) - 1) : i
+}
+
+/** Số tuần trống trước mỗi chủ đề của một bản đã xếp (đọc ngược từ tuần bắt đầu) */
+export function gapsOf(sorted: { periods: number; week_from: number }[], p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }) {
+  const ppw = Math.max(1, p.periods_per_week)
+  let k = 0, left = ppw
+  return sorted.map(x => {
+    const at = teachIdx(p, x.week_from)
+    const g = Math.max(0, at - k)
+    if (g > 0) { k += g; left = ppw }
+    let need = Math.max(1, x.periods)
+    while (need > 0) { const take = Math.min(need, left); need -= take; left -= take; if (need > 0) { k++; left = ppw } }
+    if (left === 0) { k++; left = ppw }
+    return g
+  })
+}
+
 /** Số tuần dạy cần để dạy hết số tiết */
 export const weeksNeeded = (periods: number, ppw: number) => Math.ceil(periods / Math.max(1, ppw))
 

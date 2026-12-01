@@ -40,7 +40,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Lọc bằng **Lọc theo cột** của `DataTable` (mỗi cột tick chọn **nhiều** giá trị, cột số / ngày lọc Từ – Đến). Cột nào cần lọc thì khai báo `text` (và `values` nếu một dòng có nhiều giá trị).
 - Bộ lọc riêng trên thanh công cụ (khi bắt buộc): luôn chọn được nhiều giá trị (`ColFilter pin`, `MultiSelect`, `LevelTicks` cho Cấp › Khối). Không dùng `<select>` một giá trị cho bộ lọc. Không tick gì = tất cả.
 - Thanh lọc một hàng, ô tìm bên trái, bộ lọc kế bên, nằm cùng hàng công cụ bảng.
-- Cây nhóm bên trái (`GroupTree`, `GradeTree`): tiêu đề cây ngang hàng, cao bằng hàng tiêu đề cột của bảng, nền trắng (không tô màu như tiêu đề cột), kẻ mảnh bên dưới, chữ 13px đậm, không in hoa, dài thì cắt "…". Tiêu đề nhiều cấp nối bằng " › " (vd "Năm học › Tỉnh, thành phố").
+- Cây nhóm bên trái (`GroupTree`, `GradeTree`): tiêu đề cây ngang hàng, cao bằng hàng tiêu đề cột của bảng, nền trắng (không tô màu như tiêu đề cột), kẻ mảnh bên dưới, chữ 13px đậm, không in hoa, dài thì cắt "…". Không có nút ⓘ chú thích, chỉ có nút « ẩn cây. Tiêu đề nhiều cấp nối bằng " › " (vd "Năm học › Tỉnh, thành phố").
 
 ## 5. Chi tiết, thêm, sửa
 - Bấm dòng → **trang chi tiết tại chỗ** (`DetailHead` / `ElView`): nút ← nhỏ cạnh tiêu đề, Esc để quay lại, thanh nút cùng hàng tiêu đề, nội dung dạng `pdgrid` (cột chính + cột phụ là các thẻ `panel pdcard`).

@@ -258,7 +258,7 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   const provItem = (k: string, label: string, c: number) => <button type="button" key={k || 'all'} className={'gtitem' + (prov === k ? ' on' : '')} aria-pressed={prov === k}
     onClick={() => setProv(k)}><span className="gtlbl">{label}</span><span className="gtcnt">{c}</span></button>
   const provTree = <nav className="gtree" aria-label="Lọc theo tỉnh / thành phố">
-    <TreeHead title="Tỉnh / Thành phố">Số = số trường đang áp dụng gói.<br />Bấm tên tỉnh để lọc bảng.</TreeHead>
+    <TreeHead title="Tỉnh / Thành phố" />
     {provItem('', 'Tất cả', used.length)}
     {provs.map(p => provItem(p, p, nProv(p)))}
   </nav>

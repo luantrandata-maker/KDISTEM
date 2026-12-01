@@ -13,8 +13,9 @@ import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
 import { arrange, itemKey, LaneList, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearStrip, type Layout } from './OrgPick'
 import {
   fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgWeek1, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
-  type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type Skip,
+  type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
 } from './org'
+import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import '../../styles/ppct.css'
 
 // Phương án 1 · Phân phối theo trường (thiết kế pa1-moi-*): KDI xem danh sách trường đã gán gói → bấm trường xem từng khối
@@ -195,6 +196,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [week1, setWeek1] = useState<Date | null>(null)
   const [items, setItems] = useState<PlanItem[]>([])
   const [log, setLog] = useState<OrgLog[]>([])
+  const [vers, setVers] = useState<OrgVersion[]>([])
+  const [sub, setSub] = useState<null | { k: 'view'; v: number } | { k: 'cmp'; a: number; b: number }>(null)
   const [teachers, setTeachers] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -217,6 +220,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       supabase.rpc('ppct_org_teachers', { p_org: s.org_id, p_grade: s.grade }).then(({ data }) => setTeachers((data as number) ?? 0))
       return
     }
+    supabase.from('ppct_org_versions').select('version, meta, items, approved_at, approved_by_name, made_by_name').eq('plan_id', id).order('version', { ascending: false })
+      .then(({ data }) => setVers((data ?? []) as OrgVersion[]))
     const [p, i, l] = await Promise.all([
       supabase.from('ppct_org_plans').select('*').eq('id', id).single(),
       supabase.from('ppct_org_plan_items').select('seq, track_code, slot, topic_id, periods, week_from, week_to').eq('plan_id', id).order('seq'),
@@ -265,6 +270,13 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const usedTracks = fr.tracks.filter(t => items.some(i => i.track_code === t.code))
   const title = (i: PlanItem) => topicById.get(i.topic_id)?.title ?? '(chủ đề đã xoá)'
   const chosen = new Set(items.map(itemKey))
+  // 179: phiên bản. live = phiên bản giáo viên đang dạy; drafting = đang soạn phiên bản mới sau bản đã ban hành
+  const live = plan.live_version ?? null
+  const ver = plan.version ?? 1
+  const drafting = live != null && ver > live
+  const liveV = vers.find(v => v.version === live)
+  const curSrc: VerSrc = { v: ver, label: `Phiên bản ${ver}${drafting || live == null ? ' · đang soạn' : ''}`, meta: plan, items }
+  const verList: VerSrc[] = [...(drafting || live == null ? [curSrc] : []), ...vers.map(verOf)]
   /** Xếp lại toàn bộ từ các chủ đề đã chọn (số tiết theo gói), giữ tuần trống đã dời */
   function re(o: { p?: OrgPlan; l?: Layout; sel?: Set<string>; gaps?: Map<string, number> }) {
     const p0 = o.p ?? plan!, sel = o.sel ?? chosen
@@ -313,7 +325,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const lastSubmit = log.find(l => l.action === 'submit')
 
   async function startEdit() {
-    if (st === 'approved' && !confirm('Bản đã ban hành. Sửa thì bản về Nháp và phải gửi ban giám hiệu duyệt lại. Tiếp tục?')) return
+    if (st === 'approved' && !confirm(`Sửa sẽ tạo Phiên bản ${ver + 1} (đang soạn). Giáo viên vẫn dạy theo Phiên bản ${ver} cho tới khi bản mới được duyệt. Tiếp tục?`)) return
     setEditing(true); setMsg(null)
     // Tuần học theo lịch năm học của trường; giữ tuần nghỉ trường tự đánh dấu
     const c = await orgCalendar(plan!.org_id, plan!.school_year)
@@ -338,7 +350,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       const r = await saveOrgPlan(plan!.id, { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay }, items)
       setBusy(false)
       if (r.error) return setMsg([r.error, true])
-      await load(); setMsg([st === 'approved' ? 'Đã lưu. Bản về Nháp, gửi duyệt lại để ban hành.' : 'Đã lưu bản nháp.', false])
+      await load(); setMsg([st === 'approved' ? `Đã lưu Phiên bản ${ver + 1}. Gửi duyệt để thay Phiên bản ${ver}.` : 'Đã lưu bản nháp.', false])
     }
     setEditing(false)
   }
@@ -347,7 +359,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     const e = await orgRpc(fn, args)
     setBusy(false)
     if (e) return setMsg([e, true])
-    if (fn === 'ppct_org_delete') return onBack()
+    if (fn === 'ppct_org_delete' && !drafting) return onBack()
     setRej(false); await load(); setMsg([ok, false])
   }
   function addRest() {
@@ -355,13 +367,18 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     setRests([...plan!.rest_weeks, { week: rw.week, label: rw.label.trim() || 'Nghỉ', own: true }]); setRw({ week: 0, label: '' })
   }
 
+  if (sub?.k === 'view') { const v = vers.find(x => x.version === sub.v)
+    if (v) return <VersionView grade={plan.grade} src={verOf(v)} live={v.version === live} approvedAt={v.approved_at} by={v.approved_by_name} tracks={fr.tracks} title={title} start={week1}
+      onBack={() => setSub(null)} onCompare={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v })} /> }
+  if (sub?.k === 'cmp' && verList.length) return <VersionCompare grade={plan.grade} list={verList} a0={sub.a} b0={sub.b} tracks={fr.tracks} title={title} onBack={() => setSub(null)} />
+
   return <div className="pp pp-detail pp-tight">
     <div className="pp-head">
       <button type="button" className="pdicon pp-back" onClick={onBack} title="Quay lại" aria-label="Quay lại"><BackIco /></button>
       <div className="pp-hname">
         <div className="pp-title"><h2>Khối {plan.grade}{admin ? ' · ' + schoolName : ''}</h2>
           <span className="pp-pill info">Từ {pkg?.name ?? 'gói'}</span>
-          {isNew ? <span className="pp-pill muted">Tạo mới</span> : <span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>}
+          {isNew ? <span className="pp-pill muted">Tạo mới</span> : <span className={'pp-pill ' + ORG_STATUS[st][1]}>{live != null ? `Phiên bản ${ver} · ` : ''}{ORG_STATUS[st][0]}</span>}
           {items.length > 0 && (valid ? <span className="pp-pill ok">✓ Hợp lệ</span> : <span className="pp-pill bad">Chưa hợp lệ</span>)}</div>
         <div className="sub pp-hsub">{plan.name} · Năm học {plan.school_year}{isNew ? ' · Chọn chủ đề hoặc học phần của gói, lịch tự xếp' : <> · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
           : st === 'pending' && lastSubmit ? `${lastSubmit.by_name || 'Trường'} gửi duyệt lúc ${fmtAt(lastSubmit.at)}`
@@ -385,12 +402,16 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
               onClick: () => act('ppct_org_submit', { p_plan: plan.id, p_note: '' }, 'Đã gửi ban giám hiệu duyệt.') },
             mayEdit && { key: 'edit', label: 'Sửa', icon: 'pencil', disabled: busy, onClick: startEdit },
             mayEdit && st !== 'approved' && { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', disabled: busy,
-              onClick: () => { if (confirm(`Xoá phân phối khối ${plan.grade}? Có thể tạo lại từ gói.`)) act('ppct_org_delete', { p_plan: plan.id }, '') } },
+              title: drafting ? `Bỏ Phiên bản ${ver}, quay về Phiên bản ${live}` : undefined,
+              onClick: () => { if (confirm(drafting ? `Bỏ Phiên bản ${ver} đang soạn, quay về Phiên bản ${live} đang dùng?` : `Xoá phân phối khối ${plan.grade}? Có thể tạo lại từ gói.`)) act('ppct_org_delete', { p_plan: plan.id }, drafting ? `Đã quay về Phiên bản ${live}.` : '') } },
           ] as (Act | false)[]} />
         </>}
       </div>
     </div>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
+    {msg && !msg[1] && <p className="msg ok">{msg[0]}</p>}
+    {drafting && <div className="pp-verban">ⓘ Giáo viên đang dạy theo <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.approved_at)})` : ''}. Phiên bản {ver} chỉ thay thế khi được duyệt.
+      {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với Phiên bản {live}</button>}</div>}
     {edit ? <><div className="pp-mform">
       <label className="w2"><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
       <label><span>Tổng tiết/tuần <i className="pp-lbh">· cộng từ các loại</i></span><input readOnly className="ro" value={`${plan.periods_per_week} tiết` + (usedCodes(items).length > 1 ? ` (${usedCodes(items).map(c => laneOf(vlay, c).ppw).join(' + ')})` : '')} /></label>
@@ -445,6 +466,15 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
           <p className="sub">Tuần nghỉ chung (thi, Tết) lấy từ lịch năm học. Đánh dấu thêm tuần nghỉ thì các chủ đề sau tự lùi.</p>
         </section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
+        {!isNew && (vers.length > 0 || drafting) && <section className="panel pp-vers"><h4>Phiên bản</h4>
+          {(drafting || live == null) && <div className="pp-vrow"><b>Phiên bản {ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
+            <span className="sub">Lưu {fmtDay(plan.updated_at)}</span></div>}
+          {vers.map(v => <div key={v.version} className="pp-vrow"><b>Phiên bản {v.version}</b>
+            <span className={'pp-pill ' + (v.version === live ? 'ok' : 'muted')}>{v.version === live ? 'Đang dùng' : 'Đã thay'}</span>
+            <span className="sub">Ban hành {fmtDay(v.approved_at)}{v.approved_by_name ? ' · ' + v.approved_by_name : ''}</span>
+            <button type="button" className="linkbtn" onClick={() => setSub({ k: 'view', v: v.version })}>Xem</button>
+            {verList.length > 1 && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v === v.version ? (verList[1]?.v ?? v.version) : verList[0].v })}>So sánh</button>}</div>)}
+        </section>}
         {!isNew && <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
           {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>
             <span className={'pp-pill ' + LOG_NAME[l.action][1]} style={{ marginLeft: 0 }}>{LOG_NAME[l.action][0]}</span> {l.by_name || '—'}{l.by_kdi ? ' (KDI)' : ''} · {fmtAt(l.at)}

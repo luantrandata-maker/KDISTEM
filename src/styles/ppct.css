@@ -399,3 +399,17 @@
 .pp .pp-ys-pop .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .pp .pp-ys-pop .x{border:0;background:none;font-size:16px;cursor:pointer;padding:0 4px}
 .pp .pp-ys-pop .r{margin-top:4px}
+/* 179 · phiên bản */
+.pp .pp-verban{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff8e6;border:1px solid #f5d28a;color:#8a5a00;border-radius:8px;padding:7px 12px;font-size:13px;margin-bottom:8px}
+.pp .pp-verban .linkbtn{margin-left:auto}
+.pp .pp-vers .pp-vrow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f1f5f9;font-size:13px}
+.pp .pp-vers h4+.pp-vrow{border-top:0}
+.pp .pp-vers .pp-vrow .pp-pill{margin-left:0}
+.pp .pp-vers .pp-vrow .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp .pp-cmp-sel{display:flex;align-items:center;gap:8px}
+.pp .pp-cmp-sum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.pp .pp-cmp-sum>div{border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:13px}
+.pp .pp-cmp-sum b{font-size:18px;margin-right:4px}
+.pp .pp-cmp-all{display:flex;align-items:center;gap:6px;font-size:13px}
+.pp .pp-cmp-b{color:var(--primary,#1f5bb8)}
+.pp .pp-vers .pp-vrow>*{margin:0;align-self:center}

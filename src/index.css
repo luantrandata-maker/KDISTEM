@@ -4472,3 +4472,5 @@ main.main[data-ui="std"] .ttaside .gthead{position:sticky;top:0;margin:0 -14px 6
 main.main[data-ui="std"] .ttaside .gtheadrow{flex:1;font-size:calc(13px * var(--fz,1));font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
 main.main[data-ui="std"] .ttaside .gtheadrow>span:first-child{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"] .ttaside .gtheadrow>button{flex:none}
+/* Bảng gói của trường: tên học phần dài cắt "…" trong ô, rê chuột xem đủ */
+.main table.cmplined td>.cellbtn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

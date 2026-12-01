@@ -4206,6 +4206,11 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .cmphadds{margin-left:auto;display:flex;gap:6px;flex:none}
 .cmptbl th select.cmphadd{height:auto;box-shadow:none;width:auto;flex:none;max-width:160px;font:inherit;font-size:13px;font-weight:600;color:var(--primary);border:1px dashed color-mix(in srgb,var(--primary) 45%,transparent);background:transparent;border-radius:7px;padding:3px 8px;cursor:pointer}
 @media print{.cmphx,.cmphadds{display:none}.cmphsel{appearance:none;padding:0;border:0}}
+/* So sánh trường với gói: kẻ dọc ngăn cột Khối, gói và từng trường; cột nút + Thêm trường hẹp vừa nút ở cuối */
+main.main table.cmptbl.sctbl :is(th,td).cmpvl,main.main[data-ui="std"] table.cmptbl.sctbl :is(th,td).cmpvl{border-left:1px solid #cbd5e1}
+.cmptbl th.cmpaddcol,.cmptbl td.cmpaddcol{width:1%;white-space:nowrap}
+.cmptbl th.cmpaddcol .cmphadds{margin-left:0}
+@media print{.cmptbl .cmpaddcol{display:none}}
 
 /* Bảng so sánh: kéo mép tiêu đề đổi độ rộng cột (ColResize), Thu gọn cho vừa màn hình */
 :where(.colrs)>thead>tr>th{position:relative}

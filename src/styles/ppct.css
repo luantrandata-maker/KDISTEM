@@ -246,3 +246,8 @@
 .pp-form .pp-pick label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:5px 10px;margin:0;min-height:0;line-height:1.35}
 .pp-form .pp-pick label .sub{align-self:center;line-height:1.35;margin:0 0 0 auto;font-size:13px}
 .pp-form .pp-pick input[type=checkbox]{margin:0;flex:none}
+/* v363 · khoảng cách gọn và bảng danh sách theo cỡ thu gọn phân hệ 1 */
+.pp.pp-tight{gap:8px}
+.pp .pp-list th{padding:6px 10px;font-size:calc(13px * var(--fz,1));line-height:1.35}
+.pp .pp-list td{padding:4px 10px;line-height:1.35}
+.pp .pp-list .pp-hk td,.pp .pp-list tr.pp-hk td{padding:5px 10px}

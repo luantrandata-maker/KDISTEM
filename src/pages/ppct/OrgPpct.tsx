@@ -368,7 +368,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
     setRests([...plan!.rest_weeks, { week: rw.week, label: rw.label.trim() || 'Nghỉ', own: true }]); setRw({ week: 0, label: '' })
   }
 
-  return <div className="pp pp-detail">
+  return <div className="pp pp-detail pp-tight">
     <div className="pp-head">
       <button type="button" className="pdicon pp-back" onClick={onBack} title="Quay lại" aria-label="Quay lại"><BackIco /></button>
       <div className="pp-hname">
@@ -420,7 +420,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}
 
-    <div className="pp-body" style={{ marginTop: 12 }}>
+    <div className="pp-body">
       <div className="pp-main">
         <div className="pp-vbar">
           {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>

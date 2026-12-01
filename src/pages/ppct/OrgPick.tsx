@@ -234,7 +234,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlo
       <td className="n">{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0) || ''}</td></tr>)
   }
   if (last > cal.weeks_hk1) rows.push(tot(2)); else rows.push(tot(1))
-  return <div className="tablewrap"><table className="table pp-wt">
+  return <div className="tablewrap pp-wtbox"><table className="table pp-wt">
     <thead><tr><th style={{ width: 120 }}>Tuần</th>{lanes.map(L => <th key={L.t.code}>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết/tuần</span></th>)}<th className="n" style={{ width: 96 }}>Tổng số tiết</th></tr></thead>
     <tbody>{rows}</tbody></table></div>
 }

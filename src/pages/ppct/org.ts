@@ -11,6 +11,8 @@ export type OrgRest = RestWeek & { own?: boolean }
 export type OrgPlan = {
   id: string; org_id: string; package_id: string; grade: number; school_year: string; status: OrgStatus; name: string
   weeks_hk1: number; weeks_hk2: number; periods_per_week: number; rest_weeks: OrgRest[]; note: string
+  /** 178: cách xếp (song song / nối tiếp) và tiết/tuần, tiết/chủ đề, tuần bắt đầu của từng loại */
+  layout?: unknown
   submitted_at: string | null; reviewed_at: string | null; approved_at: string | null; created_by_kdi: boolean
   created_at: string; updated_at: string
 }

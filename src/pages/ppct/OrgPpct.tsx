@@ -6,7 +6,6 @@ import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
 import { DataTable } from '../../components/DataTable'
 import { ElView } from '../../components/ElView'
-import { HeadAction } from '../../components/PageFrame'
 import { schoolYear } from '../department/Governance'
 import { takePpctOpen } from './openTarget'
 import { gapsOf, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
@@ -45,37 +44,8 @@ async function loadData(year: string, org: string | null): Promise<Data & { erro
   return { ...s, plans: p.plans, names, error: s.error || p.error }
 }
 
-type Cand = { s: OrgSlot; pkg?: ProgramPackage; topics: PkgTopic[] }
-/** Khối đã gán gói mà chưa có phân phối (gói có chủ đề ở khối đó) */
-function candidates(fr: ReturnType<typeof useFrame>, d: Data, org?: string): Cand[] {
-  return d.slots.filter(s => (!org || s.org_id === org) && !d.plans.some(p => slotKey(p) === slotKey(s)))
-    .map(s => ({ s, pkg: fr.packages.find(p => p.id === s.package_id), topics: orgTopics(fr.topics, fr.items, s, d.skips, fr.tracks) }))
-    .filter(c => c.topics.length)
-}
 /** Mở màn khối ở chế độ tạo mới (chọn nội dung của gói ngay trên màn khối) */
 export const NEW = 'new:'
-
-/** KDI · + Thêm phân phối: chọn trường và khối, rồi mở màn khối để chọn nội dung từ gói */
-function AddForm({ cands, names, onCancel, onOk }: { cands: Cand[]; names: Map<string, string>; onCancel: () => void; onOk: (c: Cand) => void }) {
-  const orgs = [...new Set(cands.map(c => c.s.org_id))].sort((a, b) => (names.get(a) ?? '').localeCompare(names.get(b) ?? '', 'vi'))
-  const [org, setOrg] = useState('')
-  const list = cands.filter(c => c.s.org_id === org)
-  const [key, setKey] = useState('')
-  const cur = list.find(c => slotKey(c.s) === key)
-  return <Drawer title="Thêm phân phối" closeOnOutside={false} onClose={onCancel}>
-    <div className="pp-form">
-      <FormActions><button type="button" className="primary" disabled={!cur} onClick={() => cur && onOk(cur)}>Tiếp tục</button>
-        <button type="button" onClick={onCancel}>Huỷ</button></FormActions>
-      {!cands.length ? <p className="sub">Mọi khối được gán gói đều đã có phân phối. Muốn thêm khối, hãy gán gói cho khối đó ở Chương trình giáo dục › Trường áp dụng.</p> : <>
-        <label className="field">Trường *<select value={org} onChange={e => { setOrg(e.target.value); setKey('') }}>
-          <option value="">Chọn trường</option>{orgs.map(o => <option key={o} value={o}>{names.get(o) ?? o}</option>)}</select></label>
-        {org && <label className="field">Khối *<select value={key} onChange={e => setKey(e.target.value)}>
-          <option value="">Chọn khối</option>{list.map(c => <option key={slotKey(c.s)} value={slotKey(c.s)}>Khối {c.s.grade} · {c.pkg?.name ?? 'Gói'}</option>)}</select></label>}
-        <p className="sub">Bấm Tiếp tục để mở màn khối, chọn chủ đề hoặc học phần của gói; lịch tự xếp theo lựa chọn.</p>
-      </>}
-    </div>
-  </Drawer>
-}
 
 /** KDI: danh sách trường → trường → khối */
 export function OrgPpctKdi() {
@@ -88,7 +58,6 @@ export function OrgPpctKdi() {
   const [open, setOpen] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [st, setSt] = useState('')
-  const [add, setAdd] = useState(false)
   const reload = () => loadData(year, null).then(r => { setD(r); if (r.error) setMsg([r.error, true]) })
   const yearRef = useRef(year)
   useEffect(() => { if (yearRef.current !== year) { yearRef.current = year; setOrg(null); setOpen(null) } reload() }, [year])
@@ -122,7 +91,6 @@ export function OrgPpctKdi() {
           <option value="">Tất cả trạng thái</option>
           {(['pending', 'rejected', 'draft', 'approved', 'none'] as const).map(k => <option key={k} value={k}>{ORG_STATUS[k][0]}</option>)}
         </select></>}
-      right={<HeadAction><button type="button" className="primary" onClick={() => setAdd(true)}>+ Thêm phân phối</button></HeadAction>}
       cols={[
         { key: 'name', label: 'Trường', fixed: true, text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}</button> },
         { key: 'pkg', label: 'Gói được gán', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
@@ -133,7 +101,6 @@ export function OrgPpctKdi() {
         { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
         { key: 'at', label: 'Cập nhật', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
-    {add && <AddForm cands={candidates(fr, d)} names={d.names} onCancel={() => setAdd(false)} onOk={c => { setAdd(false); setOrg(c.s.org_id); setOpen(NEW + slotKey(c.s)) }} />}
   </>
 }
 

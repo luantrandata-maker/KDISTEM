@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useStemTracks, TRACK_COLOR } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
@@ -8,6 +8,7 @@ import { DataTable } from '../../components/DataTable'
 import { ElView } from '../../components/ElView'
 import { HeadAction } from '../../components/PageFrame'
 import { schoolYear } from '../department/Governance'
+import { takePpctOpen } from './openTarget'
 import { autoOrder, checkPlan, gapsOf, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
 import { ListView } from './PlanDetail'
 import { YearCards } from './YearCards'
@@ -102,17 +103,19 @@ function AddForm({ cands, names, tracks, showSchool, preset, busy, onCancel, onO
 /** KDI: danh sách trường → trường → khối */
 export function OrgPpctKdi() {
   const fr = useFrame()
-  const [year, setYear] = useState(schoolYear())
+  const [pre] = useState(takePpctOpen)   // mở thẳng trường từ thẻ gói (Chương trình giáo dục › Trường áp dụng)
+  const [year, setYear] = useState(pre?.year ?? schoolYear())
   const [d, setD] = useState<Data>({ slots: [], skips: [], plans: [], names: new Map() })
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
-  const [org, setOrg] = useState<string | null>(null)
+  const [org, setOrg] = useState<string | null>(pre?.org ?? null)
   const [open, setOpen] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [st, setSt] = useState('')
   const [add, setAdd] = useState(false)
   const [busy, setBusy] = useState(false)
   const reload = () => loadData(year, null).then(r => { setD(r); if (r.error) setMsg([r.error, true]) })
-  useEffect(() => { setOrg(null); setOpen(null); reload() }, [year])
+  const yearRef = useRef(year)
+  useEffect(() => { if (yearRef.current !== year) { yearRef.current = year; setOrg(null); setOpen(null) } reload() }, [year])
 
   if (org && open) return <GradeDetail id={open} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} />
   if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOrg(null); setMsg(null) }}

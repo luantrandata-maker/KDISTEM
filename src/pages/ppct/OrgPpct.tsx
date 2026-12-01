@@ -158,6 +158,17 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
     Promise.all(rows.filter(r => r.plan).map(r => supabase.rpc('ppct_org_teachers', { p_org: org, p_grade: r.s.grade }).then(({ data }) => [r.plan!.id, (data as number) ?? 0] as const)))
       .then(x => setCounts(new Map(x)))
   }, [d.plans, org])
+  // Số tiết đã xếp trong từng bản phân phối (để cột Số tiết ghi "đã xếp/cả gói")
+  const [used, setUsed] = useState<Map<string, number>>(new Map())
+  useEffect(() => {
+    const ids = rows.filter(r => r.plan).map(r => r.plan!.id)
+    if (!ids.length) return setUsed(new Map())
+    supabase.from('ppct_org_plan_items').select('plan_id, periods').in('plan_id', ids).then(({ data }) => {
+      const m = new Map<string, number>()
+      for (const x of (data ?? []) as { plan_id: string; periods: number }[]) m.set(x.plan_id, (m.get(x.plan_id) ?? 0) + (x.periods || 0))
+      setUsed(m)
+    })
+  }, [d.plans, org])
 
   async function review(p: OrgPlan, ok: boolean, note = '') {
     setBusy(true)
@@ -180,7 +191,10 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
         { key: 'pkg', label: 'Gói · chương trình trong gói', w: '50%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
-        { key: 'per', label: 'Số tiết', w: '10%', cell: ({ topics }) => topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0) || '—' },
+        { key: 'per', label: 'Số tiết', w: '10%', cell: ({ topics, plan }) => {
+          const all = topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
+          if (!all) return '—'
+          return plan && used.has(plan.id) ? <span title={`Đã xếp ${used.get(plan.id)} tiết / cả gói ${all} tiết`}>{used.get(plan.id)}/{all}</span> : all } },
         { key: 'by', label: 'Người soạn', w: '15%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
         { key: 'st', label: 'Trạng thái', w: '15%', text: r => ORG_STATUS[stOf(r.plan)][0], cell: ({ plan }) => { const st = stOf(plan)
           return <><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>

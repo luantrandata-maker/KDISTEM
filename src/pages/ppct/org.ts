@@ -13,8 +13,15 @@ export type OrgPlan = {
   weeks_hk1: number; weeks_hk2: number; periods_per_week: number; rest_weeks: OrgRest[]; note: string
   /** 178: cách xếp (song song / nối tiếp) và tiết/tuần, tiết/chủ đề, tuần bắt đầu của từng loại */
   layout?: unknown
+  /** 179: số phiên bản đang soạn / đang xem, phiên bản đang dùng (null = chưa ban hành lần nào) */
+  version?: number; live_version?: number | null
   submitted_at: string | null; reviewed_at: string | null; approved_at: string | null; created_by_kdi: boolean
   created_at: string; updated_at: string
+}
+/** 179: ảnh chụp một phiên bản đã ban hành */
+export type OrgVersion = {
+  version: number; approved_at: string; approved_by_name: string; made_by_name: string; items: PlanItem[]
+  meta: Pick<OrgPlan, 'name' | 'weeks_hk1' | 'weeks_hk2' | 'periods_per_week' | 'rest_weeks' | 'note' | 'layout'>
 }
 export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen'; note: string; by_name: string; by_kdi: boolean; at: string }
 /** Một khối trường được gán gói trong năm học */

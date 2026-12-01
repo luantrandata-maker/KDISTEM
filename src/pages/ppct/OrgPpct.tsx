@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useStemTracks, TRACK_COLOR } from '../../lib/stemTracks'
-import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
+import { loadFrame, loadPackages, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
 import { DataTable } from '../../components/DataTable'
@@ -9,11 +9,12 @@ import { ElView } from '../../components/ElView'
 import { HeadAction } from '../../components/PageFrame'
 import { schoolYear } from '../department/Governance'
 import { takePpctOpen } from './openTarget'
-import { autoOrder, checkPlan, gapsOf, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
+import { gapsOf, layoutGaps, teachIdx, totalWeeks, type Plan, type PlanItem, type PkgTopic } from './lib'
+import { arrange, itemKey, LaneList, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearLanes, type Layout } from './OrgPick'
 import { ListView } from './PlanDetail'
 import { YearCards } from './YearCards'
 import {
-  createFromPackage, fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
+  fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type Skip,
 } from './org'
 import '../../styles/ppct.css'
@@ -22,7 +23,7 @@ import '../../styles/ppct.css'
 // → bấm khối xem lịch theo tuần (bố cục như màn gói). Trường tự tạo phân phối từ gói, KDI tạo giúp được.
 // Mỗi khối: Tạo từ gói → sửa tuần / tiết / tuần nghỉ → Gửi duyệt → Ban giám hiệu trường Duyệt & ban hành (báo giáo viên) hoặc Trả lại.
 
-type Frame = { topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[] }
+type Frame = { topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[]; modules: ProgramModule[] }
 type Data = { slots: OrgSlot[]; skips: Skip[]; plans: OrgPlan[]; names: Map<string, string> }
 const stOf = (p?: OrgPlan): OrgStatus | 'none' => p?.status ?? 'none'
 const Pill = ({ s, children }: { s: OrgStatus | 'none'; children?: React.ReactNode }) =>
@@ -31,8 +32,8 @@ const BackIco = () => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidde
 
 function useFrame() {
   const { tracks } = useStemTracks()
-  const [f, setF] = useState<Frame>({ topics: [], items: [], packages: [] })
-  useEffect(() => { Promise.all([loadFrame(), loadPackages()]).then(([a, b]) => setF({ topics: a.topics, items: b.items, packages: b.packages })) }, [])
+  const [f, setF] = useState<Frame>({ topics: [], items: [], packages: [], modules: [] })
+  useEffect(() => { Promise.all([loadFrame(), loadPackages()]).then(([a, b]) => setF({ topics: a.topics, items: b.items, packages: b.packages, modules: a.modules })) }, [])
   return { ...f, tracks }
 }
 
@@ -51,50 +52,26 @@ function candidates(fr: ReturnType<typeof useFrame>, d: Data, org?: string): Can
     .map(s => ({ s, pkg: fr.packages.find(p => p.id === s.package_id), topics: orgTopics(fr.topics, fr.items, s, d.skips, fr.tracks) }))
     .filter(c => c.topics.length)
 }
-async function createMany(list: Cand[], year: string, fr: ReturnType<typeof useFrame>) {
-  let ok = 0, last = '', error = ''
-  for (const r of list) {
-    const x = await createFromPackage(r.s, year, r.pkg, r.topics, fr.tracks)
-    if (x.error) { error = `Khối ${r.s.grade}: ${x.error}`; break }
-    ok++; last = x.id
-  }
-  return { ok, last, error }
-}
+/** Mở màn khối ở chế độ tạo mới (chọn nội dung của gói ngay trên màn khối) */
+export const NEW = 'new:'
 
-/** + Thêm phân phối / Tạo từ gói: chọn trường (KDI), khối, rồi chọn nội dung của gói đưa vào phân phối (không mặc định lấy hết) */
-function AddForm({ cands, names, tracks, showSchool, preset, busy, onCancel, onOk }: {
-  cands: Cand[]; names: Map<string, string>; tracks: ReturnType<typeof useFrame>['tracks']; showSchool: boolean; preset?: string; busy: boolean; onCancel: () => void; onOk: (list: Cand[]) => void
-}) {
+/** KDI · + Thêm phân phối: chọn trường và khối, rồi mở màn khối để chọn nội dung từ gói */
+function AddForm({ cands, names, onCancel, onOk }: { cands: Cand[]; names: Map<string, string>; onCancel: () => void; onOk: (c: Cand) => void }) {
   const orgs = [...new Set(cands.map(c => c.s.org_id))].sort((a, b) => (names.get(a) ?? '').localeCompare(names.get(b) ?? '', 'vi'))
-  const pre = cands.find(c => slotKey(c.s) === preset)
-  const [org, setOrg] = useState(pre?.s.org_id ?? (showSchool ? '' : orgs[0] ?? ''))
+  const [org, setOrg] = useState('')
   const list = cands.filter(c => c.s.org_id === org)
-  const [key, setKey] = useState(pre ? slotKey(pre.s) : list.length === 1 ? slotKey(list[0].s) : '')
+  const [key, setKey] = useState('')
   const cur = list.find(c => slotKey(c.s) === key)
-  const [sel, setSel] = useState<Set<string>>(new Set())
-  const tk = (t: PkgTopic) => t.topic.id
-  const flip = (ids: string[], on: boolean) => { const x = new Set(sel); ids.forEach(i => on ? x.add(i) : x.delete(i)); setSel(x) }
-  const chosen = cur ? cur.topics.filter(t => sel.has(tk(t))) : []
-  const per = chosen.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
-  const groups = cur ? tracks.map(t => ({ t, list: cur.topics.filter(x => x.track_code === t.code) })).filter(g => g.list.length) : []
-  return <Drawer title="Tạo phân phối từ gói" closeOnOutside={false} onClose={onCancel}>
+  return <Drawer title="Thêm phân phối" closeOnOutside={false} onClose={onCancel}>
     <div className="pp-form">
-      <FormActions><button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => cur && onOk([{ ...cur, topics: chosen }])}>{busy ? 'Đang tạo…' : chosen.length ? `Tạo phân phối · ${chosen.length} chủ đề` : 'Tạo phân phối'}</button>
+      <FormActions><button type="button" className="primary" disabled={!cur} onClick={() => cur && onOk(cur)}>Tiếp tục</button>
         <button type="button" onClick={onCancel}>Huỷ</button></FormActions>
       {!cands.length ? <p className="sub">Mọi khối được gán gói đều đã có phân phối. Muốn thêm khối, hãy gán gói cho khối đó ở Chương trình giáo dục › Trường áp dụng.</p> : <>
-        {showSchool && <label className="field">Trường *<select value={org} onChange={e => { setOrg(e.target.value); setKey(''); setSel(new Set()) }}>
-          <option value="">Chọn trường</option>{orgs.map(o => <option key={o} value={o}>{names.get(o) ?? o}</option>)}</select></label>}
-        {org && <label className="field">Khối *<select value={key} onChange={e => { setKey(e.target.value); setSel(new Set()) }}>
+        <label className="field">Trường *<select value={org} onChange={e => { setOrg(e.target.value); setKey('') }}>
+          <option value="">Chọn trường</option>{orgs.map(o => <option key={o} value={o}>{names.get(o) ?? o}</option>)}</select></label>
+        {org && <label className="field">Khối *<select value={key} onChange={e => setKey(e.target.value)}>
           <option value="">Chọn khối</option>{list.map(c => <option key={slotKey(c.s)} value={slotKey(c.s)}>Khối {c.s.grade} · {c.pkg?.name ?? 'Gói'}</option>)}</select></label>}
-        {cur && <div className="field">Nội dung đưa vào phân phối * <span className="sub" style={{ margin: 0 }}>· đã chọn {chosen.length}/{cur.topics.length} chủ đề · {per} tiết</span>
-          <div className="pp-pick">{groups.map(({ t, list: l }) => { const on = l.filter(x => sel.has(tk(x))).length
-            return <div key={t.code} className="pp-pickg">
-              <label className="pp-pickh"><input type="checkbox" checked={on === l.length} ref={el => { if (el) el.indeterminate = on > 0 && on < l.length }} onChange={e => flip(l.map(tk), e.target.checked)} />
-                <i style={{ background: TRACK_COLOR[t.code] }} /><b>{t.name}</b><span className="sub">{on}/{l.length} chủ đề</span></label>
-              {l.map(x => <label key={tk(x)} className="pp-picki"><input type="checkbox" checked={sel.has(tk(x))} onChange={e => flip([tk(x)], e.target.checked)} />
-                <span>{x.topic.title}</span><span className="sub">{Math.max(1, x.topic.periods || 1)} tiết</span></label>)}
-            </div> })}</div></div>}
-        {cur && <p className="sub">Chủ đề đã chọn được xếp tự động theo lịch năm học của trường. Sau đó chỉnh tuần, tiết rồi gửi ban giám hiệu duyệt.</p>}
+        <p className="sub">Bấm Tiếp tục để mở màn khối, chọn chủ đề hoặc học phần của gói; lịch tự xếp theo lựa chọn.</p>
       </>}
     </div>
   </Drawer>
@@ -112,12 +89,11 @@ export function OrgPpctKdi() {
   const [q, setQ] = useState('')
   const [st, setSt] = useState('')
   const [add, setAdd] = useState(false)
-  const [busy, setBusy] = useState(false)
   const reload = () => loadData(year, null).then(r => { setD(r); if (r.error) setMsg([r.error, true]) })
   const yearRef = useRef(year)
   useEffect(() => { if (yearRef.current !== year) { yearRef.current = year; setOrg(null); setOpen(null) } reload() }, [year])
 
-  if (org && open) return <GradeDetail id={open} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} />
+  if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
   if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOrg(null); setMsg(null) }}
     onOpen={setOpen} reload={reload} />
 
@@ -157,10 +133,7 @@ export function OrgPpctKdi() {
         { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
         { key: 'at', label: 'Cập nhật', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
-    {add && <AddForm cands={candidates(fr, d)} names={d.names} tracks={fr.tracks} showSchool busy={busy} onCancel={() => setAdd(false)}
-      onOk={async list => { setBusy(true); const r = await createMany(list, year, fr); setBusy(false); setAdd(false); await reload()
-        if (r.error) return setMsg([r.error, true])
-        setOrg(list[0].s.org_id); if (r.ok === 1) setOpen(r.last); else setMsg([`Đã tạo phân phối cho ${r.ok} khối.`, false]) }} />}
+    {add && <AddForm cands={candidates(fr, d)} names={d.names} onCancel={() => setAdd(false)} onOk={c => { setAdd(false); setOrg(c.s.org_id); setOpen(NEW + slotKey(c.s)) }} />}
   </>
 }
 
@@ -177,7 +150,7 @@ export function OrgPpctSchool({ orgId }: { orgId: string | null }) {
   useEffect(() => { setOpen(null); reload() }, [year, orgId])
   useEffect(() => { if (orgId) { supabase.rpc('ppct_org_can', { p_org: orgId }).then(({ data }) => setCanEdit(!!data)); supabase.rpc('ppct_org_can_approve', { p_org: orgId }).then(({ data }) => setApprover(!!data)) } }, [orgId])
   if (!orgId) return <p className="sub">Chọn trường để xem phân phối chương trình.</p>
-  if (open) return <GradeDetail id={open} fr={fr} d={d} admin={false} approver={approver} canEdit={canEdit} onBack={() => { setOpen(null); reload() }} />
+  if (open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin={false} approver={approver} canEdit={canEdit} onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
   return <>{err && <p className="msg err">{err}</p>}
     <SchoolView org={orgId} year={year} setYear={setYear} fr={fr} d={d} admin={false} approver={approver} canEdit={canEdit} onOpen={setOpen} reload={reload} /></>
 }
@@ -202,15 +175,6 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
       .then(x => setCounts(new Map(x)))
   }, [d.plans, org])
 
-  const [add, setAdd] = useState<boolean | string>(false)
-  async function create(list: Cand[]) {
-    setBusy(true); setMsg(null)
-    const { ok, last, error } = await createMany(list, year, fr)
-    setBusy(false); setAdd(false); await reload()
-    if (error) return setMsg([error, true])
-    if (ok === 1 && list.length === 1) onOpen(last)
-    else if (ok) setMsg([`Đã tạo phân phối cho ${ok} khối từ gói. Bấm "Mở để soạn" để chỉnh tuần, tiết rồi gửi duyệt.`, false])
-  }
   async function review(p: OrgPlan, ok: boolean, note = '') {
     setBusy(true)
     const e = await orgRpc('ppct_org_review', { p_plan: p.id, p_ok: ok, p_note: note })
@@ -223,12 +187,10 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
 
   type R = typeof rows[number]
   const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> chưa tạo</> : ''}</> : null
-  const addBtn = canEdit && slots.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => setAdd(true)}>+ Thêm phân phối</button>
   const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
     : <DataTable<R> id="ppct-org-school" className="ppw" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
-      onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length) setAdd(slotKey(r.s)) }}
+      onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length) onOpen(NEW + slotKey(r.s)) }}
       left={setYear && <YearSelect value={year} onChange={setYear} />}
-      right={!onBack && addBtn ? <HeadAction>{addBtn}</HeadAction> : undefined}
       cols={[
         { key: 'g', label: 'Khối', fixed: true, thClass: 'c-fit', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
         { key: 'pkg', label: 'Gói · chương trình trong gói', thClass: 'c-grow', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
@@ -243,10 +205,9 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const sub = <>{pkgNames || 'Chưa được gán gói'} · Năm học {year}{stat}</>
   return <div className="pp pp-detail">
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    {onBack ? <ElView back="Danh sách trường" onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} actions={addBtn || undefined}>{table}</ElView>
+    {onBack ? <ElView back="Danh sách trường" onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} >{table}</ElView>
       : <><p className="sub" style={{ margin: '0 0 8px' }}>{sub}</p>{table}</>}
     {rej && <RejectForm plan={rej} busy={busy} onCancel={() => setRej(null)} onOk={note => review(rej, false, note)} />}
-    {add !== false && <AddForm cands={candidates(fr, d, org)} names={d.names} tracks={fr.tracks} showSchool={false} preset={add === true ? undefined : add} busy={busy} onCancel={() => setAdd(false)} onOk={create} />}
   </div>
 }
 
@@ -263,8 +224,14 @@ function RejectForm({ plan, busy, onCancel, onOk }: { plan: OrgPlan; busy: boole
 }
 
 /** Chi tiết khối: bố cục như màn gói, Lịch sử duyệt ở cột phải */
-function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: string; fr: ReturnType<typeof useFrame>; d: Data; admin: boolean; approver: boolean; canEdit: boolean; onBack: () => void }) {
+function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCreated }: {
+  id: string; year: string; fr: ReturnType<typeof useFrame>; d: Data; admin: boolean; approver: boolean; canEdit: boolean; onBack: () => void; onCreated: (id: string) => void
+}) {
+  const isNew = id.startsWith(NEW)
   const [plan, setPlan] = useState<OrgPlan | null>(null)
+  const [lay, setLay] = useState<Layout>({ mode: 'serial', tracks: {} })
+  // Số tiết người dùng đổi riêng cho từng chủ đề (giữ khi chọn thêm / bỏ bớt)
+  const [keep, setKeep] = useState<Map<string, number>>(new Map())
   const [items, setItems] = useState<PlanItem[]>([])
   const [log, setLog] = useState<OrgLog[]>([])
   const [teachers, setTeachers] = useState(0)
@@ -279,6 +246,17 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
   const [rw, setRw] = useState<{ week: number; label: string }>({ week: 0, label: '' })
 
   async function load() {
+    if (isNew) {
+      const s = d.slots.find(x => slotKey(x) === id.slice(NEW.length))
+      if (!s) return setMsg(['Không tìm thấy khối được gán gói.', true])
+      const cal = (await orgCalendar(s.org_id, year)) ?? { weeks_hk1: 18, weeks_hk2: 17, rest_weeks: [] }
+      const pkg = fr.packages.find(x => x.id === s.package_id)
+      setPlan({ id: '', org_id: s.org_id, package_id: s.package_id, grade: s.grade, school_year: year, status: 'draft', name: `${pkg?.name ?? 'Gói'} K${s.grade}`,
+        ...cal, periods_per_week: 1, note: '', submitted_at: null, reviewed_at: null, approved_at: null, created_by_kdi: admin, created_at: '', updated_at: '' })
+      setLay({ mode: 'parallel', tracks: {} }); setKeep(new Map()); setItems([]); setLog([]); setDirty(false); setEditing(true)
+      supabase.rpc('ppct_org_teachers', { p_org: s.org_id, p_grade: s.grade }).then(({ data }) => setTeachers((data as number) ?? 0))
+      return
+    }
     const [p, i, l] = await Promise.all([
       supabase.from('ppct_org_plans').select('*').eq('id', id).single(),
       supabase.from('ppct_org_plan_items').select('seq, track_code, slot, topic_id, periods, week_from, week_to').eq('plan_id', id).order('seq'),
@@ -286,12 +264,15 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
     ])
     if (p.error) setMsg([orgErr(p.error.message), true])
     const pl = p.data as OrgPlan | null
-    setPlan(pl); setItems((i.data ?? []) as PlanItem[]); setLog((l.data ?? []) as OrgLog[]); setDirty(false)
+    const its = (i.data ?? []) as PlanItem[]
+    setPlan(pl); setItems(its); setLog((l.data ?? []) as OrgLog[]); setDirty(false)
+    setLay(readLayout(pl?.layout)); setKeep(new Map(its.map(x => [itemKey(x), x.periods]))); setEditing(false)
     if (pl) supabase.rpc('ppct_org_teachers', { p_org: pl.org_id, p_grade: pl.grade }).then(({ data }) => setTeachers((data as number) ?? 0))
   }
-  useEffect(() => { load() }, [id])
+  useEffect(() => { load() }, [id, d.slots.length, fr.packages.length])
 
   const slot = plan ? d.slots.find(s => slotKey(s) === slotKey(plan)) : undefined
+  const modOf = (i: PlanItem) => { const t = fr.tracks.find(x => x.code === i.track_code); return t && !t.school_pick_topics && t.use_modules !== false ? 'HP' + i.slot : '' }
   const topics = useMemo(() => slot ? orgTopics(fr.topics, fr.items, slot, d.skips, fr.tracks) : [], [slot, fr, d.skips])
   const topicById = useMemo(() => new Map(fr.topics.map(t => [t.id, t])), [fr.topics])
   if (!plan) return <div className="pp"><button type="button" className="linkbtn" onClick={onBack}>‹ Quay lại</button>{msg && <p className="msg err">{msg[0]}</p>}</div>
@@ -302,9 +283,19 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
   const edit = mayEdit && editing
   const sorted = [...items].sort((a, b) => a.seq - b.seq)
   // Trường chọn một phần nội dung của gói: kiểm tra các chủ đề đã chọn thuộc gói, không đòi đủ cả gói
-  const chk = checkPlan(P, items, topics)
+  const par = lay.mode === 'parallel'
+  const extra = items.filter(i => !topics.some(t => t.slot === i.slot && t.topic.id === i.topic_id)).length
+  const restSet = new Set(plan.rest_weeks.map(r => r.week))
+  // Song song: thứ tự chỉ xét trong từng loại; nối tiếp: xét cả mạch
+  const lanesOf = par ? [...new Set(sorted.map(i => i.track_code))].map(c => sorted.filter(i => i.track_code === c)) : [sorted]
+  const backward = lanesOf.reduce((a, l) => a + l.filter((x, k) => k > 0 && x.week_from < l[k - 1].week_to).length, 0)
+  const onRest = items.filter(i => restSet.has(i.week_from) || restSet.has(i.week_to)).length
+  const lastWeek = items.reduce((a, i) => Math.max(a, i.week_to), 0)
+  const chk = { extra }
+  const peak = (() => { const m = new Map<number, number>(); for (const l of lanesOf) weekLoad(l, par ? laneOf(lay, l[0].track_code).ppw : plan.periods_per_week, restSet).load.forEach((n, w) => m.set(w, (m.get(w) ?? 0) + n)); return Math.max(0, ...m.values()) })()
   const total = items.reduce((a, i) => a + i.periods, 0)
-  const checks: [boolean, string, string][] = [[items.length > 0 && chk.extra === 0, 'Chủ đề đã chọn thuộc gói', `${items.length - chk.extra}/${items.length}`], ...chk.checks.slice(1)]
+  const checks: [boolean, string, string][] = [[items.length > 0 && extra === 0, isNew ? 'Đã chọn ít nhất 1 mục' : 'Chủ đề đã chọn thuộc gói', `${items.length - extra}/${items.length}`],
+    [!backward && !onRest, 'Không trùng tuần', backward + onRest ? `${backward + onRest} chủ đề` : ''], [lastWeek <= totalWeeks(plan), 'Không vượt số tuần học', `${lastWeek}/${totalWeeks(plan)}`]]
   const valid = checks.every(c => c[0])
   const W = totalWeeks(plan)
   const restOf = new Map(plan.rest_weeks.map(r => [r.week, r.label]))
@@ -314,7 +305,33 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
   // Giữ tuần trống người dùng đã kéo ra trước mỗi chủ đề khi đổi số tiết, tiết/tuần hay tuần nghỉ
   const gapMap = new Map(sorted.map((x, j) => [x.slot + '|' + x.topic_id, gapsOf(sorted, plan)[j]]))
   const bare = (list: PlanItem[]) => list.map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic_id, periods: x.periods }))
-  const relayout = (list: PlanItem[], p: OrgPlan = plan) => layoutGaps(bare(list), p, list.map(x => gapMap.get(x.slot + '|' + x.topic_id) ?? 0))
+  const usedCodes = (l: PlanItem[]) => [...new Set(l.map(i => i.track_code))]
+  const chosen = new Set(items.map(itemKey))
+  /** Xếp lại toàn bộ từ các chủ đề đã chọn: giữ số tiết đã đổi và tuần trống đã kéo */
+  function re(o: { p?: OrgPlan; l?: Layout; k?: Map<string, number>; sel?: Set<string>; gaps?: Map<string, number> }) {
+    const p0 = o.p ?? plan!, l = o.l ?? lay, k = o.k ?? keep, sel = o.sel ?? chosen
+    const list = arrange(topics.filter(t => sel.has(itemKey({ slot: t.slot, topic_id: t.topic.id }))), p0, l, fr.tracks, k, o.gaps ?? readGaps(items, plan!, lay))
+    const np = l.mode === 'parallel' ? { ...p0, periods_per_week: Math.max(1, Math.min(20, laneTotal(l, usedCodes(list)))) } : p0
+    if (l.mode === 'parallel') list.forEach(x => { if (x.week_to > 60) x.week_to = 60; if (x.week_from > 60) x.week_from = 60 })
+    setPlan(np); setLay(l); setKeep(k); change(list)
+  }
+  const relayout = (list: PlanItem[], p: OrgPlan = plan) => par ? (re({ p }), list) : layoutGaps(bare(list), p, list.map(x => gapMap.get(x.slot + '|' + x.topic_id) ?? 0))
+  function pick(keys: string[], on: boolean) { const sel = new Set(chosen); keys.forEach(k => on ? sel.add(k) : sel.delete(k)); re({ sel }) }
+  function setLayout(l: Layout) {
+    const k = new Map(keep)
+    for (const c of Object.keys(l.tracks)) if (laneOf(l, c).ppt !== laneOf(lay, c).ppt) items.filter(i => i.track_code === c).forEach(i => k.delete(itemKey(i)))
+    re({ l, k, gaps: l.mode !== lay.mode ? new Map() : undefined })
+  }
+  function setPer(key: string, n: number) { const k = new Map(keep); k.set(key, n); re({ k }) }
+  function shiftLane(code: string, key: string, w: number) {
+    const lane = sorted.filter(i => i.track_code === code)
+    const at = lane.findIndex(i => itemKey(i) === key); if (at < 0) return
+    if (at === 0) return re({ l: { ...lay, tracks: { ...lay.tracks, [code]: { ...laneOf(lay, code), start: w } } } })
+    const g = readGaps(items, plan!, lay)
+    const ng = (g.get(key) ?? 0) + teachIdx(plan!, w) - teachIdx(plan!, lane[at].week_from)
+    if (ng < 0) return setMsg(['Không kéo được trước chủ đề đứng trước trong cùng loại.', true])
+    g.set(key, ng); re({ gaps: g })
+  }
   /** Kéo chủ đề k sang tuần w: đổi số tuần trống trước nó, các chủ đề sau giữ khoảng cách nên dời theo */
   const gaps0 = gapsOf(sorted, plan)
   const canTo = (k: number, w: number) => !restOf.has(w) && gaps0[k] + teachIdx(plan, w) - teachIdx(plan, sorted[k].week_from) >= 0 && w !== sorted[k].week_from
@@ -323,7 +340,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
     change(layoutGaps(bare(sorted), plan!, g)); setMoved(k)
   }
   const change = (list: PlanItem[]) => { setItems(list); setDirty(true); setMsg(null) }
-  const setRests = (rests: OrgRest[]) => { const np = { ...plan, rest_weeks: rests.sort((a, b) => a.week - b.week) }; setPlan(np); change(relayout(sorted, np)) }
+  const setRests = (rests: OrgRest[]) => { const np = { ...plan, rest_weeks: rests.sort((a, b) => a.week - b.week) }; if (par) return re({ p: np }); setPlan(np); change(relayout(sorted, np)) }
   const schoolName = d.names.get(plan.org_id) ?? '(trường)'
   const pkg = fr.packages.find(p => p.id === plan.package_id)
   const lastSubmit = log.find(l => l.action === 'submit')
@@ -337,13 +354,21 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
     const ownR = plan!.rest_weeks.filter(r => r.own && r.week <= c.weeks_hk1 + c.weeks_hk2 && !c.rest_weeks.some(x => x.week === r.week))
     const rests = [...c.rest_weeks, ...ownR].sort((a, b) => a.week - b.week)
     if (c.weeks_hk1 === plan!.weeks_hk1 && c.weeks_hk2 === plan!.weeks_hk2 && JSON.stringify(rests) === JSON.stringify(plan!.rest_weeks)) return
-    const np = { ...plan!, ...c, rest_weeks: rests }; setPlan(np); change(relayout(sorted, np))
+    const np = { ...plan!, ...c, rest_weeks: rests }; if (par) return re({ p: np }); setPlan(np); change(relayout(sorted, np))
   }
   async function cancelEdit() { if (dirty) await load(); setEditing(false); setMsg(null) }
+  async function createNew() {
+    setBusy(true)
+    const meta = { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: lay }
+    const { data, error } = await supabase.rpc('ppct_org_create', { p_org: plan!.org_id, p_package: plan!.package_id, p_grade: plan!.grade, p_year: plan!.school_year, p_meta: meta, p_items: items })
+    setBusy(false)
+    if (error) return setMsg([orgErr(error.message + ' ' + (error.code ?? '')), true])
+    onCreated(data as string)
+  }
   async function saveEdit() {
     if (dirty) {
       setBusy(true)
-      const r = await saveOrgPlan(plan!.id, { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks }, items)
+      const r = await saveOrgPlan(plan!.id, { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: lay }, items)
       setBusy(false)
       if (r.error) return setMsg([r.error, true])
       await load(); setMsg([st === 'approved' ? 'Đã lưu. Bản về Nháp, gửi duyệt lại để ban hành.' : 'Đã lưu bản nháp.', false])
@@ -369,16 +394,19 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <div className="pp-hname">
         <div className="pp-title"><h2>Khối {plan.grade}{admin ? ' · ' + schoolName : ''}</h2>
           <span className="pp-pill info">Từ {pkg?.name ?? 'gói'}</span>
-          <span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
+          {isNew ? <span className="pp-pill muted">Tạo mới</span> : <span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>}
           {items.length > 0 && (valid ? <span className="pp-pill ok">✓ Hợp lệ</span> : <span className="pp-pill bad">Chưa hợp lệ</span>)}</div>
-        <div className="sub pp-hsub">{plan.name} · Năm học {plan.school_year} · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
+        <div className="sub pp-hsub">{plan.name} · Năm học {plan.school_year}{isNew ? ' · Chọn chủ đề hoặc học phần của gói, lịch tự xếp' : <> · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
           : st === 'pending' && lastSubmit ? `${lastSubmit.by_name || 'Trường'} gửi duyệt lúc ${fmtAt(lastSubmit.at)}`
           : st === 'rejected' && log[0]?.action === 'reject' ? <span className="pp-unsaved">Bị trả lại: {log[0].note}</span>
-          : st === 'approved' ? `Ban hành lúc ${fmtAt(plan.approved_at)}` : `Lưu lúc ${fmtAt(plan.updated_at)}`}</div>
+          : st === 'approved' ? `Ban hành lúc ${fmtAt(plan.approved_at)}` : `Lưu lúc ${fmtAt(plan.updated_at)}`}</>}</div>
       </div>
       <span className="pp-sp" />
       <div className="pp-actions">
-        {edit ? <>
+        {isNew ? <>
+          <button type="button" disabled={busy} onClick={onBack}>Huỷ</button>
+          <button type="button" className="primary" disabled={busy || !items.length} title={items.length ? undefined : 'Chọn ít nhất một chủ đề hoặc học phần'} onClick={createNew}>{busy ? 'Đang tạo…' : 'Tạo phân phối'}</button>
+        </> : edit ? <>
           <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
           <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
         </> : <>
@@ -398,13 +426,15 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       </div>
     </div>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    {edit ? <div className="pp-mform">
+    {edit ? <><div className="pp-mform">
       <label className="w2"><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
-      <label><span>Số tiết/tuần *</span><select value={plan.periods_per_week} onChange={e => { const np = { ...plan, periods_per_week: Number(e.target.value) }; setPlan(np); change(relayout(sorted, np)) }}>
-        {[...new Set([1, 2, 3, 4, 5, 6, plan.periods_per_week])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+      {par ? <label><span>Tổng tiết/tuần <i className="pp-lbh">· cộng từ các loại</i></span><input readOnly className="ro" value={`${plan.periods_per_week} tiết` + (usedCodes(items).length > 1 ? ` (${usedCodes(items).map(c => laneOf(lay, c).ppw).join(' + ')})` : '')} /></label>
+      : <label><span>Số tiết/tuần *</span><select value={plan.periods_per_week} onChange={e => re({ p: { ...plan, periods_per_week: Number(e.target.value) } })}>
+        {[...new Set([1, 2, 3, 4, 5, 6, plan.periods_per_week])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
       <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học của trường</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
-      <label className="w4"><span>Ghi chú (ban giám hiệu xem khi duyệt)</span><textarea rows={2} value={plan.note} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
+      <label className="w4"><span>Ghi chú</span><textarea rows={2} value={plan.note} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
     </div>
+    <PickPanel topics={topics} tracks={fr.tracks} modules={fr.modules} chosen={chosen} lay={lay} cal={plan} onPick={pick} onLay={setLayout} /></>
     : <div className="pp-strip pp-strip5">
       <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
@@ -413,24 +443,27 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}
 
+    <div className="pp-vbar">
+      {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>
+        <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
+      {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
+      <span className="pp-sp" />
+      {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
+    </div>
     <div className={'pp-body' + (view === 'cal' && items.length ? ' pp-body-full' : '')}>
       <div className="pp-main">
-        <div className="pp-vbar">
-          {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>
-            <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
-          {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
-          <span className="pp-sp" />
-          {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
-        </div>
-        {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.</p>}
-        {items.length > 0 && view === 'list' && <ListView noPick noReorder plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
+        {!items.length && <p className="sub pp-empty">{edit ? 'Tick chủ đề hoặc học phần ở khung "Chọn chương trình từ gói", tuần sẽ tự xếp ở đây.' : 'Bản chưa có chủ đề nào.'}</p>}
+        {items.length > 0 && par && view === 'list' && <LaneList cal={plan} lay={lay} items={sorted} tracks={fr.tracks} title={title} modOf={modOf} q={q.trim().toLowerCase()} edit={edit} setPeriods={setPer} />}
+        {items.length > 0 && par && view === 'cal' && <YearLanes cal={plan} lay={lay} items={sorted} tracks={fr.tracks} title={title} modOf={modOf} edit={edit} onShift={shiftLane} />}
+        {items.length > 0 && !par && view === 'list' && <ListView noPick noReorder plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
           drag={null} setDrag={() => {}} drop={() => {}} topicById={topicById}
-          setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
-        {items.length > 0 && view === 'cal' && <YearCards plan={plan} items={sorted} title={title} edit={edit} moved={moved} canTo={canTo} onShift={shift} />}
+          setPeriods={(k, n) => setPer(itemKey(sorted[k]), n)} />}
+        {items.length > 0 && !par && view === 'cal' && <YearCards plan={plan} items={sorted} title={title} edit={edit} moved={moved} canTo={canTo} onShift={shift} />}
       </div>
       <aside className="pp-side">
         <section className="panel"><h4>Kiểm tra trước khi {approver && st === 'pending' ? 'duyệt' : 'gửi duyệt'}</h4>
           {checks.map(([ok, l, v]) => <div key={l} className={'pp-chkrow' + (ok ? ' ok' : ' bad')}><span>{ok ? '✓' : '✗'} {l}</span><b>{v}</b></div>)}
+          {par && items.length > 0 && <div className="pp-chkrow ok"><span>✓ Tuần nhiều nhất</span><b>{peak} tiết</b></div>}
           {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm ✎ để bỏ các chủ đề này.</p>}
         </section>
         <section className="panel"><h4>Phân bổ theo loại</h4>
@@ -453,11 +486,11 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           <p className="sub">Tuần nghỉ chung (thi, Tết) lấy từ lịch năm học. Đánh dấu thêm tuần nghỉ thì các chủ đề sau tự lùi.</p>
         </section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
-        <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
+        {!isNew && <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
           {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>
             <span className={'pp-pill ' + LOG_NAME[l.action][1]} style={{ marginLeft: 0 }}>{LOG_NAME[l.action][0]}</span> {l.by_name || '—'}{l.by_kdi ? ' (KDI)' : ''} · {fmtAt(l.at)}
             {l.note && <div className="sub">{l.note}</div>}</div>)}</div>}
-        </section>
+        </section>}
       </aside>
     </div>
     {rej && <RejectForm plan={plan} busy={busy} onCancel={() => setRej(false)} onOk={note => act('ppct_org_review', { p_plan: plan.id, p_ok: false, p_note: note }, 'Đã trả lại để sửa.')} />}

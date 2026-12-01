@@ -298,3 +298,51 @@
 .pp-body.pp-body-full>.pp-side>.pp-hist .pp-log>div{padding:0;border:0}
 .pp-body.pp-body-full .pp-restadd{grid-template-columns:90px 1fr auto}
 .pp-body.pp-body-full .pp-restadd button{grid-column:auto}
+/* v17: khoảng cách gọn, danh sách và cột phải bắt đầu cùng hàng */
+.pp.pp-tight .pp-body{gap:12px}
+.pp.pp-tight .pp-side{gap:10px}
+.pp.pp-tight .pp-side>.panel{margin:0}
+.pp.pp-tight .pp-yc{gap:8px}
+.pp.pp-tight .pp-yc>p{margin:0}
+.pp.pp-tight>.pp-head{margin-bottom:-4px}
+.pp.pp-tight .pp-side .pp-log{padding-top:0}
+
+/* 178 · Chọn chương trình từ gói ngay trên màn khối, học song song (ảnh v20–v25) */
+.pp .pp-pk{border:1px solid var(--line);border-radius:8px;background:#fff;margin-bottom:10px}
+.pp .pp-pk-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:#f8fafc;border-bottom:1px solid var(--line);border-radius:8px 8px 0 0}
+.pp .pp-pk-h>button{padding:5px 12px;font-size:13px}
+.pp .pp-seg2{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.pp .pp-seg2 button{border:0;border-radius:0;background:#fff;padding:4px 12px;font-size:13px;cursor:pointer}
+.pp .pp-seg2 button.on{background:var(--navy,#13336b);color:#fff}
+.pp .pp-pk-b{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:10px 12px}
+.pp .pp-pk-t{border:1px solid var(--line);border-radius:6px;padding:6px 10px 10px;margin:0;min-width:0}
+.pp .pp-pk-t legend{font-weight:600;padding:0 4px}
+.pp .pp-pk-cfg{display:flex;flex-wrap:wrap;gap:6px 12px;background:#f1f5f9;border-radius:5px;padding:5px 8px;margin:4px 0 6px;font-size:12px;color:#475569}
+.pp .pp-pk-cfg label{display:flex;align-items:center;gap:5px}
+.pp .pp-pk-cfg select{padding:1px 4px;font-size:12px;font-weight:600}
+.pp .pp-pk-i{display:flex;align-items:flex-start;gap:7px;margin:4px 0 4px 18px;font-size:13px;cursor:pointer}
+.pp .pp-pk-i.all{margin-left:0}
+.pp .pp-pk-i input{margin-top:2px;flex:none}
+.pp .pp-lanes td{vertical-align:top}
+.pp .pp-ln-c{border-radius:5px;padding:4px 7px;margin:2px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:13px}
+.pp .pp-ln-c small{font-size:11px;color:var(--muted)}
+.pp .pp-ln-c em{font-style:normal;font-size:11px;font-weight:600;margin-left:auto}
+.pp .pp-ln-c select{margin-left:auto;padding:0 2px;font-size:12px}
+.pp .pp-yl{padding:8px 10px 10px;display:grid;gap:4px}
+.pp .pp-yl-row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px;align-items:stretch}
+.pp .pp-yl-lab{display:flex;flex-direction:column;justify-content:center;font-size:12px;line-height:1.25}
+.pp .pp-yl-lab small{color:var(--muted);font-size:10.5px}
+.pp .pp-yl-g{display:grid;gap:4px;grid-template-rows:72px}
+.pp .pp-yl-row:first-child .pp-yl-g{grid-template-rows:20px}
+.pp .pp-yl .pp-yc-card{border-left-width:1px}
+.pp .pp-yl-m{font-style:normal;font-size:10px;color:var(--muted);line-height:1}
+.pp .pp-yl-tot .pp-yl-g{grid-template-rows:auto}
+.pp .pp-yl-tot span{text-align:center;font-size:11px;color:var(--muted)}
+.pp .pp-yl-tot .pp-yl-lab{font-size:11px;color:var(--muted)}
+.pp .pp-yl .pp-yc-t{-webkit-line-clamp:3}
+.pp .pp-yl-g{grid-template-rows:78px}
+.pp .pp-yl .pp-yc-card.hm .pp-yc-t{-webkit-line-clamp:2}
+.pp .pp-ln-c{flex-wrap:nowrap}.pp .pp-ln-c span{flex:1;min-width:0}
+.pp .pp-pk-h>*{margin:0;line-height:28px}
+.pp .pp-pk-h>.sub{font-size:12px}
+.pp .pp-pk-h .pp-seg2 button{line-height:20px}

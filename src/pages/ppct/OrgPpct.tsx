@@ -95,14 +95,14 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
           {(['pending', 'rejected', 'draft', 'approved', 'none'] as const).map(k => <option key={k} value={k}>{ORG_STATUS[k][0]}</option>)}
         </select></>}
       cols={[
-        { key: 'name', label: 'Trường', fixed: true, text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}</button> },
-        { key: 'pkg', label: 'Gói được gán', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
+        { key: 'name', label: 'Trường', fixed: true, w: '24%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}</button> },
+        { key: 'pkg', label: 'Gói được gán', w: '10%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
-        { key: 'grades', label: 'Khối', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
-        { key: 'prog', label: 'Tiến độ theo khối', thClass: 'c-grow', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
+        { key: 'grades', label: 'Khối', w: '10%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
+        { key: 'prog', label: 'Tiến độ theo khối', w: '30%', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
           <span className="sub">{summary(r)}</span></span> },
-        { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
-        { key: 'at', label: 'Cập nhật', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
+        { key: 'st', label: 'Trạng thái', w: '14%', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
+        { key: 'at', label: 'Cập nhật', w: '12%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
   </>
 }
@@ -162,13 +162,13 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
       onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length) onOpen(NEW + slotKey(r.s)) }}
       left={setYear && <YearSelect value={year} onChange={setYear} />}
       cols={[
-        { key: 'g', label: 'Khối', fixed: true, thClass: 'c-fit', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
-        { key: 'pkg', label: 'Gói · chương trình trong gói', thClass: 'c-grow', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
+        { key: 'g', label: 'Khối', fixed: true, w: '10%', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
+        { key: 'pkg', label: 'Gói · chương trình trong gói', w: '50%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
-        { key: 'per', label: 'Số tiết', cell: ({ topics }) => topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0) || '—' },
-        { key: 'by', label: 'Người soạn', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
-        { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[stOf(r.plan)][0], cell: ({ plan }) => { const st = stOf(plan)
+        { key: 'per', label: 'Số tiết', w: '10%', cell: ({ topics }) => topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0) || '—' },
+        { key: 'by', label: 'Người soạn', w: '15%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
+        { key: 'st', label: 'Trạng thái', w: '15%', text: r => ORG_STATUS[stOf(r.plan)][0], cell: ({ plan }) => { const st = stOf(plan)
           return <><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
             {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
       ]} />

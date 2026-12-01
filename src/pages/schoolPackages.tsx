@@ -459,11 +459,11 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
         if (k === spanCol) cells.push(spanCell(k))
         else if (k === 'track') cells.push(<td key={k} style={tint}>{chipOf(r.t)}{r.t.name}{spanCol === 'grade' || !vis.includes('grade') ? <> - {part}</> : null}</td>)
         else if (k === 'grade') cells.push(<td key={k} style={topical(r) ? { whiteSpace: 'nowrap' } : undefined}><b>{gradeName(r.g)}</b> - {part}{!vis.includes('track') && <> · {chipOf(r.t)}</>}</td>)
-        else if (k === 'pkg') cells.push(<td key={k}>{pkg ? txt(r.p, r.pSc, r.t) : <span className="sub">—</span>}</td>)
+        else if (k === 'pkg') cells.push(<td key={k} className="cmpvl">{pkg ? txt(r.p, r.pSc, r.t) : <span className="sub">—</span>}</td>)
         else { const i = Number(k.slice(1)); const v = r.ss[i]; const d = diffAt(r, i)
-          cells.push(<td key={k} style={d ? DIFF : undefined}>{/* Giống gói: tên chữ xám; khác gói: chữ đậm trên nền vàng */}<span style={d ? { fontWeight: 600 } : pkg && v ? { color: '#94a3b8' } : undefined}>{txt(v, r.sSc[i], r.t)}</span></td>) }
+          cells.push(<td key={k} className="cmpvl" style={d ? DIFF : undefined}>{/* Giống gói: tên chữ xám; khác gói: chữ đậm trên nền vàng */}<span style={d ? { fontWeight: 600 } : pkg && v ? { color: '#94a3b8' } : undefined}>{txt(v, r.sSc[i], r.t)}</span></td>) }
       }
-      return <tr key={r.key}>{cells}</tr>
+      return <tr key={r.key}>{cells}{tail}</tr>
     }
     const bgBase = { padding: '4px 12px' }
     if (ln.kind === 'head') {
@@ -477,7 +477,7 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
             <button type="button" className={open[r.key] ? '' : 'on'} onClick={() => setOpen(o => ({ ...o, [r.key]: false }))}>Tất cả {ln.n}</button></span></span>}</td>); firstRun = false }
       for (const k of cols) { if (k === spanCol) { flush('a'); cells.push(spanCell(k)) } else run.push(k) }
       flush('b')
-      return <tr key={r.key + 'h'}>{cells}</tr>
+      return <tr key={r.key + 'h'}>{cells}{tail}</tr>
     }
     // Chỉ tô vàng ô trường khác gói; tên chủ đề và cột gói giữ nền thường
     const x = ln.x; const bg = { background: '#fbfcfe', ...bgBase }
@@ -490,7 +490,7 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
         cells.push(<td key={k} style={i >= 0 && x.d[i] ? { ...bg, ...DIFF } : bg}>{i < 0 ? (pkg ? mark(x.p) : <span className="sub">—</span>) : mark(x.ss[i])}</td>) }
     }
     flushLab('lend')
-    return <tr key={r.key + x.tp.id}>{cells}</tr>
+    return <tr key={r.key + x.tp.id}>{cells}{tail}</tr>
   }
   const schoolOpts = (keep?: string) => schools.filter(x => x.org_id === keep || !orgs.includes(x.org_id))
   const schoolSel = (i: number) => <select className="cmphsel" aria-label={`Trường ${i + 1}`} value={orgs[i]} onChange={e => setOrgs(orgs.map((o, j) => j === i ? e.target.value : o))}>
@@ -500,6 +500,9 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
   const addPkg = !pkg ? <select className="cmphadd" aria-label="Chọn gói để so sánh" value="" onChange={e => setPkg(e.target.value)}>
     <option value="">+ Chọn gói</option>{packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null
   const adds = <span className="cmphadds">{addPkg}{addSchool}</span>
+  // Nút + Thêm trường / + Chọn gói nằm ở một cột riêng hẹp cuối bảng (vừa nút)
+  const addCol = !!(addPkg || addSchool)
+  const tail = sel.length && addCol ? <td className="cmpaddcol cmpvl" /> : null
   const printCmp = () => { document.body.classList.add('cmpprinting'); window.print(); setTimeout(() => document.body.classList.remove('cmpprinting'), 500) }
   return <div className="cmpcard">
     <div className="lvfilter cmpfilter">
@@ -520,16 +523,16 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
       {!pkg && sel.length === 1 && <p className="sub" style={{ margin: '0 0 8px' }}>Chọn gói hoặc thêm trường để so sánh.</p>}
       <FitScreen className="fsbox"><table className="table cmptbl cmplined sctbl" {...rs.tableProps}>
         <thead><tr>{vis.map(k => k === 'pkg'
-          ? <th key={k}><span className="cmphead">{pkg && <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: pkgColor(pkg), flex: 'none' }} />}
+          ? <th key={k} className="cmpvl"><span className="cmphead">{pkg && <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: pkgColor(pkg), flex: 'none' }} />}
               <select className="cmphsel" aria-label="Gói để so sánh" value={pkg} onChange={e => setPkg(e.target.value)}>
                 {packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><span>có</span>
               <button type="button" className="cmphx" title="Bỏ gói, so các trường với nhau" aria-label="Bỏ gói" onClick={() => setPkg('')}>×</button></span></th>
-          : /^s\d$/.test(k) ? <th key={k}><span className="cmphead">{schoolSel(Number(k.slice(1)))}
+          : /^s\d$/.test(k) ? <th key={k} className="cmpvl"><span className="cmphead">{schoolSel(Number(k.slice(1)))}
               <button type="button" className="cmphx" title="Bỏ trường này" aria-label="Bỏ trường này" onClick={() => setOrgs(orgs.filter((_, j) => j !== Number(k.slice(1))))}>×</button>
-              {Number(k.slice(1)) === sel.length - 1 && adds}</span><small style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 400, flexWrap: 'wrap' }}>Đang dùng {usingOf(sel[Number(k.slice(1))])}
+</span><small style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 400, flexWrap: 'wrap' }}>Đang dùng {usingOf(sel[Number(k.slice(1))])}
             {pkg && (() => { const { n, d } = stat(Number(k.slice(1))); const p = pct(n, d)
               return <><span>·</span><b title={`${d} điểm khác`}>{p}% giống gói</b><span style={{ width: 56, height: 5, borderRadius: 3, background: '#e2e8f0', overflow: 'hidden', display: 'inline-block' }}><span style={{ display: 'block', width: p + '%', height: 5, background: '#94a3b8' }} /></span></> })()}</small></th>
-          : <th key={k} style={{ width: k === 'grade' ? 170 : 130 }}>{colLabel(k)}</th>)}{!sel.length && <th><span className="cmphead">{adds}</span></th>}</tr></thead>
+          : <th key={k} style={{ width: k === 'grade' ? 170 : 130 }}>{colLabel(k)}</th>)}{(!sel.length || addCol) && <th className="cmpaddcol cmpvl"><span className="cmphead">{adds}</span></th>}</tr></thead>
         <tbody>{!sel.length ? <tr><td colSpan={vis.length + 1} className="sub">Chọn trường ngay trên tiêu đề bảng để so sánh{pkg ? ` với ${pkgName(pkg)}` : ''}.</td></tr> : !lines.length ? <tr><td colSpan={vis.length || 1} className="sub">{!pkg && sel.length === 1 ? 'Bấm “+ Chọn gói” hoặc “+ Thêm trường” ở tiêu đề bảng để so sánh.' : only ? (pkg ? 'Các trường giống gói ở mọi khối.' : 'Các trường giống nhau ở mọi khối.') : 'Không có dữ liệu.'}</td></tr>
           : lines.map(renderLine)}</tbody>
       </table></FitScreen>

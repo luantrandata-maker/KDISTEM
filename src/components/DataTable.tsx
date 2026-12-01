@@ -21,6 +21,8 @@ export type Col<T> = {
   /** Ẩn mặc định */
   off?: boolean
   thClass?: string
+  /** Độ rộng mặc định (vd '24%'): bảng chia cột theo tỉ lệ thay vì dồn phần dư cho một cột; kéo mép vẫn đổi được */
+  w?: string
 }
 type View = { hidden: string[]; order: string[]; widths: Record<string, number>; fit: boolean; seen?: string[]; pins?: string[]; sort?: [string, 1 | -1] | null; dense?: boolean }
 const EMPTY: View = { hidden: [], order: [], widths: {}, fit: false }
@@ -359,7 +361,7 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
       <colgroup>{sideHead && <col style={{ width: 36 }} />}{shownCols.map((c, i) => <col key={c.key} style={colW(i + (sideHead ? 1 : 0), c.key)} />)}{rowMenu && <col style={{ width: 48 }} />}</colgroup>
       <thead>
         <tr>{sideHead && <th className="c-sel">{head.th}</th>}{shownCols.map(c => <th key={c.key} className={[c.thClass, c === lead ? 'c-lead' : '', stick(c) ? 'c-stick' : ''].filter(Boolean).join(' ') || undefined}
-          style={!fitW && view.widths[c.key] ? { width: view.widths[c.key], minWidth: fixedW ? undefined : view.widths[c.key] } : undefined}>{bulk && c === lead && <span className="tselbox"><input type="checkbox" aria-label="Chọn tất cả" checked={shown.length > 0 && selRows.length === shown.length}
+          style={!fitW && view.widths[c.key] ? { width: view.widths[c.key], minWidth: fixedW ? undefined : view.widths[c.key] } : !fitW && c.w ? { width: c.w, minWidth: 0 } : undefined}>{bulk && c === lead && <span className="tselbox"><input type="checkbox" aria-label="Chọn tất cả" checked={shown.length > 0 && selRows.length === shown.length}
           onChange={e => setPicked(e.target.checked ? new Set(shown.map(rowKey)) : new Set())} onClick={e => e.stopPropagation()} /></span>}{inSel && c === lead && <span className="tselbox" onClick={e => e.stopPropagation()}>{head!.th}</span>}{c.label}
           <span className="ttresize" role="separator" aria-label={`Đổi độ rộng cột ${c.label}`} onMouseDown={e => resize(c.key, e)} onClick={e => e.stopPropagation()}
             onDoubleClick={e => { e.stopPropagation(); setView(v => { const w = { ...v.widths }; delete w[c.key]; return { ...v, widths: w } }) }} /></th>)}{rowMenu && <th className="c-menu"><span className="sronly">Thao tác</span></th>}</tr>

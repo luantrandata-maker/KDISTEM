@@ -177,7 +177,7 @@ export function SchoolPackages() {
               <span className={'pill ' + (st === 'next' ? 'maintenance' : 'active')} style={{ marginLeft: 'auto' }}>{st === 'next' ? 'Sắp áp dụng' : r.full_package ? 'Đủ gói' : 'Một phần'}</span></div>
             <small className="sub" style={{ display: 'block', margin: '6px 0 8px' }}>{r.starts_on ? `Từ ${fmtDay(r.starts_on)}` : 'Từ đầu năm học'}{from ? ` · nâng cấp từ ${pkgName(from.package_id)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
             {admin && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => setEdit(r.sp_id)}>Sửa phạm vi</button>
+              <button type="button" onClick={() => setEdit(r.sp_id)}>Chỉnh sửa</button>
               {st === 'live' && <button type="button" onClick={() => setUpgrade(r.sp_id)}>Nâng cấp</button>}
               <button type="button" onClick={() => unassign(r)}>Bỏ gán</button></div>}
           </section> })}
@@ -263,7 +263,7 @@ export function SchoolPackages() {
       right={<HeadAction><button type="button" style={{ order: -1 }} onClick={() => setCmp([])}>⇄ So sánh gói trường</button>
         {admin && <button type="button" className="primary" onClick={() => setAssign(true)}>+ Thêm gói cho trường</button>}</HeadAction>}
       cols={[
-        { key: 'name', label: 'Trường', fixed: true, text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}</button> },
+        { key: 'name', label: 'Trường', fixed: true, text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }} onClick={() => { setOpenOrg(r.org_id); setEdit(null) }}>{r.name}</button> },
         { key: 'prov', label: 'Tỉnh / Thành phố', off: true, text: r => r.province_name ?? '', cell: r => r.province_name ?? <span className="sub">—</span> },
         { key: 'grades', label: 'Khối', text: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])), cell: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])) },
         { key: 'pkg', label: 'Gói', text: r => liveOf(r).map(x => pkgName(x.package_id)).join(', '), cell: r => { const live = liveOf(r)

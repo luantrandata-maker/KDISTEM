@@ -33,7 +33,7 @@ export function useGroupSel(id: string) {
   return [sel, set] as const
 }
 
-export function GroupTree({ nodes, total, sel, onSel, label, unit = 'mục' }: { nodes: TreeNode[]; total: number; sel: GroupSel; onSel: (k: GroupSel) => void; label: string; unit?: string }) {
+export function GroupTree({ nodes, total, sel, onSel, label, unit = 'mục', defOpen }: { nodes: TreeNode[]; total: number; sel: GroupSel; onSel: (k: GroupSel) => void; label: string; unit?: string; /** Nhóm mở sẵn (vd năm học hiện tại) */ defOpen?: string }) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const txt = (x: ReactNode) => typeof x === 'string' || typeof x === 'number' ? String(x) : ''
   const item = (k: GroupSel, text: ReactNode, n: number, cls = '', onPick?: () => void, path?: string) => <button type="button" key={k} className={'gtitem ' + cls + (sel === k ? ' on' : '')}
@@ -42,7 +42,7 @@ export function GroupTree({ nodes, total, sel, onSel, label, unit = 'mục' }: {
     <TreeHead title={label}>Số = số {unit}.<br />Bấm tên: lọc và mở.<br />Bấm ▸: chỉ mở / đóng.</TreeHead>
     {item('all', 'Tất cả', total)}
     {nodes.map(g => {
-      const a = 'a:' + g.key, inside = sel === a || sel.startsWith(`b:${g.key}|`), isOpen = open[g.key] ?? inside
+      const a = 'a:' + g.key, inside = sel === a || sel.startsWith(`b:${g.key}|`), isOpen = open[g.key] ?? (inside || g.key === defOpen)
       if (!g.kids?.length) return item(a, g.label, g.count, g.key ? '' : 'gtnone')
       return <div key={g.key} className="gtlv">
         <div className="gtrow">

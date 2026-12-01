@@ -9,6 +9,7 @@ import { ElView } from '../../components/ElView'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { schoolYear } from '../department/Governance'
 import { CTGD_OPEN, takePpctOpen } from './openTarget'
+import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
 import { arrange, itemKey, LaneList, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearStrip, type Layout } from './OrgPick'
 import {
@@ -51,14 +52,27 @@ export const NEW = 'new:'
 export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const fr = useFrame()
   const [pre] = useState(takePpctOpen)   // mở thẳng trường từ thẻ gói (Chương trình giáo dục › Trường áp dụng)
-  const [year, setYear] = useState(pre?.year ?? schoolYear())
-  const [d, setD] = useState<Data>({ slots: [], skips: [], plans: [], names: new Map() })
+  // Danh sách: mọi năm học (năm sau, năm nay, năm trước) trong một bảng, cây Năm học › Tỉnh / Thành phố bên trái
+  const years = useMemo(() => { const a = Number(schoolYear().slice(0, 4)); return [...new Set([`${a + 1}-${a + 2}`, `${a}-${a + 1}`, `${a - 1}-${a}`, ...(pre ? [pre.year] : [])])] }, [])
+  const [year, setYear] = useState(pre?.year ?? schoolYear())   // năm của trường đang mở
+  const [all, setAll] = useState<Record<string, Data>>({})
+  const [provOf, setProvOf] = useState<Map<string, string>>(new Map())
+  const d: Data = all[year] ?? { slots: [], skips: [], plans: [], names: new Map() }
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [org, setOrg] = useState<string | null>(pre?.org ?? null)
   const [open, setOpen] = useState<string | null>(null)
-  const reload = () => loadData(year, null).then(r => { setD(r); if (r.error) setMsg([r.error, true]) })
-  const yearRef = useRef(year)
-  useEffect(() => { if (yearRef.current !== year) { yearRef.current = year; setOrg(null); setOpen(null) } reload() }, [year])
+  const [tsel, setTsel] = useGroupSel('ppct-org-kdi')
+  const loadYear = (y: string) => loadData(y, null).then(r => { setAll(a => ({ ...a, [y]: r })); if (r.error) setMsg([r.error, true]) })
+  const reload = () => loadYear(year)
+  useEffect(() => {
+    years.forEach(loadYear)
+    // Tỉnh / thành phố của từng trường (theo danh sách trường dùng gói mỗi năm)
+    Promise.all(years.map(y => supabase.rpc('school_package_schools', { p_year: y }))).then(rs => {
+      const m = new Map<string, string>()
+      for (const r of rs) for (const x of (r.data ?? []) as { org_id: string; province_name: string | null }[]) if (x.province_name) m.set(x.org_id, x.province_name)
+      setProvOf(m)
+    })
+  }, [])
 
   if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
   // Mở từ thẻ gói (Chương trình giáo dục › Trường áp dụng): quay lại thì về đúng màn trường đó
@@ -67,14 +81,20 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
     onBack={fromPkg ? () => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go!('Chương trình giáo dục') } : () => { setOrg(null); setMsg(null) }}
     onOpen={setOpen} reload={reload} />
 
-  const orgs = [...new Set(d.slots.map(s => s.org_id))].map(o => {
-    const slots = d.slots.filter(s => s.org_id === o)
-    const plans = slots.map(s => d.plans.find(p => slotKey(p) === slotKey(s)))
-    const n = (k: OrgStatus | 'none') => plans.filter(p => stOf(p) === k).length
-    const status: OrgStatus | 'none' = n('pending') ? 'pending' : n('rejected') ? 'rejected' : n('approved') === slots.length ? 'approved' : plans.some(Boolean) ? 'draft' : 'none'
-    const last = plans.filter(Boolean).map(p => p!.updated_at).sort().pop() ?? null
-    return { o, name: d.names.get(o) ?? '(trường)', slots, plans, n, status, last }
-  }).sort((a, b) => (b.n('pending') - a.n('pending')) || a.name.localeCompare(b.name, 'vi'))
+  const NOPROV = 'Chưa rõ tỉnh'
+  const orgsAll = years.flatMap(y => { const dy = all[y]; if (!dy) return []
+    return [...new Set(dy.slots.map(s => s.org_id))].map(o => {
+      const slots = dy.slots.filter(s => s.org_id === o)
+      const plans = slots.map(s => dy.plans.find(p => slotKey(p) === slotKey(s)))
+      const n = (k: OrgStatus | 'none') => plans.filter(p => stOf(p) === k).length
+      const status: OrgStatus | 'none' = n('pending') ? 'pending' : n('rejected') ? 'rejected' : n('approved') === slots.length ? 'approved' : plans.some(Boolean) ? 'draft' : 'none'
+      const last = plans.filter(Boolean).map(p => p!.updated_at).sort().pop() ?? null
+      return { o, y, prov: provOf.get(o) ?? NOPROV, name: dy.names.get(o) ?? '(trường)', slots, plans, n, status, last }
+    }) })
+  const nodes = groupNodes(orgsAll, r => [r.y, r.prov], { desc: true, label1: y => y.replace('-', '–'), sort2: k => k === NOPROV ? '~' : k })
+  const orgs = orgsAll.filter(r => inGroup(tsel, r.y, r.prov))
+    .sort((a, b) => b.y.localeCompare(a.y) || (b.n('pending') - a.n('pending')) || a.name.localeCompare(b.name, 'vi'))
+  const multiYear = new Set(orgs.map(r => r.y)).size > 1
 
   const summary = (r: typeof orgs[number]) => {
     const parts = ([['approved', 'ban hành'], ['pending', 'chờ duyệt'], ['rejected', 'bị trả lại'], ['draft', 'đang soạn'], ['none', 'chưa tạo']] as [OrgStatus | 'none', string][])
@@ -84,11 +104,12 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   type R = typeof orgs[number]
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o} noun="trường" onRow={r => setOrg(r.o)}
-      empty={d.slots.length ? 'Không có trường khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${year}. Gán gói ở Chương trình giáo dục › Trường áp dụng.`}
-      colFilter left={<YearSelect value={year} onChange={setYear} />}
+    <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
+      aside={<GroupTree label="Năm học / Tỉnh, thành phố" unit="trường" nodes={nodes} total={orgsAll.length} sel={tsel} onSel={setTsel} defOpen={schoolYear()} />}
+      empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
+      colFilter
       cols={[
-        { key: 'name', label: 'Trường', fixed: true, w: '24%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}</button> },
+        { key: 'name', label: 'Trường', fixed: true, w: '24%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
         { key: 'pkg', label: 'Gói được gán', w: '10%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
         { key: 'grades', label: 'Khối', w: '10%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },

@@ -424,3 +424,8 @@
 .pp .pp-pk-r.i2{padding-left:40px;color:#475569}
 .pp .pp-pk-list{max-height:220px;overflow:auto;padding-right:4px}
 .pp .pp-pk-r .pp-tg{width:14px;padding:0}
+/* Khung chọn chương trình nằm chung khung thông tin, ngay dưới Ghi chú */
+.pp .pp-mform>.pp-pk{grid-column:1/-1;margin:0;border:0;background:transparent;border-radius:0}
+.pp .pp-mform>.pp-pk>.pp-pk-h{background:transparent;border:0;padding:0;gap:8px}
+.pp .pp-mform>.pp-pk>.pp-pk-h>b{font-size:12px;color:#5b6675;font-weight:600}
+.pp .pp-mform>.pp-pk>.pp-pk-b{padding:6px 0 0}

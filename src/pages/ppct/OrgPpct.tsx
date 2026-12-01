@@ -410,15 +410,15 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}
 
+    <div className="pp-vbar">
+      {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>
+        <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
+      {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
+      <span className="pp-sp" />
+      {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
+    </div>
     <div className={'pp-body' + (view === 'cal' && items.length ? ' pp-body-full' : '')}>
       <div className="pp-main">
-        <div className="pp-vbar">
-          {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>
-            <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
-          {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
-          <span className="pp-sp" />
-          {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
-        </div>
         {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.</p>}
         {items.length > 0 && view === 'list' && <ListView noPick noReorder plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
           drag={null} setDrag={() => {}} drop={() => {}} topicById={topicById}

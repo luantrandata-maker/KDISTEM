@@ -298,3 +298,11 @@
 .pp-body.pp-body-full>.pp-side>.pp-hist .pp-log>div{padding:0;border:0}
 .pp-body.pp-body-full .pp-restadd{grid-template-columns:90px 1fr auto}
 .pp-body.pp-body-full .pp-restadd button{grid-column:auto}
+/* v17: khoảng cách gọn, danh sách và cột phải bắt đầu cùng hàng */
+.pp.pp-tight .pp-body{gap:12px}
+.pp.pp-tight .pp-side{gap:10px}
+.pp.pp-tight .pp-side>.panel{margin:0}
+.pp.pp-tight .pp-yc{gap:8px}
+.pp.pp-tight .pp-yc>p{margin:0}
+.pp.pp-tight>.pp-head{margin-bottom:-4px}
+.pp.pp-tight .pp-side .pp-log{padding-top:0}

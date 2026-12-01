@@ -302,7 +302,7 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
   const lead = shownCols.find(c => !/c-no|c-sel/.test(c.thClass ?? '') && c.key !== 'no')
   // Đã kéo độ rộng mọi cột đang hiện: dùng bố cục cố định theo đúng độ rộng đã kéo
   // Phân hệ 1: bảng luôn gọn (dòng thấp, 1 dòng), bỏ nút thu gọn dòng; vẫn có nút thu gọn cột cho vừa màn hình
-  const ph1 = typeof document !== 'undefined' && document.querySelector('main.main')?.getAttribute('data-ph') === '1'
+  const ph1 = typeof document !== 'undefined' && document.querySelector('main.main')?.getAttribute('data-ui') === 'std'
   const vfit = view.fit, vdense = !!view.dense || ph1
   // Phân hệ 1: TẠM ẨN ngăn Bộ lọc, ghim, Lưu bộ lọc (mã vẫn giữ nguyên); mọi bảng dùng Lọc theo cột.
   // Muốn mở lại: đặt HIDE_FILTERS_PH1 = false ở đầu file.

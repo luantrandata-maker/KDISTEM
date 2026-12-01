@@ -1391,7 +1391,7 @@ tr.picked td{background:#f3f7fd}
 a.namelink{color:var(--navy);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 a.namelink:hover{color:var(--primary)}
 /* Phân hệ 1 và 2: bỏ gạch dưới ở tên bấm được */
-.main:is([data-ph="1"],[data-ph="2"]) :is(button.namelink,a.namelink,.lcrumbs .linkbtn){text-decoration:none}
+.main:is([data-ui="std"],[data-ph="2"]) :is(button.namelink,a.namelink,.lcrumbs .linkbtn){text-decoration:none}
 /* Dòng bảng có tên dạng .namelink: bấm cả dòng để mở (lib/rowClick.ts) */
 tbody tr:is(:has(.namelink:not(:disabled)),:has([data-rowopen]:not(:disabled))):not(.clickrow){cursor:pointer}
 tbody tr:is(:has(.namelink:not(:disabled)),:has([data-rowopen]:not(:disabled))):not(.clickrow):hover>td{background:var(--soft)}
@@ -2311,11 +2311,11 @@ ul.slidebody{margin:0;padding-left:1.2em}ul.slidebody li{margin:0 0 6px}
 .slformat .slblk button{padding:1px 6px;min-width:0;border:0;background:none}.slformat .slblk button:disabled{opacity:.3}
 .segmented.needseg{margin:0;padding:3px}.segmented.needseg button{padding:6px 12px;white-space:nowrap}.tools.nowrap{flex-wrap:nowrap;white-space:nowrap}
 /* Phân hệ 1 và 2: bảng cao tối đa một màn hình (cuộn trong bảng), tiêu đề cố định, bấm tiêu đề để sắp xếp (lib/tableSort.ts) */
-.main:is([data-ph="1"],[data-ph="2"]) .wrap:has(>table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb)){max-height:calc(100vh - 120px);overflow:auto}
-.main:is([data-ph="1"],[data-ph="2"]) .wrap>table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb){overflow:clip}
-.main:is([data-ph="1"],[data-ph="2"]) .wrap>table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb)>thead th{position:sticky;top:0;z-index:2;background:var(--soft)}
-.main:is([data-ph="1"],[data-ph="2"]) table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb)>thead th{cursor:pointer;user-select:none}
-.main:is([data-ph="1"],[data-ph="2"]) table>thead th:is(.sort-asc,.sort-desc){color:var(--text)}
+.main:is([data-ui="std"],[data-ph="2"]) .wrap:has(>table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb)){max-height:calc(100vh - 120px);overflow:auto}
+.main:is([data-ui="std"],[data-ph="2"]) .wrap>table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb){overflow:clip}
+.main:is([data-ui="std"],[data-ph="2"]) .wrap>table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb)>thead th{position:sticky;top:0;z-index:2;background:var(--soft)}
+.main:is([data-ui="std"],[data-ph="2"]) table:not(.tkb,.yearplan,.sched,.pltkb,.weektkb)>thead th{cursor:pointer;user-select:none}
+.main:is([data-ui="std"],[data-ph="2"]) table>thead th:is(.sort-asc,.sort-desc){color:var(--text)}
 th.sort-asc::after{content:" ▲";font-size:calc(10px * var(--fz,1))}th.sort-desc::after{content:" ▼";font-size:calc(10px * var(--fz,1))}
 .statcards.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:1200px){.statcards.c5{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -2363,12 +2363,12 @@ th.sort-asc::after{content:" ▲";font-size:calc(10px * var(--fz,1))}th.sort-des
 .morefilt>summary>b{color:var(--primary)}
 .morefilt>.panel{position:absolute;z-index:30;top:calc(100% + 6px);left:0;display:flex;flex-wrap:wrap;gap:8px;padding:10px;min-width:280px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
 /* Phân hệ 2 gọn: "Quy trình thao tác" đã thu gọn chỉ còn một dòng chữ nhỏ canh phải (không float: float làm lệch khung trang) */
-.main:is([data-ph="1"],[data-ph="2"]) .distintro.compact{display:flex;justify-content:flex-end;gap:6px;align-items:center;background:none;border:0;box-shadow:none;padding:0;margin:0 0 4px;min-height:0;line-height:1.2}
-.main:is([data-ph="1"],[data-ph="2"]) .distintro.compact .distguide,.main:is([data-ph="1"],[data-ph="2"]) .distintro.compact>:is(p,.flowsteps){display:none}
-.main:is([data-ph="1"],[data-ph="2"]) .distintro.compact .libguide-h{font-size:calc(12px * var(--fz,1));font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
-.main:is([data-ph="1"],[data-ph="2"]) .distintro.compact .libguide-h::before{content:"ⓘ "}
-.main:is([data-ph="1"],[data-ph="2"]) .distintro.compact>.bar>button{border:0;background:none;padding:0;min-height:0;color:var(--primary);font-size:calc(12px * var(--fz,1));font-weight:500}
-.main:is([data-ph="1"],[data-ph="2"]) .distintro.compact>.bar>button:hover{text-decoration:underline}
+.main:is([data-ui="std"],[data-ph="2"]) .distintro.compact{display:flex;justify-content:flex-end;gap:6px;align-items:center;background:none;border:0;box-shadow:none;padding:0;margin:0 0 4px;min-height:0;line-height:1.2}
+.main:is([data-ui="std"],[data-ph="2"]) .distintro.compact .distguide,.main:is([data-ui="std"],[data-ph="2"]) .distintro.compact>:is(p,.flowsteps){display:none}
+.main:is([data-ui="std"],[data-ph="2"]) .distintro.compact .libguide-h{font-size:calc(12px * var(--fz,1));font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
+.main:is([data-ui="std"],[data-ph="2"]) .distintro.compact .libguide-h::before{content:"ⓘ "}
+.main:is([data-ui="std"],[data-ph="2"]) .distintro.compact>.bar>button{border:0;background:none;padding:0;min-height:0;color:var(--primary);font-size:calc(12px * var(--fz,1));font-weight:500}
+.main:is([data-ui="std"],[data-ph="2"]) .distintro.compact>.bar>button:hover{text-decoration:underline}
 /* Phân hệ 2 gọn: trong bảng, trạng thái "tốt" (Đã phát hành, Đạt, Đã cấp…) là chấm xanh + chữ, chỉ trạng thái cần chú ý giữ nhãn màu */
 .main[data-ph="2"] td .distchip2.good{background:none;border:0;padding:0;color:var(--text);font-weight:400;display:inline-flex;align-items:center;gap:6px}
 .main[data-ph="2"] td .distchip2.good::before{content:"";width:8px;height:8px;border-radius:50%;background:#2e9d5b;flex:none}
@@ -3221,10 +3221,10 @@ body:has(main .pdclose) .top .crumb b.crumbcur:hover{text-decoration:underline}
 }
 /* Phân hệ 1, 2: mọi trang trong khung bỏ tiêu đề lớn lặp với đường dẫn trên thanh trên cùng, khung cách mép 12–16px */
 @media (min-width:900px){
-  main.main[data-ph]:has(>.pframe):not(:has(.pdclose)){padding:12px 16px}
-  main[data-ph]:has(>.pframe):not(:has(.pdclose))>.pfcrumb>h1,
-  main[data-ph]:has(>.pframe):not(:has(.pdclose))>.pfcrumb>span{display:none}
-  main[data-ph]:has(>.pframe):not(:has(.pdclose))>.pfcrumb:not(:has(>.pfact>*)){display:none}
+  main.main:is([data-ph],[data-ui="std"]):has(>.pframe):not(:has(.pdclose)){padding:12px 16px}
+  main:is([data-ph],[data-ui="std"]):has(>.pframe):not(:has(.pdclose))>.pfcrumb>h1,
+  main:is([data-ph],[data-ui="std"]):has(>.pframe):not(:has(.pdclose))>.pfcrumb>span{display:none}
+  main:is([data-ph],[data-ui="std"]):has(>.pframe):not(:has(.pdclose))>.pfcrumb:not(:has(>.pfact>*)){display:none}
 }
 /* Ô tìm, ô chọn, nút riêng của trang nằm trên thanh công cụ bảng dạng mới: cùng chiều cao 36px với các nút của bảng */
 .main .ttprotools .ttleft input:not([type=checkbox]):not([type=radio]),.main .ttprotools .ttleft select{height:36px;border-radius:8px;margin:0}
@@ -3234,8 +3234,8 @@ body:has(main .pdclose) .top .crumb b.crumbcur:hover{text-decoration:underline}
 
 /* Phân hệ 1, 2 — trang chi tiết tự vẽ tiêu đề (bản phân phối, kế hoạch, bài giảng…): nút ← nhỏ ngay cạnh tiêu đề,
    không còn dòng "← <trang trước>" riêng; tiêu đề lớn của trang (trùng đường dẫn) ẩn khi đang xem chi tiết */
-main[data-ph]:has(.pdinline)>.pagehead>h1{display:none}
-main[data-ph]:has(.pdinline)>.pagehead:not(:has(>:not(h1))){display:none}
+main:is([data-ph],[data-ui="std"]):has(.pdinline)>.pagehead>h1{display:none}
+main:is([data-ph],[data-ui="std"]):has(.pdinline)>.pagehead:not(:has(>:not(h1))){display:none}
 .disthead2>.pdinline{margin-top:2px}
 .lhead:has(>.pdinline){display:flex;align-items:flex-start;gap:10px}
 .lhead:has(>.pdinline)>.lheadrow{flex:1;min-width:0}
@@ -3830,11 +3830,11 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .main .fwtree .ttable>tbody>tr.fwgrp>td{height:auto;padding-top:9px;padding-bottom:9px;color:var(--text);cursor:default}
 
 /* Phân hệ 1 (Chương trình & học liệu): mọi bảng 1 dòng, chữ dài cắt "…" (rê chuột xem đủ), trừ khi người dùng bật "Thu gọn cột" */
-.main[data-ph="1"] .ttable:not(.ttfit) th{white-space:nowrap}
-.main[data-ph="1"] .ttable:not(.ttfit) .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:block;-webkit-line-clamp:unset;line-clamp:unset;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px;max-height:none}
-.main[data-ph="1"] .ttable:not(.ttfit) .tdc *{white-space:nowrap}
-.main[data-ph="1"] .ttable:not(.ttfit) .tdc :is(div,p){display:inline}
-.main[data-ph="1"] .ttable:not(.ttfit)>tbody>tr>td{height:calc(30px * var(--fz,1));padding-top:3px;padding-bottom:3px}
+.main[data-ui="std"] .ttable:not(.ttfit) th{white-space:nowrap}
+.main[data-ui="std"] .ttable:not(.ttfit) .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:block;-webkit-line-clamp:unset;line-clamp:unset;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px;max-height:none}
+.main[data-ui="std"] .ttable:not(.ttfit) .tdc *{white-space:nowrap}
+.main[data-ui="std"] .ttable:not(.ttfit) .tdc :is(div,p){display:inline}
+.main[data-ui="std"] .ttable:not(.ttfit)>tbody>tr>td{height:calc(30px * var(--fz,1));padding-top:3px;padding-bottom:3px}
 /* Chi tiết chủ đề: 6 nội dung dạng tab gạch chân, mỗi mục 1 dòng gọn */
 .tctabs{display:flex;align-items:flex-end;gap:12px;border-bottom:1px solid var(--line,#e2e8f0);margin-bottom:10px;flex-wrap:wrap}
 .tctablist{display:flex;gap:20px;flex:1;min-width:0;overflow-x:auto}
@@ -3854,10 +3854,10 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcdetail{margin:6px 0 0 44px;white-space:pre-wrap}
 .tcbody{margin-top:8px}
 /* Phân hệ 1: bảng thường (không pro) cũng 1 dòng mỗi hàng */
-.main[data-ph="1"] .ttable:not(.ttfit)>tbody>tr>td:not(:has(input,select,textarea,details,.tdc)){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
-.main[data-ph="1"] .ttable:not(.ttfit)>tbody>tr>td:not(:has(.tdc)) br{display:none}
+.main[data-ui="std"] .ttable:not(.ttfit)>tbody>tr>td:not(:has(input,select,textarea,details,.tdc)){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
+.main[data-ui="std"] .ttable:not(.ttfit)>tbody>tr>td:not(:has(.tdc)) br{display:none}
 /* Phân hệ 1 luôn gọn nhưng vẫn giữ chữ nhỏ (mã, dấu —, học phần) trong ô */
-.main[data-ph="1"] .ttdense td :is(.sub,small){display:inline!important}
+.main[data-ui="std"] .ttdense td :is(.sub,small){display:inline!important}
 /* Khung chương trình: kiểu xem Tổng hợp theo khối */
 .main .frmode{display:inline-flex;border:0;border-radius:8px;overflow:visible;margin-left:6px}
 .main .frmode>button{box-sizing:border-box;border:1px solid var(--line);border-radius:0;height:36px!important;min-height:0!important;line-height:1;padding:0 12px;background:var(--surface);color:var(--text);font-weight:500;white-space:nowrap;margin:0}
@@ -4286,15 +4286,15 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .user .usersec.userfoot button{flex:1;justify-content:center;font-size:calc(13px * var(--fz,1))}
 
 /* Bảng gọn cho mọi bảng phân hệ 1: chữ 13px, dòng 30px co theo cỡ chữ Aa; "Thu gọn cột" = vừa chiều ngang, chữ dài cắt "…" trên một dòng thay vì xuống dòng */
-.main[data-ph="1"] .ttable>thead>tr:first-child>th{font-size:calc(13px * var(--fz,1));padding-top:calc(7px * var(--fz,1));padding-bottom:calc(7px * var(--fz,1))}
-.main[data-ph="1"] .ttable>tbody>tr>td{font-size:calc(13px * var(--fz,1));height:calc(30px * var(--fz,1));padding-top:3px!important;padding-bottom:3px!important}
-.main[data-ph="1"] .ttable .tdc,.main[data-ph="1"] .ttable .tdc :is(small,.sub,b,span,button,a){line-height:calc(18px * var(--fz,1))}
-.main[data-ph="1"] .ttable.ttfit th,.main[data-ph="1"] .ttable.ttfit td,.main[data-ph="1"] .ttable.ttfit :is(th,td) *{white-space:nowrap!important;overflow-wrap:normal}
-.main[data-ph="1"] .ttable.ttfit th,.main[data-ph="1"] .ttable.ttfit>tbody>tr>td{overflow:hidden;text-overflow:ellipsis}
-.main[data-ph="1"] .ttable.ttfit .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:block;-webkit-line-clamp:unset;line-clamp:unset;overflow:hidden;text-overflow:ellipsis;max-height:none}
-.main[data-ph="1"] .ttable.ttfit .tdc :is(div,p){display:inline}
+.main[data-ui="std"] .ttable>thead>tr:first-child>th{font-size:calc(13px * var(--fz,1));padding-top:calc(7px * var(--fz,1));padding-bottom:calc(7px * var(--fz,1))}
+.main[data-ui="std"] .ttable>tbody>tr>td{font-size:calc(13px * var(--fz,1));height:calc(30px * var(--fz,1));padding-top:3px!important;padding-bottom:3px!important}
+.main[data-ui="std"] .ttable .tdc,.main[data-ui="std"] .ttable .tdc :is(small,.sub,b,span,button,a){line-height:calc(18px * var(--fz,1))}
+.main[data-ui="std"] .ttable.ttfit th,.main[data-ui="std"] .ttable.ttfit td,.main[data-ui="std"] .ttable.ttfit :is(th,td) *{white-space:nowrap!important;overflow-wrap:normal}
+.main[data-ui="std"] .ttable.ttfit th,.main[data-ui="std"] .ttable.ttfit>tbody>tr>td{overflow:hidden;text-overflow:ellipsis}
+.main[data-ui="std"] .ttable.ttfit .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:block;-webkit-line-clamp:unset;line-clamp:unset;overflow:hidden;text-overflow:ellipsis;max-height:none}
+.main[data-ui="std"] .ttable.ttfit .tdc :is(div,p){display:inline}
 /* Phân hệ 1: mỗi cột rộng vừa nội dung (tiêu đề hoặc ô dài nhất), phần dư dồn cho cột đầu (tên); cột đã kéo tay giữ độ rộng đã kéo */
-.main[data-ph="1"] .ttable:not(.ttfit):not(.ttfixed):not(.spfit):not(.frcelltbl):not(.colfixed):not(.colfit)>thead>tr:first-child>th:not(.c-lead):not(.c-sel):not(.c-no):not(.c-menu):not([style*="width"]){width:1%;min-width:0;white-space:nowrap}
+.main[data-ui="std"] .ttable:not(.ttfit):not(.ttfixed):not(.spfit):not(.frcelltbl):not(.colfixed):not(.colfit)>thead>tr:first-child>th:not(.c-lead):not(.c-sel):not(.c-no):not(.c-menu):not([style*="width"]){width:1%;min-width:0;white-space:nowrap}
 .ttcompact .nw{white-space:nowrap}
 .ttcompact .progdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .ttcompact .cnum{display:inline-block;width:100%;text-align:center}.ttcompact .cnone{color:var(--muted,#98a2b3)}
@@ -4302,11 +4302,11 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 /* Thanh kéo độ rộng cây nằm trên khung bảng (ngoài vùng cuộn của cây) */
 .ttbody{position:relative}
 /* Ô có khung chữ (.tdc) không co về 0 khi cột "vừa nội dung": rộng đúng nội dung, tối đa 360px rồi cắt "…" */
-.main[data-ph="1"] .ttable:not(.ttfit):not(.ttfixed):not(.spfit):not(.frcelltbl):not(.colfixed):not(.colfit) .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){width:max-content;max-width:360px}
-.main[data-ph="1"] .ttable .tdc:has(.cnum){width:auto!important}
+.main[data-ui="std"] .ttable:not(.ttfit):not(.ttfixed):not(.spfit):not(.frcelltbl):not(.colfixed):not(.colfit) .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){width:max-content;max-width:360px}
+.main[data-ui="std"] .ttable .tdc:has(.cnum){width:auto!important}
 /* Phân hệ 1, cột đã kéo tay (bố cục cố định): chữ dài ra theo độ rộng đã kéo, chỉ cắt "…" khi vẫn không đủ chỗ */
-.main[data-ph="1"] .ttable.ttfixed>tbody>tr>td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none}
-.main[data-ph="1"] .ttable.ttfixed .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:block;max-width:none!important;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main[data-ui="std"] .ttable.ttfixed>tbody>tr>td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:none}
+.main[data-ui="std"] .ttable.ttfixed .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:block;max-width:none!important;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Nút Thu gọn / Mở rộng menu luôn nằm sát đáy thanh menu, kể cả khi menu ngắn (các mục đang thu gọn) */
 .side{display:flex;flex-direction:column}
 .side>*{flex:none}
@@ -4357,10 +4357,10 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 /* Thanh công cụ có ô lọc Tỉnh / trường và nút Thẻ | Danh sách: ô tìm hẹp lại để cả thanh nằm trên một dòng */
 .main .ttprotools:has(>.ttleft):has(>.viewtoggle)>.tsrch{flex:0 1 300px;min-width:200px}
 /* Bảng trong khung vừa màn hình (FitScreen): chỉ khung cuộn, bảng bên trong không cuộn riêng (tránh hai thanh kéo, VD Danh mục › Môn học) */
-.main[data-ph] .fitscreen .wrap:has(> table){max-height:none;overflow:visible}
+.main:is([data-ph],[data-ui="std"]) .fitscreen .wrap:has(> table){max-height:none;overflow:visible}
 /* Bảng so sánh gói, so sánh trường với gói, chi tiết gói Xem theo khối: cùng cỡ với bảng danh sách phân hệ (chữ 13px, dòng 30px, co theo nút Aa) */
-.main[data-ph] :is(.cmptbl,.cmpk,.cmpk2)>tbody>tr>td,.main[data-ph] .pkgpb>table>tbody>tr>td{font-size:calc(13px * var(--fz,1));height:calc(30px * var(--fz,1));padding-top:3px!important;padding-bottom:3px!important;line-height:1.3}
-.main[data-ph] :is(.cmptbl,.cmpk,.cmpk2)>thead>tr>th,.main[data-ph] .pkgpb>table>thead>tr>th{font-size:calc(13px * var(--fz,1));padding-top:6px;padding-bottom:6px}
+.main:is([data-ph],[data-ui="std"]) :is(.cmptbl,.cmpk,.cmpk2)>tbody>tr>td,.main:is([data-ph],[data-ui="std"]) .pkgpb>table>tbody>tr>td{font-size:calc(13px * var(--fz,1));height:calc(30px * var(--fz,1));padding-top:3px!important;padding-bottom:3px!important;line-height:1.3}
+.main:is([data-ph],[data-ui="std"]) :is(.cmptbl,.cmpk,.cmpk2)>thead>tr>th,.main:is([data-ph],[data-ui="std"]) .pkgpb>table>thead>tr>th{font-size:calc(13px * var(--fz,1));padding-top:6px;padding-bottom:6px}
 /* Bảng Các loại chương trình: cột Mô tả đủ rộng để đọc */
 .pkgtracks td.trkdesc{min-width:220px}
 /* So sánh trường với gói: các bộ lọc và nút bên phải sát nhau hơn */
@@ -4417,27 +4417,27 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .tchips.sm .tlink{font-size:calc(12px * var(--fz,1))}
 
 /* ===== Phân hệ 1: bảng kẻ ô vuông, khoảng cách gọn (v308) ===== */
-main.main[data-ph="1"]{padding:6px 8px}
-main.main[data-ph="1"] .pframe{border-radius:4px}
-main.main[data-ph="1"] .pfhead{padding:0 10px}
-main.main[data-ph="1"] .pfhead .segmented>button{padding:9px 2px 8px}
-main.main[data-ph="1"] .pfhead .pfact{padding:4px 0}
-main.main[data-ph="1"] .ttprotools{padding:6px 10px;gap:6px}
-main.main[data-ph="1"] .ttprotools .tdd,main.main[data-ph="1"] .ttprotools .tsq,main.main[data-ph="1"] .tsrch input,main.main[data-ph="1"] .tsrch .tby{height:32px}
-main.main[data-ph="1"] .tchips{padding:0 10px 6px}
+main.main[data-ui="std"]{padding:6px 8px}
+main.main[data-ui="std"] .pframe{border-radius:4px}
+main.main[data-ui="std"] .pfhead{padding:0 10px}
+main.main[data-ui="std"] .pfhead .segmented>button{padding:9px 2px 8px}
+main.main[data-ui="std"] .pfhead .pfact{padding:4px 0}
+main.main[data-ui="std"] .ttprotools{padding:6px 10px;gap:6px}
+main.main[data-ui="std"] .ttprotools .tdd,main.main[data-ui="std"] .ttprotools .tsq,main.main[data-ui="std"] .tsrch input,main.main[data-ui="std"] .tsrch .tby{height:32px}
+main.main[data-ui="std"] .tchips{padding:0 10px 6px}
 /* Kẻ ô bằng viền phải + dưới (không dùng border-collapse: collapse) để tiêu đề dính không bị lộ dòng phía sau khi cuộn */
-main.main[data-ph="1"] table.ttable{border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
-main.main[data-ph="1"] table.ttable th,main.main[data-ph="1"] table.ttable td{border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
-main.main[data-ph="1"] table.ttable thead th{background:#e9eef5;padding:5px 8px;font-weight:600}
-main.main[data-ph="1"] table.ttable td{padding:3px 8px}
-main.main[data-ph="1"] .ttfoot{padding:4px 10px}
-main.main[data-ph="1"] .gtree{padding:6px 6px}
-main.main[data-ph="1"] .trowmenu{height:22px!important;width:24px!important;min-height:0!important}
-main.main[data-ph="1"] table.ttable td{line-height:18px}
-main.main[data-ph="1"] table.ttable td .tdc{line-height:18px;max-height:36px}
-main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
-main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
-main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) thead th{background:#e9eef5;font-weight:600}
+main.main[data-ui="std"] table.ttable{border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
+main.main[data-ui="std"] table.ttable th,main.main[data-ui="std"] table.ttable td{border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
+main.main[data-ui="std"] table.ttable thead th{background:#e9eef5;padding:5px 8px;font-weight:600}
+main.main[data-ui="std"] table.ttable td{padding:3px 8px}
+main.main[data-ui="std"] .ttfoot{padding:4px 10px}
+main.main[data-ui="std"] .gtree{padding:6px 6px}
+main.main[data-ui="std"] .trowmenu{height:22px!important;width:24px!important;min-height:0!important}
+main.main[data-ui="std"] table.ttable td{line-height:18px}
+main.main[data-ui="std"] table.ttable td .tdc{line-height:18px;max-height:36px}
+main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
+main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
+main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) thead th{background:#e9eef5;font-weight:600}
 
 /* Nút thu gọn thẻ gói: mũi tên trơn, không viền (như mũi tên cạnh tên dự án) */
 .main .pkgcardsrow>button.pkgcardtgl{border:0;background:transparent;box-shadow:none;width:26px;height:24px;border-radius:6px;color:#5b6675}
@@ -4445,17 +4445,17 @@ main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) th
 .main .pkgcardsrow>button.pkgcardtgl svg{width:16px;height:16px}
 
 /* Phân hệ 1: thu gọn khoảng cách quanh khung, hàng tab, hàng công cụ (v319) */
-main.main[data-ph="1"]{padding:4px 6px 6px!important}
-main.main[data-ph="1"]>.pframe>.pfhead{padding:0 8px!important}
-main.main[data-ph="1"]>.pframe>.pfbody .ttprotools,main.main[data-ph="1"] .frgridbar{padding:5px 8px!important}
+main.main[data-ui="std"]{padding:4px 6px 6px!important}
+main.main[data-ui="std"]>.pframe>.pfhead{padding:0 8px!important}
+main.main[data-ui="std"]>.pframe>.pfbody .ttprotools,main.main[data-ui="std"] .frgridbar{padding:5px 8px!important}
 
 /* Phân hệ 1 (thử): thanh công cụ bảng cùng cao 32px; bảng chỉ kẻ ngang, bỏ đường kẻ dọc */
-main.main[data-ph="1"] .frmode>button{height:32px!important}
-main.main[data-ph="1"] table.ttable,main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable){border-left:0}
-main.main[data-ph="1"] table.ttable :is(th,td),main.main[data-ph="1"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border-right:0}
-main.main[data-ph="1"] table.ttable>thead>tr>th:not(.c-stick){box-shadow:none}
+main.main[data-ui="std"] .frmode>button{height:32px!important}
+main.main[data-ui="std"] table.ttable,main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable){border-left:0}
+main.main[data-ui="std"] table.ttable :is(th,td),main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border-right:0}
+main.main[data-ui="std"] table.ttable>thead>tr>th:not(.c-stick){box-shadow:none}
 
 /* Phân hệ 1: hàng tab con thẳng hàng với tab cha; nút Thêm có khoảng thở trên dưới (như nút Thêm gói) */
-main.main[data-ph="1"] .pfbody>.subtabsrow{margin-left:0!important;margin-right:0!important;padding:0 8px}
-main.main[data-ph="1"] .subtabsrow>.subact{padding:5px 0}
-main.main[data-ph="1"] .subact button{height:32px}
+main.main[data-ui="std"] .pfbody>.subtabsrow{margin-left:0!important;margin-right:0!important;padding:0 8px}
+main.main[data-ui="std"] .subtabsrow>.subact{padding:5px 0}
+main.main[data-ui="std"] .subact button{height:32px}

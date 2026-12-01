@@ -46,14 +46,26 @@ export function orgTopics(topics: ProgramTopic[], items: PackageItem[], s: OrgSl
 
 /** Lịch năm học của trường (curriculum_calendar tự lấy lịch chung của KDI khi trường chưa có lịch riêng) */
 export async function orgCalendar(org: string, year: string): Promise<{ weeks_hk1: number; weeks_hk2: number; rest_weeks: OrgRest[] } | null> {
-  const { data } = await supabase.rpc('curriculum_calendar', { p_org: org, p_year: year })
-  const rows = ((data as { week: number | null; term: number; holiday: string | null }[]) ?? [])
+  const rows = await calRows(org, year)
   if (!rows.length) return null
   return {
     weeks_hk1: rows.filter(r => r.term === 1).length,
     weeks_hk2: rows.filter(r => r.term !== 1).length,
     rest_weeks: rows.map((r, i) => ({ r, i })).filter(x => x.r.week == null).map(x => ({ week: x.i + 1, label: x.r.holiday || 'Nghỉ' })),
   }
+}
+
+type CalRow = { week: number | null; term: number; holiday: string | null; starts_on?: string | null }
+async function calRows(org: string, year: string): Promise<CalRow[]> {
+  const { data } = await supabase.rpc('curriculum_calendar', { p_org: org, p_year: year })
+  return (data as CalRow[]) ?? []
+}
+/** Ngày thứ Hai của tuần 1 trong lịch năm học của trường (để ghi ngày cạnh số tuần) */
+export async function orgWeek1(org: string, year: string): Promise<Date | null> {
+  const r = (await calRows(org, year))[0]
+  if (!r?.starts_on) return null
+  const d = new Date(r.starts_on + 'T00:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d
 }
 
 /** Khối trường được gán gói (bản gán chưa kết thúc) và phần trường không áp dụng */

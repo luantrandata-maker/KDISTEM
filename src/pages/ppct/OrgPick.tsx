@@ -1,13 +1,16 @@
-import { Fragment, useState, type DragEvent } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramModule, ProgramTopic } from '../../lib/programFrame'
-import { autoOrder, gapsOf, layoutGaps, teachIdx, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
+import { gapsOf, layoutGaps, teachIdx, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
 
-// Phân phối theo trường (ảnh v20–v25): chọn nội dung từ gói ngay trên màn khối, lịch tự xếp sau khi chọn.
-// • Loại chương trình cho trường chọn chủ đề (school_pick_topics): tick từng chủ đề. Loại khác: tick cả học phần.
-// • Song song: mỗi loại có tiết/tuần, tiết/chủ đề, tuần bắt đầu riêng, các loại học cùng lúc. Nối tiếp: các loại đan xen một mạch.
+// Phân phối theo trường (ảnh v26a, v31a, v33, v34): chọn nội dung từ gói ngay trên màn khối, lịch tự xếp sau khi chọn.
+// • Loại chương trình cho trường chọn chủ đề (school_pick_topics): tick từng chủ đề. Loại khác: tick cả học phần (bấm ▸ xem chủ đề).
+// • Mỗi loại một hàng riêng: tiết/tuần và "Bắt đầu" riêng. Bắt đầu = một tuần (học cùng lúc với loại khác)
+//   hoặc "Sau khi xong KDIx" (học hết loại kia mới học loại này). Số tiết mỗi chủ đề lấy theo gói.
+// • Trong một loại, chủ đề sau học tiếp phần tiết còn lại của tuần, nên một tuần có thể có 2 bài.
 
-export type LaneCfg = { ppw: number; ppt: number; start: number }   // ppt 0 = số tiết theo gói
+/** after: mã loại chương trình phải học xong trước (rỗng = bắt đầu từ tuần start). ppt giữ cho bản cũ, không dùng nữa. */
+export type LaneCfg = { ppw: number; ppt: number; start: number; after?: string }
 export type Layout = { mode: 'parallel' | 'serial'; tracks: Record<string, LaneCfg> }
 type Cal = { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }
 
@@ -18,33 +21,42 @@ export function readLayout(v: unknown): Layout {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Layout>
   return { mode: o.mode === 'parallel' ? 'parallel' : 'serial', tracks: o.tracks && typeof o.tracks === 'object' ? o.tracks : {} }
 }
-/** Tổng tiết/tuần của bản song song: cộng tiết/tuần của các loại có chủ đề */
+/** Tổng tiết/tuần: cộng tiết/tuần của các loại có chủ đề */
 export const laneTotal = (lay: Layout, codes: string[]) => codes.reduce((a, c) => a + laneOf(lay, c).ppw, 0)
 const ord = (tracks: StemTrack[], c: string) => { const k = tracks.findIndex(t => t.code === c); return k < 0 ? 99 : k }
+/** Loại c có (gián tiếp) học sau loại x không: dùng để không cho chọn vòng "A sau B, B sau A" */
+const dependsOn = (lay: Layout, c: string, x: string) => { let k = c; for (let n = 0; n < 20; n++) { const a = laneOf(lay, k).after; if (!a) return false; if (a === x) return true; k = a } return false }
 
-/** Số tuần trống trước mỗi chủ đề trong từng hàng (song song) hoặc cả mạch (nối tiếp), đọc ngược từ bản đã xếp */
+/** Số tuần trống trước mỗi chủ đề trong từng loại, đọc ngược từ bản đã xếp */
 export function readGaps(items: PlanItem[], cal: Cal, lay: Layout): Map<string, number> {
   const m = new Map<string, number>()
-  const put = (list: PlanItem[], ppw: number) => { const s = [...list].sort((a, b) => a.seq - b.seq); gapsOf(s, { ...cal, periods_per_week: ppw }).forEach((g, j) => m.set(itemKey(s[j]), g)) }
-  if (lay.mode === 'parallel') for (const c of new Set(items.map(i => i.track_code))) put(items.filter(i => i.track_code === c), laneOf(lay, c).ppw)
-  else put(items, cal.periods_per_week)
+  for (const c of new Set(items.map(i => i.track_code))) {
+    const s = items.filter(i => i.track_code === c).sort((a, b) => a.seq - b.seq)
+    gapsOf(s, { ...cal, periods_per_week: laneOf(lay, c).ppw }).forEach((g, j) => m.set(itemKey(s[j]), g))
+  }
   return m
 }
 
-/** Xếp lại tuần từ các chủ đề đã chọn. keep: số tiết người dùng đã đổi; gaps: tuần trống trước chủ đề (giữ khi kéo dời). */
-export function arrange(sel: PkgTopic[], cal: Cal, lay: Layout, tracks: StemTrack[], keep: Map<string, number>, gaps: Map<string, number>): PlanItem[] {
-  const per = (x: PkgTopic) => keep.get(itemKey({ slot: x.slot, topic_id: x.topic.id })) ?? (laneOf(lay, x.track_code).ppt || Math.max(1, x.topic.periods || 1))
-  const bare = (l: PkgTopic[]) => l.map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic.id, periods: per(x) }))
-  if (lay.mode === 'serial') {
-    const l = autoOrder(sel, tracks)
-    return layoutGaps(bare(l), cal, l.map(x => gaps.get(itemKey({ slot: x.slot, topic_id: x.topic.id })) ?? 0))
-  }
+/** Xếp tuần từ các chủ đề đã chọn: mỗi loại một hàng; gaps = tuần trống trước chủ đề (giữ khi dời ◂ ▸). */
+export function arrange(sel: PkgTopic[], cal: Cal, lay: Layout, tracks: StemTrack[], gaps: Map<string, number>): PlanItem[] {
+  const codes = [...new Set(sel.map(x => x.track_code))].sort((a, b) => ord(tracks, a) - ord(tracks, b))
+  const done = new Map<string, number>()   // loại đã xếp → tuần cuối
   const out: (PlanItem & { lane: number })[] = []
-  for (const c of [...new Set(sel.map(x => x.track_code))]) {
+  const left = [...codes]
+  while (left.length) {
+    // Loại học sau loại khác thì xếp sau loại đó (vòng lặp thì bỏ qua "sau khi xong")
+    let i = left.findIndex(c => { const a = laneOf(lay, c).after; return !a || !left.includes(a) })
+    if (i < 0) i = 0
+    const c = left.splice(i, 1)[0]
     const cfg = laneOf(lay, c)
     const l = sel.filter(x => x.track_code === c)
-    const g = l.map((x, j) => j === 0 ? teachIdx(cal, cfg.start) : gaps.get(itemKey({ slot: x.slot, topic_id: x.topic.id })) ?? 0)
-    layoutGaps(bare(l), { ...cal, periods_per_week: cfg.ppw }, g).forEach((x, j) => out.push({ ...x, lane: j }))
+    const after = cfg.after && done.has(cfg.after) ? done.get(cfg.after)! : 0
+    const first = after ? teachIdx(cal, after + 1) : teachIdx(cal, cfg.start)
+    const g = l.map((x, j) => j === 0 ? first : gaps.get(itemKey({ slot: x.slot, topic_id: x.topic.id })) ?? 0)
+    const bare = l.map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic.id, periods: Math.max(1, x.topic.periods || 1) }))
+    const r = layoutGaps(bare, { ...cal, periods_per_week: cfg.ppw }, g)
+    r.forEach((x, j) => out.push({ ...x, lane: j }))
+    done.set(c, Math.max(0, ...r.map(x => x.week_to)))
   }
   return out.sort((a, b) => a.week_from - b.week_from || ord(tracks, a.track_code) - ord(tracks, b.track_code) || a.lane - b.lane)
     .map(({ lane: _l, ...x }, i) => ({ ...x, seq: i + 1 }))
@@ -68,160 +80,211 @@ export function weekLoad(list: PlanItem[], ppw: number, rest: Set<number>) {
   return { load, at }
 }
 
-/** Khung "Chọn chương trình từ gói" dưới Ghi chú, thu gọn được */
+const chip = (code: string) => <span className="progchip" style={{ background: TRACK_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
+
+/** Khung "Chọn chương trình từ gói" dạng bảng (ảnh v26a), thu gọn được */
 export function PickPanel({ topics, tracks, modules, chosen, lay, cal, onPick, onLay }: {
   topics: PkgTopic[]; tracks: StemTrack[]; modules: ProgramModule[]; chosen: Set<string>; lay: Layout; cal: Cal
   onPick: (keys: string[], on: boolean) => void; onLay: (l: Layout) => void
 }) {
   const [open, setOpen] = useState(true)
+  const [exp, setExp] = useState<Set<string>>(new Set())
   const used = tracks.filter(t => topics.some(x => x.track_code === t.code))
   const keyT = (x: PkgTopic) => itemKey({ slot: x.slot, topic_id: x.topic.id })
+  const per = (x: PkgTopic) => Math.max(1, x.topic.periods || 1)
   const weeks = teachWeeks(cal)
   const setLane = (c: string, v: Partial<LaneCfg>) => onLay({ ...lay, tracks: { ...lay.tracks, [c]: { ...laneOf(lay, c), ...v } } })
+  const nSel = (l: PkgTopic[]) => l.filter(x => chosen.has(keyT(x)))
   const sum = used.map(t => { const l = topics.filter(x => x.track_code === t.code)
-    if (t.school_pick_topics) return `${l.filter(x => chosen.has(keyT(x))).length}/${l.length} chủ đề ${trackLabel(t.code)}`
+    if (t.school_pick_topics) return `${nSel(l).length}/${l.length} chủ đề ${trackLabel(t.code)}`
     const slots = [...new Set(l.map(x => x.slot))]
-    return `${slots.filter(s => l.filter(x => x.slot === s).every(x => chosen.has(keyT(x)))).length}/${slots.length} học phần ${trackLabel(t.code)}` }).join(' · ')
-  const box = (on: boolean, some: boolean, label: React.ReactNode, keys: string[], cls = 'pp-pk-i') =>
-    <label className={cls}><input type="checkbox" checked={on} ref={el => { if (el) el.indeterminate = !on && some }} onChange={e => onPick(keys, e.target.checked)} /><span>{label}</span></label>
+    return `${slots.filter(s => l.filter(x => x.slot === s).every(x => chosen.has(keyT(x)))).length}/${slots.length} học phần ${trackLabel(t.code)}` })
+  const total = nSel(topics).reduce((a, x) => a + per(x), 0)
+  const box = (on: boolean, some: boolean, keys: string[], label: string) =>
+    <input type="checkbox" aria-label={label} checked={on} ref={el => { if (el) el.indeterminate = !on && some }} onChange={e => onPick(keys, e.target.checked)} />
   return <section className="pp-pk">
-    <div className="pp-pk-h"><b>Chọn chương trình từ gói</b><span className="sub">{sum}</span>
-      <span className="pp-seg2">{([['parallel', 'Song song'], ['serial', 'Nối tiếp']] as const).map(([k, l]) =>
-        <button key={k} type="button" className={lay.mode === k ? 'on' : ''} aria-pressed={lay.mode === k} onClick={() => onLay({ ...lay, mode: k })}>{l}</button>)}</span>
+    <div className="pp-pk-h"><b>Chọn chương trình từ gói</b><span className="sub">{[...sum, `${total} tiết`].join(' · ')}</span>
       <span className="pp-sp" />
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '▴ Thu gọn' : '▾ Mở rộng'}</button></div>
-    {open && <div className="pp-pk-b">{used.map(t => {
-      const l = topics.filter(x => x.track_code === t.code)
-      const n = l.filter(x => chosen.has(keyT(x))).length
-      const cfg = laneOf(lay, t.code)
-      const byTopic = !!t.school_pick_topics
-      const slots = [...new Set(l.map(x => x.slot))]
-      const modName = (s: number) => modules.find(m => m.id === l.find(x => x.slot === s)?.topic.module_id)?.name ?? ''
-      const nSlot = slots.filter(s => l.filter(x => x.slot === s).every(x => chosen.has(keyT(x)))).length
-      return <fieldset key={t.code} className="pp-pk-t">
-        <legend><span className="progchip" style={{ background: TRACK_COLOR[t.code], color: '#fff' }}>{trackLabel(t.code)}</span> {t.name} <span className="sub">· chọn theo {byTopic ? 'chủ đề' : 'học phần'}</span></legend>
-        <div className="pp-pk-cfg">
-          {lay.mode === 'parallel' && <label>Tiết/tuần <select value={cfg.ppw} onChange={e => setLane(t.code, { ppw: +e.target.value })}>{[1, 2, 3, 4, 5].map(v => <option key={v} value={v}>{v}</option>)}</select></label>}
-          <label>Tiết/chủ đề <select value={cfg.ppt} onChange={e => setLane(t.code, { ppt: +e.target.value })}>
-            <option value={0}>Theo gói</option>{[1, 2, 3, 4, 5, 6].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
-          {lay.mode === 'parallel' && <label>Bắt đầu <select value={cfg.start} onChange={e => setLane(t.code, { start: +e.target.value })}>
-            {weeks.map(w => <option key={w} value={w}>{w <= cal.weeks_hk1 ? 'HK1' : 'HK2'} · Tuần {w}</option>)}</select></label>}
-        </div>
-        {box(n === l.length, n > 0, <b>Chọn tất cả ({byTopic ? n : nSlot}/{byTopic ? l.length : slots.length})</b>, l.map(keyT), 'pp-pk-i all')}
-        {byTopic ? l.map(x => <Fragment key={keyT(x)}>{box(chosen.has(keyT(x)), false, <>{x.topic.seq}. {x.topic.title}</>, [keyT(x)])}</Fragment>)
-          : slots.map(s => { const ls = l.filter(x => x.slot === s); const k = ls.filter(x => chosen.has(keyT(x))).length
-            return <Fragment key={s}>{box(k === ls.length, k > 0, <>{t.use_modules === false ? 'Cả khối' : `HP${s} ${modName(s)}`} <span className="sub">· {ls.length} chủ đề</span></>, ls.map(keyT))}</Fragment> })}
-      </fieldset> })}</div>}
+    {open && <table className="pp-pkt"><thead><tr><th className="cb" /><th>Chủ đề / Học phần</th><th className="n">Số tiết <span className="sub">(theo gói)</span></th><th className="s">Tiết/tuần</th><th className="s2">Bắt đầu</th></tr></thead>
+      <tbody>{used.map(t => {
+        const l = topics.filter(x => x.track_code === t.code)
+        const s = nSel(l)
+        const cfg = laneOf(lay, t.code)
+        const byTopic = !!t.school_pick_topics
+        const slots = [...new Set(l.map(x => x.slot))]
+        const modName = (sl: number) => modules.find(m => m.id === l.find(x => x.slot === sl)?.topic.module_id)?.name ?? ''
+        const nSlot = slots.filter(sl => l.filter(x => x.slot === sl).every(x => chosen.has(keyT(x)))).length
+        const others = used.filter(o => o.code !== t.code && !dependsOn(lay, o.code, t.code))
+        return <Fragment key={t.code}>
+          <tr className="g"><td className="cb">{box(s.length === l.length, s.length > 0, l.map(keyT), 'Chọn tất cả ' + t.name)}</td>
+            <td>{chip(t.code)} <b>{t.name}</b> <span className="sub">· chọn theo {byTopic ? 'chủ đề' : 'học phần'} · {byTopic ? `${s.length}/${l.length}` : `${nSlot}/${slots.length}`}</span></td>
+            <td className="n"><b>{s.reduce((a, x) => a + per(x), 0)}</b></td>
+            <td className="s"><select value={cfg.ppw} aria-label={'Tiết/tuần ' + t.name} onChange={e => setLane(t.code, { ppw: +e.target.value })}>{[1, 2, 3, 4, 5].map(v => <option key={v} value={v}>{v}</option>)}</select></td>
+            <td className="s2"><select value={cfg.after ? 'a:' + cfg.after : String(cfg.start)} aria-label={'Bắt đầu ' + t.name}
+              onChange={e => { const v = e.target.value; setLane(t.code, v.startsWith('a:') ? { after: v.slice(2) } : { after: '', start: +v }) }}>
+              {weeks.map(w => <option key={w} value={w}>{w <= cal.weeks_hk1 ? 'HK1' : 'HK2'} · Tuần {w}</option>)}
+              {others.length > 0 && <optgroup label="Học nối tiếp">{others.map(o => <option key={o.code} value={'a:' + o.code}>Sau khi xong {trackLabel(o.code)}</option>)}</optgroup>}
+            </select></td></tr>
+          {byTopic ? l.map(x => <tr key={keyT(x)}><td className="cb">{box(chosen.has(keyT(x)), false, [keyT(x)], x.topic.title)}</td>
+            <td className="i1">{x.topic.seq}. {x.topic.title}</td><td className="n">{per(x)}</td><td /><td /></tr>)
+          : slots.map(sl => { const ls = l.filter(x => x.slot === sl); const k = nSel(ls).length; const ek = t.code + sl; const ex = exp.has(ek)
+            const name = t.use_modules === false ? 'Cả khối' : `HP${sl} ${modName(sl)}`
+            return <Fragment key={sl}>
+              <tr><td className="cb">{box(k === ls.length, k > 0, ls.map(keyT), name)}</td>
+                <td className="i1"><button type="button" className="pp-tg" aria-expanded={ex} onClick={() => { const n = new Set(exp); ex ? n.delete(ek) : n.add(ek); setExp(n) }}>{ex ? '▾' : '▸'}</button>
+                  {name} <span className="sub">· {ls.length} chủ đề</span></td>
+                <td className="n">{ls.reduce((a, x) => a + per(x), 0)}</td><td /><td /></tr>
+              {ex && ls.map(x => <tr key={keyT(x)} className="sub2"><td /><td className="i2">{x.topic.title}</td><td className="n">{per(x)}</td><td /><td /></tr>)}
+            </Fragment> })}
+        </Fragment> })}</tbody></table>}
   </section>
 }
 
-const pill = (code: string) => <span className="progchip" style={{ background: TRACK_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
+type LaneData = { t: StemTrack; l: PlanItem[]; ppw: number; load: Map<number, number>; at: Map<string, { w: number; n: number }[]> }
+function lanesOf(cal: Cal, lay: Layout, items: PlanItem[], tracks: StemTrack[]): LaneData[] {
+  const rest = new Set(cal.rest_weeks.map(r => r.week))
+  return tracks.filter(t => items.some(i => i.track_code === t.code)).map(t => {
+    const l = items.filter(i => i.track_code === t.code).sort((a, b) => a.seq - b.seq); const ppw = laneOf(lay, t.code).ppw
+    return { t, l, ppw, ...weekLoad(l, ppw, rest) } })
+}
+/** Bài của một loại trong tuần w: tên, phần thứ mấy / mấy tuần, số tiết tuần đó */
+const inWeek = (L: LaneData, w: number) => L.l.flatMap(i => { const ps = L.at.get(itemKey(i)) ?? []; const k = ps.findIndex(p => p.w === w)
+  return k < 0 ? [] : [{ i, part: k + 1, parts: ps.length, n: ps[k].n }] })
+const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
 
-/** Danh sách song song: mỗi tuần một dòng, mỗi loại một cột (ảnh v22) */
-export function LaneList({ cal, lay, items, tracks, title, modOf, q, edit, setPeriods }: {
-  cal: Cal; lay: Layout; items: PlanItem[]; tracks: StemTrack[]; title: (i: PlanItem) => string; modOf: (i: PlanItem) => string; q: string; edit: boolean
-  setPeriods: (key: string, n: number) => void
+/** Dời khối: các bài có phần nằm trong tuần a–b của loại code dời d tuần (tuần lịch) */
+export type BlockMove = (code: string, a: number, b: number, d: number) => void
+type Sel = { code: string; a: number; b: number }
+/** Bôi đen các ô liền nhau trong một hàng / cột rồi kéo cả khối (ảnh v35). Chỉ khi đang sửa. */
+function useBlock(edit: boolean, rest: Map<number, string>, onBlock: BlockMove) {
+  const [sel, setSel] = useState<Sel | null>(null)
+  const [hov, setHov] = useState<number | null>(null)
+  const st = useRef<{ mode: 'sel' | 'drag' | null; anchor: number; from: number }>({ mode: null, anchor: 0, from: 0 })
+  const cur = useRef({ sel, hov }); cur.current = { sel, hov }
+  useEffect(() => {
+    const up = () => {
+      const { mode, from } = st.current; const { sel: s, hov: h } = cur.current
+      st.current.mode = null
+      if (mode === 'drag' && s && h != null && h !== from) {
+        const d = h - from
+        if (!rest.has(s.a + d)) onBlock(s.code, s.a, s.b, d)
+        setSel(null)
+      }
+      setHov(null)
+    }
+    window.addEventListener('mouseup', up); return () => window.removeEventListener('mouseup', up)
+  }, [rest, onBlock])
+  useEffect(() => { if (!edit) setSel(null) }, [edit])
+  const d = st.current.mode === 'drag' && sel && hov != null ? hov - st.current.from : 0
+  return {
+    sel, d,
+    picked: (code: string, w: number) => !!sel && sel.code === code && w >= sel.a && w <= sel.b,
+    ghost: (code: string, w: number) => d !== 0 && !!sel && sel.code === code && w >= sel.a + d && w <= sel.b + d,
+    bad: d !== 0 && !!sel && rest.has(sel.a + d),
+    label: sel && d ? `Thả: tuần ${sel.a + d}${sel.b > sel.a ? '–' + (sel.b + d) : ''} (dời ${Math.abs(d)} tuần ${d > 0 ? 'sau' : 'trước'})` : '',
+    down: (code: string, w: number, has: boolean) => (e: React.MouseEvent) => {
+      if (!edit || e.button !== 0) return
+      e.preventDefault()
+      if (sel && sel.code === code && w >= sel.a && w <= sel.b) { st.current = { mode: 'drag', anchor: w, from: w }; setHov(w); return }
+      if (!has) { setSel(null); return }
+      st.current = { mode: 'sel', anchor: w, from: w }; setSel({ code, a: w, b: w })
+    },
+    enter: (code: string, w: number) => () => {
+      const m = st.current.mode
+      if (m === 'sel' && sel?.code === code) setSel({ code, a: Math.min(st.current.anchor, w), b: Math.max(st.current.anchor, w) })
+      if (m === 'drag' && sel?.code === code) setHov(w)
+    },
+    clear: () => setSel(null),
+  }
+}
+
+/** Danh sách: mỗi tuần một dòng, mỗi loại chương trình một cột (ảnh v31a, v34a) */
+export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlock }: {
+  cal: Cal; lay: Layout; items: PlanItem[]; tracks: StemTrack[]; title: (i: PlanItem) => string; q: string; edit: boolean
+  start?: Date | null; onBlock: BlockMove
 }) {
   const W = cal.weeks_hk1 + cal.weeks_hk2
   const rest = new Map(cal.rest_weeks.map(r => [r.week, r.label]))
-  const used = tracks.filter(t => items.some(i => i.track_code === t.code))
-  const lanes = used.map(t => { const l = items.filter(i => i.track_code === t.code); return { t, l, ...weekLoad(l, laneOf(lay, t.code).ppw, new Set(rest.keys())) } })
+  const lanes = lanesOf(cal, lay, items, tracks)
   const last = Math.max(W, ...items.map(i => i.week_to))
-  const hk = (n: 1 | 2) => { const l = items.filter(i => n === 1 ? i.week_from <= cal.weeks_hk1 : i.week_from > cal.weeks_hk1)
-    return <tr className="pp-hk"><td colSpan={used.length + 2}><b>Học kỳ {n} · tuần {n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</b> <span>· {l.length} chủ đề · {l.reduce((a, i) => a + i.periods, 0)} tiết</span></td></tr> }
-  const rows: React.ReactNode[] = [<Fragment key="h1">{hk(1)}</Fragment>]
-  let empty = 0
-  const flush = (w: number) => { if (empty) rows.push(<tr key={'e' + w} className="pp-gap"><td>Tuần {w - empty}{empty > 1 ? `–${w - 1}` : ''}</td><td colSpan={used.length + 1} className="sub">Trống {empty} tuần</td></tr>); empty = 0 }
+  const bk = useBlock(edit, rest, onBlock)
+  const day = (w: number) => start ? fmtD(new Date(start.getTime() + (w - 1) * 7 * 864e5)) : ''
+  const sumIn = (L: LaneData, a: number, b: number) => [...L.load].filter(([w]) => w >= a && w <= b).reduce((s, [, n]) => s + n, 0)
+  const hk = (n: 1 | 2) => <tr key={'h' + n} className="pp-hk"><td colSpan={lanes.length + 2}><b>Học kỳ {n} · tuần {n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</b></td></tr>
+  const tot = (n: 1 | 2) => { const a = n === 1 ? 1 : cal.weeks_hk1 + 1, b = n === 1 ? cal.weeks_hk1 : last
+    return <tr key={'t' + n} className="pp-wt-tot"><td>Tổng HK{n}</td>{lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
+  const rows: React.ReactNode[] = [hk(1)]
   for (let w = 1; w <= last; w++) {
-    if (w === cal.weeks_hk1 + 1) { flush(w); rows.push(<Fragment key="h2">{hk(2)}</Fragment>) }
-    if (rest.has(w)) { flush(w); rows.push(<tr key={'r' + w} className="pp-rest"><td>Tuần {w}</td><td colSpan={used.length + 1}>⛔ {rest.get(w)}</td></tr>); continue }
-    const cells = lanes.map(L => L.l.filter(i => L.at.get(itemKey(i))?.some(p => p.w === w)))
-    if (!cells.some(c => c.length)) { if (!q) empty++; continue }
-    if (q && !cells.some(c => c.some(i => title(i).toLowerCase().includes(q)))) continue
-    flush(w)
-    rows.push(<tr key={'w' + w} className={w > W ? 'pp-over' : ''}><td><b>Tuần {w}</b></td>
-      {cells.map((c, j) => <td key={j}>{c.map(i => { const first = i.week_from === w || L0(lanes[j].at.get(itemKey(i)))?.w === w
-        const c0 = TRACK_COLOR[i.track_code]
-        return <div key={itemKey(i)} className="pp-ln-c" style={{ background: c0 + '14' }} title={`${modOf(i)} ${title(i)} · ${i.periods} tiết`}>
-          {modOf(i) && <small>{modOf(i)}</small>}<span>{first ? title(i) : '↳ ' + title(i) + ' (tiếp)'}</span>
-          {first && (edit ? <select value={i.periods} aria-label="Số tiết" onChange={e => setPeriods(itemKey(i), +e.target.value)}>
-            {[...new Set([1, 2, 3, 4, 5, 6, 8, i.periods])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n} tiết</option>)}</select> : <em style={{ color: c0 }}>{i.periods} tiết</em>)}
-        </div> })}</td>)}
-      <td>{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0)}</td></tr>)
+    if (w === cal.weeks_hk1 + 1) { rows.push(tot(1)); if (cal.weeks_hk2 > 0) rows.push(hk(2)) }
+    const cells = lanes.map(L => inWeek(L, w))
+    if (q && !cells.some(c => c.some(x => title(x.i).toLowerCase().includes(q)))) continue
+    const wl = <td><b>Tuần {w}</b> <span className="sub">{day(w)}</span></td>
+    if (rest.has(w)) { rows.push(<tr key={'r' + w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
+    rows.push(<tr key={'w' + w} className={w > W ? 'pp-over' : ''}>{wl}
+      {cells.map((c, j) => { const code = lanes[j].t.code
+        const g = bk.ghost(code, w)
+        return <td key={j} className={[c.length > 1 && 'two', bk.picked(code, w) && 'pk', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')}
+          onMouseDown={bk.down(code, w, c.length > 0)} onMouseEnter={bk.enter(code, w)}>
+          {c.map(x => <div key={itemKey(x.i)} className="pp-wt-l" title={`${title(x.i)} · ${x.i.periods} tiết`}>
+            <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span><i>{x.n} tiết</i></div>)}
+          {g && !bk.ghost(code, w + 1) && <span className="pp-gl">{bk.label}</span>}</td> })}
+      <td className="n">{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0) || ''}</td></tr>)
   }
-  flush(last + 1)
-  return <div className="tablewrap"><table className="table pp-list pp-lanes">
-    <thead><tr><th style={{ width: 120 }}>Tuần</th>{used.map(t => <th key={t.code}>{pill(t.code)} {t.name} <span className="sub">· {laneOf(lay, t.code).ppw} tiết/tuần</span></th>)}<th style={{ width: 50 }}>Tiết</th></tr></thead>
+  if (last > cal.weeks_hk1) rows.push(tot(2)); else rows.push(tot(1))
+  return <div className="tablewrap"><table className="table pp-wt">
+    <thead><tr><th style={{ width: 120 }}>Tuần</th>{lanes.map(L => <th key={L.t.code}>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết/tuần</span></th>)}<th className="n" style={{ width: 96 }}>Tổng số tiết</th></tr></thead>
     <tbody>{rows}</tbody></table></div>
 }
-const L0 = <T,>(a: T[] | undefined) => a?.[0]
 
-/** Lịch song song: mỗi học kỳ một khung, mỗi loại một hàng, tuần là cột (ảnh v25). Kéo thẻ để dời, chỉ các thẻ sau trong cùng hàng dời theo. */
-export function YearLanes({ cal, lay, items, tracks, title, modOf, edit, onShift }: {
-  cal: Cal; lay: Layout; items: PlanItem[]; tracks: StemTrack[]; title: (i: PlanItem) => string; modOf: (i: PlanItem) => string; edit: boolean
-  onShift: (code: string, key: string, week: number) => void
+/** Lịch: cả năm trên một dải tuần, mỗi loại một hàng, ô là số tiết của tuần (ảnh v33, v34b). Bấm ô xem bài; đang sửa thì dời ◂ ▸ hoặc kéo ô. */
+export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock }: {
+  cal: Cal; lay: Layout; items: PlanItem[]; tracks: StemTrack[]; title: (i: PlanItem) => string; edit: boolean
+  start?: Date | null; onBlock: BlockMove
 }) {
   const W = cal.weeks_hk1 + cal.weeks_hk2
   const rest = new Map(cal.rest_weeks.map(r => [r.week, r.label]))
-  const used = tracks.filter(t => items.some(i => i.track_code === t.code))
-  const lanes = used.map(t => { const l = items.filter(i => i.track_code === t.code).sort((a, b) => a.seq - b.seq); const ppw = laneOf(lay, t.code).ppw
-    return { t, l, ppw, ...weekLoad(l, ppw, new Set(rest.keys())) } })
-  const [drag, setDrag] = useState<{ code: string; key: string } | null>(null)
-  const [hover, setHover] = useState<{ code: string; w: number } | null>(null)
+  const lanes = lanesOf(cal, lay, items, tracks)
+  const n = Math.max(W, ...items.map(i => i.week_to))
+  const ws = Array.from({ length: n }, (_, k) => k + 1)
+  const [pop, setPop] = useState<{ code: string; w: number } | null>(null)
+  const bk = useBlock(edit, rest, onBlock)
   const over = items.filter(i => i.week_to > W)
-  const sem = (a: number, b: number, label: string) => {
-    const n = b - a + 1
-    const ws = Array.from({ length: n }, (_, j) => a + j)
-    const mine = items.filter(i => i.week_from >= a && i.week_from <= b)
-    const wkAt = (e: DragEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); return a + Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / (r.width / n)))) }
-    return <div className="pp-yc-sem">
-      <div className="pp-yc-hk"><b>{label}</b><small>tuần {a}–{b} · {ws.filter(w => !rest.has(w)).length} tuần học</small><span />
-        <small>{mine.length} chủ đề · {mine.reduce((s, i) => s + i.periods, 0)} tiết · tuần nhiều nhất {Math.max(0, ...ws.map(w => lanes.reduce((x, L) => x + (L.load.get(w) ?? 0), 0)))} tiết</small></div>
-      <div className="pp-yl">
-        <div className="pp-yl-row"><div className="pp-yl-lab" /><div className="pp-yl-g" style={{ gridTemplateColumns: `repeat(${n}, minmax(0,1fr))` }}>
-          {ws.map(w => <div key={w} className="pp-yc-wh">T{w}</div>)}</div></div>
-        {lanes.map(L => <div key={L.t.code} className="pp-yl-row">
-          <div className="pp-yl-lab"><b style={{ color: TRACK_COLOR[L.t.code] }}>{trackLabel(L.t.code)}</b><small>{L.t.name}<br />{L.ppw} tiết/tuần</small></div>
-          <div className="pp-yl-g" style={{ gridTemplateColumns: `repeat(${n * L.ppw}, minmax(0,1fr))` }}
-            onDragOver={e => { if (!drag || drag.code !== L.t.code) return; e.preventDefault(); setHover({ code: L.t.code, w: wkAt(e) }) }}
-            onDragLeave={() => setHover(null)}
-            onDrop={e => { if (!drag || drag.code !== L.t.code) return; e.preventDefault(); const w = wkAt(e); setHover(null); setDrag(null); if (!rest.has(w)) onShift(L.t.code, drag.key, w) }}>
-            {ws.map(w => <div key={'c' + w} className={'pp-yc-cell' + (rest.has(w) ? ' rest' : '') + (hover?.code === L.t.code && hover.w === w ? (rest.has(w) ? ' nodrop' : ' drop') : '')}
-              style={{ gridColumn: `${(w - a) * L.ppw + 1} / span ${L.ppw}`, gridRow: 1 }} />)}
-            {L.l.flatMap(i => {
-              // Mỗi đoạn liền nhau trong học kỳ này: tuần liên tiếp, tính cả phần tiết lẻ đầu / cuối tuần
-              const parts = (L.at.get(itemKey(i)) ?? []).filter(p => p.w >= a && p.w <= b)
-              if (!parts.length) return []
-              const c = TRACK_COLOR[i.track_code] ?? '#64748b'; const t = title(i); const m = modOf(i)
-              const all = L.at.get(itemKey(i)) ?? []
-              const segs: { p: typeof parts }[] = []
-              parts.forEach(p => { const s = segs[segs.length - 1]; if (s && p.w === s.p[s.p.length - 1].w + 1 && !rest.has(p.w - 1)) s.p.push(p); else segs.push({ p: [p] }) })
-              // Vị trí tiết trong tuần: dồn theo các chủ đề đứng trước trong cùng tuần
-              const off = (w: number) => L.l.filter(x => x.seq < i.seq).reduce((s, x) => s + ((L.at.get(itemKey(x)) ?? []).find(p => p.w === w)?.n ?? 0), 0)
-              return segs.map((sg, j) => { const p0 = sg.p[0], p1 = sg.p[sg.p.length - 1]
-                const c0 = (p0.w - a) * L.ppw + off(p0.w) + 1, c1 = (p1.w - a) * L.ppw + off(p1.w) + p1.n + 1
-                const first = p0.w === all[0]?.w
-                return <div key={itemKey(i) + j} className={'pp-yc-card' + (m ? ' hm' : '') + (drag?.key === itemKey(i) ? ' drag' : '') + (i.week_to > W ? ' over' : '')}
-                  style={{ gridColumn: `${c0} / ${c1}`, gridRow: 1, ['--k' as string]: c, ['--bg' as string]: c + '14', ['--bd' as string]: c + '40' }}
-                  title={`${m ? m + ' · ' : ''}${t} · ${i.periods} tiết · tuần ${i.week_from}${i.week_to > i.week_from ? '–' + i.week_to : ''}`}
-                  draggable={edit} onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; setDrag({ code: L.t.code, key: itemKey(i) }) }} onDragEnd={() => { setDrag(null); setHover(null) }}>
-                  {m && first && <em className="pp-yl-m">{m}</em>}
-                  <span className="pp-yc-t">{first ? t : '↳ ' + t}</span>
-                  {first && <small>{i.periods} tiết</small>}
-                </div> })
-            })}
-          </div></div>)}
-        <div className="pp-yl-row pp-yl-tot"><div className="pp-yl-lab">Tiết/tuần</div><div className="pp-yl-g" style={{ gridTemplateColumns: `repeat(${n}, minmax(0,1fr))` }}>
-          {ws.map(w => { const s = lanes.reduce((x, L) => x + (L.load.get(w) ?? 0), 0); return <span key={w}>{rest.has(w) ? 'nghỉ' : s || ''}</span> })}</div></div>
-      </div>
-    </div>
-  }
-  return <div className="pp-yc">
-    {sem(1, cal.weeks_hk1, 'Học kỳ 1')}
-    {cal.weeks_hk2 > 0 && sem(cal.weeks_hk1 + 1, W, 'Học kỳ 2')}
-    {over.length > 0 && <p className="msg err">{over.length} chủ đề vượt quá tuần {W}: {over.map(i => title(i)).join(', ')}. Giảm số chủ đề, tăng tiết/tuần hoặc đặt tuần bắt đầu sớm hơn.</p>}
-    <p className="sub">{edit ? 'Kéo thẻ sang tuần khác trong cùng hàng để dời; các thẻ sau trong hàng đó tự lùi theo. Hàng của loại khác không bị ảnh hưởng.'
-      : 'Rê chuột vào thẻ để xem đủ tên chủ đề. Bấm ✎ để kéo dời tuần.'}</p>
+  const grid = { gridTemplateColumns: `repeat(${n}, minmax(0,1fr))` }
+  const day = (w: number, plus = 0) => start ? fmtD(new Date(start.getTime() + ((w - 1) * 7 + plus) * 864e5)) : ''
+  const popL = pop && lanes.find(L => L.t.code === pop.code)
+  return <div className="pp-ys" onKeyDown={e => { if (e.key === 'Escape') setPop(null) }}>
+    <div className="pp-ys-r"><div className="pp-ys-lab" /><div className="pp-ys-g" style={grid}>
+      <div className="pp-ys-hk h1" style={{ gridColumn: `1 / span ${cal.weeks_hk1}` }}>Học kỳ 1 · tuần 1–{cal.weeks_hk1}</div>
+      {cal.weeks_hk2 > 0 && <div className="pp-ys-hk h2" style={{ gridColumn: `${cal.weeks_hk1 + 1} / span ${n - cal.weeks_hk1}` }}>Học kỳ 2 · tuần {cal.weeks_hk1 + 1}–{W}</div>}
+    </div></div>
+    <div className="pp-ys-r"><div className="pp-ys-lab"><b>Tuần</b></div><div className="pp-ys-g" style={grid}>
+      {ws.map(w => rest.has(w) ? <div key={w} className="pp-ys-w x" title={rest.get(w)}>⚠<br />{w}</div>
+        : <div key={w} className={'pp-ys-w' + (w > W ? ' over' : '')} title={day(w) ? `${day(w)}–${day(w, 4)}` : undefined}>{w}</div>)}</div></div>
+    {lanes.map(L => <div key={L.t.code} className="pp-ys-r ln">
+      <div className="pp-ys-lab">{chip(L.t.code)} <b>{L.t.name}</b><small>{L.ppw} tiết/tuần · {L.l.reduce((a, i) => a + i.periods, 0)} tiết cả năm</small></div>
+      <div className="pp-ys-g" style={grid}>
+        {ws.map(w => { const c = inWeek(L, w); const t = L.load.get(w) ?? 0
+          const isPop = pop?.code === L.t.code && pop.w === w
+          const g = bk.ghost(L.t.code, w)
+          return <div key={w} role={t ? 'button' : undefined} tabIndex={t ? 0 : undefined}
+            className={'pp-ys-c' + (rest.has(w) ? ' x' : '') + (t ? ' on' : '') + (c.length > 1 ? ' two' : '') + (isPop ? ' sel' : '') + (bk.picked(L.t.code, w) ? ' pk' : '') + (g ? (bk.bad ? ' ghbad' : ' gh') : '') + (edit ? ' ed' : '')}
+            style={t ? { background: TRACK_COLOR[L.t.code] } : undefined}
+            title={t ? c.map(x => `${title(x.i)}${x.parts > 1 ? ` (${x.part}/${x.parts})` : ''} · ${x.n} tiết`).join('\n') : undefined}
+            onClick={() => !edit && t && setPop(isPop ? null : { code: L.t.code, w })}
+            onKeyDown={e => { if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPop(isPop ? null : { code: L.t.code, w }) } }}
+            onMouseDown={bk.down(L.t.code, w, t > 0)} onMouseEnter={bk.enter(L.t.code, w)}>{t || ''}
+            {g && !bk.ghost(L.t.code, w + 1) && <span className="pp-gl">{bk.label}</span>}</div> })}
+        {popL && pop && <div className="pp-ys-pop" style={{ left: `min(calc(${(pop.w - 1) / n * 100}% - 8px), calc(100% - 320px))` }} onClick={e => e.stopPropagation()}>
+          <div className="h"><b>Tuần {pop.w}{day(pop.w) ? ` · ${day(pop.w)}–${day(pop.w, 4)}` : ''}</b><button type="button" className="x" aria-label="Đóng" onClick={() => setPop(null)}>×</button></div>
+          <div>{chip(popL.t.code)} {popL.load.get(pop.w) ?? 0} tiết</div>
+          {inWeek(popL, pop.w).map(x => <div key={itemKey(x.i)} className="r"><span>{title(x.i)}{x.parts > 1 ? ` (${x.part}/${x.parts})` : ''} · {x.n} tiết</span>
+</div>)}
+        </div>}
+      </div></div>)}
+    <div className="pp-ys-r tot"><div className="pp-ys-lab"><b>Tổng số tiết</b></div><div className="pp-ys-g" style={grid}>
+      {ws.map(w => { const s = lanes.reduce((x, L) => x + (L.load.get(w) ?? 0), 0); return <span key={w}>{s || ''}</span> })}</div></div>
+    {over.length > 0 && <p className="msg err">{over.length} chủ đề vượt quá tuần {W}: {over.map(i => title(i)).join(', ')}. Bỏ bớt chủ đề, tăng tiết/tuần hoặc bắt đầu sớm hơn.</p>}
   </div>
 }
 

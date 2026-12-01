@@ -133,9 +133,9 @@ export function OrgPpctKdi() {
     return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? 'Chưa tạo khối nào' : parts.join(' · ')
   }
   type R = typeof orgs[number]
-  return <div className="pp">
+  return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    <DataTable<R> id="ppct-org-kdi" rows={orgs} rowKey={r => r.o} noun="trường" onRow={r => setOrg(r.o)}
+    <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o} noun="trường" onRow={r => setOrg(r.o)}
       empty={d.slots.length ? 'Không có trường khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${year}. Gán gói ở Chương trình giáo dục › Trường áp dụng.`}
       left={<><YearSelect value={year} onChange={setYear} />
         <select value={st} onChange={e => setSt(e.target.value)} aria-label="Trạng thái">
@@ -148,7 +148,7 @@ export function OrgPpctKdi() {
         { key: 'pkg', label: 'Gói được gán', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
         { key: 'grades', label: 'Khối', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
-        { key: 'prog', label: 'Tiến độ theo khối', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
+        { key: 'prog', label: 'Tiến độ theo khối', thClass: 'c-grow', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
           <span className="sub">{summary(r)}</span></span> },
         { key: 'st', label: 'Trạng thái', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
         { key: 'at', label: 'Cập nhật', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
@@ -157,7 +157,7 @@ export function OrgPpctKdi() {
       onOk={async list => { setBusy(true); const r = await createMany(list, year, fr); setBusy(false); setAdd(false); await reload()
         if (r.error) return setMsg([r.error, true])
         setOrg(list[0].s.org_id); if (r.ok === 1) setOpen(r.last); else setMsg([`Đã tạo phân phối cho ${r.ok} khối.`, false]) }} />}
-  </div>
+  </>
 }
 
 /** Trường: thẳng vào danh sách khối của trường mình */
@@ -221,13 +221,13 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> chưa tạo</> : ''}</> : null
   const addBtn = canEdit && slots.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => setAdd(true)}>+ Thêm phân phối</button>
   const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
-    : <DataTable<R> id="ppct-org-school" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
+    : <DataTable<R> id="ppct-org-school" className="ppw" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
       onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length) setAdd(slotKey(r.s)) }}
       left={setYear && <YearSelect value={year} onChange={setYear} />}
       right={!onBack && addBtn ? <HeadAction>{addBtn}</HeadAction> : undefined}
       cols={[
-        { key: 'g', label: 'Khối', fixed: true, text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
-        { key: 'pkg', label: 'Gói · chương trình trong gói', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
+        { key: 'g', label: 'Khối', fixed: true, thClass: 'c-fit', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
+        { key: 'pkg', label: 'Gói · chương trình trong gói', thClass: 'c-grow', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
         { key: 'per', label: 'Số tiết', cell: ({ topics }) => topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0) || '—' },
@@ -430,7 +430,7 @@ function GradeDetail({ id, fr, d, admin, approver, canEdit, onBack }: { id: stri
           {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
         </div>
         {!items.length && <p className="sub pp-empty">Bản chưa có chủ đề nào.{mayEdit && ' Bấm ✎ rồi "Rải lại tự động" để xếp chủ đề của gói vào tuần.'}</p>}
-        {items.length > 0 && view === 'list' && <ListView plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
+        {items.length > 0 && view === 'list' && <ListView noPick plan={P} items={sorted} restOf={restOf} ownRest={own} title={title} q={q.trim().toLowerCase()} edit={edit} tracks={fr.tracks}
           drag={drag} setDrag={setDrag} drop={drop} topicById={topicById}
           setPeriods={(k, n) => change(relayout(sorted.map((x, j) => j === k ? { ...x, periods: n } : x)))} />}
         {items.length > 0 && view === 'cal' && <CalView plan={P} items={sorted} restOf={restOf} title={title} tracks={usedTracks} edit={edit} onMove={moveSel} />}

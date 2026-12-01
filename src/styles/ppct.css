@@ -251,3 +251,9 @@
 .pp .pp-list th{padding:6px 10px;font-size:calc(13px * var(--fz,1));line-height:1.35}
 .pp .pp-list td{padding:4px 10px;line-height:1.35}
 .pp .pp-list .pp-hk td,.pp .pp-list tr.pp-hk td{padding:5px 10px}
+/* v364 · độ rộng cột mặc định: cột tên theo nội dung, cột c-grow nhận phần còn lại */
+.main .ttable.ppw>thead>tr:first-child>th.c-grow{width:100%!important;white-space:normal}
+.main .ttable.ppw .tdc{max-width:none!important}
+.pp.pp-tight .pp-head{align-items:center}
+.pp.pp-tight .pp-head .pp-hsub{margin-top:2px}
+.main .ttable.ppw>thead>tr:first-child>th.c-fit{width:1%!important;min-width:0!important;white-space:nowrap}

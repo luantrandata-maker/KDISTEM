@@ -413,7 +413,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <span className="pp-sp" />
       {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
     </div>
-    <div className={'pp-body' + (view === 'cal' && items.length ? ' pp-body-full' : '')}>
+    <div className={'pp-body' + (items.length ? ' pp-body-full' : '')}>
       <div className="pp-main">
         {!items.length && <p className="sub pp-empty">{edit ? 'Tick chủ đề hoặc học phần ở khung "Chọn chương trình từ gói", tuần sẽ tự xếp ở đây.' : 'Bản chưa có chủ đề nào.'}</p>}
         {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} onBlock={moveBlock} />}

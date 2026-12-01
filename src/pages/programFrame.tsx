@@ -254,8 +254,9 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     })
   }
   const roots: FNode[] = all
-    ? tracks.map(tr => { const l = ts.filter(r => r.m.track_code === tr.code); const nm = modules.filter(m => m.track_code === tr.code && m.active !== false).length
-        return { key: tr.code, label: <>{chip(tr.code)} {tr.name}</>, sub: tr.use_modules === false ? `chỉ có chủ đề · ${tiet(l)} tiết` : `${nm} học phần · ${tiet(l)} tiết`, count: l.length, kids: trackKids(tr) } })
+    // Mục "Tất cả" đứng đầu (khoá rỗng = không lọc), rồi đến từng loại CT
+    ? [{ key: '', label: 'Tất cả', sub: `${tiet(ts)} tiết`, count: ts.length }, ...tracks.map(tr => { const l = ts.filter(r => r.m.track_code === tr.code); const nm = modules.filter(m => m.track_code === tr.code && m.active !== false).length
+        return { key: tr.code, label: <>{chip(tr.code)} {tr.name}</>, sub: tr.use_modules === false ? `chỉ có chủ đề · ${tiet(l)} tiết` : `${nm} học phần · ${tiet(l)} tiết`, count: l.length, kids: trackKids(tr) } })]
     : tracks[0] ? [{ key: tracks[0].code, label: 'Tất cả', sub: `${tiet(ts)} tiết`, count: ts.length }, ...trackKids(tracks[0])] : []
   const item = (n: FNode, depth: number): React.ReactNode => {
     const inside = sel !== n.key && has(n, sel), isOpen = open[n.key] ?? inside

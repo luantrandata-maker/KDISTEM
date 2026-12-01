@@ -106,38 +106,40 @@ export function PickPanel({ topics, tracks, modules, chosen, lay, cal, onPick, o
     <div className="pp-pk-h"><b>Chọn chương trình từ gói</b><span className="sub">{[...sum, `${total} tiết`].join(' · ')}</span>
       <span className="pp-sp" />
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? '▴ Thu gọn' : '▾ Mở rộng'}</button></div>
-    {open && <table className="pp-pkt"><thead><tr><th className="cb" /><th>Chủ đề / Học phần</th><th className="n">Số tiết <span className="sub">(theo gói)</span></th><th className="s">Tiết/tuần</th><th className="s2">Bắt đầu</th></tr></thead>
-      <tbody>{used.map(t => {
-        const l = topics.filter(x => x.track_code === t.code)
-        const s = nSel(l)
-        const cfg = laneOf(lay, t.code)
-        const byTopic = !!t.school_pick_topics
-        const slots = [...new Set(l.map(x => x.slot))]
-        const modName = (sl: number) => modules.find(m => m.id === l.find(x => x.slot === sl)?.topic.module_id)?.name ?? ''
-        const nSlot = slots.filter(sl => l.filter(x => x.slot === sl).every(x => chosen.has(keyT(x)))).length
-        const others = used.filter(o => o.code !== t.code && !dependsOn(lay, o.code, t.code))
-        return <Fragment key={t.code}>
-          <tr className="g"><td className="cb">{box(s.length === l.length, s.length > 0, l.map(keyT), 'Chọn tất cả ' + t.name)}</td>
-            <td>{chip(t.code)} <b>{t.name}</b> <span className="sub">· chọn theo {byTopic ? 'chủ đề' : 'học phần'} · {byTopic ? `${s.length}/${l.length}` : `${nSlot}/${slots.length}`}</span></td>
-            <td className="n"><b>{s.reduce((a, x) => a + per(x), 0)}</b></td>
-            <td className="s"><select value={cfg.ppw} aria-label={'Tiết/tuần ' + t.name} onChange={e => setLane(t.code, { ppw: +e.target.value })}>{[1, 2, 3, 4, 5].map(v => <option key={v} value={v}>{v}</option>)}</select></td>
-            <td className="s2"><select value={cfg.after ? 'a:' + cfg.after : String(cfg.start)} aria-label={'Bắt đầu ' + t.name}
-              onChange={e => { const v = e.target.value; setLane(t.code, v.startsWith('a:') ? { after: v.slice(2) } : { after: '', start: +v }) }}>
-              {weeks.map(w => <option key={w} value={w}>{w <= cal.weeks_hk1 ? 'HK1' : 'HK2'} · Tuần {w}</option>)}
-              {others.length > 0 && <optgroup label="Học nối tiếp">{others.map(o => <option key={o.code} value={'a:' + o.code}>Sau khi xong {trackLabel(o.code)}</option>)}</optgroup>}
-            </select></td></tr>
-          {byTopic ? l.map(x => <tr key={keyT(x)}><td className="cb">{box(chosen.has(keyT(x)), false, [keyT(x)], x.topic.title)}</td>
-            <td className="i1">{x.topic.seq}. {x.topic.title}</td><td className="n">{per(x)}</td><td /><td /></tr>)
+    {open && <div className="pp-pk-b">{used.map(t => {
+      const l = topics.filter(x => x.track_code === t.code)
+      const s = nSel(l)
+      const cfg = laneOf(lay, t.code)
+      const byTopic = !!t.school_pick_topics
+      const slots = [...new Set(l.map(x => x.slot))]
+      const modName = (sl: number) => modules.find(m => m.id === l.find(x => x.slot === sl)?.topic.module_id)?.name ?? ''
+      const nSlot = slots.filter(sl => l.filter(x => x.slot === sl).every(x => chosen.has(keyT(x)))).length
+      const others = used.filter(o => o.code !== t.code && !dependsOn(lay, o.code, t.code))
+      const row = (k: string, cb: React.ReactNode, name: React.ReactNode, n: number, cls = '', tg?: React.ReactNode) =>
+        <div key={k} className={'pp-pk-r ' + cls}>{cb}{tg}<span className="nm">{name}</span><span className="n">{n} tiết</span></div>
+      return <fieldset key={t.code} className="pp-pk-t">
+        <legend>{chip(t.code)} {t.name} <span className="sub">· chọn theo {byTopic ? 'chủ đề' : 'học phần'}</span></legend>
+        <div className="pp-pk-cfg">
+          <label>Tiết/tuần <select value={cfg.ppw} aria-label={'Tiết/tuần ' + t.name} onChange={e => setLane(t.code, { ppw: +e.target.value })}>{[1, 2, 3, 4, 5].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+          <label>Bắt đầu <select value={cfg.after ? 'a:' + cfg.after : String(cfg.start)} aria-label={'Bắt đầu ' + t.name}
+            onChange={e => { const v = e.target.value; setLane(t.code, v.startsWith('a:') ? { after: v.slice(2) } : { after: '', start: +v }) }}>
+            {weeks.map(w => <option key={w} value={w}>{w <= cal.weeks_hk1 ? 'HK1' : 'HK2'} · Tuần {w}</option>)}
+            {others.length > 0 && <optgroup label="Học nối tiếp">{others.map(o => <option key={o.code} value={'a:' + o.code}>Sau khi xong {trackLabel(o.code)}</option>)}</optgroup>}
+          </select></label>
+        </div>
+        <div className="pp-pk-r all">{box(s.length === l.length, s.length > 0, l.map(keyT), 'Chọn tất cả ' + t.name)}<span className="nm">Chọn tất cả</span>
+          <span className="n">{byTopic ? `${s.length}/${l.length}` : `${nSlot}/${slots.length}`} · {s.reduce((a, x) => a + per(x), 0)} tiết</span></div>
+        <div className="pp-pk-list">
+          {byTopic ? l.map(x => row(keyT(x), box(chosen.has(keyT(x)), false, [keyT(x)], x.topic.title), `${x.topic.seq}. ${x.topic.title}`, per(x)))
           : slots.map(sl => { const ls = l.filter(x => x.slot === sl); const k = nSel(ls).length; const ek = t.code + sl; const ex = exp.has(ek)
             const name = t.use_modules === false ? 'Cả khối' : `HP${sl} ${modName(sl)}`
             return <Fragment key={sl}>
-              <tr><td className="cb">{box(k === ls.length, k > 0, ls.map(keyT), name)}</td>
-                <td className="i1"><button type="button" className="pp-tg" aria-expanded={ex} onClick={() => { const n = new Set(exp); ex ? n.delete(ek) : n.add(ek); setExp(n) }}>{ex ? '▾' : '▸'}</button>
-                  {name} <span className="sub">· {ls.length} chủ đề</span></td>
-                <td className="n">{ls.reduce((a, x) => a + per(x), 0)}</td><td /><td /></tr>
-              {ex && ls.map(x => <tr key={keyT(x)} className="sub2"><td /><td className="i2">{x.topic.title}</td><td className="n">{per(x)}</td><td /><td /></tr>)}
+              {row('h' + sl, box(k === ls.length, k > 0, ls.map(keyT), name), <>{name} <span className="sub">· {ls.length} chủ đề</span></>, ls.reduce((a, x) => a + per(x), 0), '',
+                <button type="button" className="pp-tg" aria-expanded={ex} aria-label={ex ? 'Thu gọn' : 'Xem chủ đề'} onClick={() => { const n = new Set(exp); ex ? n.delete(ek) : n.add(ek); setExp(n) }}>{ex ? '▾' : '▸'}</button>)}
+              {ex && ls.map(x => row(keyT(x), null, x.topic.title, per(x), 'i2'))}
             </Fragment> })}
-        </Fragment> })}</tbody></table>}
+        </div>
+      </fieldset> })}</div>}
   </section>
 }
 

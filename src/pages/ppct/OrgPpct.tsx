@@ -441,7 +441,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <PickPanel topics={topics} tracks={fr.tracks} modules={fr.modules} chosen={chosen} lay={vlay} cal={plan} onPick={pick} onLay={setLayout} />
     </div></>
     : <div className="pp-strip pp-strip5">
-      <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
+      <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
       <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
       <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>

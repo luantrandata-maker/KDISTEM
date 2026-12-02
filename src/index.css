@@ -3889,7 +3889,7 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 /* Nút thêm trong ngăn cao bằng nút × (36px) */
 /* Bảng chủ đề trong ngăn của ô: vừa khung, không kéo ngang; cột số hẹp, cột chủ đề chiếm phần còn lại */
 .ttable.frcelltbl{table-layout:fixed;width:100%!important;min-width:0!important}
-.ttable.frcelltbl th.fc-no{width:56px}.ttable.frcelltbl th.fc-per{width:84px}.ttable.frcelltbl th.fc-part{width:84px}.ttable.frcelltbl th.fc-parts{width:118px}
+.ttable.frcelltbl th.fc-no{width:56px}.ttable.frcelltbl th.fc-per{width:84px}.ttable.frcelltbl th.fc-part{width:84px}.ttable.frcelltbl th.fc-parts{width:118px}.ttable.frcelltbl th.fc-st{width:116px}
 .ttable.frcelltbl td{white-space:normal;overflow-wrap:anywhere}
 .draweractions .frside-acts>button{box-sizing:border-box;height:36px!important;min-height:0!important;line-height:1;padding:0 12px}
 .frside-acts .linkbtn{font-size:13px;margin-left:4px}
@@ -4377,7 +4377,9 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .pkggrid.gon{font-size:calc(13px * var(--fz,1))}
 .pkggrid.gon>*{padding:5px 8px}
 .pkggrid.gon .hd{padding:7px 6px}
-.pkggrid.gon .lb{flex-direction:row;align-items:center;gap:6px;padding-left:12px}
+.pkggrid.gon .lb{flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;padding-left:12px}
+/* Thẳng hàng cột Loại CT: nhãn KDI cùng độ rộng, tên luôn bắt đầu cùng một chỗ (kể cả tên ngắn một dòng) */
+.pkggrid.gon .lb .progchip{flex:none;min-width:calc(44px * var(--fz,1));text-align:center;box-sizing:border-box}
 .pkggrid.gon .lb b{font-size:calc(13px * var(--fz,1));line-height:1.25}
 .main .pkggrid.gon button.gc{padding:5px 8px;min-height:calc(32px * var(--fz,1))}
 .pkggrid.gon .num b{font-size:calc(14px * var(--fz,1));font-weight:700}
@@ -4499,3 +4501,8 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .spppct .sub,.spppct-td .sub{display:inline;margin:0;line-height:1}
 .spppct-td{white-space:nowrap}.spppct-td .pp-pill{margin:0 6px 0 0}
 .main .spppct-go,.main[data-ui="std"] .spppct-go{margin-left:auto;color:var(--primary,#1d4ed8);border-color:#93b4f0;background:#eff6ff;font-weight:500}
+/* Trạng thái chủ đề (lib/topicParts.tsx): Đang xây dựng vàng · Đã ban hành xanh · Ngừng dùng xám */
+.tstatus{display:inline-block;padding:1px 9px;border-radius:999px;font-size:calc(12px * var(--fz,1));font-weight:600;white-space:nowrap;line-height:1.6}
+.tstatus.warn{background:var(--warn-bg,#fef3c7);color:var(--warn-fg,#b45309)}
+.tstatus.ok{background:var(--ok-bg,#dcfce7);color:var(--ok-fg,#15803d)}
+.tstatus.off{background:#e5e7eb;color:#5b6472}

@@ -9,6 +9,8 @@ export type ProgramTopic = {
   objectives: string; main_subject: string | null; subjects: string[]; textbook_ref: string; product?: string; active: boolean; updated_at?: string
   /** 160: chủ đề thuộc phần nào khi gói dùng học phần này ở nhiều vị trí (1 = HP1, 2 = HP2); trống = dùng chung */
   part?: number | null
+  /** 181: nội dung đã ban hành (true) hay đang xây dựng; active = false là Ngừng dùng */
+  released?: boolean
 }
 export type MaterialGroup = { id: string; name: string; description: string; sort: number; active: boolean; updated_at?: string }
 

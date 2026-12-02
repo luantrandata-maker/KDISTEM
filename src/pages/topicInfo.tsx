@@ -4,6 +4,7 @@ import type { StemTrack } from '../lib/stemTracks'
 import { gradeName, useEduLevels } from '../lib/eduLevels'
 import { frameErr, type ProgramModule, type ProgramTopic } from '../lib/programFrame'
 import { SubjectMulti, SubjectPicker } from '../components/Pickers'
+import { STATUS_LABEL, topicStatus, type TopicStatus } from '../lib/topicParts'
 
 // Thông tin chung của một chủ đề (v71): phần xem (thẻ Học phần → Khối → Số tiết → Thứ tự bài → Mã, môn, sản phẩm, yêu cầu cần đạt)
 // và form sửa. Dùng ở Khung chương trình (thêm / sửa chủ đề) và đầu trang chi tiết chủ đề (bấm ✎ để sửa tại chỗ).
@@ -53,7 +54,7 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
     if (!f.title.trim()) return setErr('Nhập tên chủ đề/ dự án.')
     setBusy(true); setErr('')
     const row = { module_id: f.module_id, grade: f.grade, seq: Number(f.seq) || 1, code: f.code, title: f.title, periods: Number(f.periods) || 0,
-      objectives: f.objectives, product: f.product ?? '', main_subject: f.main_subject, subjects: f.subjects, textbook_ref: f.textbook_ref, active: f.active, part: track?.use_modules === false ? null : (f.part ?? null) }
+      objectives: f.objectives, product: f.product ?? '', main_subject: f.main_subject, subjects: f.subjects, textbook_ref: f.textbook_ref, active: f.active, released: !!f.released, part: track?.use_modules === false ? null : (f.part ?? null) }
     const { data, error } = f.id ? await supabase.from('program_topics').update(row).eq('id', f.id).select('id')
       : await supabase.from('program_topics').insert(row).select('id')
     setBusy(false)
@@ -87,8 +88,8 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
         <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} exclude={f.main_subject ? [f.main_subject] : []} ariaLabel="Môn phối hợp" /></div>
       {track?.use_modules !== false && <label className="field"><span>Phần</span><select value={f.part ?? ''} onChange={e => setF({ ...f, part: e.target.value ? Number(e.target.value) : null })}>
         <option value="">Dùng chung (cả HP1 và HP2)</option><option value="1">Học phần 1 (HP1)</option><option value="2">Học phần 2 (HP2)</option></select></label>}
-      <label className="field"><span>Trạng thái</span><select value={f.active ? 'on' : 'off'} onChange={e => setF({ ...f, active: e.target.value === 'on' })}>
-        <option value="on">Đang dùng</option><option value="off">Ngừng dùng</option></select></label>
+      <label className="field"><span>Trạng thái</span><select value={topicStatus(f)} onChange={e => { const v = e.target.value as TopicStatus; setF({ ...f, active: v !== 'off', released: v === 'released' ? true : v === 'building' ? false : !!f.released }) }}>
+        {(['building', 'released', 'off'] as TopicStatus[]).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
       {track?.schedule_mode === 'subject' && <label className="field wide"><span>Bài SGK liên quan / được thay</span>
         <input value={f.textbook_ref} onChange={e => setF({ ...f, textbook_ref: e.target.value })} placeholder="VD: Toán 1 – Bài 12: Hình vuông, hình tròn" /></label>}
       <label className="field wide"><span>Mục tiêu, yêu cầu cần đạt</span><textarea rows={3} value={f.objectives} onChange={e => setF({ ...f, objectives: e.target.value })} /></label>

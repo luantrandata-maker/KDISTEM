@@ -77,7 +77,7 @@ function YearSettings({ orgId, platform }: Props) {
       <b>Năm học & ngày nghỉ</b>
       <p className="sub" style={{ margin: '4px 0 0' }}>{platform
         ? 'Lịch “Chuẩn chung” áp cho toàn hệ thống: tất cả trường dùng ngày năm học và ngày nghỉ ở đây, trừ khi trường đặt lịch riêng. Bản phân phối chương trình cảnh báo tuần có ngày nghỉ theo lịch này.'
-        : 'Trường dùng lịch Chuẩn chung của KDI. Có thể đặt ngày năm học riêng, bỏ ngày nghỉ chuẩn chung không áp dụng và thêm ngày nghỉ riêng của trường.'}</p>
+        : 'Trường dùng lịch của hệ thống. Có thể đặt ngày năm học riêng, bỏ ngày nghỉ chuẩn chung không áp dụng và thêm ngày nghỉ riêng của trường.'}</p>
     </div>
     {err && <p className="msg">{err}</p>}
     <div className="bar">
@@ -99,12 +99,12 @@ export function SchoolCalendar({ orgId, year, onSaved }: { orgId: string; year: 
   const [std, setStd] = useState<string | null>(null)
   const [err, setErr] = useState('')
   useEffect(() => { supabase.rpc('platform_org_id').then(({ data, error }) => { if (error) setErr(errText(error.message)); setStd((data as string) ?? null) }) }, [])
-  return <>
+  return <div className="schcal">
     {err && <p className="msg">{err}</p>}
     <div className="bar"><Tabs<Sub> value={sub} onChange={setSub} items={[['cal', 'Lịch năm học'], ['hol', 'Ngày nghỉ']]} /></div>
     {sub === 'cal' && <CalTab key={orgId + year} orgId={orgId} platform={false} std={std} scope={orgId} year={year} onSaved={() => onSaved?.()} />}
     {sub === 'hol' && <HolTab key={orgId + year} orgId={orgId} platform={false} scope={orgId} year={year} />}
-  </>
+  </div>
 }
 
 // ===== Năm học và quy tắc =====
@@ -258,11 +258,11 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
     {f && <div className="panel">
       <div className="bar" style={{ marginBottom: 6 }}>
         <span><b>Năm học {year}</b>{' '}{platform ? <span className={'gpill ' + (f.status === 'official' ? 'good' : 'warn')}>{f.status === 'official' ? 'Chính thức' : 'Dự kiến'}</span>
-          : usingStd ? <span className="gpill good">Theo chuẩn chung</span> : <span className="gpill warn">Lịch riêng của trường</span>}
+          : usingStd ? <span className="gpill good">Theo lịch hệ thống</span> : <span className="gpill warn">Lịch riêng của trường</span>}
           {stdRows[0]?.source && <small className="sub"> · Nguồn: {stdRows[0].source}</small>}</span>
         <span className="sub">Phạm vi: <b>{platform ? 'Chuẩn chung (toàn hệ thống)' : 'Lịch của trường'}</b></span>
       </div>
-      {usingStd && <p className="sub" style={{ margin: '0 0 8px' }}>{stdRows.length ? 'Trường đang dùng ngày của chuẩn chung (ô bên dưới). Sửa ngày rồi Lưu để đặt lịch riêng cho trường.' : 'KDI chưa khai báo năm học này. Nhập ngày rồi Lưu để đặt lịch riêng cho trường.'}</p>}
+      {usingStd && <p className="sub" style={{ margin: '0 0 8px' }}>{stdRows.length ? 'Trường đang dùng ngày của lịch hệ thống (ô bên dưới). Sửa ngày rồi Lưu để đặt lịch riêng cho trường.' : 'Hệ thống chưa khai báo năm học này. Nhập ngày rồi Lưu để đặt lịch riêng cho trường.'}</p>}
       <div className="formgrid">
         <label className="field"><span>Bắt đầu học kỳ 1</span><input type="date" value={f.s1} onChange={e => setF({ ...f, s1: e.target.value })} /></label>
         <label className="field"><span>Kết thúc học kỳ 1</span><input type="date" value={f.e1} onChange={e => setF({ ...f, e1: e.target.value })} /></label>
@@ -275,7 +275,7 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
         {!platform && own.length > 0 && <small className="sub" style={{ alignSelf: 'center' }}>Học kỳ của trường cũng hiện ở “Năm học & học kỳ”.</small>}
         <button type="button" className="primary" onClick={save}>Lưu năm học</button></div>
     </div>}
-    <h4 className="distsec">Tuần học và ngày thật ({platform ? 'chuẩn chung' : usingStd ? 'theo chuẩn chung' : 'lịch của trường'})</h4>
+    <h4 className="distsec">Tuần học và ngày thật ({platform ? 'chuẩn chung' : usingStd ? 'theo lịch hệ thống' : 'lịch của trường'})</h4>
     {!rows.length ? <p className="sub">Chưa có lịch: cần ngày bắt đầu học kỳ 1 của năm học {year}.</p>
       : <div className="wrap"><table className="libtable setweeks">
         <thead><tr><th style={{ width: 70 }}>Tuần</th><th>Ngày</th><th style={{ width: 90 }}>Học kỳ</th><th>Ngày nghỉ trong tuần</th></tr></thead>
@@ -349,7 +349,7 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
   }
 
   const groups: [string, Hol[]][] = platform ? [['Chuẩn chung', list.filter(h => h.std)]]
-    : [['Chuẩn chung (KDI) — bỏ tick “Áp dụng” nếu trường không nghỉ', list.filter(h => h.std)], ['Cấp trên (Sở/Phòng)', list.filter(h => !h.std && h.org_id !== orgId)], ['Của trường', list.filter(h => h.org_id === orgId)]]
+    : [['Hệ thống — bỏ tick “Áp dụng” nếu trường không nghỉ', list.filter(h => h.std)], ['Cấp trên (Sở/Phòng)', list.filter(h => !h.std && h.org_id !== orgId)], ['Của trường', list.filter(h => h.org_id === orgId)]]
   return <>
     {err && <p className="msg">{err}</p>}{msg && <p className="sub"><b>{msg}</b></p>}
     <div className="bar">

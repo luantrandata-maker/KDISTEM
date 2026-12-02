@@ -212,9 +212,9 @@ export type WeekEdit = (w: number, caps: Record<string, number> | null, note: st
 
 /** Danh sách: mỗi tuần một dòng, mỗi loại chương trình một cột (ảnh y8, y10). Chủ đề học nhiều tuần gộp thành một ô.
  *  Đang sửa: bấm ô Tuần để chỉnh số tiết của tuần đó (tuần có ngày nghỉ), bôi đen / kéo ô để dời tuần. */
-export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlock, onWeek }: {
+export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs, onBlock, onWeek }: {
   cal: Cal; lay: Layout; items: PlanItem[]; tracks: StemTrack[]; title: (i: PlanItem) => string; q: string; edit: boolean
-  start?: Date | null; onBlock: BlockMove; onWeek?: WeekEdit
+  start?: Date | null; offs?: Record<number, { days: number; label: string }>; onBlock: BlockMove; onWeek?: WeekEdit
 }) {
   const W = cal.weeks_hk1 + cal.weeks_hk2
   const rest = new Map(cal.rest_weeks.map(r => [r.week, r.label]))
@@ -263,7 +263,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlo
   const openPop = (w: number) => (e: React.MouseEvent) => {
     if (!edit || !onWeek) return
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    setPop({ w, caps: Object.fromEntries(lanes.map(L => [L.t.code, capW(L, w)])), note: note(w), x: r.right + 4, y: Math.min(r.top, window.innerHeight - 120 - 44 * lanes.length) })
+    setPop({ w, caps: Object.fromEntries(lanes.map(L => [L.t.code, capW(L, w)])), note: note(w) || (offs?.[w] ? `Nghỉ ${offs[w].label}` : ''), x: r.right + 4, y: Math.min(r.top, window.innerHeight - 120 - 44 * lanes.length) })
   }
   // Tên chủ đề đang kéo, hiện trên nhãn thả
   const selName = (L: LaneData) => { const s = bk.sel; if (!s) return ''
@@ -275,8 +275,10 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlo
     const cells = lanes.map(L => inWeek(L, w))
     if (q && !cells.some(c => c.some(x => title(x.i).toLowerCase().includes(q)))) continue
     const anyCut = lanes.some(L => cut(L, w))
+    const off = offs?.[w]
     const wl = <td className={edit && onWeek && !rest.has(w) ? 'pp-wk ed' : 'pp-wk'} onClick={rest.has(w) ? undefined : openPop(w)} title={edit && onWeek && !rest.has(w) ? 'Bấm để chỉnh số tiết của tuần này' : undefined}>
-      <b>Tuần {w}</b> <span className="sub">{day(w)}</span>{anyCut && <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>}</td>
+      <b>Tuần {w}</b> <span className="sub">{day(w)}</span>{anyCut ? <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>
+        : off && <span className="pp-wkoff" title={`${off.label} · nghỉ ${off.days} ngày trong tuần${edit && onWeek ? ' · bấm để giảm tiết tuần này' : ''}`}>nghỉ {off.days} ngày</span>}</td>
     if (rest.has(w)) { rows.push(<tr key={'r' + w} data-wk={w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
     rows.push(<tr key={'w' + w} data-wk={w} className={w > W ? 'pp-over' : ''}>{wl}
       {cells.map((c, j) => { const L = lanes[j], code = L.t.code

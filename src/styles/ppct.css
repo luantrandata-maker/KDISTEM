@@ -358,7 +358,7 @@
 .pp .pp-tg{border:0;background:none;padding:0 6px 0 0;cursor:pointer;color:#64748b;font-size:12px;width:18px}
 /* v31a · danh sách: mỗi tuần một dòng, mỗi loại một cột */
 .pp .pp-wt td{vertical-align:top;padding:calc(4px * var(--fz,1)) 8px;font-size:calc(13px * var(--fz,1))}
-.pp .pp-wt th.pp-wkh{width:calc(124px * var(--fz,1))}.pp .pp-wt th.pp-nh{width:calc(56px * var(--fz,1))}
+.pp .pp-wt th.pp-wkh{width:calc(184px * var(--fz,1))}.pp .pp-wt th.pp-nh{width:calc(56px * var(--fz,1))}
 .pp .pp-wt td+td,.pp .pp-wt th+th{border-left:2px solid #cbd5e1!important}
 .pp .pp-wt .n{text-align:center;font-weight:600;color:var(--primary,#1f5bb8)}
 .pp .pp-wt th.n{color:inherit}
@@ -502,3 +502,5 @@
 .schcal>.bar>.segmented{margin:0!important}
 .pp .pp-wt tr.pp-hk td{font-weight:600;padding:calc(5px * var(--fz,1)) 8px;border-left-color:rgba(255,255,255,.18)!important}.pp .pp-wt tr.pp-hk td.n{color:#fff;font-weight:700}
 .pp .pp-wt tr.pp-hk td{white-space:nowrap}
+.pp .pp-wkoff{display:inline-block;margin-left:6px;font-size:calc(11px * var(--fz,1));color:#9a3412;background:#ffedd5;border-radius:10px;padding:0 7px;line-height:calc(16px * var(--fz,1));vertical-align:middle;cursor:help}
+.pp .pp-wt td.pp-wk{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

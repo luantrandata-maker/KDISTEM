@@ -924,7 +924,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
             )
           })}
         </div>
-      )}</> : <DataTable key={tab} id={'library-' + tab} rows={shown} rowKey={i => i.id} cols={libCols} left={libLeft} right={libRight} aside={ofTab.length ? gt.tree : undefined}
+      )}</> : <DataTable key={tab} id={'library-' + tab} rows={base.filter(cardFit)} rowKey={i => i.id} cols={libCols} left={libLeft} right={libRight} tree={ofTab.length ? gt.table : undefined}
         empty={<small className="sub">{libEmpty}</small>} onRow={i => setOpen(i.id)} />}
       </>}
       {!start && <p className="sub tablenote">Học liệu phát hành tới {me.type === 'provider' ? 'các đơn vị bạn chọn hoặc công khai toàn hệ thống' : `các đơn vị trực thuộc ${me.name}`}. Trường “dùng” sẽ có bản riêng để chỉnh sửa; khi bạn phát hành bản cập nhật, trường được báo nhưng bản của họ không bị ghi đè.</p>}

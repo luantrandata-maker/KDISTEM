@@ -41,6 +41,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Bộ lọc riêng trên thanh công cụ (khi bắt buộc): luôn chọn được nhiều giá trị (`ColFilter pin`, `MultiSelect`, `LevelTicks` cho Cấp › Khối). Không dùng `<select>` một giá trị cho bộ lọc. Không tick gì = tất cả.
 - Thanh lọc một hàng, ô tìm bên trái, bộ lọc kế bên, nằm cùng hàng công cụ bảng.
 - Cây nhóm bên trái (`GroupTree`, `GradeTree`): tiêu đề cây ngang hàng, cao bằng hàng tiêu đề cột của bảng, nền trắng (không tô màu như tiêu đề cột), kẻ mảnh bên dưới, chữ 13px đậm, không in hoa, dài thì cắt "…". Không có nút ⓘ chú thích, chỉ có nút « ẩn cây. Tiêu đề nhiều cấp nối bằng " › " (vd "Năm học › Tỉnh, thành phố").
+- Cây **chạy theo bộ lọc của bảng**: đưa cây vào `tree` của `DataTable` (không dùng `aside`) và truyền `rows` là toàn bộ dòng chưa lọc theo cây. Bảng lọc theo cột / ô tìm trước, dựng cây từ kết quả đó (số đếm, số tiết đổi theo), rồi mới lọc theo mục chọn trên cây. Nhánh 0 dòng thì ẩn, mục đang chọn vẫn giữ (số 0). Dùng `gradeTree(...).table` (`useGradeTree`) hoặc `groupTable(...)` (`GroupTree`); cây tự dựng thì viết hàm `(shown, all) => ({ aside, keep })`.
 
 ## 5. Chi tiết, thêm, sửa
 - Bấm dòng → **trang chi tiết tại chỗ** (`DetailHead` / `ElView`): nút ← nhỏ cạnh tiêu đề, Esc để quay lại, thanh nút cùng hàng tiêu đề, nội dung dạng `pdgrid` (cột chính + cột phụ là các thẻ `panel pdcard`).

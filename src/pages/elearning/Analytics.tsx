@@ -67,7 +67,7 @@ type Tree<T> = ReturnType<typeof useGradeTree<T>>
 const rateText = (r: number) => (r < 50 ? 'Dưới 50%' : r < 80 ? '50–79%' : 'Từ 80%')
 
 function HardTable({ rows, wrong, gt, left, right }: { rows: Hard[]; wrong: (h: Hard) => string; gt: Tree<Hard>; left: ReactNode; right: ReactNode }) {
-  return <DataTable id="el-hard" left={left} right={right} rows={gt.filter(rows)} rowKey={h => h.question_id} aside={rows.length ? gt.tree : undefined}
+  return <DataTable id="el-hard" left={left} right={right} rows={rows} rowKey={h => h.question_id} tree={rows.length ? gt.table : undefined}
     empty="Chưa đủ dữ liệu — cần các lượt làm bài đã nộp trong khoảng thời gian đã chọn."
     cols={[
       { key: 'q', label: 'Câu hỏi', fixed: true, text: h => h.stem, values: h => [h.stem],
@@ -90,7 +90,7 @@ function TopicTable({ rows, gt, left, right }: { rows: Topic[]; gt: Tree<Topic>;
       { icon: 'alert', tone: weak.length ? 'warn' : 'good', value: weak.length, label: 'Cần ôn', sub: 'Dưới 50% trả lời đúng' },
       { icon: 'chart', value: rows.reduce((n, t) => n + t.answers, 0), label: 'Lượt trả lời', sub: 'Được phân tích' },
     ]} />}
-    <DataTable id="el-review" left={left} right={right} rows={gt.filter(rows)} rowKey={t => `${t.subject}|${t.grade}|${t.topic}|${t.level}`} aside={rows.length ? gt.tree : undefined}
+    <DataTable id="el-review" left={left} right={right} rows={rows} rowKey={t => `${t.subject}|${t.grade}|${t.topic}|${t.level}`} tree={rows.length ? gt.table : undefined}
       empty="Chưa có lượt làm bài đã nộp trong khoảng thời gian đã chọn."
       cols={[
         { key: 'topic', label: 'Chủ đề', fixed: true, text: t => t.topic, cell: t => <b>{t.topic}</b> },

@@ -9,7 +9,7 @@ import { useOrgFilters } from '../../components/OrgFilters'
 import { MultiFilters, opts, useMultiFilters, type FilterDef } from '../../components/MultiFilters'
 import type { Plan } from './sched'
 import { DataTable, type Col } from '../../components/DataTable'
-import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
+import { groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 
 export type HistRow = {
   book_id: string; year_name: string | null; org_id: string; school: string; plan_id: string; family_id: string; code: string; version_no: number
@@ -88,9 +88,8 @@ function AssignView({ plans, rk, now, family, onAssign }: { plans: Plan[]; rk: n
     ...(family ? [] : [{ key: 'fam', label: 'Bản phân phối', placeholder: 'Tất cả bản phân phối', options: opts(fams) }])]
   const found = base.filter(r => of.fit(r.org_id) && mf.has('fam', r.family_id))
   // Cây năm học bên trái thay cho các dòng tiêu đề năm học trong bảng
-  const ynodes = groupNodes(found, r => [r.year_name ?? ''], { desc: true, label1: ylabel, none: NO_YEAR })
-  const ycur = ysel === 'all' || ynodes.some(n => ysel === 'a:' + n.key) ? ysel : 'all'
-  const shown = found.filter(r => inGroup(ycur, r.year_name ?? ''))
+  const shown = found.filter(r => inGroup(ysel, r.year_name ?? '')).length ? found.filter(r => inGroup(ysel, r.year_name ?? '')) : found
+  const ytree = groupTable<HistRow>(r => [r.year_name ?? ''], { sel: ysel, onSel: setYsel, label: 'Năm học', unit: 'PPCT' }, { desc: true, label1: ylabel, none: NO_YEAR })
   const cols: Col<HistRow>[] = [
     { key: 'school', label: 'Trường', fixed: true, text: r => r.school, cell: r => r.school },
     ...(family ? [] : [{ key: 'plan', label: 'Bản phân phối', text: (r: HistRow) => `${r.plan_title} ${r.code}`, cell: (r: HistRow) => <>{r.plan_title}<br /><small className="sub">{r.code}</small></> }]),
@@ -101,8 +100,8 @@ function AssignView({ plans, rk, now, family, onAssign }: { plans: Plan[]; rk: n
     { key: 'st', label: 'Trạng thái', text: r => BOOK_STATUS[r.book_status]?.[0] ?? r.book_status, cell: r => <Chip tone={BOOK_STATUS[r.book_status]?.[1]}>{BOOK_STATUS[r.book_status]?.[0] ?? r.book_status}</Chip> },
     { key: 'at', label: 'Ngày gán', text: r => fmtD(r.assigned_at), cell: r => <small>{fmtD(r.assigned_at)}</small> },
   ]
-  return <DataTable id={now ? 'dist-assigned' : 'dist-history'} rows={shown} rowKey={r => r.book_id} cols={cols}
-    aside={found.length ? <GroupTree label="Năm học" unit="PPCT" nodes={ynodes} total={found.length} sel={ycur} onSel={setYsel} /> : undefined}
+  return <DataTable id={now ? 'dist-assigned' : 'dist-history'} rows={found} rowKey={r => r.book_id} cols={cols}
+    tree={found.length ? ytree : undefined}
     empty={<small className="sub">Chưa gán cho trường nào.</small>}
     right={onAssign && <button type="button" className="primary" onClick={onAssign}>Gán cho trường</button>}
     left={<MultiFilters defs={defs} f={mf} count={`${new Set(shown.map(r => r.org_id)).size} trường · ${shown.length} PPCT`} />} />

@@ -8,6 +8,9 @@ import { norm } from '../lib/sheet'
 import { TreeHide } from './TreeHead'
 import { FilterDrawer, Pop, ProDefault, RangeBox, RowMenu, rngOn as isOn, rngText, useFillHeight, type FilterKind, type Rng, type RowAction } from './ProTools'
 
+/** Kết quả của `tree` (DataTable): cây và điều kiện lọc theo mục đang chọn */
+export type TreeOut<T> = { aside: ReactNode; keep: (r: T) => boolean }
+
 export type Col<T> = {
   key: string
   label: string
@@ -110,7 +113,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Thuộc tính thêm cho từng dòng (vd: kéo thả) */
   rowProps?: (r: T) => HTMLAttributes<HTMLTableRowElement>
@@ -132,6 +135,9 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
   fit?: boolean
   /** Khung bên trái bảng, cùng viền với bảng (vd. cây nhóm theo khối) */
   aside?: ReactNode
+  /** Cây nhóm bên trái chạy theo bộ lọc của bảng: nhận các dòng khớp Lọc theo cột / ô tìm (`shown`) và toàn bộ dòng (`all`),
+   *  trả cây (`aside`) và điều kiện lọc theo mục đang chọn (`keep`). Khi có `tree`, `rows` là toàn bộ dòng (chưa lọc theo cây). */
+  tree?: (shown: T[], all: T[]) => TreeOut<T>
   /** Bảng dạng mới: ô tìm có "Tìm theo", nút Bộ lọc (ngăn kéo, ghim), lưu bộ lọc, sắp xếp, thu gọn cột / dòng, đếm dòng ở chân bảng,
    *  bảng vừa một màn hình (chỉ dòng cuộn). */
   pro?: boolean
@@ -188,14 +194,14 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
     const m: Record<string, FilterKind> = {}
     cols.forEach(c => {
       if (!c.text) return
-      const vs = new Set<string>(); rows.forEach(r => valsOf(c, r).forEach(v => { if (v !== BLANK) vs.add(v) }))
-      const all = [...vs]
-      m[c.key] = all.length && !c.values && all.every(v => DATE_RE.test(v)) ? 'date'
-        : all.length > 8 && !c.values && all.every(v => /^-?\d+([.,]\d+)?$/.test(v)) ? 'num'
-        : all.length <= 8 ? 'few' : 'text'
+      const vs = new Set<string>(); all.forEach(r => valsOf(c, r).forEach(v => { if (v !== BLANK) vs.add(v) }))
+      const uv = [...vs]
+      m[c.key] = uv.length && !c.values && uv.every(v => DATE_RE.test(v)) ? 'date'
+        : uv.length > 8 && !c.values && uv.every(v => /^-?\d+([.,]\d+)?$/.test(v)) ? 'num'
+        : uv.length <= 8 ? 'few' : 'text'
     })
     return m
-  }, [cols, rows])
+  }, [cols, all])
   const isRngCol = (k: string) => kinds[k] === 'num' || kinds[k] === 'date'
   const rngOn = Object.entries(rng).filter(([k, ab]) => isOn(ab) && isRngCol(k) && cols.some(c => c.key === k))
   // Giá trị so sánh của một ô: ngày đổi sang yyyy-mm-dd, số đổi sang số
@@ -216,7 +222,12 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
   const qk = ownSearch ? '' : foldVi(q.trim())
   const [by, setBy] = useState('')
   const hit = (r: T) => !qk || cols.some(c => c.text && (!by || c.key === by) && valsOf(c, r).some(v => foldVi(v).includes(qk)))
-  const filtered = active.length || rngOn.length || qk ? rows.filter(r => match(r) && hit(r)) : rows
+  // Lọc theo cột / ô tìm trước, dựng cây từ kết quả đó, rồi mới lọc theo mục đang chọn trên cây
+  const pre = active.length || rngOn.length || qk ? all.filter(r => match(r) && hit(r)) : all
+  const tr = tree?.(pre, all)
+  const rows = tr ? all.filter(tr.keep) : all
+  const filtered = tr ? pre.filter(tr.keep) : pre
+  const side = tr?.aside ?? aside
   // Sắp xếp (bảng pro): theo chữ của cột, so số tự nhiên; ngày dd/mm/yyyy so theo năm-tháng-ngày
   const sortKey = (c: Col<T>, r: T) => { const t = c.text!(r) ?? ''; const d = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : t }
   const sc = pro && view.sort ? cols.find(c => c.key === view.sort![0] && c.text) : undefined
@@ -460,7 +471,7 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
             <button type="button" aria-label={'Bỏ lọc ' + c.label} onClick={() => setRng(x => ({ ...x, [k]: ['', ''] }))}>×</button></span> })}
           <button type="button" className="tlink" onClick={() => { setFlt({}); setRng({}) }}>Xoá tất cả</button></div>}
       <div ref={fill.ref} className="ttfill" style={fill.h ? { height: fill.h } : undefined}>
-        {aside ? <SideSplit aside={aside}>{tbl}</SideSplit> : tbl}
+        {side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl}
       </div>
       {!(noFoot && shown.length === rows.length) && <div className="ttfoot">{shown.length !== rows.length ? `${shown.length} / ${rows.length} ${noun}` : `${rows.length} ${noun}`}</div>}
     </div>
@@ -480,7 +491,7 @@ export function DataTable<T>({ id, rows, cols, rowKey, empty, className, head, f
       </div>
       {right}
     </div>}
-    {aside ? <SideSplit aside={aside}>{tbl}</SideSplit> : tbl}
+    {side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl}
   </div>
 }
 

@@ -116,7 +116,6 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   const nextOf = (s: School) => s.sps.filter(x => spState(x) === 'next').sort(byGrade)
   const used = schools.filter(s => s.sps.some(x => spState(x) !== 'ended'))
   const provs = useMemo(() => [...new Set(used.map(r => r.province_name ?? 'Chưa rõ tỉnh'))].sort(), [rows])
-  const shown = used.filter(r => (!prov || (r.province_name ?? 'Chưa rõ tỉnh') === prov) && (!fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg)))
 
   const summary = (sps: SchoolPkgRow[], t: StemTrack) => {
     let on = 0, all = 0, gOn = 0, gAll = 0
@@ -255,18 +254,19 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   }
 
   // Cây Tỉnh / Thành phố (một lớp) bên trái bảng: bấm để lọc theo tỉnh, số = số trường
-  const nProv = (p: string) => used.filter(r => (r.province_name ?? 'Chưa rõ tỉnh') === p).length
+  // Đếm theo các trường khớp bộ lọc của bảng (Lọc theo cột, ô tìm); tỉnh không còn trường nào thì ẩn, trừ tỉnh đang chọn
+  const pOf = (r: School) => r.province_name ?? 'Chưa rõ tỉnh'
   const provItem = (k: string, label: string, c: number) => <button type="button" key={k || 'all'} className={'gtitem' + (prov === k ? ' on' : '')} aria-pressed={prov === k}
     onClick={() => setProv(k)}><span className="gtlbl">{label}</span><span className="gtcnt">{c}</span></button>
-  const provTree = <nav className="gtree" aria-label="Lọc theo tỉnh / thành phố">
+  const provTree = (pre: School[]) => ({ keep: (r: School) => !prov || pOf(r) === prov, aside: <nav className="gtree" aria-label="Lọc theo tỉnh / thành phố">
     <TreeHead title="Tỉnh / Thành phố" />
-    {provItem('', 'Tất cả', used.length)}
-    {provs.map(p => provItem(p, p, nProv(p)))}
-  </nav>
+    {provItem('', 'Tất cả', pre.length)}
+    {provs.map(p => { const c = pre.filter(r => pOf(r) === p).length; return c || p === prov ? provItem(p, p, c) : null })}
+  </nav> })
 
   return <>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable id="school-packages-v2" className="spfit" aside={provTree} rows={shown} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
+    <DataTable id="school-packages-v2" className="spfit" tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
       empty={loaded ? (used.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'}
       left={<>{yearSel}
         <select aria-label="Gói" value={fPkg} onChange={e => setFPkg(e.target.value)}><option value="">Tất cả gói</option>

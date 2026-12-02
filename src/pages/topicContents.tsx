@@ -6,6 +6,7 @@ import { FILE_BUCKET, MAX_FILE_MB, fileUrl, openFile, uploadLearningFile } from 
 import { readKitFile, type KitDraft, type KitStep } from '../lib/kitImport'
 import type { MaterialGroup, ProgramModule, ProgramTopic } from '../lib/programFrame'
 import { useStemTracks } from '../lib/stemTracks'
+import { TOPIC_KINDS, reloadTopicParts } from '../lib/topicParts'
 import { TopicForm, TopicOverview } from './topicInfo'
 import { embedUrl } from './elearning/common'
 import { RowMenu } from '../components/ProTools'
@@ -14,14 +15,7 @@ import { RowMenu } from '../components/ProTools'
 // link Google Drive / Docs / YouTube). Kế hoạch giảng dạy, bài giảng tách tự động từ file Word / PowerPoint (lấy luôn vật tư,
 // phiếu học tập, yêu cầu cần đạt). Bài kiểm tra: tải file, dán link hoặc chọn đề có sẵn. KDI thêm, sửa, xoá; người khác chỉ xem.
 
-export const TOPIC_KINDS = [
-  { key: 'plan', label: 'Kế hoạch giảng dạy' },
-  { key: 'lecture', label: 'Bài giảng' },
-  { key: 'worksheet', label: 'Phiếu học tập' },
-  { key: 'test', label: 'Bài kiểm tra' },
-  { key: 'material', label: 'Vật tư' },
-  { key: 'resource', label: 'Kho học liệu' },
-] as const
+export { TOPIC_KINDS }
 type Kind = typeof TOPIC_KINDS[number]['key']
 const kindLabel = (k: Kind) => TOPIC_KINDS.find(x => x.key === k)!.label
 const PER: Record<string, string> = { product: '1 sản phẩm', student: 'Học sinh', group: 'Nhóm', class: 'Lớp' }
@@ -237,7 +231,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   async function del(i: TopicItem) {
     if (!confirm(`Xoá "${i.title}"?`)) return
     const { error } = await supabase.from('program_topic_items').delete().eq('id', i.id)
-    if (error) return setMsg(errText(error.message)); reload()
+    if (error) return setMsg(errText(error.message)); reload(); reloadTopicParts()
   }
   async function refetchMaterials() {
     if (!planFile?.file_path) return
@@ -251,13 +245,13 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
       if (!confirm(`Thay ${old.length} dòng vật tư hiện có bằng ${d.norms.rows.length} dòng lấy từ "${planFile.file_name}"?`)) { setBusy(false); return }
       if (old.length) { const r = await supabase.from('program_topic_items').delete().in('id', old.map(i => i.id)); if (r.error) throw new Error(errText(r.error.message)) }
       const r = await supabase.from('program_topic_items').insert(materialRows(d, topicId, 1)); if (r.error) throw new Error(errText(r.error.message))
-      reload()
+      reload(); reloadTopicParts()
     } catch (e) { setMsg((e as Error).message) }
     setBusy(false)
   }
 
   if (importing) return <div style={{ marginTop: 16 }}>
-    <TopicImport topic={t} items={items} onClose={() => setImporting(false)} onDone={k => { setImporting(false); setKind(k); reload(); onTopicChanged?.() }} />
+    <TopicImport topic={t} items={items} onClose={() => setImporting(false)} onDone={k => { setImporting(false); setKind(k); reload(); reloadTopicParts(); onTopicChanged?.() }} />
   </div>
 
   // Một trang cuộn (v71): khung Thông tin chung ở đầu, bên dưới một khung "Nội dung dạy học" gồm 6 mục liền nhau. Cột trái là mục lục
@@ -369,7 +363,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                 </div>
                 {l.length > 1 && <div className="tcaskpick">{l.map(i => <button key={i.id} type="button" onClick={() => editItem(i, 'manual')}>✎ Sửa “{i.title}”</button>)}</div>}
               </div>}
-              {here && edit ? <ItemForm d={edit} startMode={editMode} groups={groups} topic={t} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />
+              {here && edit ? <ItemForm d={edit} startMode={editMode} groups={groups} topic={t} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); reloadTopicParts() }} />
                 : !l.length ? <p className="tcempty">Chưa có {k.label.toLowerCase()}.{ed ? ' Bấm ＋ để thêm.' : ''}{k.key === 'plan' && ed ? ' Có sẵn giáo án Word thì bấm ⋮ → Tách từ giáo án Word để tự lấy hoạt động, vật tư, link học liệu.' : ''}{k.key === 'material' && ed && !planFile ? ' Hoặc tách giáo án Word ở mục Kế hoạch giảng dạy để lấy vật tư tự động.' : ''}</p>
                 : k.key === 'material' ? materialTable(l)
                 : <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}</div>}

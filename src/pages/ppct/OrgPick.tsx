@@ -10,8 +10,9 @@ import { gapsOf, layoutGaps, teachIdx, teachWeeks, type PkgTopic, type PlanItem,
 // • Trong một loại, chủ đề sau học tiếp phần tiết còn lại của tuần, nên một tuần có thể có 2 bài.
 
 /** after: mã loại chương trình phải học xong trước (rỗng = bắt đầu từ tuần start). ppt giữ cho bản cũ, không dùng nữa. */
-export type LaneCfg = { ppw: number; ppt: number; start: number; after?: string }
-export type Layout = { mode: 'parallel' | 'serial'; tracks: Record<string, LaneCfg> }
+export type LaneCfg = { ppw: number; ppt: number; start: number; after?: string; wk?: Record<string, number> }
+/** wkNote: lý do chỉnh tiết của tuần (tuần có ngày nghỉ); tracks[code].wk: số tiết riêng của tuần đó */
+export type Layout = { mode: 'parallel' | 'serial'; tracks: Record<string, LaneCfg>; wkNote?: Record<string, string> }
 type Cal = { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }
 
 export const itemKey = (x: { slot: number; topic_id: string }) => x.slot + '|' + x.topic_id
@@ -19,8 +20,12 @@ export const DEF_LANE: LaneCfg = { ppw: 1, ppt: 0, start: 1 }
 export const laneOf = (lay: Layout, code: string): LaneCfg => ({ ...DEF_LANE, ...(lay.tracks[code] ?? {}) })
 export function readLayout(v: unknown): Layout {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Layout>
-  return { mode: o.mode === 'parallel' ? 'parallel' : 'serial', tracks: o.tracks && typeof o.tracks === 'object' ? o.tracks : {} }
+  return { mode: o.mode === 'parallel' ? 'parallel' : 'serial', tracks: o.tracks && typeof o.tracks === 'object' ? o.tracks : {},
+    ...(o.wkNote && typeof o.wkNote === 'object' ? { wkNote: o.wkNote } : {}) }
 }
+/** Số tiết của loại code ở tuần w (đã tính chỉnh riêng từng tuần) */
+export const laneCap = (lay: Layout, code: string) => { const c = laneOf(lay, code); const wk = c.wk
+  return wk && Object.keys(wk).length ? (w: number) => (wk[w] ?? c.ppw) : undefined }
 /** Tổng tiết/tuần: cộng tiết/tuần của các loại có chủ đề */
 export const laneTotal = (lay: Layout, codes: string[]) => codes.reduce((a, c) => a + laneOf(lay, c).ppw, 0)
 const ord = (tracks: StemTrack[], c: string) => { const k = tracks.findIndex(t => t.code === c); return k < 0 ? 99 : k }
@@ -32,7 +37,7 @@ export function readGaps(items: PlanItem[], cal: Cal, lay: Layout): Map<string, 
   const m = new Map<string, number>()
   for (const c of new Set(items.map(i => i.track_code))) {
     const s = items.filter(i => i.track_code === c).sort((a, b) => a.seq - b.seq)
-    gapsOf(s, { ...cal, periods_per_week: laneOf(lay, c).ppw }).forEach((g, j) => m.set(itemKey(s[j]), g))
+    gapsOf(s, { ...cal, periods_per_week: laneOf(lay, c).ppw }, laneCap(lay, c)).forEach((g, j) => m.set(itemKey(s[j]), g))
   }
   return m
 }
@@ -54,7 +59,7 @@ export function arrange(sel: PkgTopic[], cal: Cal, lay: Layout, tracks: StemTrac
     const first = after ? teachIdx(cal, after + 1) : teachIdx(cal, cfg.start)
     const g = l.map((x, j) => j === 0 ? first : gaps.get(itemKey({ slot: x.slot, topic_id: x.topic.id })) ?? 0)
     const bare = l.map(x => ({ track_code: x.track_code, slot: x.slot, topic_id: x.topic.id, periods: Math.max(1, x.topic.periods || 1) }))
-    const r = layoutGaps(bare, { ...cal, periods_per_week: cfg.ppw }, g)
+    const r = layoutGaps(bare, { ...cal, periods_per_week: cfg.ppw }, g, laneCap(lay, c))
     r.forEach((x, j) => out.push({ ...x, lane: j }))
     done.set(c, Math.max(0, ...r.map(x => x.week_to)))
   }
@@ -63,7 +68,7 @@ export function arrange(sel: PkgTopic[], cal: Cal, lay: Layout, tracks: StemTrac
 }
 
 /** Tiết dạy mỗi tuần của từng chủ đề trong hàng: chủ đề sau học tiếp phần tiết còn lại của tuần */
-export function weekLoad(list: PlanItem[], ppw: number, rest: Set<number>) {
+export function weekLoad(list: PlanItem[], ppw: number, rest: Set<number>, cap?: (w: number) => number) {
   const load = new Map<number, number>()
   const at = new Map<string, { w: number; n: number }[]>()
   let w = 0, used = 0
@@ -71,8 +76,9 @@ export function weekLoad(list: PlanItem[], ppw: number, rest: Set<number>) {
     if (i.week_from > w) { w = i.week_from; used = 0 }
     let need = Math.max(1, i.periods); const parts: { w: number; n: number }[] = []
     while (need > 0) {
-      if (rest.has(w) || used >= ppw) { w++; used = 0; continue }
-      const take = Math.min(need, ppw - used); used += take; need -= take
+      const c = cap ? cap(w) : ppw
+      if (rest.has(w) || used >= c) { w++; used = 0; if (w > 400) break; continue }
+      const take = Math.min(need, c - used); used += take; need -= take
       load.set(w, (load.get(w) ?? 0) + take); parts.push({ w, n: take })
     }
     at.set(itemKey(i), parts)
@@ -143,12 +149,12 @@ export function PickPanel({ topics, tracks, modules, chosen, lay, cal, onPick, o
   </section>
 }
 
-type LaneData = { t: StemTrack; l: PlanItem[]; ppw: number; load: Map<number, number>; at: Map<string, { w: number; n: number }[]> }
+type LaneData = { t: StemTrack; l: PlanItem[]; ppw: number; cap?: (w: number) => number; load: Map<number, number>; at: Map<string, { w: number; n: number }[]> }
 function lanesOf(cal: Cal, lay: Layout, items: PlanItem[], tracks: StemTrack[]): LaneData[] {
   const rest = new Set(cal.rest_weeks.map(r => r.week))
   return tracks.filter(t => items.some(i => i.track_code === t.code)).map(t => {
     const l = items.filter(i => i.track_code === t.code).sort((a, b) => a.seq - b.seq); const ppw = laneOf(lay, t.code).ppw
-    return { t, l, ppw, ...weekLoad(l, ppw, rest) } })
+    return { t, l, ppw, cap: laneCap(lay, t.code), ...weekLoad(l, ppw, rest, laneCap(lay, t.code)) } })
 }
 /** Bài của một loại trong tuần w: tên, phần thứ mấy / mấy tuần, số tiết tuần đó */
 const inWeek = (L: LaneData, w: number) => L.l.flatMap(i => { const ps = L.at.get(itemKey(i)) ?? []; const k = ps.findIndex(p => p.w === w)
@@ -201,42 +207,96 @@ function useBlock(edit: boolean, rest: Map<number, string>, onBlock: BlockMove) 
   }
 }
 
-/** Danh sách: mỗi tuần một dòng, mỗi loại chương trình một cột (ảnh v31a, v34a) */
-export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlock }: {
+/** Chỉnh tiết riêng một tuần: caps theo mã loại (null = đặt lại mặc định), note = lý do */
+export type WeekEdit = (w: number, caps: Record<string, number> | null, note: string) => void
+
+/** Danh sách: mỗi tuần một dòng, mỗi loại chương trình một cột (ảnh y8, y10). Chủ đề học nhiều tuần gộp thành một ô.
+ *  Đang sửa: bấm ô Tuần để chỉnh số tiết của tuần đó (tuần có ngày nghỉ), bôi đen / kéo ô để dời tuần. */
+export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlock, onWeek }: {
   cal: Cal; lay: Layout; items: PlanItem[]; tracks: StemTrack[]; title: (i: PlanItem) => string; q: string; edit: boolean
-  start?: Date | null; onBlock: BlockMove
+  start?: Date | null; onBlock: BlockMove; onWeek?: WeekEdit
 }) {
   const W = cal.weeks_hk1 + cal.weeks_hk2
   const rest = new Map(cal.rest_weeks.map(r => [r.week, r.label]))
   const lanes = lanesOf(cal, lay, items, tracks)
   const last = Math.max(W, ...items.map(i => i.week_to))
   const bk = useBlock(edit, rest, onBlock)
-  const day = (w: number) => start ? fmtD(new Date(start.getTime() + (w - 1) * 7 * 864e5)) : ''
+  const [pop, setPop] = useState<{ w: number; caps: Record<string, number>; note: string; x: number; y: number } | null>(null)
+  const day = (w: number, plus = 0) => start ? fmtD(new Date(start.getTime() + ((w - 1) * 7 + plus) * 864e5)) : ''
   const sumIn = (L: LaneData, a: number, b: number) => [...L.load].filter(([w]) => w >= a && w <= b).reduce((s, [, n]) => s + n, 0)
-  const hk = (n: 1 | 2) => <tr key={'h' + n} className="pp-hk"><td colSpan={lanes.length + 2}><b>Học kỳ {n} · tuần {n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</b></td></tr>
+  const capW = (L: LaneData, w: number) => L.cap ? L.cap(w) : L.ppw
+  const cut = (L: LaneData, w: number) => capW(L, w) < L.ppw
+  const note = (w: number) => lay.wkNote?.[w] ?? ''
+  const tint = (code: string) => ({ background: `color-mix(in srgb, ${TRACK_COLOR[code]} 9%, #fff)`, boxShadow: `inset 3px 0 0 ${TRACK_COLOR[code]}` })
+  // Ô gộp: tuần liền nhau cùng một chủ đề (không qua tuần nghỉ, không qua đầu HK2, không khi đang sửa / tìm)
+  const runs = lanes.map(L => {
+    const m = new Map<number, number>()   // tuần bắt đầu ô → số dòng; tuần nằm trong ô gộp → 0
+    if (edit || q) return m
+    let w = 1
+    while (w <= last) {
+      const c = inWeek(L, w)
+      if (rest.has(w) || c.length !== 1 || cut(L, w)) { w++; continue }
+      const k = itemKey(c[0].i); let e = w
+      while (e + 1 <= last && e + 1 !== cal.weeks_hk1 + 1 && !rest.has(e + 1) && !cut(L, e + 1)) {
+        const n = inWeek(L, e + 1); if (n.length !== 1 || itemKey(n[0].i) !== k) break; e++ }
+      if (e > w) { m.set(w, e - w + 1); for (let x = w + 1; x <= e; x++) m.set(x, 0) }
+      w = e + 1
+    }
+    return m
+  })
+  const hk = (n: 1 | 2) => <tr key={'h' + n} className="pp-hk"><td colSpan={lanes.length + 2}><b>Học kỳ {n}</b> <span className="sub">tuần {n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</span></td></tr>
   const tot = (n: 1 | 2) => { const a = n === 1 ? 1 : cal.weeks_hk1 + 1, b = n === 1 ? cal.weeks_hk1 : last
     return <tr key={'t' + n} className="pp-wt-tot"><td>Tổng HK{n}</td>{lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
+  const openPop = (w: number) => (e: React.MouseEvent) => {
+    if (!edit || !onWeek) return
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    setPop({ w, caps: Object.fromEntries(lanes.map(L => [L.t.code, capW(L, w)])), note: note(w), x: r.right + 4, y: Math.min(r.top, window.innerHeight - 120 - 44 * lanes.length) })
+  }
   const rows: React.ReactNode[] = [hk(1)]
   for (let w = 1; w <= last; w++) {
     if (w === cal.weeks_hk1 + 1) { rows.push(tot(1)); if (cal.weeks_hk2 > 0) rows.push(hk(2)) }
     const cells = lanes.map(L => inWeek(L, w))
     if (q && !cells.some(c => c.some(x => title(x.i).toLowerCase().includes(q)))) continue
-    const wl = <td><b>Tuần {w}</b> <span className="sub">{day(w)}</span></td>
+    const anyCut = lanes.some(L => cut(L, w))
+    const wl = <td className={edit && onWeek && !rest.has(w) ? 'pp-wk ed' : 'pp-wk'} onClick={rest.has(w) ? undefined : openPop(w)} title={edit && onWeek && !rest.has(w) ? 'Bấm để chỉnh số tiết của tuần này' : undefined}>
+      <b>Tuần {w}</b> <span className="sub">{day(w)}</span>{anyCut && <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>}</td>
     if (rest.has(w)) { rows.push(<tr key={'r' + w} data-wk={w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
     rows.push(<tr key={'w' + w} data-wk={w} className={w > W ? 'pp-over' : ''}>{wl}
-      {cells.map((c, j) => { const code = lanes[j].t.code
+      {cells.map((c, j) => { const L = lanes[j], code = L.t.code
+        const span = runs[j].get(w)
+        if (span === 0) return null
         const g = bk.ghost(code, w)
-        return <td key={j} className={[c.length > 1 && 'two', bk.picked(code, w) && 'pk', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')}
+        const k = cut(L, w)
+        const cls = [c.length > 1 && 'two', c.length > 0 && 'pp-b', span && 'pp-span', k && 'pp-cut', bk.picked(code, w) && 'pk', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')
+        const ws = (x: PlanItem) => (L.at.get(itemKey(x)) ?? []).map(p => p.w)
+        return <td key={j} rowSpan={span || undefined} className={cls} style={c.length ? tint(code) : undefined}
           onMouseDown={bk.down(code, w, c.length > 0)} onMouseEnter={bk.enter(code, w)}>
-          {c.map(x => <div key={itemKey(x.i)} className="pp-wt-l" title={`${title(x.i)} · ${x.i.periods} tiết`}>
-            <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span><i>{x.n} tiết</i></div>)}
+          {span ? (() => { const x = c[0].i, s = ws(x); return <div className="pp-blk" title={`${title(x)} · ${x.periods} tiết`}>
+              <b>{title(x)}</b><span>{x.periods} tiết · Tuần {s[0]}{s.length > 1 ? `–${s[s.length - 1]}` : ''}</span></div> })()
+            : c.map(x => <div key={itemKey(x.i)} className="pp-wt-l" title={`${title(x.i)} · ${x.i.periods} tiết`}>
+              <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span><i>{x.n} tiết</i></div>)}
+          {k && <div className="pp-cutn">{capW(L, w) ? `Tuần ${w} chỉ ${capW(L, w)} tiết` : `Tuần ${w} không học`}{note(w) ? ` · ${note(w)}` : ''}</div>}
           {g && !bk.ghost(code, w + 1) && <span className="pp-gl">{bk.label}</span>}</td> })}
-      <td className="n">{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0) || ''}</td></tr>)
+      <td className={'n' + (anyCut ? ' cut' : '')}>{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0) || ''}</td></tr>)
   }
   if (last > cal.weeks_hk1) rows.push(tot(2)); else rows.push(tot(1))
   return <div className="tablewrap pp-wtbox"><table className="table pp-wt">
-    <thead><tr><th style={{ width: 120 }}>Tuần</th>{lanes.map(L => <th key={L.t.code}>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết/tuần</span></th>)}<th className="n" style={{ width: 96 }}>Tổng số tiết</th></tr></thead>
-    <tbody>{rows}</tbody></table></div>
+    <thead><tr><th style={{ width: 150 }}>Tuần</th>{lanes.map(L => <th key={L.t.code} title={`${L.t.name} · ${L.ppw} tiết/tuần`}>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết/tuần</span></th>)}<th className="n" style={{ width: 70 }}>Tiết</th></tr></thead>
+    <tbody>{rows}</tbody></table>
+    {pop && onWeek && <>
+      <div className="pp-wpop-bg" onMouseDown={() => setPop(null)} />
+      <div className="pp-wpop" style={{ left: pop.x, top: Math.max(8, pop.y) }} onKeyDown={e => { if (e.key === 'Escape') setPop(null) }}>
+        <div className="h"><b>Tuần {pop.w}{day(pop.w) ? ` · ${day(pop.w)}–${day(pop.w, 4)}` : ''}</b><button type="button" className="x" aria-label="Đóng" onClick={() => setPop(null)}>×</button></div>
+        {lanes.map(L => { const v = pop.caps[L.t.code] ?? L.ppw
+          return <div key={L.t.code} className="r"><span className="nm">{chip(L.t.code)} {L.t.name}</span><span className="def">mặc định {L.ppw}</span>
+            <span className={'pp-step' + (v !== L.ppw ? ' ch' : '')}>
+              <button type="button" aria-label="Bớt 1 tiết" disabled={v <= 0} onClick={() => setPop({ ...pop, caps: { ...pop.caps, [L.t.code]: v - 1 } })}>−</button><b>{v}</b>
+              <button type="button" aria-label="Thêm 1 tiết" disabled={v >= L.ppw} onClick={() => setPop({ ...pop, caps: { ...pop.caps, [L.t.code]: v + 1 } })}>+</button></span></div> })}
+        <label className="lb">Lý do<input value={pop.note} placeholder="VD: Nghỉ 20/11" onChange={e => setPop({ ...pop, note: e.target.value })} autoFocus /></label>
+        <div className="ft"><button type="button" onClick={() => { onWeek(pop.w, null, ''); setPop(null) }}>Đặt lại mặc định</button>
+          <button type="button" className="primary" onClick={() => { onWeek(pop.w, pop.caps, pop.note.trim()); setPop(null) }}>Áp dụng</button></div>
+      </div></>}
+  </div>
 }
 
 /** Lịch: cả năm trên một dải tuần, mỗi loại một hàng, ô là số tiết của tuần (ảnh v33, v34b). Bấm ô xem bài; đang sửa thì dời ◂ ▸ hoặc kéo ô. */

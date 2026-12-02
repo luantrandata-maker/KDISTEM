@@ -11,7 +11,7 @@ import { schoolYear } from '../department/Governance'
 import { CTGD_OPEN, takePpctOpen } from './openTarget'
 import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
-import { arrange, itemKey, LaneList, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearStrip, type Layout } from './OrgPick'
+import { arrange, itemKey, LaneList, laneCap, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearStrip, type Layout } from './OrgPick'
 import {
   fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgWeek1, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
@@ -296,7 +296,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const onRest = items.filter(i => restSet.has(i.week_from) || restSet.has(i.week_to)).length
   const lastWeek = items.reduce((a, i) => Math.max(a, i.week_to), 0)
   // Tiết từng tuần của mọi loại (đã tính tuần nghỉ, tiết/tuần từng loại)
-  const loadByLane = lanesOf.map(l => ({ code: l[0].track_code, load: weekLoad(l, laneOf(vlay, l[0].track_code).ppw, restSet).load }))
+  const loadByLane = lanesOf.map(l => ({ code: l[0].track_code, load: weekLoad(l, laneOf(vlay, l[0].track_code).ppw, restSet, laneCap(vlay, l[0].track_code)).load }))
   const weekSum = new Map<number, number>()
   for (const L of loadByLane) L.load.forEach((n, w) => weekSum.set(w, (weekSum.get(w) ?? 0) + n))
   const peak = Math.max(0, ...weekSum.values())
@@ -317,7 +317,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   // Tuần trống giữa học kỳ: một loại không có tiết ở tuần học nằm giữa chủ đề đầu và cuối của loại đó
   const gaps = loadByLane.flatMap(L => { const ws = [...L.load.keys()]; if (!ws.length) return []
     const a = Math.min(...ws), b = Math.max(...ws), out: number[] = []
-    for (let w = a; w <= b; w++) if (!restSet.has(w) && !L.load.get(w)) out.push(w)
+    const cap = laneCap(vlay, L.code)
+    for (let w = a; w <= b; w++) if (!restSet.has(w) && !L.load.get(w) && (cap ? cap(w) : 1) > 0) out.push(w)
     return out.length ? [{ code: L.code, ws: out }] : [] })
   const trName = (c: string) => fr.tracks.find(t => t.code === c)?.name ?? c
   const span = (ws: number[]) => ws.length > 1 ? `Tuần ${ws[0]}–${ws[ws.length - 1]}` : `Tuần ${ws[0]}`
@@ -332,6 +333,9 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       : { lv: 'ok', label: 'Không vượt số tuần học', val: `${lastWeek}/${W0}` },
     { lv: 'ok', label: 'Tuần nhiều nhất', val: `${peak} tiết`, week: peakWeek },
     ...gaps.map((g): Chk => ({ lv: 'wn', label: 'Tuần trống giữa học kỳ', val: `${g.ws.length} tuần`, note: `${trName(g.code)} chưa có chủ đề ở ${g.ws.length > 3 ? span(g.ws) : g.ws.map(w => 'Tuần ' + w).join(', ')}.`, week: g.ws[0] })),
+    ...(() => { const ws = [...new Set(usedCodes(items).flatMap(c => Object.keys(laneOf(vlay, c).wk ?? {}).map(Number)))].sort((a, b) => a - b)
+      const no = ws.filter(w => !vlay.wkNote?.[w])
+      return no.length ? [{ lv: 'wn', label: 'Tuần giảm tiết chưa ghi lý do', val: no.length > 1 ? `${no.length} tuần` : `Tuần ${no[0]}`, note: no.length > 1 ? no.map(w => 'Tuần ' + w).join(', ') + '.' : undefined, week: no[0] } as Chk] : [] })(),
     ...(hk1.periods && hk2.periods && Math.max(hk1.periods, hk2.periods) >= 2 * Math.min(hk1.periods, hk2.periods)
       ? [{ lv: 'wn', label: 'Lệch học kỳ', val: `HK1 ${hk1.periods} · HK2 ${hk2.periods}`, note: `${hk1.periods > hk2.periods ? 'HK1' : 'HK2'} nhiều gấp đôi ${hk1.periods > hk2.periods ? 'HK2' : 'HK1'} trở lên.` } as Chk] : []),
   ]
@@ -368,10 +372,24 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     for (const c of Object.keys(l.tracks)) if (laneOf(l, c).ppw !== laneOf(vlay, c).ppw) items.filter(i => i.track_code === c).forEach(i => g.delete(itemKey(i)))
     re({ l, gaps: g })
   }
+  /** Chỉnh số tiết riêng của tuần w (tuần có ngày nghỉ): các chủ đề sau tự lùi; caps null = đặt lại mặc định */
+  function setWeek(w: number, caps: Record<string, number> | null, note: string) {
+    const tracks = { ...vlay.tracks }
+    for (const c of usedCodes(items)) {
+      const cfg = laneOf(vlay, c); const wk = { ...(cfg.wk ?? {}) }
+      const v = caps?.[c]
+      if (v == null || v >= cfg.ppw) delete wk[w]; else wk[w] = Math.max(0, v)
+      tracks[c] = { ...cfg, wk }
+    }
+    const wkNote = { ...(vlay.wkNote ?? {}) }
+    const cut = Object.values(tracks).some(t => t.wk?.[w] != null)
+    if (cut && note) wkNote[w] = note; else delete wkNote[w]
+    re({ l: { ...vlay, tracks, wkNote }, gaps: readGaps(items, plan!, vlay) })
+  }
   /** Dời khối bôi đen (tuần a–b của một loại) d tuần: chỉ các bài trong khối dời, bài sau giữ tuần nếu còn chỗ, chồng thì tự lùi */
   function moveBlock(code: string, a: number, b: number, d: number) {
     const lane = sorted.filter(i => i.track_code === code)
-    const at = weekLoad(lane, laneOf(vlay, code).ppw, restSet).at
+    const at = weekLoad(lane, laneOf(vlay, code).ppw, restSet, laneCap(vlay, code)).at
     const idx = lane.map((i, k) => ({ i, k })).filter(x => (at.get(itemKey(x.i)) ?? []).some(p => p.w >= a && p.w <= b)).map(x => x.k)
     if (!idx.length) return
     const f = Math.min(...idx), e = Math.max(...idx)
@@ -512,7 +530,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     <div className={'pp-body' + (items.length ? ' pp-body-full' : '')}>
       <div className="pp-main">
         {!items.length && <p className="sub pp-empty">{edit ? 'Tick chủ đề hoặc học phần ở khung "Chọn chương trình từ gói", tuần sẽ tự xếp ở đây.' : 'Bản chưa có chủ đề nào.'}</p>}
-        {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} onBlock={moveBlock} />}
+        {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} onBlock={moveBlock} onWeek={setWeek} />}
         {items.length > 0 && view === 'cal' && <YearStrip cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} edit={edit} start={week1} onBlock={moveBlock} />}
       </div>
       <aside className="pp-side pp-side3">

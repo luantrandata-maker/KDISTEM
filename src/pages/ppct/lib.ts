@@ -68,21 +68,25 @@ export function layout<T extends { periods: number }>(list: T[], p: { weeks_hk1:
 }
 
 /** Xếp theo thứ tự, mỗi chủ đề lùi thêm gaps[i] tuần dạy (tuần trống trước nó). gaps rỗng = xếp sát như layout. */
-export function layoutGaps<T extends { periods: number }>(list: T[], p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }, gaps: number[]) {
+export function layoutGaps<T extends { periods: number }>(list: T[], p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }, gaps: number[], cap?: (week: number) => number) {
   const weeks = teachWeeks(p)
   const ppw = Math.max(1, p.periods_per_week)
   const wk = (k: number) => weeks[k] ?? (weeks.length ? weeks[weeks.length - 1] : 0) + (k - weeks.length + 1)
-  let k = 0, left = ppw
+  // cap: số tiết riêng của một tuần (giảm tiết khi tuần có ngày nghỉ); 0 = tuần đó không học loại này
+  const capAt = (k: number) => Math.max(0, cap ? cap(wk(k)) : ppw)
+  let k = 0, left = capAt(0)
+  const skip = () => { let n = 0; while (left <= 0 && n++ < 400) { k++; left = capAt(k) } }
   return list.map((x, i) => {
     const g = Math.max(0, gaps[i] ?? 0)
-    if (g > 0) { k += g; left = ppw }
+    if (g > 0) { k += g; left = capAt(k) }
+    skip()
     const from = wk(k); let need = Math.max(1, x.periods)
     while (need > 0) {
       const take = Math.min(need, left); need -= take; left -= take
-      if (need > 0) { k++; left = ppw }
+      if (need > 0) { k++; left = capAt(k); skip() }
     }
     const to = wk(k)
-    if (left === 0) { k++; left = ppw }
+    if (left === 0) { k++; left = capAt(k) }
     return { ...x, seq: i + 1, week_from: from, week_to: to }
   })
 }
@@ -94,16 +98,21 @@ export const teachIdx = (p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: 
 }
 
 /** Số tuần trống trước mỗi chủ đề của một bản đã xếp (đọc ngược từ tuần bắt đầu) */
-export function gapsOf(sorted: { periods: number; week_from: number }[], p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }) {
+export function gapsOf(sorted: { periods: number; week_from: number }[], p: { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }, cap?: (week: number) => number) {
   const ppw = Math.max(1, p.periods_per_week)
-  let k = 0, left = ppw
+  const weeks = teachWeeks(p)
+  const wk = (k: number) => weeks[k] ?? (weeks.length ? weeks[weeks.length - 1] : 0) + (k - weeks.length + 1)
+  const capAt = (k: number) => Math.max(0, cap ? cap(wk(k)) : ppw)
+  let k = 0, left = capAt(0)
+  const skip = () => { let n = 0; while (left <= 0 && n++ < 400) { k++; left = capAt(k) } }
   return sorted.map(x => {
     const at = teachIdx(p, x.week_from)
+    skip()
     const g = Math.max(0, at - k)
-    if (g > 0) { k += g; left = ppw }
+    if (g > 0) { k += g; left = capAt(k) }
     let need = Math.max(1, x.periods)
-    while (need > 0) { const take = Math.min(need, left); need -= take; left -= take; if (need > 0) { k++; left = ppw } }
-    if (left === 0) { k++; left = ppw }
+    while (need > 0) { const take = Math.min(need, left); need -= take; left -= take; if (need > 0) { k++; left = capAt(k); skip() } }
+    if (left === 0) { k++; left = capAt(k) }
     return g
   })
 }

@@ -9,6 +9,7 @@ import { TopicContents, TOPIC_KINDS } from '../topicContents'
 import { itemCols, ItemDrawer, type Kind, type Row as Item } from './Catalog'
 import { DataTable, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
+import { StatusPill, statusText } from '../../lib/topicParts'
 
 // Học liệu theo chương trình (khung mới, thay tab cũ theo Chương trình giáo dục): Loại CT › Khối › Học phần → chủ đề,
 // mỗi chủ đề có 6 nội dung (164–165). Cột cho biết chủ đề đã có kế hoạch giảng dạy, bài giảng chưa và số phiếu, bài kiểm tra, vật tư, học liệu.
@@ -140,7 +141,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'plan', thClass: 'c-fit', label: 'Kế hoạch GD', text: t => has(cnt(t).plan), cell: t => n(cnt(t).plan) },
     { key: 'lecture', thClass: 'c-fit', label: 'Bài giảng', text: t => has(cnt(t).lecture), cell: t => n(cnt(t).lecture) },
     num('worksheet', 'Phiếu học tập'), num('test', 'Kiểm tra'), num('material', 'Vật tư'), num('resource', 'Kho HL'),
-    { key: 'state', thClass: 'c-fit', label: 'Tình trạng', off: true, text: t => { const c = cnt(t); return isEmpty(c) ? 'Chưa có nội dung' : c.plan && c.lecture ? 'Đủ kế hoạch và bài giảng' : 'Còn thiếu' }, cell: t => { const c = cnt(t); return isEmpty(c) ? 'Chưa có nội dung' : c.plan && c.lecture ? 'Đủ' : 'Còn thiếu' } },
+    { key: 'state', thClass: 'c-fit', label: 'Trạng thái', off: true, text: t => statusText(t), cell: t => <StatusPill t={t} /> },
     { key: 'track', label: 'Loại CT', thClass: 'c-fit', text: t => tracks.find(x => x.code === modOf.get(t.module_id)!.track_code)?.name ?? trackLabel(modOf.get(t.module_id)!.track_code),
       cell: t => { const c = modOf.get(t.module_id)!.track_code; return <span className="nw"><span className="progdot" style={{ background: PROGRAM_COLOR[c] }} />{tracks.find(x => x.code === c)?.name ?? trackLabel(c)}</span> } },
     { key: 'pkg', label: 'Gói', thClass: 'c-fit', text: t => (pkgOf.get(t.id) ?? []).map(p => p.name).join(', '),

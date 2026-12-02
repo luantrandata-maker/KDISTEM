@@ -19,7 +19,7 @@ import { TopicContents } from './topicContents'
 import { TopicForm, type TopicDraft } from './topicInfo'
 import { Pop, type RowAction } from '../components/ProTools'
 import { Icon } from '../components/Icon'
-import { PartsCell, fullCount, partsText, useTopicParts } from '../lib/topicParts'
+import { PartsCell, StatusPill, fullCount, partsText, statusText, useTopicParts } from '../lib/topicParts'
 
 // Khung chương trình (147): KDI chọn loại chương trình → danh sách học phần → chủ đề theo từng khối.
 // Học phần dùng chung giữa các gói và các khối (CT1, CT4 có một học phần "CHUNG"); mỗi chủ đề thuộc một khối, có thứ tự cố định
@@ -134,7 +134,7 @@ export function ProgramFrame() {
     const acts: Act[] = admin ? [
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => delTopic(vt) },
     ] : []
-    drawer = <Drawer onClose={() => setViewId(null)} title={<>{m && chip(m.track_code)} {vt.title} {pill(vt.active)}</>}
+    drawer = <Drawer onClose={() => setViewId(null)} title={<>{m && chip(m.track_code)} {vt.title} <StatusPill t={vt} /></>}
       actions={acts.length ? <ActionBar items={acts} /> : undefined}>
       <TopicContents topic={vt} admin={admin} onTopicChanged={reload} module={m} />
     </Drawer>
@@ -288,8 +288,9 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     { key: 'seq', label: 'Thứ tự bài', w: '8%', text: r => String(r.t.seq), cell: r => `Bài ${r.t.seq}` },
     { key: 'periods', label: 'Số tiết', w: '6%', text: r => String(r.t.periods), cell: r => r.t.periods },
     { key: 'parts', label: 'Nội dung', w: '10%', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
+    { key: 'st', label: 'Trạng thái', w: '9%', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} /> },
     { key: 'part', label: 'Phần', w: '7%', text: partName, cell: r => partName(r) || dash },
-    { key: 'mod', label: 'Học phần', w: '24%', text: r => isFlat(r.m.track_code) ? '' : r.m.name, cell: r => isFlat(r.m.track_code) ? dash : r.m.name },
+    { key: 'mod', label: 'Học phần', w: '18%', text: r => isFlat(r.m.track_code) ? '' : r.m.name, cell: r => isFlat(r.m.track_code) ? dash : r.m.name },
     { key: 'main', label: 'Môn chủ trì', off: true, text: r => r.t.main_subject ?? '', cell: r => r.t.main_subject || dash },
     { key: 'subs', label: 'Môn phối hợp', off: true, text: r => r.t.subjects.join(', '), values: r => r.t.subjects, cell: r => r.t.subjects.join(', ') || dash },
     { key: 'obj', label: 'Yêu cầu cần đạt', off: true, text: r => r.t.objectives, cell: r => <OneLine text={r.t.objectives} /> },
@@ -321,6 +322,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
         { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
         { key: 'periods', label: 'Số tiết', thClass: 'fc-per', text: r => String(r.t.periods), cell: r => r.t.periods },
         { key: 'parts', label: 'Nội dung', thClass: 'fc-parts', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
+        { key: 'st', label: 'Trạng thái', thClass: 'fc-st', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} /> },
         ...(split.has(cell) ? [{ key: 'part', label: 'Phần', thClass: 'fc-part', text: partName, cell: (r: R) => partName(r) || dash }] : []),
       ]
       side = <Drawer onClose={() => setCell(null)} title={<>{tr && chip(tr.code)} {m ? m.name : tr?.name} · {gradeName(g)}</>}
@@ -328,7 +330,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
           {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề/ dự án vào {gradeName(g)}</button>}
         </span>}>
         <p className="sub" style={{ marginTop: 0 }}>{m && tr ? tr.name + ' · ' : ''}{list.length} chủ đề · {tiet(list)} tiết{hp[0] + hp[1] ? ` · HP1 ${hp[0]} chủ đề, HP2 ${hp[1]} chủ đề` : ''}{list.length > 0 && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(r => r.t.id))}/{list.length} chủ đề</b></> : null}</p>
-        <DataTable id="frame-cell-v3" noTools noFoot rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
+        <DataTable id="frame-cell-v4" noTools noFoot rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
           rowMenu={rowMenu ? r => rowMenu(r.t) : undefined} empty={<span className="sub">Chưa có chủ đề.</span>} />
       </Drawer>
     }
@@ -363,7 +365,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
       {side}
     </div>
   }
-  return <div className="fwtree"><DataTable id="frame-topics-v6" right={rightTools} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
+  return <div className="fwtree"><DataTable id="frame-topics-v7" right={rightTools} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
     className="slt" rowMenu={rowMenu ? r => rowMenu(r.t) : undefined}
     empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
     tree={pre => ({ keep: r => inSel(r.key, r.t.grade, sel), aside: <nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>
@@ -458,7 +460,7 @@ function TopicTable({ list, track, admin, showGrade, weeks, hidePart, onOpen, on
     { key: 'obj', label: 'Yêu cầu cần đạt', text: t => t.objectives, cell: t => <OneLine text={t.objectives} /> },
     { key: 'prod', label: 'Sản phẩm', text: t => t.product ?? '', cell: t => <OneLine text={t.product ?? ''} /> },
     ...(sgk ? [{ key: 'sgk', label: 'Bài SGK liên quan', off: true, text: (t: ProgramTopic) => t.textbook_ref, cell: (t: ProgramTopic) => t.textbook_ref || dash }] : []),
-    { key: 'st', label: 'Trạng thái', off: true, text: t => t.active ? 'Đang dùng' : 'Ngừng dùng', cell: t => pill(t.active) },
+    { key: 'st', label: 'Trạng thái', off: true, text: t => statusText(t), cell: t => <StatusPill t={t} /> },
   ]
   return <DataTable id="program-topics" className="slt ttdense" rowProps={admin && onMove ? t => dnd.row(t.id) : undefined} rows={list} rowKey={t => t.id} cols={cols} simple noTools noun="chủ đề"
     onRow={onOpen} empty="Chưa có chủ đề." />

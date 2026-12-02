@@ -46,7 +46,7 @@ export function useTopicParts(): TopicParts | null {
 export const partsOf = (m: TopicParts | null, topicId: string) => m?.get(topicId)?.size ?? 0
 export const partsText = (m: TopicParts | null, topicId: string) => `${partsOf(m, topicId)}/${PART_N}`
 
-/** Ô "x/6" kèm 6 ô nhỏ (theo thứ tự TOPIC_KINDS); rê chuột xem phần nào có, phần nào thiếu */
+/** Ô "x/6" kèm 6 chấm tròn (theo thứ tự TOPIC_KINDS); rê chuột xem phần nào có, phần nào thiếu */
 export function PartsCell({ m, topicId }: { m: TopicParts | null; topicId: string }) {
   if (!m) return <small className="sub">…</small>
   const s = m.get(topicId), n = s?.size ?? 0
@@ -58,3 +58,14 @@ export function PartsCell({ m, topicId }: { m: TopicParts | null; topicId: strin
 
 /** Số chủ đề đủ 6 phần trong danh sách */
 export const fullCount = (m: TopicParts | null, ids: string[]) => ids.filter(id => partsOf(m, id) === PART_N).length
+
+// Trạng thái chủ đề 3 mức (181): Ngừng dùng (active = false) · Đã ban hành (released) · Đang xây dựng (còn lại, gồm cả chưa có nội dung)
+export type TopicStatus = 'building' | 'released' | 'off'
+export const STATUS_LABEL: Record<TopicStatus, string> = { building: 'Đang xây dựng', released: 'Đã ban hành', off: 'Ngừng dùng' }
+const STATUS_TONE: Record<TopicStatus, string> = { building: 'warn', released: 'ok', off: 'off' }
+export const topicStatus = (t: { active: boolean; released?: boolean | null }): TopicStatus => !t.active ? 'off' : t.released ? 'released' : 'building'
+export const statusText = (t: { active: boolean; released?: boolean | null }) => STATUS_LABEL[topicStatus(t)]
+export function StatusPill({ t }: { t: { active: boolean; released?: boolean | null } }) {
+  const s = topicStatus(t)
+  return <span className={'tstatus ' + STATUS_TONE[s]}>{STATUS_LABEL[s]}</span>
+}

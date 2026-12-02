@@ -19,7 +19,7 @@ import { Drawer, FormActions } from '../components/Drawer'
 import { MultiSelect } from '../components/MultiSelect'
 import { FitScreen } from '../components/FitScreen'
 import { TopicContents } from './topicContents'
-import { PartsCell, fullCount, useTopicParts } from '../lib/topicParts'
+import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
 
 // Trường dùng gói (156, 158): danh sách trường (lọc tỉnh, gói) → chi tiết trường theo khối × loại chương trình → sửa phạm vi áp dụng
 // (đủ gói hoặc bỏ tick phần trường không áp dụng). Trường dùng được nhiều gói, mỗi khối một gói; nâng cấp gói từ một ngày, lưu lịch sử. Chỉ KDI gán / sửa; Sở, Phòng, trường xem được trường thuộc mình.
@@ -578,11 +578,11 @@ function ScopeView({ s, sl, track, modName, onTopic }: { s: ReturnType<typeof sc
   const tag = (on: boolean) => <ApplyTag on={on} />
   const parts = useTopicParts()
   const tbl = (list: TopicState[]) => list.length
-    ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 120 }}>Nội dung</th><th>Môn chủ trì</th><th style={{ width: 150 }}>Áp dụng</th></tr></thead>
+    ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 120 }}>Nội dung</th><th style={{ width: 120 }}>Trạng thái</th><th>Môn chủ trì</th><th style={{ width: 150 }}>Áp dụng</th></tr></thead>
       <tbody>{list.map(({ topic, on }, k) => <tr key={topic.id} className="clickrow" onClick={() => onTopic(topic)} style={on ? undefined : { background: 'var(--soft, #f8fafc)' }}>
         <td style={on ? undefined : { color: 'var(--muted)' }}>{k + 1}</td>
         <td>{on ? <b>{topic.title}</b> : <span style={{ ...OFF, textDecorationColor: 'var(--danger, #b42318)' }}>{topic.title}</span>}</td>
-        <td style={on ? undefined : { color: 'var(--muted)' }}>{topic.periods}</td><td><PartsCell m={parts} topicId={topic.id} /></td><td style={on ? undefined : { color: 'var(--muted)' }}>{topic.main_subject || <small className="sub">—</small>}</td><td>{tag(on)}</td></tr>)}</tbody></table>
+        <td style={on ? undefined : { color: 'var(--muted)' }}>{topic.periods}</td><td><PartsCell m={parts} topicId={topic.id} /></td><td><StatusPill t={topic} /></td><td style={on ? undefined : { color: 'var(--muted)' }}>{topic.main_subject || <small className="sub">—</small>}</td><td>{tag(on)}</td></tr>)}</tbody></table>
     : null
   const sum = (list: TopicState[]) => { const on = list.filter(x => x.on).length
     return <>{list.length} chủ đề · {list.reduce((x, y) => x + (y.topic.periods || 0), 0)} tiết{list.length ? <> · <b>trường áp dụng {on === list.length ? 'đủ' : `${on}/${list.length}`}</b></> : ''}{list.length && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(x => x.topic.id))}/{list.length} chủ đề</b></> : null}</> }

@@ -116,7 +116,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
         { key: 'grades', label: 'Khối', w: '10%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
         { key: 'prog', label: 'Tiến độ theo khối', w: '30%', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
           <span className="sub">{summary(r)}</span></span> },
-        { key: 'st', label: 'Trạng thái', w: '14%', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
+        { key: 'st', label: 'Trạng thái', w: '14%', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ` (${r.n('pending')})` : ''}</Pill> },
         { key: 'at', label: 'Cập nhật', w: '12%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
   </>

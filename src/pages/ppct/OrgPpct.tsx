@@ -295,12 +295,52 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const backward = lanesOf.reduce((a, l) => a + l.filter((x, k) => k > 0 && x.week_from < l[k - 1].week_to).length, 0)
   const onRest = items.filter(i => restSet.has(i.week_from) || restSet.has(i.week_to)).length
   const lastWeek = items.reduce((a, i) => Math.max(a, i.week_to), 0)
-  const peak = (() => { const m = new Map<number, number>(); for (const l of lanesOf) weekLoad(l, laneOf(vlay, l[0].track_code).ppw, restSet).load.forEach((n, w) => m.set(w, (m.get(w) ?? 0) + n)); return Math.max(0, ...m.values()) })()
+  // Tiết từng tuần của mọi loại (đã tính tuần nghỉ, tiết/tuần từng loại)
+  const loadByLane = lanesOf.map(l => ({ code: l[0].track_code, load: weekLoad(l, laneOf(vlay, l[0].track_code).ppw, restSet).load }))
+  const weekSum = new Map<number, number>()
+  for (const L of loadByLane) L.load.forEach((n, w) => weekSum.set(w, (weekSum.get(w) ?? 0) + n))
+  const peak = Math.max(0, ...weekSum.values())
+  const peakWeek = [...weekSum].find(([, n]) => n === peak)?.[0]
   const total = items.reduce((a, i) => a + i.periods, 0)
-  const checks: [boolean, string, string][] = [[items.length > 0 && extra === 0, isNew ? 'Đã chọn ít nhất 1 mục' : 'Chủ đề đã chọn thuộc gói', `${items.length - extra}/${items.length}`],
-    [!backward && !onRest, 'Không trùng tuần', backward + onRest ? `${backward + onRest} chủ đề` : ''], [lastWeek <= totalWeeks(plan), 'Không vượt số tuần học', `${lastWeek}/${totalWeeks(plan)}`]]
-  const valid = checks.every(c => c[0])
-  const W = totalWeeks(plan)
+  const W0 = totalWeeks(plan)
+  // Tổng theo học kỳ: tuần học (trừ tuần nghỉ), chủ đề (theo tuần bắt đầu), tiết (theo tiết thực dạy từng tuần)
+  const hkSum = (a: number, b: number) => ({
+    weeks: Math.max(0, b - a + 1) - plan.rest_weeks.filter(r => r.week >= a && r.week <= b).length,
+    topics: items.filter(i => i.week_from >= a && i.week_from <= b).length,
+    periods: [...weekSum].filter(([w]) => w >= a && w <= b).reduce((x, [, n]) => x + n, 0) })
+  const hk1 = hkSum(1, plan.weeks_hk1), hk2 = hkSum(plan.weeks_hk1 + 1, Math.max(W0, lastWeek))
+  type Chk = { lv: 'ok' | 'er' | 'wn'; label: string; val?: string; note?: string; week?: number }
+  const nm = (l: PlanItem[]) => l.slice(0, 3).map(i => topicById.get(i.topic_id)?.title ?? '(chủ đề đã xoá)').join(', ') + (l.length > 3 ? ` và ${l.length - 3} chủ đề khác` : '')
+  const backL = lanesOf.flatMap(l => l.filter((x, k) => k > 0 && x.week_from < l[k - 1].week_to))
+  const restL = items.filter(i => restSet.has(i.week_from) || restSet.has(i.week_to))
+  const overL = items.filter(i => i.week_to > W0)
+  // Tuần trống giữa học kỳ: một loại không có tiết ở tuần học nằm giữa chủ đề đầu và cuối của loại đó
+  const gaps = loadByLane.flatMap(L => { const ws = [...L.load.keys()]; if (!ws.length) return []
+    const a = Math.min(...ws), b = Math.max(...ws), out: number[] = []
+    for (let w = a; w <= b; w++) if (!restSet.has(w) && !L.load.get(w)) out.push(w)
+    return out.length ? [{ code: L.code, ws: out }] : [] })
+  const trName = (c: string) => fr.tracks.find(t => t.code === c)?.name ?? c
+  const span = (ws: number[]) => ws.length > 1 ? `Tuần ${ws[0]}–${ws[ws.length - 1]}` : `Tuần ${ws[0]}`
+  const checks: Chk[] = items.length === 0 ? [{ lv: 'er', label: 'Chưa chọn chủ đề nào', val: '0' }] : [
+    extra ? { lv: 'er', label: `${extra} chủ đề không còn trong gói`, val: `${items.length - extra}/${items.length}`, note: nm(items.filter(i => !topics.some(t => t.slot === i.slot && t.topic.id === i.topic_id))) + (edit ? '. Bỏ tick các chủ đề này.' : '. Bấm ✎ để bỏ.') }
+      : { lv: 'ok', label: isNew ? 'Đã chọn ít nhất 1 mục' : 'Chủ đề đã chọn thuộc gói', val: `${items.length}/${items.length}` },
+    backL.length ? { lv: 'er', label: 'Trùng tuần', val: `Tuần ${backL[0].week_from}`, note: `${nm(backL)} bắt đầu trước khi chủ đề trước cùng loại kết thúc.`, week: backL[0].week_from }
+      : { lv: 'ok', label: 'Không trùng tuần' },
+    restL.length ? { lv: 'er', label: 'Xếp vào tuần nghỉ', val: `${restL.length} chủ đề`, note: `${nm(restL)} rơi vào tuần nghỉ.`, week: restSet.has(restL[0].week_from) ? restL[0].week_from : restL[0].week_to }
+      : { lv: 'ok', label: 'Không xếp vào tuần nghỉ' },
+    overL.length ? { lv: 'er', label: 'Vượt số tuần học', val: `${lastWeek}/${W0}`, note: `${nm(overL)} kết thúc sau Tuần ${W0}. Bỏ bớt chủ đề, tăng tiết/tuần hoặc bắt đầu sớm hơn.`, week: overL[0].week_to }
+      : { lv: 'ok', label: 'Không vượt số tuần học', val: `${lastWeek}/${W0}` },
+    { lv: 'ok', label: 'Tuần nhiều nhất', val: `${peak} tiết`, week: peakWeek },
+    ...gaps.map((g): Chk => ({ lv: 'wn', label: 'Tuần trống giữa học kỳ', val: `${g.ws.length} tuần`, note: `${trName(g.code)} chưa có chủ đề ở ${g.ws.length > 3 ? span(g.ws) : g.ws.map(w => 'Tuần ' + w).join(', ')}.`, week: g.ws[0] })),
+    ...(hk1.periods && hk2.periods && Math.max(hk1.periods, hk2.periods) >= 2 * Math.min(hk1.periods, hk2.periods)
+      ? [{ lv: 'wn', label: 'Lệch học kỳ', val: `HK1 ${hk1.periods} · HK2 ${hk2.periods}`, note: `${hk1.periods > hk2.periods ? 'HK1' : 'HK2'} nhiều gấp đôi ${hk1.periods > hk2.periods ? 'HK2' : 'HK1'} trở lên.` } as Chk] : []),
+  ]
+  const nErr = checks.filter(c => c.lv === 'er').length, nWarn = checks.filter(c => c.lv === 'wn').length
+  const valid = nErr === 0
+  const goWeek = (w: number) => { setView('list'); setQ('')
+    setTimeout(() => { const tr = document.querySelector<HTMLElement>(`.pp-wtbox tr[data-wk="${w}"]`); if (!tr) return
+      tr.scrollIntoView({ block: 'center', behavior: 'smooth' }); tr.classList.add('pp-flash'); setTimeout(() => tr.classList.remove('pp-flash'), 1600) }, 50) }
+  const W = W0
   const restOf = new Map(plan.rest_weeks.map(r => [r.week, r.label]))
   const usedTracks = fr.tracks.filter(t => items.some(i => i.track_code === t.code))
   const title = (i: PlanItem) => topicById.get(i.topic_id)?.title ?? '(chủ đề đã xoá)'
@@ -475,19 +515,36 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
         {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} onBlock={moveBlock} />}
         {items.length > 0 && view === 'cal' && <YearStrip cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} edit={edit} start={week1} onBlock={moveBlock} />}
       </div>
-      <aside className="pp-side">
-        <section className="panel"><h4>Kiểm tra trước khi {approver && st === 'pending' ? 'duyệt' : 'gửi duyệt'}</h4>
-          {checks.map(([ok, l, v]) => <div key={l} className={'pp-chkrow' + (ok ? ' ok' : ' bad')}><span>{ok ? '✓' : '✗'} {l}</span><b>{v}</b></div>)}
-          {items.length > 0 && <div className="pp-chkrow ok"><span>✓ Tuần nhiều nhất</span><b>{peak} tiết</b></div>}
-          {extra > 0 && <p className="sub">{extra} chủ đề không còn trong gói. Bấm ✎ để bỏ các chủ đề này.</p>}
+      <aside className="pp-side pp-side3">
+        <div className="pp-col">
+        <section className="panel pp-checks"><div className="pp-chk-h"><h4>Kiểm tra trước khi {approver && st === 'pending' ? 'duyệt' : 'gửi duyệt'}</h4>
+          {nErr > 0 && <span className="pp-pill bad">{nErr} lỗi</span>}{nWarn > 0 && <span className="pp-pill warn">{nWarn} cảnh báo</span>}</div>
+          {checks.map((c, k) => <div key={k} className={'pp-ck ' + c.lv}><span className="i">{c.lv === 'ok' ? '✓' : '!'}</span>
+            <div className="pp-ckt"><b>{c.label}</b>{(c.note || (c.week && c.lv !== 'ok')) && <div>{c.note}{c.week && c.lv !== 'ok' ? <> <button type="button" className="linkbtn" onClick={() => goWeek(c.week!)}>Xem Tuần {c.week}</button></> : null}</div>}</div>
+            {c.val && <span className="v">{c.val}</span>}</div>)}
         </section>
+        {!isNew && (vers.length > 0 || drafting) && <section className="panel pp-vers"><h4>Phiên bản</h4>
+          {(drafting || live == null) && <div className="pp-vrow"><b>Phiên bản {ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
+            <span className="sub">Lưu {fmtDay(plan.updated_at)}</span></div>}
+          {vers.map(v => <div key={v.version} className="pp-vrow"><b>Phiên bản {v.version}</b>
+            <span className={'pp-pill ' + (v.version === live ? 'ok' : 'muted')}>{v.version === live ? 'Đang dùng' : 'Đã thay'}</span>
+            <span className="sub">Ban hành {fmtDay(v.approved_at)}{v.approved_by_name ? ' · ' + v.approved_by_name : ''}</span>
+            <button type="button" className="linkbtn" onClick={() => setSub({ k: 'view', v: v.version })}>Xem</button>
+            {verList.length > 1 && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v === v.version ? (verList[1]?.v ?? v.version) : verList[0].v })}>So sánh</button>}</div>)}
+        </section>}
+        </div>
+        <div className="pp-col">
         <section className="panel"><h4>Phân bổ theo loại</h4>
           <div className="pp-mix">{usedTracks.map(t => <i key={t.code} style={{ background: TRACK_COLOR[t.code], flex: items.filter(i => i.track_code === t.code).reduce((a, i) => a + i.periods, 0) }} />)}</div>
           {usedTracks.map(t => { const l = items.filter(i => i.track_code === t.code)
             return <div key={t.code} className="pp-chkrow"><span>{t.name}</span><b>{l.length} chủ đề · {l.reduce((a, i) => a + i.periods, 0)} tiết</b></div> })}
-          {plan.weeks_hk2 > 0 && <div className="pp-chkrow"><span>HK1 / HK2</span><b>{[items.filter(i => i.week_from <= plan.weeks_hk1), items.filter(i => i.week_from > plan.weeks_hk1)]
-            .map(l => `${l.length} · ${l.reduce((a, i) => a + i.periods, 0)} tiết`).join(' / ')}</b></div>}
+          {items.length > 0 && <div className="pp-tot">
+            <div className="pp-chkrow"><span>Học kỳ 1</span><b>{hk1.weeks} tuần · {hk1.topics} chủ đề · {hk1.periods} tiết</b></div>
+            {plan.weeks_hk2 > 0 && <div className="pp-chkrow"><span>Học kỳ 2</span><b>{hk2.weeks} tuần · {hk2.topics} chủ đề · {hk2.periods} tiết</b></div>}
+            <div className="pp-chkrow all"><span>Cả năm</span><b>{hk1.weeks + hk2.weeks} tuần · {items.length} chủ đề · {total} tiết</b></div></div>}
         </section>
+        </div>
+        <div className="pp-col">
         {edit && <section className="panel"><h4>Tuần nghỉ của trường</h4>
           {plan.rest_weeks.filter(r => r.own).map(r => <div key={r.week} className="pp-chkrow"><span>Tuần {r.week} · {r.label}</span>
             <button type="button" className="linkbtn" onClick={() => setRests(plan.rest_weeks.filter(x => x.week !== r.week))}>Bỏ</button></div>)}
@@ -501,20 +558,12 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
           <p className="sub">Tuần nghỉ chung (thi, Tết) lấy từ lịch năm học. Đánh dấu thêm tuần nghỉ thì các chủ đề sau tự lùi.</p>
         </section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
-        {!isNew && (vers.length > 0 || drafting) && <section className="panel pp-vers"><h4>Phiên bản</h4>
-          {(drafting || live == null) && <div className="pp-vrow"><b>Phiên bản {ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
-            <span className="sub">Lưu {fmtDay(plan.updated_at)}</span></div>}
-          {vers.map(v => <div key={v.version} className="pp-vrow"><b>Phiên bản {v.version}</b>
-            <span className={'pp-pill ' + (v.version === live ? 'ok' : 'muted')}>{v.version === live ? 'Đang dùng' : 'Đã thay'}</span>
-            <span className="sub">Ban hành {fmtDay(v.approved_at)}{v.approved_by_name ? ' · ' + v.approved_by_name : ''}</span>
-            <button type="button" className="linkbtn" onClick={() => setSub({ k: 'view', v: v.version })}>Xem</button>
-            {verList.length > 1 && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v === v.version ? (verList[1]?.v ?? v.version) : verList[0].v })}>So sánh</button>}</div>)}
-        </section>}
         {!isNew && <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
           {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>
             <span className={'pp-pill ' + LOG_NAME[l.action][1]} style={{ marginLeft: 0 }}>{LOG_NAME[l.action][0]}</span> {l.by_name || '—'}{l.by_kdi ? ' (KDI)' : ''} · {fmtAt(l.at)}
             {l.note && <div className="sub">{l.note}</div>}</div>)}</div>}
         </section>}
+        </div>
       </aside>
     </div>
     {rej && <RejectForm plan={plan} busy={busy} onCancel={() => setRej(false)} onOk={note => act('ppct_org_review', { p_plan: plan.id, p_ok: false, p_note: note }, 'Đã trả lại để sửa.')} />}

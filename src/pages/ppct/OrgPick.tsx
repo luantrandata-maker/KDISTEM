@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramModule, ProgramTopic } from '../../lib/programFrame'
 import { gapsOf, layoutGaps, teachIdx, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
@@ -186,11 +186,11 @@ function useBlock(edit: boolean, rest: Map<number, string>, onBlock: BlockMove) 
   useEffect(() => { if (!edit) setSel(null) }, [edit])
   const d = st.current.mode === 'drag' && sel && hov != null ? hov - st.current.from : 0
   return {
-    sel, d,
+    sel, d, dragging: st.current.mode === 'drag',
     picked: (code: string, w: number) => !!sel && sel.code === code && w >= sel.a && w <= sel.b,
     ghost: (code: string, w: number) => d !== 0 && !!sel && sel.code === code && w >= sel.a + d && w <= sel.b + d,
     bad: d !== 0 && !!sel && rest.has(sel.a + d),
-    label: sel && d ? `Thả: tuần ${sel.a + d}${sel.b > sel.a ? '–' + (sel.b + d) : ''} (dời ${Math.abs(d)} tuần ${d > 0 ? 'sau' : 'trước'})` : '',
+    label: sel && d ? `tuần ${sel.a + d}${sel.b > sel.a ? '–' + (sel.b + d) : ''} (dời ${Math.abs(d)} tuần ${d > 0 ? 'sau' : 'trước'})` : '',
     down: (code: string, w: number, has: boolean) => (e: React.MouseEvent) => {
       if (!edit || e.button !== 0) return
       e.preventDefault()
@@ -221,6 +221,17 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlo
   const lanes = lanesOf(cal, lay, items, tracks)
   const last = Math.max(W, ...items.map(i => i.week_to))
   const bk = useBlock(edit, rest, onBlock)
+  // Bảng vừa một màn hình: khi cuộn tới thanh công cụ của bảng thì đáy bảng chạm đáy màn hình
+  const box = useRef<HTMLDivElement>(null)
+  const [boxH, setBoxH] = useState<number>()
+  useLayoutEffect(() => {
+    const f = () => { const el = box.current; if (!el) return
+      const top = (document.querySelector('.top') as HTMLElement | null)?.offsetHeight ?? 0
+      const bar = el.closest('.pp')?.querySelector('.pp-vbar')
+      const above = bar ? el.getBoundingClientRect().top - bar.getBoundingClientRect().top : 0
+      setBoxH(Math.max(320, Math.round(window.innerHeight - top - above - 16))) }
+    f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f)
+  }, [])
   const [pop, setPop] = useState<{ w: number; caps: Record<string, number>; note: string; x: number; y: number } | null>(null)
   const day = (w: number, plus = 0) => start ? fmtD(new Date(start.getTime() + ((w - 1) * 7 + plus) * 864e5)) : ''
   const sumIn = (L: LaneData, a: number, b: number) => [...L.load].filter(([w]) => w >= a && w <= b).reduce((s, [, n]) => s + n, 0)
@@ -244,17 +255,23 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlo
     }
     return m
   })
-  const hk = (n: 1 | 2) => <tr key={'h' + n} className="pp-hk"><td colSpan={lanes.length + 2}><b>Học kỳ {n}</b> <span className="sub">tuần {n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</span></td></tr>
-  const tot = (n: 1 | 2) => { const a = n === 1 ? 1 : cal.weeks_hk1 + 1, b = n === 1 ? cal.weeks_hk1 : last
-    return <tr key={'t' + n} className="pp-wt-tot"><td>Tổng HK{n}</td>{lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
+  const hk = (n: 1 | 2) => { const a = n === 2 ? cal.weeks_hk1 + 1 : 1, b = n === 1 ? cal.weeks_hk1 : last
+    return <tr key={'h' + n} className="pp-hk"><td><b>Học kỳ {n}</b> <span className="sub">T{n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</span></td>
+      {lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
+  const tot = (n: 0 | 1 | 2) => { const a = n === 2 ? cal.weeks_hk1 + 1 : 1, b = n === 1 ? cal.weeks_hk1 : last
+    return <tr key={'t' + n} className={'pp-wt-tot' + (n === 0 ? ' yr' : '')}><td>{n ? `Tổng HK${n}` : 'Cả năm'}</td>{lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
   const openPop = (w: number) => (e: React.MouseEvent) => {
     if (!edit || !onWeek) return
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     setPop({ w, caps: Object.fromEntries(lanes.map(L => [L.t.code, capW(L, w)])), note: note(w), x: r.right + 4, y: Math.min(r.top, window.innerHeight - 120 - 44 * lanes.length) })
   }
+  // Tên chủ đề đang kéo, hiện trên nhãn thả
+  const selName = (L: LaneData) => { const s = bk.sel; if (!s) return ''
+    const ns = [...new Set(Array.from({ length: s.b - s.a + 1 }, (_, k) => inWeek(L, s.a + k).map(x => title(x.i))).flat())]
+    return ns.length ? `${ns[0]}${ns.length > 1 ? ` +${ns.length - 1}` : ''} → ` : '' }
   const rows: React.ReactNode[] = [hk(1)]
   for (let w = 1; w <= last; w++) {
-    if (w === cal.weeks_hk1 + 1) { rows.push(tot(1)); if (cal.weeks_hk2 > 0) rows.push(hk(2)) }
+    if (w === cal.weeks_hk1 + 1 && cal.weeks_hk2 > 0) rows.push(hk(2))
     const cells = lanes.map(L => inWeek(L, w))
     if (q && !cells.some(c => c.some(x => title(x.i).toLowerCase().includes(q)))) continue
     const anyCut = lanes.some(L => cut(L, w))
@@ -267,22 +284,24 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlo
         if (span === 0) return null
         const g = bk.ghost(code, w)
         const k = cut(L, w)
-        const cls = [c.length > 1 && 'two', c.length > 0 && 'pp-b', span && 'pp-span', k && 'pp-cut', bk.picked(code, w) && 'pk', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')
+        const pk = bk.picked(code, w)
+        const cls = [c.length > 1 && 'two', c.length > 0 && 'pp-b', span && 'pp-span', k && 'pp-cut', pk && 'pk', pk && !bk.picked(code, w - 1) && 'pt', pk && !bk.picked(code, w + 1) && 'pb', pk && bk.d !== 0 && 'src', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')
         const ws = (x: PlanItem) => (L.at.get(itemKey(x)) ?? []).map(p => p.w)
         return <td key={j} rowSpan={span || undefined} className={cls} style={c.length ? tint(code) : undefined}
           onMouseDown={bk.down(code, w, c.length > 0)} onMouseEnter={bk.enter(code, w)}>
-          {span ? (() => { const x = c[0].i, s = ws(x); return <div className="pp-blk" title={`${title(x)} · ${x.periods} tiết`}>
-              <b>{title(x)}</b><span>{x.periods} tiết · Tuần {s[0]}{s.length > 1 ? `–${s[s.length - 1]}` : ''}</span></div> })()
+          {span ? (() => { const x = c[0].i, s = ws(x); return <div className="pp-wt-l" title={`${title(x)} · ${x.periods} tiết · Tuần ${s[0]}–${s[s.length - 1]}`}>
+              <span className="t">{title(x)}</span><i>{x.periods} tiết · T{s[0]}–{s[s.length - 1]}</i></div> })()
             : c.map(x => <div key={itemKey(x.i)} className="pp-wt-l" title={`${title(x.i)} · ${x.i.periods} tiết`}>
-              <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span><i>{x.n} tiết</i></div>)}
+              <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span>{(lanes.length > 1 || c.length > 1) && <i>{x.n} tiết</i>}</div>)}
           {k && <div className="pp-cutn">{capW(L, w) ? `Tuần ${w} chỉ ${capW(L, w)} tiết` : `Tuần ${w} không học`}{note(w) ? ` · ${note(w)}` : ''}</div>}
-          {g && !bk.ghost(code, w + 1) && <span className="pp-gl">{bk.label}</span>}</td> })}
+          {pk && !bk.d && !bk.picked(code, w + 1) && <span className="pp-gl">Đang chọn tuần {bk.sel!.a}{bk.sel!.b > bk.sel!.a ? '–' + bk.sel!.b : ''} · kéo để dời</span>}
+          {g && !bk.ghost(code, w + 1) && <span className="pp-gl">{selName(L)}{bk.label}</span>}</td> })}
       <td className={'n' + (anyCut ? ' cut' : '')}>{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0) || ''}</td></tr>)
   }
-  if (last > cal.weeks_hk1) rows.push(tot(2)); else rows.push(tot(1))
-  return <div className="tablewrap pp-wtbox"><table className="table pp-wt">
-    <thead><tr><th style={{ width: 150 }}>Tuần</th>{lanes.map(L => <th key={L.t.code} title={`${L.t.name} · ${L.ppw} tiết/tuần`}>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết/tuần</span></th>)}<th className="n" style={{ width: 70 }}>Tiết</th></tr></thead>
-    <tbody>{rows}</tbody></table>
+  return <div ref={box} className="tablewrap pp-wtbox" style={{ maxHeight: boxH }}><table className={'table pp-wt' + (bk.dragging && bk.d ? ' drg' : '')}>
+    <thead><tr><th className="pp-wkh">Tuần</th>{lanes.map(L => <th key={L.t.code} title={`${L.t.name} · ${L.ppw} tiết/tuần`}>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết/tuần</span></th>)}<th className="n pp-nh">Tiết</th></tr></thead>
+    <tbody>{rows}</tbody>
+    <tfoot>{tot(0)}</tfoot></table>
     {pop && onWeek && <>
       <div className="pp-wpop-bg" onMouseDown={() => setPop(null)} />
       <div className="pp-wpop" style={{ left: pop.x, top: Math.max(8, pop.y) }} onKeyDown={e => { if (e.key === 'Escape') setPop(null) }}>

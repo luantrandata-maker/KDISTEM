@@ -357,20 +357,30 @@
 .pp .pp-pkt select{padding:1px 4px;font-size:12px;font-weight:600}
 .pp .pp-tg{border:0;background:none;padding:0 6px 0 0;cursor:pointer;color:#64748b;font-size:12px;width:18px}
 /* v31a · danh sách: mỗi tuần một dòng, mỗi loại một cột */
-.pp .pp-wt td{vertical-align:top;padding:5px 8px}
+.pp .pp-wt td{vertical-align:top;padding:calc(4px * var(--fz,1)) 8px;font-size:calc(13px * var(--fz,1))}
+.pp .pp-wt th.pp-wkh{width:calc(124px * var(--fz,1))}.pp .pp-wt th.pp-nh{width:calc(56px * var(--fz,1))}
 .pp .pp-wt td+td,.pp .pp-wt th+th{border-left:2px solid #cbd5e1!important}
 .pp .pp-wt .n{text-align:center;font-weight:600;color:var(--primary,#1f5bb8)}
 .pp .pp-wt th.n{color:inherit}
-.pp .pp-wt-l{display:flex;gap:8px;align-items:baseline;line-height:20px}
+.pp .pp-wt-l{display:flex;gap:8px;align-items:baseline;line-height:calc(21px * var(--fz,1))}
 .pp .pp-wt-l .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp .pp-wt-l i{font-style:normal;color:var(--muted);font-size:12px;white-space:nowrap}
 .pp .pp-wt tr.pp-rest td{background:repeating-linear-gradient(45deg,#f8fafc,#f8fafc 6px,#eef2f7 6px,#eef2f7 12px);color:var(--muted)}
 .pp .pp-wt tr.pp-wt-tot td{background:#f5f8fd;font-weight:700}
 .pp .pp-wt td.ed{cursor:pointer;user-select:none}
-.pp .pp-wt td.pk{background:#dbe7fb;box-shadow:inset 3px 0 0 #0b1f44,inset -3px 0 0 #0b1f44;cursor:grab}
-.pp .pp-wt td.gh,.pp .pp-wt td.ghbad{position:relative;outline:none;box-shadow:inset 2px 0 0 #13336b,inset -2px 0 0 #13336b}
-.pp .pp-wt td.ghbad{box-shadow:inset 2px 0 0 #dc2626,inset -2px 0 0 #dc2626}
-.pp .pp-wt td.gt{border-top:2px dashed #13336b}.pp .pp-wt td.gb{border-bottom:2px dashed #13336b}
+.pp .pp-wt td.pk{position:relative;background:#cfdff9!important;box-shadow:inset 3px 0 0 #0b1f44,inset -3px 0 0 #0b1f44!important;cursor:grab}
+.pp .pp-wt td.pk.pt{box-shadow:inset 3px 0 0 #0b1f44,inset -3px 0 0 #0b1f44,inset 0 3px 0 #0b1f44!important}
+.pp .pp-wt td.pk.pb{box-shadow:inset 3px 0 0 #0b1f44,inset -3px 0 0 #0b1f44,inset 0 -3px 0 #0b1f44!important}
+.pp .pp-wt td.pk.pt.pb{box-shadow:inset 0 0 0 3px #0b1f44!important}
+.pp .pp-wt td.pk.src{opacity:.45;background:repeating-linear-gradient(135deg,#eef2f8 0 6px,#fff 6px 12px)!important}
+.pp .pp-wt.drg,.pp .pp-wt.drg td{cursor:grabbing!important}
+.pp .pp-wt td.gh,.pp .pp-wt td.ghbad{position:relative;outline:none;background:#c9dcfb!important;--g:#13336b;box-shadow:inset 3px 0 0 var(--g),inset -3px 0 0 var(--g)!important}
+.pp .pp-wt td.ghbad{background:#fde2e2!important;--g:#dc2626}
+.pp .pp-wt td.gh.gt,.pp .pp-wt td.ghbad.gt{box-shadow:inset 3px 0 0 var(--g),inset -3px 0 0 var(--g),inset 0 3px 0 var(--g)!important}
+.pp .pp-wt td.gh.gb,.pp .pp-wt td.ghbad.gb{box-shadow:inset 3px 0 0 var(--g),inset -3px 0 0 var(--g),inset 0 -3px 0 var(--g)!important}
+.pp .pp-wt td.gh.gt.gb,.pp .pp-wt td.ghbad.gt.gb{box-shadow:inset 0 0 0 3px var(--g)!important}
+.pp .pp-wt td.ghbad .pp-gl{color:#dc2626;border-color:#dc2626}
+.pp .pp-wt tr.pp-wt-tot.yr td{background:#e9eef5;border-top:2px solid #c7d3e6}
 .pp .pp-gl{position:absolute;right:6px;bottom:-11px;font-size:11px;font-weight:600;color:#13336b;background:#fff;padding:1px 6px;border:1px solid #13336b;border-radius:10px;z-index:3;white-space:nowrap;pointer-events:none}
 /* v33 · lịch: cả năm trên một dải tuần */
 .pp .pp-ys{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;user-select:none}
@@ -431,6 +441,7 @@
 .pp .pp-mform>.pp-pk>.pp-pk-b{padding:6px 0 0}
 /* Bảng tuần: cuộn trong khung, tiêu đề cột đứng yên */
 .pp .pp-wtbox{max-height:calc(100vh - 150px);overflow:auto;border-radius:6px}
+.pp .pp-wtbox>.pp-wt>tfoot td{position:sticky;bottom:0;z-index:3;box-shadow:inset 0 1px 0 #c7d3e6}
 .pp .pp-wtbox>.pp-wt{border-collapse:separate;border-spacing:0;overflow:visible!important}
 .pp .pp-wtbox>.pp-wt>thead th{position:sticky;top:0;z-index:3;background:#e9eef5;box-shadow:inset 0 -1px 0 #cfd8e3}
 /* Phần dưới trang chi tiết (ảnh y9e): 3 cột · Kiểm tra + Phiên bản | Phân bổ theo loại | Ghi chú + Lịch sử duyệt */
@@ -489,3 +500,5 @@
 .schcal>h4.distsec{margin:4px 0 0!important}
 .schcal>.panel>.bar{margin-bottom:4px!important}
 .schcal>.bar>.segmented{margin:0!important}
+.pp .pp-wt tr.pp-hk td{font-weight:600;padding:calc(5px * var(--fz,1)) 8px;border-left-color:rgba(255,255,255,.18)!important}.pp .pp-wt tr.pp-hk td.n{color:#fff;font-weight:700}
+.pp .pp-wt tr.pp-hk td{white-space:nowrap}

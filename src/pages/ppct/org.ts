@@ -62,7 +62,14 @@ export async function orgCalendar(org: string, year: string): Promise<{ weeks_hk
   }
 }
 
-type CalRow = { week: number | null; term: number; holiday: string | null; starts_on?: string | null }
+type CalRow = { week: number | null; term: number; holiday: string | null; starts_on?: string | null; off_days?: number | null }
+/** Tuần học có ngày nghỉ lẻ (chưa đủ 5 ngày nên vẫn là tuần học): số ngày nghỉ + tên ngày nghỉ, theo số tuần học */
+export type OffDays = Record<number, { days: number; label: string }>
+export async function orgOffDays(org: string, year: string): Promise<OffDays> {
+  const rows = await calRows(org, year)
+  return Object.fromEntries(rows.map((r, i) => ({ r, w: i + 1 })).filter(x => x.r.week != null && (x.r.off_days ?? 0) > 0)
+    .map(x => [x.w, { days: x.r.off_days!, label: x.r.holiday || 'Ngày nghỉ' }]))
+}
 async function calRows(org: string, year: string): Promise<CalRow[]> {
   const { data } = await supabase.rpc('curriculum_calendar', { p_org: org, p_year: year })
   return (data as CalRow[]) ?? []

@@ -13,7 +13,7 @@ import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/Gr
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
 import { arrange, itemKey, LaneList, laneCap, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearStrip, type Layout } from './OrgPick'
 import {
-  fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgWeek1, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
+  fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
 } from './org'
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
@@ -237,6 +237,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [plan, setPlan] = useState<OrgPlan | null>(null)
   const [lay, setLay] = useState<Layout>({ mode: 'parallel', tracks: {} })
   const [week1, setWeek1] = useState<Date | null>(null)
+  const [offs, setOffs] = useState<OffDays>({})
   const [items, setItems] = useState<PlanItem[]>([])
   const [log, setLog] = useState<OrgLog[]>([])
   const [vers, setVers] = useState<OrgVersion[]>([])
@@ -278,7 +279,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   }
   useEffect(() => { load() }, [id, d.slots.length, fr.packages.length])
   const orgOf = plan?.org_id ?? ''
-  useEffect(() => { if (orgOf) orgWeek1(orgOf, year).then(setWeek1) }, [orgOf, year])
+  useEffect(() => { if (orgOf) { orgWeek1(orgOf, year).then(setWeek1); orgOffDays(orgOf, year).then(setOffs) } }, [orgOf, year])
 
   const slot = plan ? d.slots.find(s => slotKey(s) === slotKey(plan)) : undefined
   const topics = useMemo(() => slot ? orgTopics(fr.topics, fr.items, slot, d.skips, fr.tracks) : [], [slot, fr, d.skips])
@@ -532,7 +533,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     <div className={'pp-body' + (items.length ? ' pp-body-full' : '')}>
       <div className="pp-main">
         {!items.length && <p className="sub pp-empty">{edit ? 'Tick chủ đề hoặc học phần ở khung "Chọn chương trình từ gói", tuần sẽ tự xếp ở đây.' : 'Bản chưa có chủ đề nào.'}</p>}
-        {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} onBlock={moveBlock} onWeek={setWeek} />}
+        {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} offs={offs} onBlock={moveBlock} onWeek={setWeek} />}
         {items.length > 0 && view === 'cal' && <YearStrip cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} edit={edit} start={week1} onBlock={moveBlock} />}
       </div>
       <aside className="pp-side pp-side3">

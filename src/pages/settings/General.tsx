@@ -12,6 +12,7 @@ import { ButtonsTab, CatalogTab, ConfigTools, FieldsTab, MenuTab } from './Custo
 import { WEEKDAY, addD, dayOf, offIn, vnd, vnShort } from '../dist/calendar'
 import { Icon } from '../../components/Icon'
 import { ActionBar } from '../../components/ActionBar'
+import { Drawer, FormActions } from '../../components/Drawer'
 
 type Props = { orgId: string | null; platform?: boolean }
 type Sub = 'rules' | 'cal' | 'hol'
@@ -368,15 +369,15 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
         <button type="button" className="primary ttadd" onClick={() => { setMsg(''); setF({ name: '', starts_on: '', ends_on: '', note: '', kind: platform ? 'state' : 'school', status: 'official', source: '' }) }}>+ Thêm ngày nghỉ</button>
       </span>
     </div>
-    {f && <form className="panel hform" onSubmit={save}>
-      <div className="bar"><b>{f.id ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ'}</b>
-        <span style={{ display: 'flex', gap: 8 }}><button type="button" onClick={() => setF(null)}>Huỷ</button><button className="primary">Lưu</button></span></div>
-      <div className="formgrid">
+    {f && <Drawer title={f.id ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ'} closeOnOutside={false} onClose={() => setF(null)}>
+     <form id="holform" className="hform" onSubmit={save}>
+      <FormActions><button type="button" onClick={() => setF(null)}>Huỷ</button><button className="primary" form="holform">Lưu</button></FormActions>
+      <div className="formgrid hgrid">
         {/* Một nút thêm: chọn loại ngày trước. "Ngày lễ cố định" thêm một lần Quốc khánh, Tết Dương lịch, 30/4 – 1/5 của năm học */}
         <label className="field"><span>Loại ngày</span><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>
           {!f.id && <option value={FIXED}>Ngày lễ cố định (Quốc khánh, Tết Dương lịch, 30/4 – 1/5)</option>}
           {KIND.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        {f.kind === FIXED ? <p className="sub" style={{ gridColumn: '2 / -1', alignSelf: 'end', margin: 0 }}>Lưu để thêm các ngày lễ cố định của năm học {year}. Tết Nguyên đán, Giỗ Tổ theo âm lịch thì chọn loại khác và nhập ngày.</p> : <>
+        {f.kind === FIXED ? <p className="sub" style={{ gridColumn: '1 / -1', margin: 0 }}>Lưu để thêm các ngày lễ cố định của năm học {year}. Tết Nguyên đán, Giỗ Tổ theo âm lịch thì chọn loại khác và nhập ngày.</p> : <>
           <label className="field"><span>Tên ngày nghỉ *</span><input required maxLength={200} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
           <label className="field"><span>Từ ngày *</span><input type="date" required value={f.starts_on} onChange={e => setF({ ...f, starts_on: e.target.value })} /></label>
           <label className="field"><span>Đến ngày</span><input type="date" value={f.ends_on} min={f.starts_on} onChange={e => setF({ ...f, ends_on: e.target.value })} /></label>
@@ -384,7 +385,7 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
           <label className="field"><span>Nguồn</span><input maxLength={300} value={f.source} placeholder="vd Công văn của Bộ" onChange={e => setF({ ...f, source: e.target.value })} /></label>
           <label className="field" style={{ gridColumn: '1 / -1' }}><span>Ghi chú</span><input maxLength={500} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label></>}
       </div>
-    </form>}
+    </form></Drawer>}
     <div className="wrap"><table className="libtable">
       <thead><tr><th style={{ width: 36 }} /><th>Ngày nghỉ</th><th>Thời gian</th><th>Thuộc tuần</th><th>Loại</th><th>Trạng thái</th><th>Nguồn</th>{!platform && <th>Áp dụng</th>}</tr></thead>
       <tbody>{groups.map(([g, hs]) => <Fragment key={g}>

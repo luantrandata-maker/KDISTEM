@@ -1,7 +1,7 @@
 // Thiết lập chung (video 26/10) — Quản trị nền tảng KDI và Quản trị trường.
 //  Năm học & ngày nghỉ (095):
 //   • Năm học và quy tắc: quy tắc vận hành (KDI đặt mặc định, trường ghi đè), khung giờ tiết học.
-//   • Lịch năm học: ngày khai giảng / kết thúc HK1 / bắt đầu HK2 / kết thúc năm học, tuần học và ngày thật.
+//   • Lịch năm học: ngày bắt đầu HK1 / kết thúc HK1 / bắt đầu HK2 / kết thúc năm học, tuần học và ngày thật.
 //     KDI soạn "Chuẩn chung"; trường dùng chuẩn chung hoặc đặt ngày riêng.
 //   • Ngày nghỉ: KDI khai báo ngày nghỉ chuẩn chung; trường bỏ ngày chuẩn chung không áp dụng và thêm ngày nghỉ riêng.
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -90,6 +90,20 @@ function YearSettings({ orgId, platform }: Props) {
     {sub === 'rules' && <RulesTab orgId={orgId} platform={!!platform} std={std} />}
     {sub === 'cal' && scope && year && <CalTab key={scope + year} orgId={orgId} platform={!!platform} std={std} scope={scope} year={year} onSaved={() => setReload(r => r + 1)} />}
     {sub === 'hol' && scope && year && <HolTab key={scope + year} orgId={orgId} platform={!!platform} scope={scope} year={year} />}
+  </>
+}
+
+/** Lịch năm học của một trường (mở từ nút "Lịch năm học" ở phân phối chương trình): dùng lại tab Lịch năm học và Ngày nghỉ của Thiết lập, phạm vi là trường đó */
+export function SchoolCalendar({ orgId, year, onSaved }: { orgId: string; year: string; onSaved?: () => void }) {
+  const [sub, setSub] = useState<Sub>('cal')
+  const [std, setStd] = useState<string | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => { supabase.rpc('platform_org_id').then(({ data, error }) => { if (error) setErr(errText(error.message)); setStd((data as string) ?? null) }) }, [])
+  return <>
+    {err && <p className="msg">{err}</p>}
+    <div className="bar"><Tabs<Sub> value={sub} onChange={setSub} items={[['cal', 'Lịch năm học'], ['hol', 'Ngày nghỉ']]} /></div>
+    {sub === 'cal' && <CalTab key={orgId + year} orgId={orgId} platform={false} std={std} scope={orgId} year={year} onSaved={() => onSaved?.()} />}
+    {sub === 'hol' && <HolTab key={orgId + year} orgId={orgId} platform={false} scope={orgId} year={year} />}
   </>
 }
 
@@ -224,8 +238,8 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
 
   async function save() {
     if (!f) return
-    if (!f.s1 || !f.e1) return setErr('Cần ngày khai giảng và ngày kết thúc học kỳ 1.')
-    if (f.e1 <= f.s1 || (f.s2 && f.s2 <= f.e1) || (f.e2 && f.s2 && f.e2 <= f.s2)) return setErr('Thứ tự ngày chưa đúng: khai giảng < kết thúc HK1 < bắt đầu HK2 < kết thúc năm học.')
+    if (!f.s1 || !f.e1) return setErr('Cần ngày bắt đầu và ngày kết thúc học kỳ 1.')
+    if (f.e1 <= f.s1 || (f.s2 && f.s2 <= f.e1) || (f.e2 && f.s2 && f.e2 <= f.s2)) return setErr('Thứ tự ngày chưa đúng: bắt đầu HK1 < kết thúc HK1 < bắt đầu HK2 < kết thúc năm học.')
     const terms: [string, string, string][] = [['HK I', f.s1, f.e1], ...(f.s2 ? [['HK II', f.s2, f.e2 || ''] as [string, string, string]] : [])]
     for (const [t, a, b] of terms) {
       const cur = own.find(y => (t === 'HK II') === isHK2(y.term))
@@ -246,11 +260,11 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
         <span><b>Năm học {year}</b>{' '}{platform ? <span className={'gpill ' + (f.status === 'official' ? 'good' : 'warn')}>{f.status === 'official' ? 'Chính thức' : 'Dự kiến'}</span>
           : usingStd ? <span className="gpill good">Theo chuẩn chung</span> : <span className="gpill warn">Lịch riêng của trường</span>}
           {stdRows[0]?.source && <small className="sub"> · Nguồn: {stdRows[0].source}</small>}</span>
-        <span className="sub">Phạm vi: <b>{platform ? 'Chuẩn chung (toàn hệ thống)' : 'Trường đang làm việc'}</b></span>
+        <span className="sub">Phạm vi: <b>{platform ? 'Chuẩn chung (toàn hệ thống)' : 'Lịch của trường'}</b></span>
       </div>
       {usingStd && <p className="sub" style={{ margin: '0 0 8px' }}>{stdRows.length ? 'Trường đang dùng ngày của chuẩn chung (ô bên dưới). Sửa ngày rồi Lưu để đặt lịch riêng cho trường.' : 'KDI chưa khai báo năm học này. Nhập ngày rồi Lưu để đặt lịch riêng cho trường.'}</p>}
       <div className="formgrid">
-        <label className="field"><span>Ngày khai giảng</span><input type="date" value={f.s1} onChange={e => setF({ ...f, s1: e.target.value })} /></label>
+        <label className="field"><span>Bắt đầu học kỳ 1</span><input type="date" value={f.s1} onChange={e => setF({ ...f, s1: e.target.value })} /></label>
         <label className="field"><span>Kết thúc học kỳ 1</span><input type="date" value={f.e1} onChange={e => setF({ ...f, e1: e.target.value })} /></label>
         <label className="field"><span>Bắt đầu học kỳ 2</span><input type="date" value={f.s2} onChange={e => setF({ ...f, s2: e.target.value })} /></label>
         <label className="field"><span>Kết thúc năm học</span><input type="date" value={f.e2} onChange={e => setF({ ...f, e2: e.target.value })} /></label>
@@ -262,7 +276,7 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
         <button type="button" className="primary" onClick={save}>Lưu năm học</button></div>
     </div>}
     <h4 className="distsec">Tuần học và ngày thật ({platform ? 'chuẩn chung' : usingStd ? 'theo chuẩn chung' : 'lịch của trường'})</h4>
-    {!rows.length ? <p className="sub">Chưa có lịch: cần ngày khai giảng của năm học {year}.</p>
+    {!rows.length ? <p className="sub">Chưa có lịch: cần ngày bắt đầu học kỳ 1 của năm học {year}.</p>
       : <div className="wrap"><table className="libtable setweeks">
         <thead><tr><th style={{ width: 70 }}>Tuần</th><th>Ngày</th><th style={{ width: 90 }}>Học kỳ</th><th>Ngày nghỉ trong tuần</th></tr></thead>
         <tbody>{rows.map(r => { const hs = holOf(r)
@@ -339,7 +353,7 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
   return <>
     {err && <p className="msg">{err}</p>}{msg && <p className="sub"><b>{msg}</b></p>}
     <div className="bar">
-      <p className="sub" style={{ margin: 0, flex: 1 }}>Phạm vi: <b>{platform ? 'Chuẩn chung' : 'Trường đang làm việc'}</b> · Năm học {year} · {list.filter(h => !h.skipped).length} ngày nghỉ áp dụng
+      <p className="sub" style={{ margin: 0, flex: 1 }}>Phạm vi: <b>{platform ? 'Chuẩn chung' : 'Lịch của trường'}</b> · Năm học {year} · {list.filter(h => !h.skipped).length} ngày nghỉ áp dụng
         {platform ? '. Trường có thể bỏ ngày chuẩn chung hoặc thêm ngày riêng.' : ''}</p>
       <span className="tools" style={{ display: 'flex', gap: 8 }}>
         {ticked.size > 0 && <>

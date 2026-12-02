@@ -268,7 +268,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
   return (
     <>
       {note}
-      <DataTable id="elearning-exams" rows={gt.filter(fitRows)} rowKey={x => x.id} aside={fitRows.length ? gt.tree : undefined} onRow={x => { setMsg(null); setOpen(x.id) }}
+      <DataTable id="elearning-exams" rows={fitRows} rowKey={x => x.id} tree={fitRows.length ? gt.table : undefined} onRow={x => { setMsg(null); setOpen(x.id) }}
         empty={<small className="sub">{subject ? `Môn ${subject} chưa có đề. ` : ''}Chưa có đề luyện. Bấm “+ Tạo đề luyện”: chọn câu từ ngân hàng, thêm câu mới hoặc đặt ma trận rút ngẫu nhiên.</small>}
         left={ofl.node(rows.map(x => x.org_id))}
         right={<HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...EEMPTY, subject: subject ?? '', subjects: subject ? [subject] : [], title: subject ? `Đề kiểm tra ${subject}` : '', shared: !isSchool && !every }) }}>+ {subject ? 'Tạo đề kiểm tra' : 'Tạo đề luyện'}</button></HeadAction>}
@@ -546,7 +546,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
       {note}
       {(() => {
         const left = ofl.node(rows.map(c => c.org_id)), right = <><ViewToggle value={view} onChange={setView} /><HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...CEMPTY, shared: !isSchool && !every }) }}>+ Tạo khoá học</button></HeadAction></>
-        return view === 'list' ? <DataTable id="elearning-courses" rows={shown} rowKey={c => c.id} onRow={c => { setMsg(null); setOpen(c.id) }} left={left} right={right} aside={fitC.length ? gtc.tree : undefined}
+        return view === 'list' ? <DataTable id="elearning-courses" rows={fitC} rowKey={c => c.id} onRow={c => { setMsg(null); setOpen(c.id) }} left={left} right={right} tree={fitC.length ? gtc.table : undefined}
           empty={rows.length ? <small className="sub">Không có khoá học nào khớp bộ lọc.</small> : null}
           cols={[
             { key: 'title', label: 'Tên khoá học', fixed: true, text: c => c.title, cell: c => <><b>{c.title}</b></> },

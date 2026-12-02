@@ -222,7 +222,7 @@ export function LibraryByProgram({ orgId, onChanged, tools }: { orgId: string | 
           </div>
         </button>) })}
     </div></div></SideSplit>}
-  </> : <DataTable id="hoc-lieu-ct" rows={shown} rowKey={p => p.id} left={search} right={toggle} empty={empty} aside={found.length ? gt.tree : undefined}
+  </> : <DataTable id="hoc-lieu-ct" rows={found} rowKey={p => p.id} left={search} right={toggle} empty={empty} tree={found.length ? gt.table : undefined}
     cols={[
       { key: 'name', label: 'Chương trình', fixed: true, values: p => [progName(p)], text: p => progName(p),
         cell: p => <><NameLink onClick={() => setPid(p.id)}>{progName(p)}</NameLink> <small className="sub">v{p.version_no} · {PSTATUS[p.status] ?? p.status}</small></> },

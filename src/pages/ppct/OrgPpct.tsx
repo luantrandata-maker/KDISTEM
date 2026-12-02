@@ -9,7 +9,7 @@ import { ElView } from '../../components/ElView'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { schoolYear } from '../department/Governance'
 import { CTGD_OPEN, takePpctOpen } from './openTarget'
-import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
+import { groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
 import { arrange, itemKey, LaneList, laneCap, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearStrip, type Layout } from './OrgPick'
 import {
@@ -94,10 +94,8 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
       const last = plans.filter(Boolean).map(p => p!.updated_at).sort().pop() ?? null
       return { o, y, prov: provOf.get(o) ?? NOPROV, name: dy.names.get(o) ?? '(trường)', slots, plans, n, status, last }
     }) })
-  const nodes = groupNodes(orgsAll, r => [r.y, r.prov], { desc: true, label1: y => y.replace('-', '–'), sort2: k => k === NOPROV ? '~' : k })
-  const orgs = orgsAll.filter(r => inGroup(tsel, r.y, r.prov))
-    .sort((a, b) => b.y.localeCompare(a.y) || (b.n('pending') - a.n('pending')) || a.name.localeCompare(b.name, 'vi'))
-  const multiYear = new Set(orgs.map(r => r.y)).size > 1
+  const orgs = [...orgsAll].sort((a, b) => b.y.localeCompare(a.y) || (b.n('pending') - a.n('pending')) || a.name.localeCompare(b.name, 'vi'))
+  const multiYear = new Set(orgs.filter(r => inGroup(tsel, r.y, r.prov)).map(r => r.y)).size > 1
 
   const summary = (r: typeof orgs[number]) => {
     const parts = ([['approved', 'ban hành'], ['pending', 'chờ duyệt'], ['rejected', 'bị trả lại'], ['draft', 'đang soạn'], ['none', 'chưa tạo']] as [OrgStatus | 'none', string][])
@@ -108,7 +106,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
-      aside={<GroupTree label="Năm học › Tỉnh, thành phố" unit="trường" nodes={nodes} total={orgsAll.length} sel={tsel} onSel={setTsel} defOpen={schoolYear()} />}
+      tree={groupTable<R>(r => [r.y, r.prov], { sel: tsel, onSel: setTsel, label: 'Năm học › Tỉnh, thành phố', unit: 'trường', defOpen: schoolYear() }, { desc: true, label1: y => y.replace('-', '–'), sort2: k => k === NOPROV ? '~' : k })}
       empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
       cols={[

@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react'
 import { useEduLevels, gradeName, type EduLevel } from '../lib/eduLevels'
 import { TreeHead } from './TreeHead'
+import type { TreeOut } from './DataTable'
 
 const levelOf = (lv: EduLevel[], g: number) => lv.find(l => g >= l.grade_from && g <= l.grade_to)?.code ?? null
 
@@ -31,8 +32,9 @@ export function useGradeTree<T>(id: string, rows: T[], gradesOf: (r: T) => numbe
   return gradeTree(useGradeSel(id), rows, gradesOf, unit)
 }
 
-/** Dựng cây từ trạng thái `useGradeSel` (dùng khi danh sách dòng chỉ có sau các lệnh return sớm) */
-export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number[], unit = 'mục'): { tree: ReactNode; filter: (rs: T[]) => T[]; sel: string } {
+/** Dựng cây từ trạng thái `useGradeSel` (dùng khi danh sách dòng chỉ có sau các lệnh return sớm).
+ *  `table` đưa vào `tree` của DataTable để cây đếm theo Lọc theo cột / ô tìm của bảng. `base`: toàn bộ dòng (khi `rows` đã lọc). */
+export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number[], unit = 'mục', base?: T[]): { tree: ReactNode; filter: (rs: T[]) => T[]; sel: string; table: (shown: T[], all: T[]) => TreeOut<T> } {
   const { all, sel, setSel, open, setOpen } = st
 
   const b = (r: T) => bucket(all, gradesOf(r))
@@ -46,8 +48,8 @@ export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number
     const [l, k] = b(r)
     return sel.startsWith('lv:') ? 'lv:' + l === sel : k === sel
   }
-  // Mục đang chọn không còn dòng nào (dữ liệu đổi) thì coi như Tất cả
-  const live = sel === 'all' || n(sel) > 0
+  // Mục đang chọn không còn dòng nào (dữ liệu đổi) thì coi như Tất cả. Khi bảng đang lọc (`base`), mục chọn vẫn giữ dù đếm 0.
+  const live = sel === 'all' || (base ? base.some(r => { const [l, k] = b(r); return k === sel || 'lv:' + l === sel }) : n(sel) > 0)
   const filter = (rs: T[]) => live ? rs.filter(match) : rs
   const cur = live ? sel : 'all'
 
@@ -63,7 +65,9 @@ export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number
       aria-pressed={cur === k} onClick={() => { setSel(k); onPick?.() }}><span className="gtlbl">{label}</span><span className="gtcnt">{c}</span></button>
   }
 
-  const lvs = all.filter(l => n('lv:' + l.code) > 0)
+  // Nhánh không còn dòng nào thì ẩn, trừ mục đang chọn
+  const has = (k: string) => n(k) > 0 || cur === k
+  const lvs = all.filter(l => has('lv:' + l.code) || cur.endsWith(':' + l.code) || (cur.startsWith('g:') && levelOf(all, Number(cur.slice(2))) === l.code))
   const tree = <nav className="gtree" aria-label="Nhóm theo khối">
     <TreeHead title="Cấp › Khối" />
     {item('all', 'Tất cả')}
@@ -72,7 +76,7 @@ export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number
       const inside = cur === k || cur.endsWith(':' + l.code) || (cur.startsWith('g:') && levelOf(all, Number(cur.slice(2))) === l.code)
       const isOpen = open[l.code] ?? inside
       const gs: number[] = []
-      for (let g = l.grade_from; g <= l.grade_to; g++) if (g !== 0 && n('g:' + g)) gs.push(g)
+      for (let g = l.grade_from; g <= l.grade_to; g++) if (g !== 0 && has('g:' + g)) gs.push(g)
       return <div key={l.code} className="gtlv">
         <div className="gtrow">
           <button type="button" className="gtcaret" aria-expanded={isOpen} aria-label={(isOpen ? 'Thu gọn ' : 'Mở ') + l.name}
@@ -81,12 +85,13 @@ export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number
         </div>
         {isOpen && <div className="gtsub">
           {gs.map(g => item('g:' + g, gradeName(g)))}
-          {n('multi:' + l.code) > 0 && item('multi:' + l.code, 'Liên khối')}
+          {has('multi:' + l.code) && item('multi:' + l.code, 'Liên khối')}
         </div>}
       </div>
     })}
-    {n('cross') > 0 && item('cross', 'Liên cấp')}
-    {n('none') > 0 && item('none', 'Chưa rõ khối', 'gtnone')}
+    {has('cross') && item('cross', 'Liên cấp')}
+    {has('none') && item('none', 'Chưa rõ khối', 'gtnone')}
   </nav>
-  return { tree, filter, sel: cur }
+  const table = (shown: T[], allRows: T[]): TreeOut<T> => { const t = gradeTree(st, shown, gradesOf, unit, allRows); return { aside: t.tree, keep: r => t.filter([r]).length > 0 } }
+  return { tree, filter, sel: cur, table }
 }

@@ -3,6 +3,7 @@
 // Khoá chọn: 'all' · 'a:<nhóm>' · 'b:<nhóm>|<mục con>'.
 import { useState, type ReactNode } from 'react'
 import { TreeHead } from './TreeHead'
+import type { TreeOut } from './DataTable'
 
 export type GroupSel = string
 export type TreeNode = { key: string; label: ReactNode; count: number; kids?: { key: string; label: ReactNode; count: number }[] }
@@ -54,4 +55,22 @@ export function GroupTree({ nodes, total, sel, onSel, label, unit = 'mục', def
       </div>
     })}
   </nav>
+}
+
+type NodeOpts = Parameters<typeof groupNodes>[2]
+/** Cây nhóm cho `tree` của DataTable: đếm theo các dòng khớp Lọc theo cột / ô tìm của bảng, nhánh không còn dòng nào thì ẩn
+ *  (trừ mục đang chọn, giữ với số 0). Mục đang chọn không có trong toàn bộ dữ liệu thì coi như Tất cả. */
+export function groupTable<T>(path: (r: T) => [string, string?], t: { sel: GroupSel; onSel: (k: GroupSel) => void; label: string; unit?: string; defOpen?: string }, o: NodeOpts = {}) {
+  return (shown: T[], all: T[]): TreeOut<T> => {
+    const full = groupNodes(all, path, o), part = new Map(groupNodes(shown, path, o).map(n => [n.key, n]))
+    const cur = t.sel === 'all' || full.some(n => t.sel === 'a:' + n.key || n.kids?.some(k => t.sel === `b:${n.key}|${k.key}`)) ? t.sel : 'all'
+    const nodes = full.flatMap(g => {
+      const p = part.get(g.key), inside = cur === 'a:' + g.key || cur.startsWith(`b:${g.key}|`)
+      if (!p && !inside) return []
+      const pk = new Map((p?.kids ?? []).map(k => [k.key, k.count]))
+      return [{ ...g, count: p?.count ?? 0, kids: g.kids?.filter(k => pk.has(k.key) || cur === `b:${g.key}|${k.key}`).map(k => ({ ...k, count: pk.get(k.key) ?? 0 })) }]
+    })
+    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={cur} onSel={t.onSel} label={t.label} unit={t.unit} defOpen={t.defOpen} />,
+      keep: r => { const [a, b] = path(r); return inGroup(cur, a, b) } }
+  }
 }

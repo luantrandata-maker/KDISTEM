@@ -273,7 +273,7 @@ export function CurriculumBooks({ orgId, mode = 'school', year, years, lead }: {
         </div>
       )}
 
-      {!loaded ? <p className="sub">Đang tải…</p> : <DataTable id="ppct-books" rows={shown} rowKey={b => b.id} aside={own.length ? gt.tree : undefined} onRow={b => { setMsg(null); setOpen(b) }}
+      {!loaded ? <p className="sub">Đang tải…</p> : <DataTable id="ppct-books" rows={shown0} rowKey={b => b.id} tree={own.length ? gt.table : undefined} onRow={b => { setMsg(null); setOpen(b) }}
         empty={<small className="sub">Chưa có môn nào trong phân phối chương trình.
           {canEdit && (templates.length ? ' Bấm "Dùng mẫu" để sao chép PPCT mẫu, hoặc "Thêm môn" để tự soạn.' : ' Bấm "Thêm môn" để bắt đầu.')}</small>}
         cols={[

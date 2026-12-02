@@ -216,7 +216,7 @@ function DistList({ plans, meta, f, setF, canCreate, onCreate, onOpen, onAssign,
   const one = picked.length === 1 ? picked[0] : null
   return (
     <>
-      <DataTable id="dist-plans" rows={rows} rowKey={p => p.id} aside={plans.length ? gt.tree : undefined}
+      <DataTable id="dist-plans" rows={shown} rowKey={p => p.id} tree={plans.length ? gt.table : undefined}
         empty={<small className="sub">{plans.length ? 'Không có bản nào khớp bộ lọc.' : 'Chưa có bản phân phối nào. Bấm “+ Tạo bản phân phối”.'}</small>}
         head={{ th: <input type="checkbox" checked={sel.all} ref={el => { if (el) el.indeterminate = sel.some }} onChange={sel.toggleAll} aria-label="Chọn tất cả" />,
           td: p => <input type="checkbox" checked={sel.is(p)} onChange={() => sel.toggle(p)} aria-label={'Chọn ' + p.code} /> }}

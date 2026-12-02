@@ -232,8 +232,8 @@ export function EduPrograms({ orgId, mode = 'school' }: { orgId: string | null; 
       </HeadAction>}
       {!list ? <p className="sub">Đang tải…</p> : (
         <DataTable pro fit noun="chương trình" className="eptable" id={mine ? 'edu-programs-v6' : 'edu-programs-shared-v6'} key={mine ? 'own' : 'shared'}
-          rows={gt.filter(rows0)} rowKey={p => p.id} cols={progCols} onRow={p => setOpenId(p.id)} rowMenu={rowMenu} bulk={bulk}
-          left={scopeTabs || undefined} aside={rows0.length ? gt.tree : undefined}
+          rows={rows0} rowKey={p => p.id} cols={progCols} onRow={p => setOpenId(p.id)} rowMenu={rowMenu} bulk={bulk}
+          left={scopeTabs || undefined} tree={rows0.length ? gt.table : undefined}
           empty={mine
             ? <small className="sub">Chưa có chương trình nào.{canEdit && ' Bấm "Thêm chương trình", hoặc sao chép chương trình dùng chung.'}</small>
             : <small className="sub">Chưa có chương trình nào do KDI hoặc cấp trên phát hành cho đơn vị.</small>} />

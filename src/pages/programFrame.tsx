@@ -246,8 +246,8 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     return { key: `${tr.code}/g${g}`, label: gradeName(g), sub: `${ms.length} học phần · ${tiet(x)} tiết`, count: x.length,
       kids: ms.map(m => { const y = x.filter(r => r.m.id === m.id); return { key: `${tr.code}/${m.id}/${g}`, label: m.name, sub: `${tiet(y)} tiết`, count: y.length } }) }
   })
-  const trackKids = (tr: StemTrack): FNode[] => {
-    const l = ts.filter(r => r.m.track_code === tr.code)
+  const trackKids = (tr: StemTrack, src: typeof ts): FNode[] => {
+    const l = src.filter(r => r.m.track_code === tr.code)
     if (tr.use_modules === false) return gradeNodes(tr.code, l)
     if (all) return gradeModNodes(tr, l)
     return modules.filter(m => m.track_code === tr.code && m.active !== false).sort((a, b) => a.sort - b.sort).map(m => {
@@ -255,11 +255,13 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
       return { key: `${tr.code}/${m.id}`, label: m.name, sub: x.length ? `${fmtGrades(gs)} · ${tiet(x)} tiết` : 'chưa có chủ đề', count: x.length, dim: !x.length, kids: gradeNodes(`${tr.code}/${m.id}`, x) }
     })
   }
-  const roots: FNode[] = all
+  // Cây dựng từ các chủ đề khớp bộ lọc của bảng (src); khi đang lọc thì ẩn nhánh 0 chủ đề, trừ mục đang chọn và nhánh chứa nó
+  const rootsOf = (src: typeof ts): FNode[] => all
     // Mục "Tất cả" đứng đầu (khoá rỗng = không lọc), rồi đến từng loại CT
-    ? [{ key: '', label: 'Tất cả', sub: `${tiet(ts)} tiết`, count: ts.length }, ...tracks.map(tr => { const l = ts.filter(r => r.m.track_code === tr.code); const nm = modules.filter(m => m.track_code === tr.code && m.active !== false).length
-        return { key: tr.code, label: <>{chip(tr.code)} {tr.name}</>, sub: tr.use_modules === false ? `chỉ có chủ đề · ${tiet(l)} tiết` : `${nm} học phần · ${tiet(l)} tiết`, count: l.length, kids: trackKids(tr) } })]
-    : tracks[0] ? [{ key: tracks[0].code, label: 'Tất cả', sub: `${tiet(ts)} tiết`, count: ts.length }, ...trackKids(tracks[0])] : []
+    ? [{ key: '', label: 'Tất cả', sub: `${tiet(src)} tiết`, count: src.length }, ...tracks.map(tr => { const l = src.filter(r => r.m.track_code === tr.code); const nm = modules.filter(m => m.track_code === tr.code && m.active !== false).length
+        return { key: tr.code, label: <>{chip(tr.code)} {tr.name}</>, sub: tr.use_modules === false ? `chỉ có chủ đề · ${tiet(l)} tiết` : `${nm} học phần · ${tiet(l)} tiết`, count: l.length, kids: trackKids(tr, src) } })]
+    : tracks[0] ? [{ key: tracks[0].code, label: 'Tất cả', sub: `${tiet(src)} tiết`, count: src.length }, ...trackKids(tracks[0], src)] : []
+  const prune = (ns: FNode[]): FNode[] => ns.filter(n => n.key === '' || n.count > 0 || n.key === sel || has(n, sel)).map(n => n.kids ? { ...n, kids: prune(n.kids) } : n)
   const item = (n: FNode, depth: number): React.ReactNode => {
     const inside = sel !== n.key && has(n, sel), isOpen = open[n.key] ?? inside
     const btn = <button type="button" className={'gtitem' + (sel === n.key ? ' on' : '') + (n.dim ? ' gtnone' : '')} aria-pressed={sel === n.key}
@@ -274,7 +276,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
   }
   // Bảng: chủ đề thuộc mục đang chọn, nhóm theo các cấp nằm dưới mục chọn (Loại CT › Khối › Học phần › HP1/HP2)
   const order = (r: typeof ts[number]) => [tracks.findIndex(t => t.code === r.m.track_code), r.t.grade, r.m.sort, r.t.part || 3, r.t.seq]
-  const rows = ts.filter(r => inSel(r.key, r.t.grade, sel)).sort((a, b) => { const x = order(a), y = order(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0 })
+  const rows = [...ts].sort((a, b) => { const x = order(a), y = order(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0 })
   const split = new Set(ts.filter(r => r.t.part).map(r => r.key))
   type R = typeof ts[number]
   const dash = <small className="sub">—</small>
@@ -364,10 +366,10 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
   return <div className="fwtree"><DataTable id="frame-topics-v6" right={rightTools} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
     className="slt" rowMenu={rowMenu ? r => rowMenu(r.t) : undefined}
     empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
-    aside={<nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>
+    tree={pre => ({ keep: r => inSel(r.key, r.t.grade, sel), aside: <nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>
       <TreeHead title={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])} />
-      {roots.map(n => item(n, 0))}
-    </nav>} /></div>
+      {(pre.length === ts.length ? rootsOf(pre) : prune(rootsOf(pre))).map(n => item(n, 0))}
+    </nav> })} /></div>
 }
 const flatTitle = (t?: StemTrack) => t?.use_modules === false ? 'Khối' : 'Học phần › Khối'
 

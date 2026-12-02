@@ -93,23 +93,28 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     const [k, a, b] = sel.split(':')
     return k === 't' ? m.track_code === a : k === 'k' ? m.track_code === a && t.grade === Number(b) : m.id === a && t.grade === Number(b)
   }
-  const shown = usable.filter(inSel).sort((a, b) => {
+  const sorted = [...usable].sort((a, b) => {
     const ma = modOf.get(a.module_id)!, mb = modOf.get(b.module_id)!
     const ta = tracks.findIndex(x => x.code === ma.track_code), tb = tracks.findIndex(x => x.code === mb.track_code)
     return ta - tb || a.grade - b.grade || ma.sort - mb.sort || ma.name.localeCompare(mb.name) || a.seq - b.seq
   })
+  const shown = sorted.filter(inSel)
   // 6 cột nội dung cùng một kiểu: có thì ✓ xanh (rê chuột xem số lượng), chưa có thì "—" xám, canh giữa
   const n = (v: number) => v ? <span className="cnum cyes" title={`${v} mục`}>✓</span> : <span className="cnum cnone" title="Chưa có">—</span>
 
   const tiet = (l: ProgramTopic[]) => l.reduce((x, t) => x + (t.periods || 0), 0)
-  // Cây: Loại CT › Khối › Học phần (chỉ những nhánh có chủ đề; loại CT không dùng học phần thì dừng ở Khối)
+  const [sk, sa, sb] = sel.split(':')
+  const selMod = sk === 'g' ? sa : ''
+  const selTr = sk === 't' || sk === 'k' ? sa : selMod ? modOf.get(selMod)?.track_code : ''
+  const selGrade = sk === 'k' || sk === 'g' ? Number(sb) : null
+  // Cây: Loại CT › Khối › Học phần (chỉ những nhánh có chủ đề khớp bộ lọc của bảng, giữ nhánh đang chọn; loại CT không dùng học phần thì dừng ở Khối)
   const tracksSorted = [...tracks].sort((a, b) => a.code.localeCompare(b.code, 'vi', { numeric: true }))
-  const tree = tracksSorted.filter(tr => usable.some(t => modOf.get(t.module_id)?.track_code === tr.code)).map(tr => {
-    const inTr = usable.filter(t => modOf.get(t.module_id)?.track_code === tr.code)
-    const gs = [...new Set(inTr.map(t => t.grade))].sort((a, b) => a - b)
+  const treeOf = (src: ProgramTopic[]) => tracksSorted.filter(tr => src.some(t => modOf.get(t.module_id)?.track_code === tr.code) || selTr === tr.code).map(tr => {
+    const inTr = src.filter(t => modOf.get(t.module_id)?.track_code === tr.code)
+    const gs = [...new Set([...inTr.map(t => t.grade), ...(selTr === tr.code && selGrade != null ? [selGrade] : [])])].sort((a, b) => a - b)
     return { tr, n: inTr.length, gs: gs.map(g => {
       const inG = inTr.filter(t => t.grade === g)
-      const mods = modules.filter(m => inG.some(t => t.module_id === m.id)).map(m => { const x = inG.filter(t => t.module_id === m.id); return { m, n: x.length, ti: tiet(x) } })
+      const mods = modules.filter(m => inG.some(t => t.module_id === m.id) || (selMod === m.id && selGrade === g)).map(m => { const x = inG.filter(t => t.module_id === m.id); return { m, n: x.length, ti: tiet(x) } })
       return { g, n: inG.length, ti: tiet(inG), mods }
     }), ti: tiet(inTr), nMod: new Set(inTr.map(t => t.module_id)).size }
   })
@@ -124,10 +129,6 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
         title={sel === key ? 'Bấm lần nữa để bỏ chọn (xem tất cả)' : `${count} chủ đề`}
         onClick={() => { setSel(sel === key ? '' : key); if (caret === 'shut') setFold({ ...fold, [key]: true }) }}>
         <span className="gtlbl">{label}{sub && <small className="gtsubl">{sub}</small>}</span><span className="gtcnt">{count}</span></button></div>
-  const [sk, sa, sb] = sel.split(':')
-  const selMod = sk === 'g' ? sa : ''
-  const selTr = sk === 't' || sk === 'k' ? sa : selMod ? modOf.get(selMod)?.track_code : ''
-  const selGrade = sk === 'k' || sk === 'g' ? Number(sb) : null
 
   const has = (v: number) => (v ? 'Đã có' : 'Chưa có')
   const num = (k: keyof Count, label: string): Col<ProgramTopic> => ({ key: k, label, thClass: 'c-fit', text: t => has(cnt(t)[k]), cell: t => n(cnt(t)[k]) })
@@ -149,11 +150,12 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     selGrade != null && gradeName(selGrade), selMod && modOf.get(selMod)?.name].filter(Boolean).join(' › ')
 
   // Chọn một loại học liệu: bảng liệt kê từng mục của các chủ đề đang lọc (thay tab Danh mục học liệu cũ)
-  const topicOf = new Map(shown.map(t => [t.id, t]))
-  const kindRows = mode === 'topic' ? [] : items.filter(i => i.kind === mode && topicOf.has(i.topic_id))
+  const topicOf = new Map(shown.map(t => [t.id, t])), topicAll = new Map(usable.map(t => [t.id, t]))
+  // Bảng nhận mọi mục của các chủ đề dùng được; cây (theo bộ lọc của bảng) lọc tiếp theo mục đang chọn
+  const kindRows = mode === 'topic' ? [] : items.filter(i => i.kind === mode && topicAll.has(i.topic_id))
   const flat = (t: ProgramTopic) => tracks.find(x => x.code === modOf.get(t.module_id)?.track_code)?.use_modules === false
   const topicLink = (t: ProgramTopic) => <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); setOpen(t) }}>{t.title}</button>
-  const kcols = mode === 'topic' ? [] : itemCols(mode, i => topicOf.get(i.topic_id)!, modOf, flat, topicLink)
+  const kcols = mode === 'topic' ? [] : itemCols(mode, i => topicAll.get(i.topic_id)!, modOf, flat, topicLink)
   const nOf = (k: Kind) => items.filter(i => i.kind === k && topicOf.has(i.topic_id)).length
   const pills = <div className="distpills libmode" role="tablist" aria-label="Xem theo">
     <button type="button" role="tab" aria-selected={mode === 'topic'} className={mode === 'topic' ? 'on' : ''} onClick={() => setMode('topic')}>Theo chủ đề <small className="sub">{shown.length}</small></button>
@@ -165,15 +167,19 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   return <>
     {msg && <p className="msg">{msg}</p>}
     {pills}
-    <div className="fwtree ttcompact"><DataTable key={mode} id={mode === 'topic' ? 'lib-topics' : 'lib-items-' + mode} pro rows={(mode === 'topic' ? shown : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
+    <div className="fwtree ttcompact"><DataTable key={mode} id={mode === 'topic' ? 'lib-topics' : 'lib-items-' + mode} pro rows={(mode === 'topic' ? sorted : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
       cols={(mode === 'topic' ? cols : kcols) as never[]} noun={mode === 'topic' ? 'chủ đề' : 'mục'}
-      onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicOf.get(r.topic_id)!) : setView(r)) as never} className="slt"
+      onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicAll.get(r.topic_id)!) : setView(r)) as never} className="slt"
       left={<span className="fwcap"><b>{crumb}</b>{allowed ? <span className="sub"> · theo gói trường đang dùng</span> : null}</span>}
       empty={<span className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Trường chưa được gán Gói STEM cho năm học hiện tại.' : 'Không có chủ đề phù hợp.'}</span>}
-      aside={<nav className="gtree" aria-label="Loại CT › Khối › Học phần">
+      tree={((pre: (ProgramTopic | Item)[]) => {
+        // Chủ đề khớp bộ lọc của bảng: chế độ chủ đề lấy thẳng các dòng, chế độ học liệu lấy chủ đề của các mục còn lại
+        const ids = new Set(pre.map(r => mode === 'topic' ? r.id : (r as Item).topic_id))
+        const src = sorted.filter(t => ids.has(t.id))
+        return { keep: (r: ProgramTopic | Item) => { const t = mode === 'topic' ? r as ProgramTopic : topicAll.get((r as Item).topic_id); return !!t && inSel(t) }, aside: <nav className="gtree" aria-label="Loại CT › Khối › Học phần">
         <TreeHead title="Loại CT › Khối › Học phần" />
-        {node('', 'Tất cả', usable.length, 'leaf', `${tiet(usable)} tiết`)}
-        {tree.map(({ tr, n: tn, gs, ti, nMod }) => { const tk = 't:' + tr.code, to = isOpen(tk, selTr === tr.code && sel !== tk), withMod = tr.use_modules !== false
+        {node('', 'Tất cả', src.length, 'leaf', `${tiet(src)} tiết`)}
+        {treeOf(src).map(({ tr, n: tn, gs, ti, nMod }) => { const tk = 't:' + tr.code, to = isOpen(tk, selTr === tr.code && sel !== tk), withMod = tr.use_modules !== false
           return <div key={tr.code} className="gtlv">
             {node(tk, <>{chip(tr.code)} {tr.name}</>, tn, to ? 'open' : 'shut', withMod ? `${nMod} học phần · ${ti} tiết` : `chỉ có chủ đề · ${ti} tiết`)}
             {to && <div className="gtsub">{gs.map(({ g, n: gn, mods, ti: gt }) => {
@@ -184,11 +190,11 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
                 {go && <div className="gtsub">{mods.map(({ m, n: mn, ti: mt }) => node(`g:${m.id}:${g}`, m.name, mn, 'leaf', `${mt} tiết`))}</div>}</div>
             })}</div>}
           </div> })}
-      </nav>} /></div>
+      </nav> } }) as never} /></div>
     {open && (() => { const m = modOf.get(open.module_id)
       return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<>{m && chip(m.track_code)} {open.title}</>}>
         <TopicContents topic={open} admin={admin} module={m} />
       </Drawer> })()}
-    {view && <ItemDrawer item={view} topicTitle={topicOf.get(view.topic_id)?.title} onClose={() => setView(null)} />}
+    {view && <ItemDrawer item={view} topicTitle={topicAll.get(view.topic_id)?.title} onClose={() => setView(null)} />}
   </>
 }

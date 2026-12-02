@@ -3889,7 +3889,7 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 /* Nút thêm trong ngăn cao bằng nút × (36px) */
 /* Bảng chủ đề trong ngăn của ô: vừa khung, không kéo ngang; cột số hẹp, cột chủ đề chiếm phần còn lại */
 .ttable.frcelltbl{table-layout:fixed;width:100%!important;min-width:0!important}
-.ttable.frcelltbl th.fc-no{width:56px}.ttable.frcelltbl th.fc-per{width:84px}.ttable.frcelltbl th.fc-part{width:84px}
+.ttable.frcelltbl th.fc-no{width:56px}.ttable.frcelltbl th.fc-per{width:84px}.ttable.frcelltbl th.fc-part{width:84px}.ttable.frcelltbl th.fc-parts{width:118px}
 .ttable.frcelltbl td{white-space:normal;overflow-wrap:anywhere}
 .draweractions .frside-acts>button{box-sizing:border-box;height:36px!important;min-height:0!important;line-height:1;padding:0 12px}
 .frside-acts .linkbtn{font-size:13px;margin-left:4px}
@@ -4479,3 +4479,12 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .ydates>div{display:flex;flex-direction:column;gap:2px}.ydates .sub{font-size:calc(12px * var(--fz,1))}.ydates b{font-weight:600}
 .hform>.bar{margin-bottom:6px}.hform>.bar>b{font-size:calc(14px * var(--fz,1))}
 .hform .hgrid{grid-template-columns:1fr 1fr}
+
+/* Ô "x/6" phần nội dung chủ đề (lib/topicParts.tsx): số kèm 6 ô nhỏ, đủ 6 xanh lá, 0 xám */
+.tparts{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;vertical-align:middle}
+.tparts b{font-weight:600;min-width:calc(22px * var(--fz,1));font-variant-numeric:tabular-nums}
+.tpseg{display:inline-flex;gap:2px}
+.tpseg i{display:block;width:calc(6px * var(--fz,1));height:calc(10px * var(--fz,1));border-radius:2px;background:#e2e8f0}
+.tpseg i.on{background:var(--primary,#2563eb)}
+.tparts.full b{color:var(--ok,#15803d)}.tparts.full .tpseg i.on{background:var(--ok,#16a34a)}
+.tparts.zero b{color:var(--muted,#94a3b8);font-weight:500}

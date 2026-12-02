@@ -19,6 +19,7 @@ import { TopicContents } from './topicContents'
 import { TopicForm, type TopicDraft } from './topicInfo'
 import { Pop, type RowAction } from '../components/ProTools'
 import { Icon } from '../components/Icon'
+import { PartsCell, fullCount, partsText, useTopicParts } from '../lib/topicParts'
 
 // Khung chương trình (147): KDI chọn loại chương trình → danh sách học phần → chủ đề theo từng khối.
 // Học phần dùng chung giữa các gói và các khối (CT1, CT4 có một học phần "CHUNG"); mỗi chủ đề thuộc một khối, có thứ tự cố định
@@ -220,6 +221,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
   const [mode, setModeS] = useState<'list' | 'grid'>(() => { try { return localStorage.getItem('frame-mode') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
   const setMode = (m: 'list' | 'grid') => { setModeS(m); try { localStorage.setItem('frame-mode', m) } catch { /* bỏ qua */ } }
   const [cell, setCell] = useState<string | null>(null)
+  const parts = useTopicParts()
   // Ô tìm của bảng Tổng hợp: ô chỉ đếm các chủ đề khớp
   const [q, setQ] = useState(''), [by, setBy] = useState(''), [byEl, setByEl] = useState<HTMLElement | null>(null)
   const modeSw = <div className="seg frmode" role="group" aria-label="Kiểu xem">
@@ -278,12 +280,14 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
   const dash = <small className="sub">—</small>
   const partName = (r: R) => !split.has(r.key) ? '' : r.t.part ? `HP${r.t.part}` : 'Dùng chung'
   const cols: Col<R>[] = [
-    { key: 'grade', label: 'Khối', text: r => gradeName(r.t.grade), cell: r => gradeName(r.t.grade) },
+    // Độ rộng mặc định theo tỉ lệ; phần dư dồn cho cột Chủ đề/ Dự án
+    { key: 'grade', label: 'Khối', w: '7%', text: r => gradeName(r.t.grade), cell: r => gradeName(r.t.grade) },
     { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, thClass: 'c-ttl', text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
-    { key: 'seq', label: 'Thứ tự bài', text: r => String(r.t.seq), cell: r => `Bài ${r.t.seq}` },
-    { key: 'periods', label: 'Số tiết', text: r => String(r.t.periods), cell: r => r.t.periods },
-    { key: 'part', label: 'Phần', text: partName, cell: r => partName(r) || dash },
-    { key: 'mod', label: 'Học phần', text: r => isFlat(r.m.track_code) ? '' : r.m.name, cell: r => isFlat(r.m.track_code) ? dash : r.m.name },
+    { key: 'seq', label: 'Thứ tự bài', w: '8%', text: r => String(r.t.seq), cell: r => `Bài ${r.t.seq}` },
+    { key: 'periods', label: 'Số tiết', w: '6%', text: r => String(r.t.periods), cell: r => r.t.periods },
+    { key: 'parts', label: 'Nội dung', w: '10%', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
+    { key: 'part', label: 'Phần', w: '7%', text: partName, cell: r => partName(r) || dash },
+    { key: 'mod', label: 'Học phần', w: '24%', text: r => isFlat(r.m.track_code) ? '' : r.m.name, cell: r => isFlat(r.m.track_code) ? dash : r.m.name },
     { key: 'main', label: 'Môn chủ trì', off: true, text: r => r.t.main_subject ?? '', cell: r => r.t.main_subject || dash },
     { key: 'subs', label: 'Môn phối hợp', off: true, text: r => r.t.subjects.join(', '), values: r => r.t.subjects, cell: r => r.t.subjects.join(', ') || dash },
     { key: 'obj', label: 'Yêu cầu cần đạt', off: true, text: r => r.t.objectives, cell: r => <OneLine text={r.t.objectives} /> },
@@ -314,14 +318,15 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
         { key: 'seq', label: '#', thClass: 'fc-no', text: r => String(r.t.seq), cell: r => <span className="sub">{r.t.seq}</span> },
         { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
         { key: 'periods', label: 'Số tiết', thClass: 'fc-per', text: r => String(r.t.periods), cell: r => r.t.periods },
+        { key: 'parts', label: 'Nội dung', thClass: 'fc-parts', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
         ...(split.has(cell) ? [{ key: 'part', label: 'Phần', thClass: 'fc-part', text: partName, cell: (r: R) => partName(r) || dash }] : []),
       ]
       side = <Drawer onClose={() => setCell(null)} title={<>{tr && chip(tr.code)} {m ? m.name : tr?.name} · {gradeName(g)}</>}
         actions={<span className="frside-acts">
           {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề/ dự án vào {gradeName(g)}</button>}
         </span>}>
-        <p className="sub" style={{ marginTop: 0 }}>{m && tr ? tr.name + ' · ' : ''}{list.length} chủ đề · {tiet(list)} tiết{hp[0] + hp[1] ? ` · HP1 ${hp[0]} chủ đề, HP2 ${hp[1]} chủ đề` : ''}</p>
-        <DataTable id="frame-cell-v2" noTools noFoot rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
+        <p className="sub" style={{ marginTop: 0 }}>{m && tr ? tr.name + ' · ' : ''}{list.length} chủ đề · {tiet(list)} tiết{hp[0] + hp[1] ? ` · HP1 ${hp[0]} chủ đề, HP2 ${hp[1]} chủ đề` : ''}{list.length > 0 && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(r => r.t.id))}/{list.length} chủ đề</b></> : null}</p>
+        <DataTable id="frame-cell-v3" noTools noFoot rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
           rowMenu={rowMenu ? r => rowMenu(r.t) : undefined} empty={<span className="sub">Chưa có chủ đề.</span>} />
       </Drawer>
     }
@@ -356,7 +361,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
       {side}
     </div>
   }
-  return <div className="fwtree"><DataTable id="frame-topics-v5" right={rightTools} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
+  return <div className="fwtree"><DataTable id="frame-topics-v6" right={rightTools} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
     className="slt" rowMenu={rowMenu ? r => rowMenu(r.t) : undefined}
     empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
     aside={<nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>

@@ -11,6 +11,7 @@ import Periods from '../Periods'
 import { ButtonsTab, CatalogTab, ConfigTools, FieldsTab, MenuTab } from './Custom'
 import { WEEKDAY, addD, dayOf, offIn, vnd, vnShort } from '../dist/calendar'
 import { Icon } from '../../components/Icon'
+import { ActionBar } from '../../components/ActionBar'
 
 type Props = { orgId: string | null; platform?: boolean }
 type Sub = 'rules' | 'cal' | 'hol'
@@ -219,6 +220,8 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
   const [f, setF] = useState<YForm | null>(null)
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
   const [bump, setBump] = useState(0)
+  // Mặc định chỉ xem (ngày theo hệ thống hoặc lịch riêng của trường); bấm ✎ mới sửa, Huỷ · Lưu ở đầu khung
+  const [editing, setEditing] = useState(false)
   const [schools, setSchools] = useState<{ org_id: string; name: string; own_year: boolean; starts_on: string | null; ends_on: string | null; own_holidays: number; skipped: number }[]>([])
   const { rows, hols } = useCalendar(scope, year, bump)
 
@@ -234,7 +237,7 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
       setF({ name: year, s1: h1?.starts_on ?? '', e1: h1?.ends_on ?? '', s2: h2?.starts_on ?? '', e2: h2?.ends_on ?? '', status: (s[0]?.status ?? 'official'), source: s[0]?.source ?? '' })
       if (platform) supabase.rpc('school_calendars', { p_year: year }).then(({ data: sc }) => setSchools((sc as typeof schools) ?? []))
     })()
-  }, [scope, year, bump])
+  }, [scope, year, bump, std])
 
   async function save() {
     if (!f) return
@@ -248,9 +251,10 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
         : await supabase.from('academic_years').insert({ org_id: scope, name: year, term: t, is_current: false, ...body })
       if (error) return setErr(errText(error.message))
     }
-    setErr(''); setMsg(platform ? `Đã lưu năm học ${year} (chuẩn chung).` : `Đã lưu ngày năm học ${year} riêng của trường.`); setBump(b => b + 1); onSaved()
+    setErr(''); setMsg(platform ? `Đã lưu năm học ${year} (chuẩn chung).` : `Đã lưu ngày năm học ${year} riêng của trường.`); setEditing(false); setBump(b => b + 1); onSaved()
   }
 
+  const cancel = () => { setEditing(false); setErr(''); setBump(b => b + 1) }
   const holOf = (r: CalRow) => hols.filter(h => !h.skipped && h.starts_on <= r.ends_on && h.ends_on >= r.starts_on)
   const usingStd = !platform && !own.length
   return <>
@@ -260,10 +264,11 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
         <span><b>Năm học {year}</b>{' '}{platform ? <span className={'gpill ' + (f.status === 'official' ? 'good' : 'warn')}>{f.status === 'official' ? 'Chính thức' : 'Dự kiến'}</span>
           : usingStd ? <span className="gpill good">Theo lịch hệ thống</span> : <span className="gpill warn">Lịch riêng của trường</span>}
           {stdRows[0]?.source && <small className="sub"> · Nguồn: {stdRows[0].source}</small>}</span>
-        <span className="sub">Phạm vi: <b>{platform ? 'Chuẩn chung (toàn hệ thống)' : 'Lịch của trường'}</b></span>
+        {editing ? <span style={{ display: 'flex', gap: 8 }}><button type="button" onClick={cancel}>Huỷ</button><button type="button" className="primary" onClick={save}>Lưu</button></span>
+          : <ActionBar items={[{ key: 'e', label: 'Sửa', icon: 'pencil', title: 'Sửa ngày năm học', onClick: () => { setMsg(''); setEditing(true) } }]} />}
       </div>
-      {usingStd && <p className="sub" style={{ margin: '0 0 8px' }}>{stdRows.length ? 'Trường đang dùng ngày của lịch hệ thống (ô bên dưới). Sửa ngày rồi Lưu để đặt lịch riêng cho trường.' : 'Hệ thống chưa khai báo năm học này. Nhập ngày rồi Lưu để đặt lịch riêng cho trường.'}</p>}
-      <div className="formgrid">
+      {editing && usingStd && <p className="sub" style={{ margin: '0 0 8px' }}>{stdRows.length ? 'Sửa ngày rồi Lưu để đặt lịch riêng cho trường.' : 'Hệ thống chưa khai báo năm học này. Nhập ngày rồi Lưu để đặt lịch riêng cho trường.'}</p>}
+      {editing ? <div className="formgrid">
         <label className="field"><span>Bắt đầu học kỳ 1</span><input type="date" value={f.s1} onChange={e => setF({ ...f, s1: e.target.value })} /></label>
         <label className="field"><span>Kết thúc học kỳ 1</span><input type="date" value={f.e1} onChange={e => setF({ ...f, e1: e.target.value })} /></label>
         <label className="field"><span>Bắt đầu học kỳ 2</span><input type="date" value={f.s2} onChange={e => setF({ ...f, s2: e.target.value })} /></label>
@@ -271,9 +276,8 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
         {platform && <label className="field"><span>Trạng thái</span><select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="official">Chính thức</option><option value="expected">Dự kiến</option></select></label>}
         {platform && <label className="field"><span>Nguồn</span><input value={f.source} maxLength={300} placeholder="vd QĐ 2308/QĐ-BGDĐT" onChange={e => setF({ ...f, source: e.target.value })} /></label>}
       </div>
-      <div className="formactions" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        {!platform && own.length > 0 && <small className="sub" style={{ alignSelf: 'center' }}>Học kỳ của trường cũng hiện ở “Năm học & học kỳ”.</small>}
-        <button type="button" className="primary" onClick={save}>Lưu năm học</button></div>
+        : <div className="ydates">{([['Bắt đầu học kỳ 1', f.s1], ['Kết thúc học kỳ 1', f.e1], ['Bắt đầu học kỳ 2', f.s2], ['Kết thúc năm học', f.e2]] as [string, string][]).map(([l, v]) =>
+          <div key={l}><span className="sub">{l}</span><b>{v ? vnd(v) : '—'}</b></div>)}</div>}
     </div>}
     <h4 className="distsec">Tuần học và ngày thật ({platform ? 'chuẩn chung' : usingStd ? 'theo lịch hệ thống' : 'lịch của trường'})</h4>
     {!rows.length ? <p className="sub">Chưa có lịch: cần ngày bắt đầu học kỳ 1 của năm học {year}.</p>

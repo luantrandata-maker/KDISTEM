@@ -4474,3 +4474,6 @@ main.main[data-ui="std"] .ttaside .gtheadrow>span:first-child{min-width:0;flex:0
 main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"] .ttaside .gtheadrow>button{flex:none}
 /* Bảng gói của trường: tên học phần dài xuống tối đa 2 dòng, quá thì cắt "…", rê chuột xem đủ */
 .main table.cmplined td>.cellbtn{max-width:100%;overflow:hidden;white-space:normal!important;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+/* Ngày năm học ở chế độ chỉ xem (Thiết lập / Lịch năm học của trường) */
+.ydates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ydates>div{display:flex;flex-direction:column;gap:2px}.ydates .sub{font-size:calc(12px * var(--fz,1))}.ydates b{font-weight:600}

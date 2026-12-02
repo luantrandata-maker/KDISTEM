@@ -9,8 +9,9 @@ import { ColFilter, DataTable } from '../components/DataTable'
 import { ElView } from '../components/ElView'
 import { HeadAction } from '../components/PageFrame'
 import { PPCT_OPEN, takeCtgdOpen } from './ppct/openTarget'
-import { loadOrgPlans, loadSlots, slotKey } from './ppct/org'
-import { PpctBar, ppctText, type GradeSt } from './ppct/PpctBar'
+import { ORG_STATUS, loadOrgPlans, loadSlots, slotKey } from './ppct/org'
+import '../styles/ppct.css'
+import { ORDER, PpctBar, ppctText, type GradeSt } from './ppct/PpctBar'
 import { ApplyTag } from '../components/ApplyTag'
 import { useColResize } from '../components/ColResize'
 import { LevelTicks } from '../components/LevelTicks'
@@ -23,6 +24,7 @@ import { PartsCell, fullCount, useTopicParts } from '../lib/topicParts'
 // Trường dùng gói (156, 158): danh sách trường (lọc tỉnh, gói) → chi tiết trường theo khối × loại chương trình → sửa phạm vi áp dụng
 // (đủ gói hoặc bỏ tick phần trường không áp dụng). Trường dùng được nhiều gói, mỗi khối một gói; nâng cấp gói từ một ngày, lưu lịch sử. Chỉ KDI gán / sửa; Sở, Phòng, trường xem được trường thuộc mình.
 
+const fmtDM = (s: string) => s.slice(8, 10) + '/' + s.slice(5, 7)
 const OFF = { textDecoration: 'line-through', color: 'var(--muted)' }
 const tchip = (code: string) => <span className="progchip" style={{ background: TRACK_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
 const trackHead = (t: StemTrack) => `${trackLabel(t.code)} · ${t.name}`
@@ -106,9 +108,10 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   const [ppct, setPpct] = useState<Map<string, GradeSt[]>>(new Map())
   useEffect(() => {
     Promise.all([loadSlots(year, null), loadOrgPlans(year, null)]).then(([s, p]) => {
-      const st = new Map(p.plans.map(x => [slotKey(x), x.status]))
+      const pl = new Map(p.plans.map(x => [slotKey(x), x]))
       const m = new Map<string, GradeSt[]>()
-      for (const x of s.slots) m.set(x.org_id, [...(m.get(x.org_id) ?? []), { grade: x.grade, status: st.get(slotKey(x)) ?? 'none' }])
+      for (const x of s.slots) { const y = pl.get(slotKey(x))
+        m.set(x.org_id, [...(m.get(x.org_id) ?? []), { grade: x.grade, status: y?.status ?? 'none', pkg: x.package_id, at: y?.updated_at }]) }
       setPpct(m)
     })
   }, [year])
@@ -179,6 +182,8 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
       reloadSchools()
     }
     const upSp = upgrade ? byId.get(upgrade) : undefined
+    const openPpct = () => { try { sessionStorage.setItem(PPCT_OPEN, JSON.stringify({ org: cur.org_id, year })) } catch { /* bỏ qua */ } go?.('Phân phối chương trình') }
+    const ppAt = (g: number) => (ppct.get(cur.org_id) ?? []).find(x => x.grade === g && x.pkg === spAt(g)?.package_id)
     const hist = cur.sps.length > live.length
     return <ElView back="Danh sách trường" onBack={() => { setOpenOrg(null); setView(null) }} title={cur.name} sub={sub}
       actions={<><button type="button" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button>
@@ -192,12 +197,22 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
             <span className={'pill ' + (st === 'next' ? 'maintenance' : 'active')}>{st === 'next' ? 'Sắp áp dụng' : r.full_package ? 'Đủ gói' : 'Một phần'}</span>
             <small className="sub">{r.starts_on ? `Từ ${fmtDay(r.starts_on)}` : 'Từ đầu năm học'}{from ? ` · nâng cấp từ ${pkgName(from.package_id)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' }}>
-              {go && <button type="button" style={{ color: 'var(--primary, #1d4ed8)', borderColor: '#93b4f0', background: '#eff6ff', fontWeight: 500 }}
-                onClick={() => { try { sessionStorage.setItem(PPCT_OPEN, JSON.stringify({ org: cur.org_id, year })) } catch { /* bỏ qua */ } go('Phân phối chương trình') }}>Phân phối chương trình ›</button>}
               {admin && <>
                 <button type="button" onClick={() => setEdit(r.sp_id)}>Chỉnh sửa</button>
                 {st === 'live' && <button type="button" onClick={() => setUpgrade(r.sp_id)}>Nâng cấp</button>}
                 <button type="button" onClick={() => unassign(r)}>Bỏ gán</button></>}</div>
+            {st !== 'next' && (() => { const gs = (ppct.get(cur.org_id) ?? []).filter(x => x.pkg === r.package_id && (r.grades ?? []).includes(x.grade)).sort((a, b) => a.grade - b.grade)
+              if (!gs.length) return null
+              const sum = ORDER.map(s => [s, gs.filter(x => x.status === s).map(x => gradeShort(x.grade))] as const).filter(([, l]) => l.length)
+                .map(([s, l]) => `${l.join(', ')} ${ORG_STATUS[s][0].toLowerCase()}`).join(' · ')
+              const at = gs.map(x => x.at ?? '').sort().pop()
+              return <div className="spppct">
+                <b>Phân phối CT</b>
+                <PpctBar grades={gs} unit="khối " />
+                <span className="sub">·</span><span>{sum}</span>
+                {at && <span className="sub">· Cập nhật {fmtDM(at)}</span>}
+                {go && <button type="button" className="spppct-go" onClick={openPpct}>Xem chi tiết ›</button>}
+              </div> })()}
           </section> })}
       </div>
       {grades.length > 0 && (() => {
@@ -210,16 +225,17 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
         const two = shownT.some(t => nSl(t) > 0)
         const rs = two ? 2 : 1
         // Mỗi loại chương trình rộng bằng nhau; loại có học phần chia đều phần đó cho HP1, HP2…
-        const fixedPct = live.length > 1 ? 11 : 4
+        const fixedPct = (live.length > 1 ? 11 : 4) + 14
         const grpPct = (100 - fixedPct) / Math.max(1, shownT.length)
         return <div className="tablewrap">
         <table className="table cmplined" style={{ tableLayout: 'fixed', width: '100%', minWidth: 900 }}>
           <colgroup><col style={{ width: live.length > 1 ? '4%' : `${fixedPct}%` }} />{live.length > 1 && <col style={{ width: '7%' }} />}
-            {shownT.flatMap(t => { const n = Math.max(1, nSl(t)); return Array.from({ length: n }, (_, i) => <col key={t.code + i} style={{ width: `${grpPct / n}%` }} />) })}</colgroup>
+            {shownT.flatMap(t => { const n = Math.max(1, nSl(t)); return Array.from({ length: n }, (_, i) => <col key={t.code + i} style={{ width: `${grpPct / n}%` }} />) })}<col style={{ width: '14%' }} /></colgroup>
           <thead><tr><th rowSpan={rs} style={{ width: 70 }}>Khối</th>{live.length > 1 && <th rowSpan={rs} style={{ width: 110 }}>Gói</th>}
             {shownT.map(t => nSl(t) > 0
               ? <th key={t.code} colSpan={nSl(t)} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>
-              : <th key={t.code} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>)}</tr>
+              : <th key={t.code} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>)}
+            <th rowSpan={rs} style={GAP}>Phân phối CT</th></tr>
             {/* Tên 4 loại chương trình cùng một hàng; loại không chia học phần ghi "Chủ đề" ở hàng dưới */}
             {two && <tr>{shownT.flatMap(t => nSl(t) > 0 ? Array.from({ length: nSl(t) }, (_, i) => <th key={t.code + i} style={i ? undefined : GAP}>HP{i + 1}</th>)
               : [<th key={t.code} style={GAP}>Chủ đề/ Dự án</th>])}</tr>}</thead>
@@ -239,7 +255,10 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
             }
             return Array.from({ length: nSl(t) }, (_, i) => { const x = s.slots.find(y => y.slot === i + 1)
               return <td key={t.code + i} style={i ? undefined : GAP}>{x ? <button type="button" className="cellbtn" style={x.on ? undefined : OFF} onClick={() => setView({ t: t.code, g, sl: x.slot })} title={modName(x.module_id)}>{modName(x.module_id)}</button> : <span className="sub">—</span>}</td> })
-          })}</tr> })}</tbody>
+          })}
+            {(() => { const p = ppAt(g); if (!p) return <td style={GAP}><span className="sub">—</span></td>
+              const [lb, cl] = ORG_STATUS[p.status]
+              return <td style={GAP} className="spppct-td"><span className={'pp-pill ' + cl}>{lb}</span>{p.at && <span className="sub">{fmtDM(p.at)}</span>}</td> })()}</tr> })}</tbody>
         </table>
       </div> })()}
       {hist && <>

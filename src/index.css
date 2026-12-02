@@ -4493,3 +4493,9 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .ppbar-t{display:inline-block;width:calc(64px * var(--fz,1));height:calc(8px * var(--fz,1));border-radius:4px;background:var(--neutral-bg);overflow:hidden;flex:none}
 .ppbar-t i{display:block;height:100%;background:var(--ok);border-radius:4px}
 .ppbar .sub{display:inline;margin:0;line-height:1}
+/* Trang chi tiết trường dùng gói: dòng Phân phối CT dưới mỗi gói */
+.spppct{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:2px 0 -2px;padding-top:8px;border-top:1px solid #eef0f4;font-size:calc(13px * var(--fz,1))}
+.spppct > b{min-width:calc(100px * var(--fz,1))}
+.spppct .sub,.spppct-td .sub{display:inline;margin:0;line-height:1}
+.spppct-td{white-space:nowrap}.spppct-td .pp-pill{margin:0 6px 0 0}
+.main .spppct-go,.main[data-ui="std"] .spppct-go{margin-left:auto;color:var(--primary,#1d4ed8);border-color:#93b4f0;background:#eff6ff;font-weight:500}

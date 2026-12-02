@@ -10,9 +10,10 @@ const load = (id: string): Saved => {
   return { n: 0, w: [], fit: false }
 }
 
-export function useColResize(id: string) {
+// noFit: bảng không có nút Thu gọn (vd 2 màn So sánh), bỏ qua chế độ thu gọn đã lưu trước đây
+export function useColResize(id: string, noFit = false) {
   const ref = useRef<HTMLTableElement>(null)
-  const [s, setS] = useState<Saved>(() => load(id))
+  const [s, setS] = useState<Saved>(() => { const v = load(id); return noFit ? { ...v, fit: false } : v })
   const save = (v: Saved) => { setS(v); try { localStorage.setItem(KEY(id), JSON.stringify(v)) } catch { /* bỏ qua */ } }
   const heads = () => Array.from(ref.current?.querySelectorAll(':scope > thead > tr:first-child > th') ?? []) as HTMLElement[]
 

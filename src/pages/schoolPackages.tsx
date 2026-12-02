@@ -320,7 +320,8 @@ function ColMenu({ order, hidden, label, onChange }: { order: string[]; hidden: 
     if (order.every(x => h.includes(x))) return
     onChange({ order, hidden: h }) }
   return <div ref={box} style={{ position: 'relative' }}>
-    <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(o => !o)}>▥ Cột ▾</button>
+    <button type="button" className={'colfitbtn' + (open ? ' on' : '')} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(o => !o)} title="Ẩn/hiện cột, kéo để đổi thứ tự" aria-label="Cột hiển thị">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM9.5 4v16M14.5 4v16" /></svg></button>
     {open && <div role="dialog" aria-label="Ẩn hiện và sắp xếp cột" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 30, width: 280, background: 'var(--surface, #fff)',
       border: '1px solid var(--line)', borderRadius: 10, boxShadow: '0 10px 30px rgba(15,23,42,.15)', padding: '8px 0' }}>
       <small className="sub" style={{ display: 'block', padding: '2px 14px 6px' }}>Tick để hiện · kéo ⋮⋮ để đổi thứ tự</small>
@@ -343,7 +344,7 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
   ctx: Ctx; schools: School[]; skips: PkgSkip[]; packages: ProgramPackage[]; preset: string[]; year: string
   modName: (id: string) => string; pkgName: (id: string | null) => string; pkgColor: (id: string | null) => string; liveOf: (s: School) => SchoolPkgRow[]
 }) {
-  const rs = useColResize('schoolcmp')   // kéo mép tiêu đề đổi độ rộng cột, nút Thu gọn
+  const rs = useColResize('schoolcmp', true)   // kéo mép tiêu đề đổi độ rộng cột (không có nút Thu gọn)
   const firstPkg = (orgs: string[]) => { const s = schools.find(x => x.org_id === orgs[0]); return s ? liveOf(s)[0]?.package_id ?? '' : '' }
   const [orgs, setOrgs] = useState<string[]>(preset.slice(0, 3))
   const [pkg, setPkg] = useState(() => firstPkg(preset))
@@ -514,7 +515,6 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
       <span className="lvgrp"><span className="lvlab">Loại CT</span><ColFilter pin label={tf.length ? tf.map(trackLabel).join(', ') : 'Tất cả'} value={tracks.filter(t => tf.includes(t.code)).map(tl)}
         options={tracks.map(t => [tl(t), base.filter(r => r.t.code === t.code).length] as [string, number])}
         onChange={v => setTf(tracks.filter(t => v.includes(tl(t))).map(t => t.code))} /></span>
-        {rs.fitBtn}
         <ColMenu order={order} hidden={colCfg.hidden} label={colLabel} onChange={setColCfg} />
         <button type="button" onClick={printCmp}>In / Xuất PDF</button></div>
     </div>

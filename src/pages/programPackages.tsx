@@ -653,7 +653,7 @@ function CompareView({ tracks, packages: allPkgs, items, topics, skips, modName,
   inline?: boolean
 }) {
   const Box = inline ? PkgCmpBox : FitScreen
-  const rsMod = useColResize('pkgcmp-mod'), rsK2 = useColResize('pkgcmp-grade')   // kéo mép tiêu đề đổi độ rộng cột
+  const rsMod = useColResize('pkgcmp-mod', true), rsK2 = useColResize('pkgcmp-grade', true)   // kéo mép tiêu đề đổi độ rộng cột
   // Chọn gói để so sánh: không chọn gói nào = so sánh tất cả. Màu mỗi gói giữ nguyên theo thứ tự gốc.
   const [pick, setPick] = useState<string[]>([])
   const packages = pick.length ? allPkgs.filter(p => pick.includes(p.id)) : allPkgs
@@ -699,7 +699,6 @@ function CompareView({ tracks, packages: allPkgs, items, topics, skips, modName,
         value={allPkgs.filter(p => pick.includes(p.id)).map(p => p.name)}
         options={allPkgs.map(p => [p.name, new Set(items.filter(i => i.package_id === p.id).map(i => i.grade)).size] as [string, number])}
         onChange={v => setPick(allPkgs.filter(p => v.includes(p.name)).map(p => p.id))} /></span>
-      {(by === 'mod' ? rsMod : rsK2).fitBtn}
       <button type="button" onClick={printCmp}>In / Xuất PDF</button>
     </>)}
     <div className="cmpprint">

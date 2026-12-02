@@ -9,6 +9,8 @@ import { ColFilter, DataTable } from '../components/DataTable'
 import { ElView } from '../components/ElView'
 import { HeadAction } from '../components/PageFrame'
 import { PPCT_OPEN, takeCtgdOpen } from './ppct/openTarget'
+import { loadOrgPlans, loadSlots, slotKey } from './ppct/org'
+import { PpctBar, ppctText, type GradeSt } from './ppct/PpctBar'
 import { ApplyTag } from '../components/ApplyTag'
 import { useColResize } from '../components/ColResize'
 import { LevelTicks } from '../components/LevelTicks'
@@ -100,6 +102,16 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
     Promise.all([loadPackages(), loadFrame()]).then(([p, f]) => { setPackages(p.packages); setItems(p.items); setModules(f.modules); setTopics(f.topics); if (p.error || f.error) setMsg(p.error || f.error) })
   }, [])
   useEffect(() => { setLoaded(false); reloadSchools(year) }, [year])
+  // Phân phối chương trình của từng trường trong năm học: mỗi khối được gán gói và trạng thái bản phân phối của khối đó
+  const [ppct, setPpct] = useState<Map<string, GradeSt[]>>(new Map())
+  useEffect(() => {
+    Promise.all([loadSlots(year, null), loadOrgPlans(year, null)]).then(([s, p]) => {
+      const st = new Map(p.plans.map(x => [slotKey(x), x.status]))
+      const m = new Map<string, GradeSt[]>()
+      for (const x of s.slots) m.set(x.org_id, [...(m.get(x.org_id) ?? []), { grade: x.grade, status: st.get(slotKey(x)) ?? 'none' }])
+      setPpct(m)
+    })
+  }, [year])
 
   const ctx: Ctx = { tracks, items, modules, topics }
   const modName = (id: string) => modules.find(m => m.id === id)?.name ?? '?'
@@ -283,6 +295,7 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
               {from && <small className="sub"> · nâng cấp từ {pkgName(from.package_id)}{x.starts_on ? ` · ${fmtDay(x.starts_on)}` : ''}</small>}</span> })}
             {nextOf(r).map(x => <small key={x.sp_id} className="sub" style={{ flexBasis: '100%' }}>→ {pkgName(x.package_id)} cho {kRange(x.grades ?? [])} từ {fmtDay(x.starts_on)}</small>)}</div> } },
         { key: 'scope', label: 'Phạm vi', text: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần', cell: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần' },
+        { key: 'ppct', label: 'Phân phối CT', text: r => ppctText(ppct.get(r.org_id) ?? []), cell: r => <PpctBar grades={ppct.get(r.org_id) ?? []} /> },
         ...tracks.map(t => ({ key: 't' + t.code, label: t.name || trackLabel(t.code), cell: (r: School) => <Count {...summary(liveOf(r), t)} /> })),
       ]} />
     {assignDrawer}

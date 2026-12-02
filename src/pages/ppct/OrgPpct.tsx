@@ -17,6 +17,8 @@ import {
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
 } from './org'
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
+import { SchoolCalendar } from '../settings/General'
+import { Icon } from '../../components/Icon'
 import '../../styles/ppct.css'
 
 // Phương án 1 · Phân phối theo trường (thiết kế pa1-moi-*): KDI xem danh sách trường đã gán gói → bấm trường xem từng khối
@@ -146,6 +148,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState<OrgPlan | null>(null)
+  const [cal, setCal] = useState(false)
   const slots = d.slots.filter(s => s.org_id === org)
   const rows = slots.map(s => {
     const plan = d.plans.find(p => slotKey(p) === slotKey(s))
@@ -201,10 +204,15 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
             {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
       ]} />
   const sub = <>{pkgNames || 'Chưa được gán gói'} · Năm học {year}{stat}</>
+  const calBtn = <button type="button" className="pp-calbtn" onClick={() => setCal(true)} title="Lịch năm học và ngày nghỉ của trường: tuần học, tuần nghỉ của phân phối lấy theo lịch này"><Icon n="calendar" size={15} /> Lịch năm học</button>
+  // Lịch năm học của trường (ảnh y3a, y4a, y4b): tuần nghỉ của phân phối lấy từ đây
+  if (cal) return <div className="pp pp-detail"><ElView back={`Phân phối · ${d.names.get(org) ?? 'trường'}`} onBack={() => { setCal(false); reload() }}
+    title={<>Lịch năm học · {d.names.get(org) ?? '(trường)'}</>} sub={<>Năm học {year}</>}>
+    <SchoolCalendar orgId={org} year={year} /></ElView></div>
   return <div className="pp pp-detail">
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    {onBack ? <ElView back={backLabel ?? "Danh sách trường"} onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} >{table}</ElView>
-      : <><p className="sub" style={{ margin: '0 0 8px' }}>{sub}</p>{table}</>}
+    {onBack ? <ElView back={backLabel ?? "Danh sách trường"} onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} actions={calBtn}>{table}</ElView>
+      : <><div className="pp-schoolbar"><p className="sub">{sub}</p>{calBtn}</div>{table}</>}
     {rej && <RejectForm plan={rej} busy={busy} onCancel={() => setRej(null)} onOk={note => review(rej, false, note)} />}
   </div>
 }
@@ -241,7 +249,6 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState(false)
-  const [rw, setRw] = useState<{ week: number; label: string }>({ week: 0, label: '' })
 
   async function load() {
     if (isNew) {
@@ -412,7 +419,6 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     re({ l: l2, gaps: g })
   }
   const change = (list: PlanItem[]) => { setItems(list); setDirty(true); setMsg(null) }
-  const setRests = (rests: OrgRest[]) => re({ p: { ...plan, rest_weeks: rests.sort((a, b) => a.week - b.week) } })
   const schoolName = d.names.get(plan.org_id) ?? '(trường)'
   const pkg = fr.packages.find(p => p.id === plan.package_id)
   const lastSubmit = log.find(l => l.action === 'submit')
@@ -420,11 +426,10 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   async function startEdit() {
     if (st === 'approved' && !confirm(`Sửa sẽ tạo Phiên bản ${ver + 1} (đang soạn). Giáo viên vẫn dạy theo Phiên bản ${ver} cho tới khi bản mới được duyệt. Tiếp tục?`)) return
     setEditing(true); setMsg(null)
-    // Tuần học theo lịch năm học của trường; giữ tuần nghỉ trường tự đánh dấu
+    // Tuần học và tuần nghỉ lấy theo Lịch năm học của trường (nút "Lịch năm học" ở danh sách khối)
     const c = await orgCalendar(plan!.org_id, plan!.school_year)
     if (!c) return
-    const ownR = plan!.rest_weeks.filter(r => r.own && r.week <= c.weeks_hk1 + c.weeks_hk2 && !c.rest_weeks.some(x => x.week === r.week))
-    const rests = [...c.rest_weeks, ...ownR].sort((a, b) => a.week - b.week)
+    const rests = [...c.rest_weeks].sort((a, b) => a.week - b.week)
     if (c.weeks_hk1 === plan!.weeks_hk1 && c.weeks_hk2 === plan!.weeks_hk2 && JSON.stringify(rests) === JSON.stringify(plan!.rest_weeks)) return
     re({ p: { ...plan!, ...c, rest_weeks: rests } })
   }
@@ -455,10 +460,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     if (fn === 'ppct_org_delete' && !drafting) return onBack()
     setRej(false); await load(); setMsg([ok, false])
   }
-  function addRest() {
-    if (!rw.week || restOf.has(rw.week)) return
-    setRests([...plan!.rest_weeks, { week: rw.week, label: rw.label.trim() || 'Nghỉ', own: true }]); setRw({ week: 0, label: '' })
-  }
+
 
   if (sub?.k === 'view') { const v = vers.find(x => x.version === sub.v)
     if (v) return <VersionView grade={plan.grade} src={verOf(v)} live={v.version === live} approvedAt={v.approved_at} by={v.approved_by_name} tracks={fr.tracks} title={title} start={week1}
@@ -563,18 +565,6 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
         </section>
         </div>
         <div className="pp-col">
-        {edit && <section className="panel"><h4>Tuần nghỉ của trường</h4>
-          {plan.rest_weeks.filter(r => r.own).map(r => <div key={r.week} className="pp-chkrow"><span>Tuần {r.week} · {r.label}</span>
-            <button type="button" className="linkbtn" onClick={() => setRests(plan.rest_weeks.filter(x => x.week !== r.week))}>Bỏ</button></div>)}
-          <div className="pp-restadd">
-            <select value={rw.week} onChange={e => setRw({ ...rw, week: +e.target.value })} aria-label="Tuần nghỉ">
-              <option value={0}>Tuần…</option>
-              {Array.from({ length: W }, (_, k) => k + 1).filter(w => !restOf.has(w)).map(w => <option key={w} value={w}>Tuần {w}</option>)}</select>
-            <input value={rw.label} placeholder="Lý do, VD Hội thao" onChange={e => setRw({ ...rw, label: e.target.value })} />
-            <button type="button" disabled={!rw.week} onClick={addRest}>⛔ Đánh dấu</button>
-          </div>
-          <p className="sub">Tuần nghỉ chung (thi, Tết) lấy từ lịch năm học. Đánh dấu thêm tuần nghỉ thì các chủ đề sau tự lùi.</p>
-        </section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
         {!isNew && <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
           {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>

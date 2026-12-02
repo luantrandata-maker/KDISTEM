@@ -1,7 +1,7 @@
 // Thiết lập chung (video 26/10) — Quản trị nền tảng KDI và Quản trị trường.
 //  Năm học & ngày nghỉ (095):
 //   • Năm học và quy tắc: quy tắc vận hành (KDI đặt mặc định, trường ghi đè), khung giờ tiết học.
-//   • Lịch năm học: ngày khai giảng / kết thúc HK1 / bắt đầu HK2 / kết thúc năm học, tuần học và ngày thật.
+//   • Lịch năm học: ngày bắt đầu HK1 / kết thúc HK1 / bắt đầu HK2 / kết thúc năm học, tuần học và ngày thật.
 //     KDI soạn "Chuẩn chung"; trường dùng chuẩn chung hoặc đặt ngày riêng.
 //   • Ngày nghỉ: KDI khai báo ngày nghỉ chuẩn chung; trường bỏ ngày chuẩn chung không áp dụng và thêm ngày nghỉ riêng.
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -11,6 +11,8 @@ import Periods from '../Periods'
 import { ButtonsTab, CatalogTab, ConfigTools, FieldsTab, MenuTab } from './Custom'
 import { WEEKDAY, addD, dayOf, offIn, vnd, vnShort } from '../dist/calendar'
 import { Icon } from '../../components/Icon'
+import { ActionBar } from '../../components/ActionBar'
+import { Drawer, FormActions } from '../../components/Drawer'
 
 type Props = { orgId: string | null; platform?: boolean }
 type Sub = 'rules' | 'cal' | 'hol'
@@ -19,6 +21,7 @@ type Hol = { id: string; org_id: string; org_name: string; name: string; starts_
 type CalRow = { cal: number; week: number | null; term: number; starts_on: string; ends_on: string; off_days: number; holiday: string | null }
 type YForm = { name: string; s1: string; e1: string; s2: string; e2: string; status: string; source: string }
 
+const FIXED = '__fixed'
 export const KIND: [string, string][] = [['state', 'Lễ nhà nước'], ['tet', 'Tết'], ['break', 'Nghỉ giữa kỳ'], ['school', 'Của trường'], ['other', 'Khác']]
 const kindName = (k: string) => KIND.find(x => x[0] === k)?.[1] ?? k
 const isHK2 = (t: string) => /(ii|2)\s*$/i.test(t)
@@ -77,7 +80,7 @@ function YearSettings({ orgId, platform }: Props) {
       <b>Năm học & ngày nghỉ</b>
       <p className="sub" style={{ margin: '4px 0 0' }}>{platform
         ? 'Lịch “Chuẩn chung” áp cho toàn hệ thống: tất cả trường dùng ngày năm học và ngày nghỉ ở đây, trừ khi trường đặt lịch riêng. Bản phân phối chương trình cảnh báo tuần có ngày nghỉ theo lịch này.'
-        : 'Trường dùng lịch Chuẩn chung của KDI. Có thể đặt ngày năm học riêng, bỏ ngày nghỉ chuẩn chung không áp dụng và thêm ngày nghỉ riêng của trường.'}</p>
+        : 'Trường dùng lịch của hệ thống. Có thể đặt ngày năm học riêng, bỏ ngày nghỉ chuẩn chung không áp dụng và thêm ngày nghỉ riêng của trường.'}</p>
     </div>
     {err && <p className="msg">{err}</p>}
     <div className="bar">
@@ -91,6 +94,20 @@ function YearSettings({ orgId, platform }: Props) {
     {sub === 'cal' && scope && year && <CalTab key={scope + year} orgId={orgId} platform={!!platform} std={std} scope={scope} year={year} onSaved={() => setReload(r => r + 1)} />}
     {sub === 'hol' && scope && year && <HolTab key={scope + year} orgId={orgId} platform={!!platform} scope={scope} year={year} />}
   </>
+}
+
+/** Lịch năm học của một trường (mở từ nút "Lịch năm học" ở phân phối chương trình): dùng lại tab Lịch năm học và Ngày nghỉ của Thiết lập, phạm vi là trường đó */
+export function SchoolCalendar({ orgId, year, onSaved }: { orgId: string; year: string; onSaved?: () => void }) {
+  const [sub, setSub] = useState<Sub>('cal')
+  const [std, setStd] = useState<string | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => { supabase.rpc('platform_org_id').then(({ data, error }) => { if (error) setErr(errText(error.message)); setStd((data as string) ?? null) }) }, [])
+  return <div className="schcal">
+    {err && <p className="msg">{err}</p>}
+    <div className="bar"><Tabs<Sub> value={sub} onChange={setSub} items={[['cal', 'Lịch năm học'], ['hol', 'Ngày nghỉ']]} /></div>
+    {sub === 'cal' && <CalTab key={orgId + year} orgId={orgId} platform={false} std={std} scope={orgId} year={year} onSaved={() => onSaved?.()} />}
+    {sub === 'hol' && <HolTab key={orgId + year} orgId={orgId} platform={false} scope={orgId} year={year} />}
+  </div>
 }
 
 // ===== Năm học và quy tắc =====
@@ -205,6 +222,8 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
   const [f, setF] = useState<YForm | null>(null)
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
   const [bump, setBump] = useState(0)
+  // Mặc định chỉ xem (ngày theo hệ thống hoặc lịch riêng của trường); bấm ✎ mới sửa, Huỷ · Lưu ở đầu khung
+  const [editing, setEditing] = useState(false)
   const [schools, setSchools] = useState<{ org_id: string; name: string; own_year: boolean; starts_on: string | null; ends_on: string | null; own_holidays: number; skipped: number }[]>([])
   const { rows, hols } = useCalendar(scope, year, bump)
 
@@ -220,12 +239,12 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
       setF({ name: year, s1: h1?.starts_on ?? '', e1: h1?.ends_on ?? '', s2: h2?.starts_on ?? '', e2: h2?.ends_on ?? '', status: (s[0]?.status ?? 'official'), source: s[0]?.source ?? '' })
       if (platform) supabase.rpc('school_calendars', { p_year: year }).then(({ data: sc }) => setSchools((sc as typeof schools) ?? []))
     })()
-  }, [scope, year, bump])
+  }, [scope, year, bump, std])
 
   async function save() {
     if (!f) return
-    if (!f.s1 || !f.e1) return setErr('Cần ngày khai giảng và ngày kết thúc học kỳ 1.')
-    if (f.e1 <= f.s1 || (f.s2 && f.s2 <= f.e1) || (f.e2 && f.s2 && f.e2 <= f.s2)) return setErr('Thứ tự ngày chưa đúng: khai giảng < kết thúc HK1 < bắt đầu HK2 < kết thúc năm học.')
+    if (!f.s1 || !f.e1) return setErr('Cần ngày bắt đầu và ngày kết thúc học kỳ 1.')
+    if (f.e1 <= f.s1 || (f.s2 && f.s2 <= f.e1) || (f.e2 && f.s2 && f.e2 <= f.s2)) return setErr('Thứ tự ngày chưa đúng: bắt đầu HK1 < kết thúc HK1 < bắt đầu HK2 < kết thúc năm học.')
     const terms: [string, string, string][] = [['HK I', f.s1, f.e1], ...(f.s2 ? [['HK II', f.s2, f.e2 || ''] as [string, string, string]] : [])]
     for (const [t, a, b] of terms) {
       const cur = own.find(y => (t === 'HK II') === isHK2(y.term))
@@ -234,9 +253,10 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
         : await supabase.from('academic_years').insert({ org_id: scope, name: year, term: t, is_current: false, ...body })
       if (error) return setErr(errText(error.message))
     }
-    setErr(''); setMsg(platform ? `Đã lưu năm học ${year} (chuẩn chung).` : `Đã lưu ngày năm học ${year} riêng của trường.`); setBump(b => b + 1); onSaved()
+    setErr(''); setMsg(platform ? `Đã lưu năm học ${year} (chuẩn chung).` : `Đã lưu ngày năm học ${year} riêng của trường.`); setEditing(false); setBump(b => b + 1); onSaved()
   }
 
+  const cancel = () => { setEditing(false); setErr(''); setBump(b => b + 1) }
   const holOf = (r: CalRow) => hols.filter(h => !h.skipped && h.starts_on <= r.ends_on && h.ends_on >= r.starts_on)
   const usingStd = !platform && !own.length
   return <>
@@ -244,25 +264,25 @@ function CalTab({ orgId, platform, std, scope, year, onSaved }: { orgId: string;
     {f && <div className="panel">
       <div className="bar" style={{ marginBottom: 6 }}>
         <span><b>Năm học {year}</b>{' '}{platform ? <span className={'gpill ' + (f.status === 'official' ? 'good' : 'warn')}>{f.status === 'official' ? 'Chính thức' : 'Dự kiến'}</span>
-          : usingStd ? <span className="gpill good">Theo chuẩn chung</span> : <span className="gpill warn">Lịch riêng của trường</span>}
+          : usingStd ? <span className="gpill good">Theo lịch hệ thống</span> : <span className="gpill warn">Lịch riêng của trường</span>}
           {stdRows[0]?.source && <small className="sub"> · Nguồn: {stdRows[0].source}</small>}</span>
-        <span className="sub">Phạm vi: <b>{platform ? 'Chuẩn chung (toàn hệ thống)' : 'Trường đang làm việc'}</b></span>
+        {editing ? <span style={{ display: 'flex', gap: 8 }}><button type="button" onClick={cancel}>Huỷ</button><button type="button" className="primary" onClick={save}>Lưu</button></span>
+          : <ActionBar items={[{ key: 'e', label: 'Sửa', icon: 'pencil', title: 'Sửa ngày năm học', onClick: () => { setMsg(''); setEditing(true) } }]} />}
       </div>
-      {usingStd && <p className="sub" style={{ margin: '0 0 8px' }}>{stdRows.length ? 'Trường đang dùng ngày của chuẩn chung (ô bên dưới). Sửa ngày rồi Lưu để đặt lịch riêng cho trường.' : 'KDI chưa khai báo năm học này. Nhập ngày rồi Lưu để đặt lịch riêng cho trường.'}</p>}
-      <div className="formgrid">
-        <label className="field"><span>Ngày khai giảng</span><input type="date" value={f.s1} onChange={e => setF({ ...f, s1: e.target.value })} /></label>
+      {editing && usingStd && <p className="sub" style={{ margin: '0 0 8px' }}>{stdRows.length ? 'Sửa ngày rồi Lưu để đặt lịch riêng cho trường.' : 'Hệ thống chưa khai báo năm học này. Nhập ngày rồi Lưu để đặt lịch riêng cho trường.'}</p>}
+      {editing ? <div className="formgrid">
+        <label className="field"><span>Bắt đầu học kỳ 1</span><input type="date" value={f.s1} onChange={e => setF({ ...f, s1: e.target.value })} /></label>
         <label className="field"><span>Kết thúc học kỳ 1</span><input type="date" value={f.e1} onChange={e => setF({ ...f, e1: e.target.value })} /></label>
         <label className="field"><span>Bắt đầu học kỳ 2</span><input type="date" value={f.s2} onChange={e => setF({ ...f, s2: e.target.value })} /></label>
         <label className="field"><span>Kết thúc năm học</span><input type="date" value={f.e2} onChange={e => setF({ ...f, e2: e.target.value })} /></label>
         {platform && <label className="field"><span>Trạng thái</span><select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="official">Chính thức</option><option value="expected">Dự kiến</option></select></label>}
         {platform && <label className="field"><span>Nguồn</span><input value={f.source} maxLength={300} placeholder="vd QĐ 2308/QĐ-BGDĐT" onChange={e => setF({ ...f, source: e.target.value })} /></label>}
       </div>
-      <div className="formactions" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        {!platform && own.length > 0 && <small className="sub" style={{ alignSelf: 'center' }}>Học kỳ của trường cũng hiện ở “Năm học & học kỳ”.</small>}
-        <button type="button" className="primary" onClick={save}>Lưu năm học</button></div>
+        : <div className="ydates">{([['Bắt đầu học kỳ 1', f.s1], ['Kết thúc học kỳ 1', f.e1], ['Bắt đầu học kỳ 2', f.s2], ['Kết thúc năm học', f.e2]] as [string, string][]).map(([l, v]) =>
+          <div key={l}><span className="sub">{l}</span><b>{v ? vnd(v) : '—'}</b></div>)}</div>}
     </div>}
-    <h4 className="distsec">Tuần học và ngày thật ({platform ? 'chuẩn chung' : usingStd ? 'theo chuẩn chung' : 'lịch của trường'})</h4>
-    {!rows.length ? <p className="sub">Chưa có lịch: cần ngày khai giảng của năm học {year}.</p>
+    <h4 className="distsec">Tuần học và ngày thật ({platform ? 'chuẩn chung' : usingStd ? 'theo lịch hệ thống' : 'lịch của trường'})</h4>
+    {!rows.length ? <p className="sub">Chưa có lịch: cần ngày bắt đầu học kỳ 1 của năm học {year}.</p>
       : <div className="wrap"><table className="libtable setweeks">
         <thead><tr><th style={{ width: 70 }}>Tuần</th><th>Ngày</th><th style={{ width: 90 }}>Học kỳ</th><th>Ngày nghỉ trong tuần</th></tr></thead>
         <tbody>{rows.map(r => { const hs = holOf(r)
@@ -302,6 +322,7 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!f) return
+    if (f.kind === FIXED) { setF(null); return presets() }
     if (!f.name.trim() || !f.starts_on) return setErr('Cần tên và ngày bắt đầu.')
     const end = f.ends_on || f.starts_on
     if (end < f.starts_on) return setErr('Ngày kết thúc phải từ ngày bắt đầu trở đi.')
@@ -335,30 +356,36 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
   }
 
   const groups: [string, Hol[]][] = platform ? [['Chuẩn chung', list.filter(h => h.std)]]
-    : [['Chuẩn chung (KDI) — bỏ tick “Áp dụng” nếu trường không nghỉ', list.filter(h => h.std)], ['Cấp trên (Sở/Phòng)', list.filter(h => !h.std && h.org_id !== orgId)], ['Của trường', list.filter(h => h.org_id === orgId)]]
+    : [['Hệ thống — bỏ tick “Áp dụng” nếu trường không nghỉ', list.filter(h => h.std)], ['Cấp trên (Sở/Phòng)', list.filter(h => !h.std && h.org_id !== orgId)], ['Của trường', list.filter(h => h.org_id === orgId)]]
   return <>
     {err && <p className="msg">{err}</p>}{msg && <p className="sub"><b>{msg}</b></p>}
     <div className="bar">
-      <p className="sub" style={{ margin: 0, flex: 1 }}>Phạm vi: <b>{platform ? 'Chuẩn chung' : 'Trường đang làm việc'}</b> · Năm học {year} · {list.filter(h => !h.skipped).length} ngày nghỉ áp dụng
+      <p className="sub" style={{ margin: 0, flex: 1 }}>Phạm vi: <b>{platform ? 'Chuẩn chung' : 'Lịch của trường'}</b> · Năm học {year} · {list.filter(h => !h.skipped).length} ngày nghỉ áp dụng
         {platform ? '. Trường có thể bỏ ngày chuẩn chung hoặc thêm ngày riêng.' : ''}</p>
       <span className="tools" style={{ display: 'flex', gap: 8 }}>
         {ticked.size > 0 && <>
           {ticked.size === 1 && <button aria-label="Sửa" title="Sửa" className="abtn iconbtn" type="button" onClick={() => { const h = list.find(x => x.id === [...ticked][0])!; setF({ id: h.id, name: h.name, starts_on: h.starts_on, ends_on: h.ends_on, note: h.note ?? '', kind: h.kind, status: h.status, source: h.source ?? '' }) }}><Icon n="pencil" size={17} /></button>}
           <button type="button" className="danger" onClick={removeTicked}>Xoá {ticked.size}</button></>}
-        <button type="button" onClick={presets}>+ Ngày lễ cố định</button>
-        <button type="button" className="primary" onClick={() => setF({ name: '', starts_on: '', ends_on: '', note: '', kind: platform ? 'state' : 'school', status: 'official', source: '' })}>+ Thêm ngày nghỉ</button>
+        <button type="button" className="primary ttadd" onClick={() => { setMsg(''); setF({ name: '', starts_on: '', ends_on: '', note: '', kind: platform ? 'state' : 'school', status: 'official', source: '' }) }}>+ Thêm ngày nghỉ</button>
       </span>
     </div>
-    {f && <form className="panel formgrid" onSubmit={save}>
-      <label className="field"><span>Tên ngày nghỉ *</span><input required maxLength={200} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
-      <label className="field"><span>Từ ngày *</span><input type="date" required value={f.starts_on} onChange={e => setF({ ...f, starts_on: e.target.value })} /></label>
-      <label className="field"><span>Đến ngày</span><input type="date" value={f.ends_on} min={f.starts_on} onChange={e => setF({ ...f, ends_on: e.target.value })} /></label>
-      <label className="field"><span>Loại</span><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{KIND.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      <label className="field"><span>Trạng thái</span><select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="official">Chính thức</option><option value="expected">Dự kiến</option></select></label>
-      <label className="field"><span>Nguồn</span><input maxLength={300} value={f.source} placeholder="vd Công văn của Bộ" onChange={e => setF({ ...f, source: e.target.value })} /></label>
-      <label className="field" style={{ gridColumn: '1 / -1' }}><span>Ghi chú</span><input maxLength={500} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
-      <div className="formactions"><button type="button" onClick={() => setF(null)}>Huỷ</button> <button className="primary">Lưu</button></div>
-    </form>}
+    {f && <Drawer title={f.id ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ'} closeOnOutside={false} onClose={() => setF(null)}>
+     <form id="holform" className="hform" onSubmit={save}>
+      <FormActions><button type="button" onClick={() => setF(null)}>Huỷ</button><button className="primary" form="holform">Lưu</button></FormActions>
+      <div className="formgrid hgrid">
+        {/* Một nút thêm: chọn loại ngày trước. "Ngày lễ cố định" thêm một lần Quốc khánh, Tết Dương lịch, 30/4 – 1/5 của năm học */}
+        <label className="field"><span>Loại ngày</span><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>
+          {!f.id && <option value={FIXED}>Ngày lễ cố định (Quốc khánh, Tết Dương lịch, 30/4 – 1/5)</option>}
+          {KIND.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        {f.kind === FIXED ? <p className="sub" style={{ gridColumn: '1 / -1', margin: 0 }}>Lưu để thêm các ngày lễ cố định của năm học {year}. Tết Nguyên đán, Giỗ Tổ theo âm lịch thì chọn loại khác và nhập ngày.</p> : <>
+          <label className="field"><span>Tên ngày nghỉ *</span><input required maxLength={200} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
+          <label className="field"><span>Từ ngày *</span><input type="date" required value={f.starts_on} onChange={e => setF({ ...f, starts_on: e.target.value })} /></label>
+          <label className="field"><span>Đến ngày</span><input type="date" value={f.ends_on} min={f.starts_on} onChange={e => setF({ ...f, ends_on: e.target.value })} /></label>
+          <label className="field"><span>Trạng thái</span><select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="official">Chính thức</option><option value="expected">Dự kiến</option></select></label>
+          <label className="field"><span>Nguồn</span><input maxLength={300} value={f.source} placeholder="vd Công văn của Bộ" onChange={e => setF({ ...f, source: e.target.value })} /></label>
+          <label className="field" style={{ gridColumn: '1 / -1' }}><span>Ghi chú</span><input maxLength={500} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label></>}
+      </div>
+    </form></Drawer>}
     <div className="wrap"><table className="libtable">
       <thead><tr><th style={{ width: 36 }} /><th>Ngày nghỉ</th><th>Thời gian</th><th>Thuộc tuần</th><th>Loại</th><th>Trạng thái</th><th>Nguồn</th>{!platform && <th>Áp dụng</th>}</tr></thead>
       <tbody>{groups.map(([g, hs]) => <Fragment key={g}>

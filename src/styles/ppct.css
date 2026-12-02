@@ -479,3 +479,13 @@
 .pp-wpop .lb input{display:block;width:100%;box-sizing:border-box;margin-top:4px;font-weight:400}
 .pp-wpop .ft{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
 .pp .pp-wt tr.pp-hk .sub{color:#c7d4ea}
+/* Nút Lịch năm học của trường (ảnh y3a) */
+.pp .pp-calbtn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pp .pp-schoolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.pp .pp-schoolbar .sub{margin:0}
+/* Lịch năm học của trường (mở từ phân phối): các khối cách nhau 8px theo quy tắc giao diện */
+.schcal{display:flex;flex-direction:column;gap:8px}
+.schcal>*{margin-top:0!important;margin-bottom:0!important}
+.schcal>.bar{min-height:calc(32px * var(--fz,1));padding-top:0!important;padding-bottom:0!important;border:0!important}
+.schcal>h4.distsec{margin:4px 0 0!important}
+.schcal>.panel>.bar{margin-bottom:4px!important}
+.schcal>.bar>.segmented{margin:0!important}

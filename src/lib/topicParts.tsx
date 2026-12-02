@@ -46,7 +46,7 @@ export function useTopicParts(): TopicParts | null {
 export const partsOf = (m: TopicParts | null, topicId: string) => m?.get(topicId)?.size ?? 0
 export const partsText = (m: TopicParts | null, topicId: string) => `${partsOf(m, topicId)}/${PART_N}`
 
-/** Ô "x/6" kèm 6 ô nhỏ (theo thứ tự TOPIC_KINDS); rê chuột xem phần nào có, phần nào thiếu */
+/** Ô "x/6" kèm 6 chấm tròn (theo thứ tự TOPIC_KINDS); rê chuột xem phần nào có, phần nào thiếu */
 export function PartsCell({ m, topicId }: { m: TopicParts | null; topicId: string }) {
   if (!m) return <small className="sub">…</small>
   const s = m.get(topicId), n = s?.size ?? 0

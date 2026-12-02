@@ -20,6 +20,7 @@ type Hol = { id: string; org_id: string; org_name: string; name: string; starts_
 type CalRow = { cal: number; week: number | null; term: number; starts_on: string; ends_on: string; off_days: number; holiday: string | null }
 type YForm = { name: string; s1: string; e1: string; s2: string; e2: string; status: string; source: string }
 
+const FIXED = '__fixed'
 export const KIND: [string, string][] = [['state', 'Lễ nhà nước'], ['tet', 'Tết'], ['break', 'Nghỉ giữa kỳ'], ['school', 'Của trường'], ['other', 'Khác']]
 const kindName = (k: string) => KIND.find(x => x[0] === k)?.[1] ?? k
 const isHK2 = (t: string) => /(ii|2)\s*$/i.test(t)
@@ -320,6 +321,7 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!f) return
+    if (f.kind === FIXED) { setF(null); return presets() }
     if (!f.name.trim() || !f.starts_on) return setErr('Cần tên và ngày bắt đầu.')
     const end = f.ends_on || f.starts_on
     if (end < f.starts_on) return setErr('Ngày kết thúc phải từ ngày bắt đầu trở đi.')
@@ -363,19 +365,25 @@ function HolTab({ orgId, platform, scope, year }: { orgId: string; platform: boo
         {ticked.size > 0 && <>
           {ticked.size === 1 && <button aria-label="Sửa" title="Sửa" className="abtn iconbtn" type="button" onClick={() => { const h = list.find(x => x.id === [...ticked][0])!; setF({ id: h.id, name: h.name, starts_on: h.starts_on, ends_on: h.ends_on, note: h.note ?? '', kind: h.kind, status: h.status, source: h.source ?? '' }) }}><Icon n="pencil" size={17} /></button>}
           <button type="button" className="danger" onClick={removeTicked}>Xoá {ticked.size}</button></>}
-        <button type="button" onClick={presets}>+ Ngày lễ cố định</button>
-        <button type="button" className="primary" onClick={() => setF({ name: '', starts_on: '', ends_on: '', note: '', kind: platform ? 'state' : 'school', status: 'official', source: '' })}>+ Thêm ngày nghỉ</button>
+        <button type="button" className="primary ttadd" onClick={() => { setMsg(''); setF({ name: '', starts_on: '', ends_on: '', note: '', kind: platform ? 'state' : 'school', status: 'official', source: '' }) }}>+ Thêm ngày nghỉ</button>
       </span>
     </div>
-    {f && <form className="panel formgrid" onSubmit={save}>
-      <label className="field"><span>Tên ngày nghỉ *</span><input required maxLength={200} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
-      <label className="field"><span>Từ ngày *</span><input type="date" required value={f.starts_on} onChange={e => setF({ ...f, starts_on: e.target.value })} /></label>
-      <label className="field"><span>Đến ngày</span><input type="date" value={f.ends_on} min={f.starts_on} onChange={e => setF({ ...f, ends_on: e.target.value })} /></label>
-      <label className="field"><span>Loại</span><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{KIND.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      <label className="field"><span>Trạng thái</span><select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="official">Chính thức</option><option value="expected">Dự kiến</option></select></label>
-      <label className="field"><span>Nguồn</span><input maxLength={300} value={f.source} placeholder="vd Công văn của Bộ" onChange={e => setF({ ...f, source: e.target.value })} /></label>
-      <label className="field" style={{ gridColumn: '1 / -1' }}><span>Ghi chú</span><input maxLength={500} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
-      <div className="formactions"><button type="button" onClick={() => setF(null)}>Huỷ</button> <button className="primary">Lưu</button></div>
+    {f && <form className="panel hform" onSubmit={save}>
+      <div className="bar"><b>{f.id ? 'Sửa ngày nghỉ' : 'Thêm ngày nghỉ'}</b>
+        <span style={{ display: 'flex', gap: 8 }}><button type="button" onClick={() => setF(null)}>Huỷ</button><button className="primary">Lưu</button></span></div>
+      <div className="formgrid">
+        {/* Một nút thêm: chọn loại ngày trước. "Ngày lễ cố định" thêm một lần Quốc khánh, Tết Dương lịch, 30/4 – 1/5 của năm học */}
+        <label className="field"><span>Loại ngày</span><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>
+          {!f.id && <option value={FIXED}>Ngày lễ cố định (Quốc khánh, Tết Dương lịch, 30/4 – 1/5)</option>}
+          {KIND.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        {f.kind === FIXED ? <p className="sub" style={{ gridColumn: '2 / -1', alignSelf: 'end', margin: 0 }}>Lưu để thêm các ngày lễ cố định của năm học {year}. Tết Nguyên đán, Giỗ Tổ theo âm lịch thì chọn loại khác và nhập ngày.</p> : <>
+          <label className="field"><span>Tên ngày nghỉ *</span><input required maxLength={200} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
+          <label className="field"><span>Từ ngày *</span><input type="date" required value={f.starts_on} onChange={e => setF({ ...f, starts_on: e.target.value })} /></label>
+          <label className="field"><span>Đến ngày</span><input type="date" value={f.ends_on} min={f.starts_on} onChange={e => setF({ ...f, ends_on: e.target.value })} /></label>
+          <label className="field"><span>Trạng thái</span><select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}><option value="official">Chính thức</option><option value="expected">Dự kiến</option></select></label>
+          <label className="field"><span>Nguồn</span><input maxLength={300} value={f.source} placeholder="vd Công văn của Bộ" onChange={e => setF({ ...f, source: e.target.value })} /></label>
+          <label className="field" style={{ gridColumn: '1 / -1' }}><span>Ghi chú</span><input maxLength={500} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label></>}
+      </div>
     </form>}
     <div className="wrap"><table className="libtable">
       <thead><tr><th style={{ width: 36 }} /><th>Ngày nghỉ</th><th>Thời gian</th><th>Thuộc tuần</th><th>Loại</th><th>Trạng thái</th><th>Nguồn</th>{!platform && <th>Áp dụng</th>}</tr></thead>

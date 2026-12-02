@@ -4477,3 +4477,4 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 /* Ngày năm học ở chế độ chỉ xem (Thiết lập / Lịch năm học của trường) */
 .ydates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .ydates>div{display:flex;flex-direction:column;gap:2px}.ydates .sub{font-size:calc(12px * var(--fz,1))}.ydates b{font-weight:600}
+.hform>.bar{margin-bottom:6px}.hform>.bar>b{font-size:calc(14px * var(--fz,1))}

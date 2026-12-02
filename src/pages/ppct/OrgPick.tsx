@@ -222,8 +222,8 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, onBlo
     const cells = lanes.map(L => inWeek(L, w))
     if (q && !cells.some(c => c.some(x => title(x.i).toLowerCase().includes(q)))) continue
     const wl = <td><b>Tuần {w}</b> <span className="sub">{day(w)}</span></td>
-    if (rest.has(w)) { rows.push(<tr key={'r' + w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
-    rows.push(<tr key={'w' + w} className={w > W ? 'pp-over' : ''}>{wl}
+    if (rest.has(w)) { rows.push(<tr key={'r' + w} data-wk={w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
+    rows.push(<tr key={'w' + w} data-wk={w} className={w > W ? 'pp-over' : ''}>{wl}
       {cells.map((c, j) => { const code = lanes[j].t.code
         const g = bk.ghost(code, w)
         return <td key={j} className={[c.length > 1 && 'two', bk.picked(code, w) && 'pk', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')}

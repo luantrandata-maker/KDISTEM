@@ -433,3 +433,23 @@
 .pp .pp-wtbox{max-height:calc(100vh - 150px);overflow:auto;border-radius:6px}
 .pp .pp-wtbox>.pp-wt{border-collapse:separate;border-spacing:0;overflow:visible!important}
 .pp .pp-wtbox>.pp-wt>thead th{position:sticky;top:0;z-index:3;background:#e9eef5;box-shadow:inset 0 -1px 0 #cfd8e3}
+/* Phần dưới trang chi tiết (ảnh y9e): 3 cột · Kiểm tra + Phiên bản | Phân bổ theo loại | Ghi chú + Lịch sử duyệt */
+.pp-body.pp-body-full>.pp-side.pp-side3{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.pp-side3>.pp-col{display:grid;gap:8px;align-content:start;min-width:0}
+.pp-side3>.pp-col>.panel{margin:0}
+.pp-side3 .pp-hist .pp-log{display:block;padding:0;border:0}
+.pp-side3 .pp-hist .pp-log>div{padding:3px 0;border:0}
+@media (max-width:900px){.pp-body.pp-body-full>.pp-side.pp-side3{grid-template-columns:1fr}}
+.pp-chk-h{display:flex;align-items:center;gap:6px;margin-bottom:6px}.pp-chk-h h4{margin:0!important;margin-right:4px!important}.pp-chk-h .pp-pill{margin-left:0}
+.pp-ck{display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:calc(13px * var(--fz,1))}
+.pp-ck:last-child{border-bottom:0}
+.pp-ck .i{width:calc(18px * var(--fz,1));height:calc(18px * var(--fz,1));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(11px * var(--fz,1));font-weight:700;flex:none}
+.pp-ck.ok .i{background:var(--ok-bg);color:var(--ok-fg)}.pp-ck.er .i{background:var(--bad-bg);color:var(--bad-fg)}.pp-ck.wn .i{background:var(--warn-bg);color:var(--warn-fg)}
+.pp-ck .pp-ckt{flex:1;min-width:0}.pp .pp-ck .pp-ckt>b{display:inline;font-weight:600;font-size:calc(13px * var(--fz,1));color:var(--text)}.pp-ck .pp-ckt>div{font-size:calc(12px * var(--fz,1));color:var(--muted);margin-top:2px}
+.pp-ck .pp-ckt .linkbtn{font-size:inherit;padding:0}
+.pp-ck .v{font-weight:700;white-space:nowrap}.pp-ck.er .v{color:var(--bad-fg)}.pp-ck.wn .v{color:var(--warn-fg)}
+.pp-tot{background:#f5f8fd;border-radius:6px;padding:4px 10px;margin-top:6px}
+.pp-tot .pp-chkrow span{color:#475569}.pp-tot .pp-chkrow.all{border-top:1px solid #e2e8f0;margin-top:4px;padding-top:6px}.pp-tot .pp-chkrow.all span{font-weight:600;color:var(--text)}
+.pp .pp-wt tr.pp-flash>td{animation:ppflash 1.6s ease-out}
+@keyframes ppflash{0%,40%{background:#fef3c7}100%{background:inherit}}
+.pp .pp-ck>.pp-ckt{padding:0;line-height:calc(18px * var(--fz,1))}.pp .pp-ck>.v{line-height:calc(18px * var(--fz,1))}

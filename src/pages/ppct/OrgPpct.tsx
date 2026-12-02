@@ -19,6 +19,7 @@ import {
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
+import { dayKey, useHolidays } from '../../lib/holidays'
 import '../../styles/ppct.css'
 
 // Phương án 1 · Phân phối theo trường (thiết kế pa1-moi-*): KDI xem danh sách trường đã gán gói → bấm trường xem từng khối
@@ -280,6 +281,15 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   useEffect(() => { load() }, [id, d.slots.length, fr.packages.length])
   const orgOf = plan?.org_id ?? ''
   useEffect(() => { if (orgOf) { orgWeek1(orgOf, year).then(setWeek1); orgOffDays(orgOf, year).then(setOffs) } }, [orgOf, year])
+  // Ngày nghỉ cụ thể (thứ Hai–Sáu) của từng tuần có ngày nghỉ lẻ, lấy từ ngày nghỉ hiệu lực của trường
+  const hol = useHolidays(orgOf || null)
+  const offDays = useMemo(() => {
+    if (!week1) return offs
+    return Object.fromEntries(Object.entries(offs).map(([w, o]) => {
+      const dates = Array.from({ length: 5 }, (_, k) => new Date(week1.getTime() + ((+w - 1) * 7 + k) * 864e5)).filter(d => hol.holOn(dayKey(d)).length > 0)
+      return [w, { ...o, dates: dates.length ? dates : undefined }]
+    }))
+  }, [offs, week1, hol])
 
   const slot = plan ? d.slots.find(s => slotKey(s) === slotKey(plan)) : undefined
   const topics = useMemo(() => slot ? orgTopics(fr.topics, fr.items, slot, d.skips, fr.tracks) : [], [slot, fr, d.skips])
@@ -533,7 +543,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     <div className={'pp-body' + (items.length ? ' pp-body-full' : '')}>
       <div className="pp-main">
         {!items.length && <p className="sub pp-empty">{edit ? 'Tick chủ đề hoặc học phần ở khung "Chọn chương trình từ gói", tuần sẽ tự xếp ở đây.' : 'Bản chưa có chủ đề nào.'}</p>}
-        {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} offs={offs} onBlock={moveBlock} onWeek={setWeek} />}
+        {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} offs={offDays} onBlock={moveBlock} onWeek={setWeek} />}
         {items.length > 0 && view === 'cal' && <YearStrip cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} edit={edit} start={week1} onBlock={moveBlock} />}
       </div>
       <aside className="pp-side pp-side3">

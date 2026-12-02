@@ -160,6 +160,15 @@ function lanesOf(cal: Cal, lay: Layout, items: PlanItem[], tracks: StemTrack[]):
 const inWeek = (L: LaneData, w: number) => L.l.flatMap(i => { const ps = L.at.get(itemKey(i)) ?? []; const k = ps.findIndex(p => p.w === w)
   return k < 0 ? [] : [{ i, part: k + 1, parts: ps.length, n: ps[k].n }] })
 const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+const THU = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
+/** Ngày nghỉ gọn: 01/01 · 01–02/09 · 30/04–01/05; không liền nhau thì nối bằng ", " */
+function fmtDays(ds: Date[]) {
+  const runs: Date[][] = []
+  ds.forEach(d => { const r = runs[runs.length - 1]; if (r && d.getTime() - r[r.length - 1].getTime() <= 864e5 * 1.5) r.push(d); else runs.push([d]) })
+  return runs.map(r => { const a = r[0], b = r[r.length - 1]
+    if (r.length === 1) return fmtD(a)
+    return a.getMonth() === b.getMonth() ? `${String(a.getDate()).padStart(2, '0')}–${fmtD(b)}` : `${fmtD(a)}–${fmtD(b)}` }).join(', ')
+}
 
 /** Dời khối: các bài có phần nằm trong tuần a–b của loại code dời d tuần (tuần lịch) */
 export type BlockMove = (code: string, a: number, b: number, d: number) => void
@@ -214,7 +223,7 @@ export type WeekEdit = (w: number, caps: Record<string, number> | null, note: st
  *  Đang sửa: bấm ô Tuần để chỉnh số tiết của tuần đó (tuần có ngày nghỉ), bôi đen / kéo ô để dời tuần. */
 export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs, onBlock, onWeek }: {
   cal: Cal; lay: Layout; items: PlanItem[]; tracks: StemTrack[]; title: (i: PlanItem) => string; q: string; edit: boolean
-  start?: Date | null; offs?: Record<number, { days: number; label: string }>; onBlock: BlockMove; onWeek?: WeekEdit
+  start?: Date | null; offs?: Record<number, { days: number; label: string; dates?: Date[] }>; onBlock: BlockMove; onWeek?: WeekEdit
 }) {
   const W = cal.weeks_hk1 + cal.weeks_hk2
   const rest = new Map(cal.rest_weeks.map(r => [r.week, r.label]))
@@ -263,7 +272,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const openPop = (w: number) => (e: React.MouseEvent) => {
     if (!edit || !onWeek) return
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    setPop({ w, caps: Object.fromEntries(lanes.map(L => [L.t.code, capW(L, w)])), note: note(w) || (offs?.[w] ? `Nghỉ ${offs[w].label}` : ''), x: r.right + 4, y: Math.min(r.top, window.innerHeight - 120 - 44 * lanes.length) })
+    setPop({ w, caps: Object.fromEntries(lanes.map(L => [L.t.code, capW(L, w)])), note: note(w) || (offs?.[w] ? `Nghỉ ${offs[w].label}${offs[w].dates ? ' ' + fmtDays(offs[w].dates!) : ''}` : ''), x: r.right + 4, y: Math.min(r.top, window.innerHeight - 120 - 44 * lanes.length) })
   }
   // Tên chủ đề đang kéo, hiện trên nhãn thả
   const selName = (L: LaneData) => { const s = bk.sel; if (!s) return ''
@@ -278,7 +287,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
     const off = offs?.[w]
     const wl = <td className={edit && onWeek && !rest.has(w) ? 'pp-wk ed' : 'pp-wk'} onClick={rest.has(w) ? undefined : openPop(w)} title={edit && onWeek && !rest.has(w) ? 'Bấm để chỉnh số tiết của tuần này' : undefined}>
       <b>Tuần {w}</b> <span className="sub">{day(w)}</span>{anyCut ? <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>
-        : off && <span className="pp-wkoff" title={`${off.label} · nghỉ ${off.days} ngày trong tuần${edit && onWeek ? ' · bấm để giảm tiết tuần này' : ''}`}>nghỉ {off.days} ngày</span>}</td>
+        : off && <span className="pp-wkoff" title={`${off.label}${off.dates ? ' · ' + off.dates.map(d => `${THU[d.getDay()]} ${fmtD(d)}`).join(', ') : ''} · nghỉ ${off.days}/5 ngày học${edit && onWeek ? ' · bấm để giảm tiết tuần này' : ''}`}>nghỉ {off.dates ? fmtDays(off.dates) : `${off.days} ngày`}</span>}</td>
     if (rest.has(w)) { rows.push(<tr key={'r' + w} data-wk={w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
     rows.push(<tr key={'w' + w} data-wk={w} className={w > W ? 'pp-over' : ''}>{wl}
       {cells.map((c, j) => { const L = lanes[j], code = L.t.code

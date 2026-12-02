@@ -4488,3 +4488,8 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .tpseg i.on{background:var(--primary,#2563eb)}
 .tparts.full b{color:var(--ok,#15803d)}.tparts.full .tpseg i.on{background:var(--ok,#16a34a)}
 .tparts.zero b{color:var(--muted,#94a3b8);font-weight:500}
+/* Thanh ban hành phân phối chương trình (PpctBar): một màu, phần khối đã ban hành + "x/y ban hành" */
+.ppbar{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.ppbar-t{display:inline-block;width:calc(110px * var(--fz,1));height:calc(8px * var(--fz,1));border-radius:4px;background:var(--neutral-bg);overflow:hidden;flex:none}
+.ppbar-t i{display:block;height:100%;background:var(--ok);border-radius:4px}
+.ppbar .sub{display:inline;margin:0;line-height:1}

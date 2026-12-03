@@ -20,6 +20,7 @@ import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
 import { dayKey, useHolidays } from '../../lib/holidays'
+import { PpctBar, ppctText, type GradeSt } from './PpctBar'
 import '../../styles/ppct.css'
 
 // Phương án 1 · Phân phối theo trường (thiết kế pa1-moi-*): KDI xem danh sách trường đã gán gói → bấm trường xem từng khối
@@ -28,6 +29,8 @@ import '../../styles/ppct.css'
 
 type Frame = { topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[]; modules: ProgramModule[] }
 type Data = { slots: OrgSlot[]; skips: Skip[]; plans: OrgPlan[]; names: Map<string, string> }
+/** Các bước của bản phân phối một khối (bị trả lại tính ở bước Đang soạn) */
+const STEPS: [OrgStatus | 'none', string][] = [['none', 'Chưa tạo'], ['draft', 'Đang soạn'], ['pending', 'Chờ duyệt'], ['approved', 'Ban hành']]
 const stOf = (p?: OrgPlan): OrgStatus | 'none' => p?.status ?? 'none'
 const Pill = ({ s, children }: { s: OrgStatus | 'none'; children?: React.ReactNode }) =>
   <span className={'pp-pill ' + ORG_STATUS[s][1]} style={{ marginLeft: 0 }}>{children ?? ORG_STATUS[s][0]}</span>
@@ -103,6 +106,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
     return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? 'Chưa tạo khối nào' : parts.join(' · ')
   }
   type R = typeof orgs[number]
+  const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
@@ -114,9 +118,14 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
         { key: 'pkg', label: 'Gói được gán', w: '10%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
         { key: 'grades', label: 'Khối', w: '10%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
-        { key: 'prog', label: 'Tiến độ theo khối', w: '30%', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
-          <span className="sub">{summary(r)}</span></span> },
-        { key: 'st', label: 'Trạng thái', w: '14%', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
+        { key: 'ban', label: 'Ban hành', w: '13%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
+        { key: 'steps', label: 'Tiến độ', w: '31%', text: r => summary(r),
+          values: r => STEPS.filter(([st]) => r.n(st) || (st === 'draft' && r.n('rejected'))).map(([, l]) => l),
+          cell: r => <span className="pp-steps">{STEPS.map(([st, l], i) => { const sts = st === 'draft' ? ['draft', 'rejected'] : [st]
+            const gs = r.slots.filter((_, k) => sts.includes(stOf(r.plans[k]))), back = r.slots.filter((_, k) => stOf(r.plans[k]) === 'rejected').length
+            return <span key={st} className="pp-stepw">{i > 0 && <span className="pp-step-ar" aria-hidden>›</span>}
+              <span className={'pp-step s-' + st + (gs.length ? ' has' : '')} title={gs.length ? `${l}: ${gs.map(x => 'Khối ' + x.grade).join(', ')}${back && st === 'draft' ? ` (${back} khối bị trả lại)` : ''}` : `${l}: không có khối nào`}>
+                <b>{gs.length || '·'}</b><span>{l}</span><small>{gs.map(x => 'K' + x.grade).join(', ')}{back && st === 'draft' ? ' · trả lại' : ''}</small></span></span> })}</span> },
         { key: 'at', label: 'Cập nhật', w: '12%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
   </>

@@ -254,9 +254,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [teachers, setTeachers] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [editing, setEditing] = useState(false)
-  // Mặc định Lịch; nhớ view người dùng chọn lần trước
-  const [view, setView0] = useState<'list' | 'cal'>(() => localStorage.getItem('ppct.view') === 'list' ? 'list' : 'cal')
-  const setView = (v: 'list' | 'cal') => { setView0(v); localStorage.setItem('ppct.view', v) }
+  // Mở ra luôn ở Lịch (nút Lịch đứng trước Danh sách)
+  const [view, setView] = useState<'list' | 'cal'>('cal')
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -632,7 +631,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     </div>}
 
     <div className="pp-vbar">
-      {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>
+      {([['cal', '▦ Lịch'], ['list', '☰ Danh sách']] as ['list' | 'cal', string][]).map(([k, l]) =>
         <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
       {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
       <span className="pp-sp" />

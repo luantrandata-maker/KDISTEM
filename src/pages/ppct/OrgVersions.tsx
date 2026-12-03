@@ -22,7 +22,7 @@ export function VersionView({ grade, src, live, approvedAt, by, tracks, title, s
   /** Dùng lại phiên bản cũ: chép thành phiên bản đang soạn (chỉ có ở bản "Đã thay", khi người xem được sửa phân phối) */
   onRestore?: () => void; busy?: boolean
 }) {
-  const [view, setView] = useState<'list' | 'cal'>('list')
+  const [view, setView] = useState<'list' | 'cal'>('cal')
   const cal = { ...src.meta, rest_weeks: src.meta.rest_weeks ?? [] }
   const lay = readLayout(src.meta.layout)
   const vlay = lay.mode === 'parallel' ? lay : { mode: 'parallel' as const, tracks: Object.fromEntries([...new Set(src.items.map(i => i.track_code))].map(c => [c, { ppw: Math.max(1, Math.min(5, src.meta.periods_per_week)), ppt: 0, start: 1 }])) }
@@ -38,7 +38,7 @@ export function VersionView({ grade, src, live, approvedAt, by, tracks, title, s
         <button type="button" onClick={onCompare}>So sánh với bản đang soạn</button></div>
     </div>
     <div className="pp-vbar">
-      {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>
+      {([['cal', '▦ Lịch'], ['list', '☰ Danh sách']] as ['list' | 'cal', string][]).map(([k, l]) =>
         <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
     </div>
     {view === 'list' ? <LaneList cal={cal} lay={vlay} items={items} tracks={tracks} title={title} q="" edit={false} start={start} onBlock={() => {}} />

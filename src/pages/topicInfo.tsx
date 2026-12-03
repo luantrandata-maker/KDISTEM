@@ -31,7 +31,9 @@ export function TopicOverview({ t, module, textbook }: { t: ProgramTopic; module
 }
 
 export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveRef, bare, onNewModule, trackPick }: {
-  t: TopicDraft; track?: StemTrack; modules?: ProgramModule[]; nextSeq?: (mod: string, g: number) => number; onCancel: () => void; onSaved: (next?: boolean) => void
+  t: TopicDraft; track?: StemTrack; modules?: ProgramModule[]; nextSeq?: (mod: string, g: number) => number; onCancel: () => void
+  /** next = bấm "Lưu và thêm 6 nội dung": id là chủ đề vừa tạo, nơi gọi mở chi tiết chủ đề để soạn tiếp 6 nội dung */
+  onSaved: (next?: boolean, id?: string) => void
   /** Chọn "+ Học phần mới…": mở form học phần, giữ bản nháp chủ đề đang nhập */
   onNewModule?: (draft: TopicDraft) => void
   /** Ô Loại CT đầu form: có onChange thì chọn được (thêm mới), không thì chỉ hiển thị. Chưa chọn loại thì các ô khác khoá */
@@ -41,7 +43,6 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
 }) {
   const [f, setFS] = useState<TopicDraft>({ ...t, subjects: [...t.subjects] })
   const [seqTouched, setSeqTouched] = useState(false)
-  const [added, setAdded] = useState(0)   // số chủ đề đã lưu khi bấm "Lưu và thêm tiếp"
   // Thêm mới: đổi học phần / khối thì thứ tự bài tự lấy bài tiếp theo (trừ khi đã gõ tay)
   const setF = (x: TopicDraft) => setFS(!f.id && nextSeq && !seqTouched && (x.module_id !== f.module_id || x.grade !== f.grade) ? { ...x, seq: nextSeq(x.module_id, x.grade) } : x)
   const { grades } = useEduLevels()
@@ -60,12 +61,10 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
     setBusy(false)
     if (error) return setErr(frameErr(error.message + ' ' + (error.code ?? '')))
     if (!data?.length) return setErr(frameErr('row-level'))
-    if (next) { setAdded(added + 1); setSeqTouched(false); setFS({ ...f, title: '', code: '', objectives: '', product: '', seq: (Number(f.seq) || 0) + 1 }) }
-    onSaved(next)
+    onSaved(next, data[0].id)
   }
   if (saveRef) saveRef.current = () => { if (!busy) save() }
   return <section className="panel">
-    {added > 0 && <p className="msg" role="status" style={{ marginTop: 0 }}>Đã thêm {added} chủ đề. Nhập chủ đề tiếp theo.</p>}
     {trackPick && <div className="formgrid">
       <label className="field wide"><span>Loại CT *</span><select value={trackPick.value} disabled={!trackPick.onChange} onChange={e => trackPick.onChange?.(e.target.value, f)}>
         {!trackPick.value && <option value="">— Chọn loại chương trình —</option>}
@@ -98,8 +97,8 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
     {err && <p className="warnline">{err}</p>}
     {!bare && <div className="actions" style={{ marginTop: 12 }}>
       <button className="primary" onClick={() => save()} disabled={busy || (!!trackPick && !trackPick.value)}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-      {!f.id && <button onClick={() => save(true)} disabled={busy || (!!trackPick && !trackPick.value)}>Lưu và thêm tiếp</button>}
-      <button onClick={onCancel} disabled={busy}>{added ? 'Đóng' : 'Huỷ'}</button>
+      {!f.id && <button onClick={() => save(true)} disabled={busy || (!!trackPick && !trackPick.value)} title="Lưu chủ đề rồi mở chủ đề để thêm 6 nội dung: kế hoạch giảng dạy, bài giảng, phiếu học tập, kiểm tra, vật tư, kho học liệu">Lưu và thêm 6 nội dung</button>}
+      <button onClick={onCancel} disabled={busy}>Huỷ</button>
     </div>}
   </section>
 }

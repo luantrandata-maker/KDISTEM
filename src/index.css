@@ -4495,6 +4495,10 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .ppbar-t{display:inline-block;width:calc(64px * var(--fz,1));height:calc(8px * var(--fz,1));border-radius:4px;background:var(--neutral-bg);overflow:hidden;flex:none}
 .ppbar-t i{display:block;height:100%;background:var(--ok);border-radius:4px}
 .ppbar .sub{display:inline;margin:0;line-height:1}
+/* Bảng Trường áp dụng (cột theo %, table-layout fixed): thanh co lại trước, hẹp nữa thì chữ "x/y ban hành" xuống dưới thanh, không bao giờ bị cắt */
+.main .ttable.spfit .ppbar{display:flex;flex-wrap:wrap;row-gap:3px;max-width:100%}
+.main .ttable.spfit .ppbar-t{flex:1 1 calc(24px * var(--fz,1));min-width:calc(24px * var(--fz,1));max-width:calc(64px * var(--fz,1));width:auto}
+.main .ttable.spfit .ppbar>span:last-child{flex:none;white-space:nowrap}
 /* Trang chi tiết trường dùng gói: dòng Phân phối CT dưới mỗi gói */
 .spppct{flex-basis:100%;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:2px 0 -2px;padding-top:8px;border-top:1px solid #eef0f4;font-size:calc(13px * var(--fz,1))}
 .spppct > b{min-width:calc(100px * var(--fz,1))}

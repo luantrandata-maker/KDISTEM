@@ -282,7 +282,9 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
     </div>
   }
   // Bảng: chủ đề thuộc mục đang chọn, nhóm theo các cấp nằm dưới mục chọn (Loại CT › Khối › Học phần › HP1/HP2)
-  const order = (r: typeof ts[number]) => [tracks.findIndex(t => t.code === r.m.track_code), r.t.grade, r.m.sort, r.t.part || 3, r.t.seq]
+  // Trang chi tiết loại có chia học phần: nhóm bảng theo học phần (Học phần › Khối › thứ tự bài)
+  const byMod = !!single && tracks[0]?.use_modules !== false
+  const order = (r: typeof ts[number]) => byMod ? [r.m.sort, r.t.grade, r.t.part || 3, r.t.seq] : [tracks.findIndex(t => t.code === r.m.track_code), r.t.grade, r.m.sort, r.t.part || 3, r.t.seq]
   const rows = [...ts].sort((a, b) => { const x = order(a), y = order(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0 })
   const split = new Set(ts.filter(r => r.t.part).map(r => r.key))
   type R = typeof ts[number]
@@ -297,7 +299,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
     { key: 'parts', label: 'Nội dung', w: '10%', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
     { key: 'st', label: 'Trạng thái', w: '9%', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} /> },
     { key: 'part', label: 'Phần', w: '7%', text: partName, cell: r => partName(r) || dash },
-    { key: 'mod', label: 'Học phần', w: '18%', text: r => isFlat(r.m.track_code) ? '' : r.m.name, cell: r => isFlat(r.m.track_code) ? dash : r.m.name },
+    { key: 'mod', label: 'Học phần', w: '18%', off: byMod, text: r => isFlat(r.m.track_code) ? '' : r.m.name, cell: r => isFlat(r.m.track_code) ? dash : r.m.name },
     { key: 'main', label: 'Môn chủ trì', off: true, text: r => r.t.main_subject ?? '', cell: r => r.t.main_subject || dash },
     { key: 'subs', label: 'Môn phối hợp', off: true, text: r => r.t.subjects.join(', '), values: r => r.t.subjects, cell: r => r.t.subjects.join(', ') || dash },
     { key: 'obj', label: 'Yêu cầu cần đạt', off: true, text: r => r.t.objectives, cell: r => <OneLine text={r.t.objectives} /> },
@@ -310,7 +312,8 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
   const allTs = ts, gridTs = fq ? ts.filter(r => fs.some(b => foldVi(b[2](r)).includes(fq))) : ts
   if (mode === 'grid') {
     // Tổng hợp theo khối: mỗi cột một khối, mỗi hàng một học phần (loại chỉ có chủ đề: một hàng); ô = số chủ đề · số tiết, bấm để xem danh sách
-    const gs = [...new Set(allTs.map(r => r.t.grade))].sort((a, b) => a - b)
+    // Luôn hiện đủ 12 khối (K1–K12), khối chưa có chủ đề để trống
+    const gs = Array.from({ length: 12 }, (_, i) => i + 1)
     const all0 = allTs, ts = gridTs
     // Bấm ô: chọn mục đó (để nút thêm / sửa điền sẵn) và mở ngăn bên phải với danh sách chủ đề, không chuyển sang Danh sách
     const pick = (k: string) => { if (sel !== k) onSel(k); setCell(k) }
@@ -361,7 +364,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
           const mods = modules.filter(m => m.track_code === tr.code && m.active !== false && (!fq || l.some(r => r.m.id === m.id))).sort((a, b) => a.sort - b.sort)
           if (fq && !l.length) return null
           return <Fragment key={tr.code}>
-            <tr className={'frgrp' + (sel === tr.code ? ' on' : '')} style={{ '--k': c } as React.CSSProperties} onClick={() => onSel(tr.code)} title="Chọn loại CT này"><td colSpan={gs.length + 2}>{chip(tr.code)} <b>{tr.name}</b> <small className="sub">· {tr.use_modules === false ? 'chỉ có chủ đề' : `${mods.length} học phần`} · {tiet(l)} tiết</small></td></tr>
+            {!single && <tr className={'frgrp' + (sel === tr.code ? ' on' : '')} style={{ '--k': c } as React.CSSProperties} onClick={() => onSel(tr.code)} title="Chọn loại CT này"><td colSpan={gs.length + 2}>{chip(tr.code)} <b>{tr.name}</b> <small className="sub">· {tr.use_modules === false ? 'chỉ có chủ đề' : `${mods.length} học phần`} · {tiet(l)} tiết</small></td></tr>}
             {tr.use_modules === false
               ? <tr className={sel.startsWith(tr.code + '/') ? 'on' : ''}><td>Chủ đề theo khối</td>{cellOf(l, g => `${tr.code}/${g}`, c)}<td className="frtot"><b>{l.length}</b> <small className="frcd">CĐ</small><small>{tiet(l)} tiết</small></td></tr>
               : mods.map(m => { const x = l.filter(r => r.m.id === m.id), mk = `${tr.code}/${m.id}`
@@ -373,7 +376,9 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
     </div>
   }
   const treeTitle = single ? (tracks[0]?.use_modules === false ? 'Khối' : 'Khối › Học phần') : all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])
-  return <div className="fwtree"><DataTable id="frame-topics-v7" right={rightTools} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
+  const modGroup = (r: R, prev: R | undefined, span: number, shown: R[]) => prev?.m.id === r.m.id ? null : (() => { const l = shown.filter(x => x.m.id === r.m.id)
+    return <tr className="grprow"><td colSpan={span}><b>{r.m.name}</b> <small className="sub">· {l.length} chủ đề · {tiet(l)} tiết</small></td></tr> })()
+  return <div className="fwtree"><DataTable id="frame-topics-v7" right={rightTools} groupRows={byMod ? modGroup : undefined} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
     className="slt" rowMenu={rowMenu ? r => rowMenu(r.t) : undefined}
     empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
     tree={pre => ({ keep: r => inSel(r.key, r.t.grade, sel), aside: <nav className="gtree" aria-label={treeTitle}>

@@ -3883,7 +3883,7 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 @media (min-width:900px){.main .frgrid .fitscreen>.frgridwrap{max-height:none;overflow:visible}}
 .main .frgridtbl tr.frgrp,.main .frgridtbl td.frmod{cursor:pointer}
 .main .frgridtbl tr.frgrp.on>td,.main .frgridtbl tr.on>td{background:color-mix(in srgb,var(--primary,#1d4ed8) 11%,var(--surface,#fff))}
-.main .frgridtbl tr.frgrp.on>td:first-child,.main .frgridtbl tr.on>td:first-child{color:var(--primary,#1d4ed8);font-weight:600}
+.main .frgridtbl tr.frgrp.on>td:first-child{color:var(--primary,#1d4ed8);font-weight:600}
 .main .frgridtbl td.frmod:hover{color:var(--primary,#1d4ed8)}
 .frside-acts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* Nút thêm trong ngăn cao bằng nút × (36px) */
@@ -4512,7 +4512,7 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .tstatus.off{background:#e5e7eb;color:#5b6472}
 
 /* Khung thông tin đầu trang chi tiết (vd chi tiết loại chương trình): ô Mô tả bên trái (dài thì "Xem thêm"), các mục còn lại xếp lưới */
-.main[data-ui="std"] .infogrid{display:grid;grid-template-columns:minmax(260px,1.6fr) repeat(auto-fill,minmax(170px,1fr));border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:0 0 8px;overflow:hidden}
+.main[data-ui="std"] .infogrid{display:grid;grid-template-columns:minmax(240px,1.5fr) repeat(5,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:0 0 8px;overflow:hidden}
 .main[data-ui="std"] .infogrid>div{padding:calc(6px * var(--fz,1)) 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0;font-size:calc(13px * var(--fz,1))}
 .main[data-ui="std"] .infogrid small{display:block;color:var(--muted);font-size:calc(11.5px * var(--fz,1));margin-bottom:2px}
 .main[data-ui="std"] .infogrid .igcell>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4520,3 +4520,5 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .main[data-ui="std"] .infogrid .igdesc p{margin:0 0 4px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .main[data-ui="std"] .infogrid .igdesc.open p{display:block}
 .main[data-ui="std"] .infogrid .igdesc .linkbtn{padding:0;border:0;background:none;color:var(--primary);cursor:pointer;font-size:calc(12.5px * var(--fz,1))}
+/* Nút thêm đặt ngay trên bảng (cạnh nút Tổng hợp / Danh sách): cùng chiều cao với nút đổi kiểu xem */
+main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!important;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center}

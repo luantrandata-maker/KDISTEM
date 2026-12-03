@@ -129,7 +129,7 @@ export function ProgramFrame({ trackCode, noAdd, startMode }: { trackCode?: stri
         trackPick={{ tracks: active, value: tc, onChange: editTopic.id ? undefined : (code, draft) => pickTrack(code, draft) }}
         modules={!editTopic.id && ft && ft.use_modules !== false ? modules.filter(x => x.track_code === tc && x.active !== false).sort((a, b) => a.sort - b.sort) : undefined}
         onNewModule={!editTopic.id && tc ? draft => { setMsg(''); setAfterMod({ ...draft, track_code: tc }); setEditTopic(null); setEditMod(newModFor(tc)) } : undefined}
-        onCancel={() => setEditTopic(null)} onSaved={next => { if (!next) setEditTopic(null); reload() }} />
+        onCancel={() => setEditTopic(null)} onSaved={async (next, id) => { setEditTopic(null); await reload(); if (next && id) { setMsg(''); setViewId(id) } }} />
     </Drawer>
   } else if (vt) {
     const m = modules.find(x => x.id === vt.module_id)

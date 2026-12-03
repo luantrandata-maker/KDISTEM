@@ -261,7 +261,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState(false)
-  // Trường chưa có lịch năm học (Quản trị › Năm học & học kỳ): không cho tạo phân phối, vì tuần học / tuần nghỉ sẽ sai
+  // Trường chưa có lịch riêng thì curriculum_calendar tự lấy lịch chung của KDI; chỉ chặn khi cả hai đều chưa có năm học này
   const [noCal, setNoCal] = useState(false)
   const parts = useTopicParts()
 
@@ -364,7 +364,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   // Chưa có lịch năm học; chủ đề đã xếp còn thiếu học liệu / vật tư (6 phần nội dung của chủ đề, KDI soạn): chỉ cảnh báo
   function readyChecks(): Chk[] {
     const out: Chk[] = []
-    if (isNew && noCal) out.push({ lv: 'er', label: 'Chưa có lịch năm học', val: year, note: 'Thiết lập ở Quản trị › Năm học & học kỳ (tuần học, tuần nghỉ) rồi mới tạo phân phối.' })
+    if (isNew && noCal) out.push({ lv: 'er', label: 'Chưa có lịch năm học', val: year, note: 'Cả trường và lịch chung KDI đều chưa có năm học này. Thiết lập ở Quản trị › Năm học & học kỳ rồi mới tạo phân phối.' })
     if (!parts) return out
     const first = new Map<string, number>(); items.forEach(i => first.set(i.topic_id, Math.min(first.get(i.topic_id) ?? 1e9, i.week_from)))
     const ids = [...first.keys()].sort((a, b) => first.get(a)! - first.get(b)!)
@@ -548,7 +548,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   }
   async function cancelEdit() { if (dirty) await load(); setEditing(false); setMsg(null) }
   async function createNew() {
-    if (noCal) return setMsg([`Trường chưa có lịch năm học ${year}. Thiết lập ở Quản trị › Năm học & học kỳ rồi tạo phân phối.`, true])
+    if (noCal) return setMsg([`Chưa có lịch năm học ${year} (cả lịch trường và lịch chung KDI). Thiết lập ở Quản trị › Năm học & học kỳ rồi tạo phân phối.`, true])
     setBusy(true)
     const meta = { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay }
     const { data, error } = await supabase.rpc('ppct_org_create', { p_org: plan!.org_id, p_package: plan!.package_id, p_grade: plan!.grade, p_year: plan!.school_year, p_meta: meta, p_items: items })
@@ -614,7 +614,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <div className="pp-actions">
         {isNew ? <>
           <button type="button" disabled={busy} onClick={onBack}>Huỷ</button>
-          <button type="button" className="primary" disabled={busy || !items.length || noCal} title={noCal ? 'Trường chưa có lịch năm học' : items.length ? undefined : 'Chọn ít nhất một chủ đề hoặc học phần'} onClick={createNew}>{busy ? 'Đang tạo…' : 'Tạo phân phối'}</button>
+          <button type="button" className="primary" disabled={busy || !items.length || noCal} title={noCal ? 'Chưa có lịch năm học (trường và KDI)' : items.length ? undefined : 'Chọn ít nhất một chủ đề hoặc học phần'} onClick={createNew}>{busy ? 'Đang tạo…' : 'Tạo phân phối'}</button>
         </> : edit ? <>
           <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
           <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
@@ -635,7 +635,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     </div>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     {msg && !msg[1] && <p className="msg ok">{msg[0]}</p>}
-    {isNew && noCal && <div className="pp-verban pp-nocal">⚠ Trường chưa có <b>lịch năm học {year}</b> (tuần học, tuần nghỉ) nên chưa tạo được phân phối.{!admin && <> <button type="button" className="linkbtn" onClick={() => window.dispatchEvent(new CustomEvent('go-page', { detail: 'Năm học & học kỳ' }))}>Thiết lập năm học ›</button></>}</div>}
+    {isNew && noCal && <div className="pp-verban pp-nocal">⚠ Chưa có <b>lịch năm học {year}</b>: trường chưa có lịch riêng và lịch chung KDI cũng chưa có năm học này, nên chưa tạo được phân phối.{!admin && <> <button type="button" className="linkbtn" onClick={() => window.dispatchEvent(new CustomEvent('go-page', { detail: 'Năm học & học kỳ' }))}>Thiết lập năm học ›</button></>}</div>}
     {drafting && <div className="pp-verban">ⓘ Giáo viên đang dạy theo <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.approved_at)})` : ''}. Phiên bản {ver} chỉ thay thế khi được duyệt.
       {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với Phiên bản {live}</button>}</div>}
     {edit ? <div className="pp-mform pp-mrow">

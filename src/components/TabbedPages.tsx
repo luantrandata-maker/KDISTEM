@@ -4,8 +4,9 @@ import { SubActSlot } from './PageFrame'
 
 // Một mục menu gộp nhiều màn có sẵn thành các tab (vd: "Học liệu" = Phát hành + Kho dùng chung)
 // actsInRow: nút "+ Thêm …" (HeadAction) của màn con nằm cuối hàng tab con, thay vì hàng tab trên cùng.
-export function TabbedPages({ tabs, actsInRow, ...props }: { tabs: [string, ComponentType<any>][]; actsInRow?: boolean } & Record<string, any>) {
-  const [i, setI] = useState('0')
+/** start: tab mở sẵn (theo tên) */
+export function TabbedPages({ tabs, actsInRow, start, ...props }: { tabs: [string, ComponentType<any>][]; actsInRow?: boolean; start?: string } & Record<string, any>) {
+  const [i, setI] = useState(() => String(Math.max(0, tabs.findIndex(t => t[0] === start))))
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   const Page = tabs[Number(i)]?.[1]
   // Màn con chuyển sang tab khác theo tên tab (vd. bước "Môn học" của thanh quy trình)

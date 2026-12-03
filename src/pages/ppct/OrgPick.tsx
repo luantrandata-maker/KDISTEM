@@ -417,7 +417,7 @@ function StripPick({ L, p, edit, sub, openSl, tog }: { L: LaneData; p: PickCtx; 
     {k.byTopic ? k.l.map(x => tRow(x))
     : k.slots.map(sl => { const ls = k.inSlot(sl), keys = ls.map(keyT), c = ls.filter(x => p.chosen.has(keyT(x))).length, ok = L.t.code + sl, ex = k.inMod || openSl.has(ok), low = k.lowSlot(sl)
       return <Fragment key={sl}>
-        {sub(L, 'h' + sl, tk(c === ls.length, c > 0, keys, k.modName(sl)), `${k.modName(sl)} · ${k.inMod ? `${c}/${ls.length}` : ls.length} chủ đề${low ? ` (tối thiểu ${k.minMod})` : ''}`, ls.reduce((a, x) => a + perT(x), 0), keys, c > 0, low ? 'low' : '',
+        {sub(L, 'h' + sl, tk(c === ls.length, c > 0, keys, k.modName(sl)), `${k.modName(sl)} · ${k.inMod ? `${c}/${ls.length}` : ls.length} chủ đề${low ? ` (tối thiểu ${k.minMod})` : ''}`, ls.reduce((a, x) => a + perT(x), 0), keys, c > 0, 'hp ' + (low ? 'low ' : '') + (ex ? 'nobar' : ''),
           k.inMod ? undefined : <button type="button" className="pp-tg" aria-expanded={ex} aria-label={ex ? 'Thu gọn' : 'Xem chủ đề'} onClick={() => tog(ok)}>{ex ? '▾' : '▸'}</button>, dnd('h' + sl, true))}
         {ex && ls.map(x => k.inMod ? tRow(x, 'i2') : sub(L, keyT(x), null, x.topic.title, perT(x), [keyT(x)], p.chosen.has(keyT(x)), 'i2'))}
       </Fragment> })}

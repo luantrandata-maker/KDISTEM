@@ -360,6 +360,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
         {[['', 'Tất cả'], ...BY].map(([k, l]) => <label key={k as string}><input type="radio" name="frgrid-by" checked={by === k} onChange={() => { setBy(k as string); setByEl(null) }} />{l as string}</label>)}
       </Pop>}
       <FitScreen><div className="frgridwrap"><table className="slt frgridtbl">
+        <colgroup><col className="frc-name" />{gs.map(g => <col key={g} />)}<col className="frc-tot" /></colgroup>
         <thead><tr><th>Học phần</th>{gs.map(g => <th key={g} style={{ textAlign: 'center' }}>{gradeShort(g)}</th>)}<th style={{ textAlign: 'center' }}>Tổng</th></tr></thead>
         <tbody>{tracks.map(tr => { const l = ts.filter(r => r.m.track_code === tr.code); const c = PROGRAM_COLOR[tr.code] ?? '#64748b'
           // Đang tìm: chỉ giữ học phần / loại CT có chủ đề khớp

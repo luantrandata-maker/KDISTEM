@@ -574,3 +574,12 @@
 .pp .pp-ys-all .sub{margin:0;font-size:inherit}
 .pp .pp-ys-r.srow{gap:8px}.pp .pp-ys-r.srow>.pp-ys-lab{padding-top:3px;padding-bottom:3px}
 .pp .pp-thb .pp-thb-s{font-weight:400;color:var(--muted);font-size:calc(12px * var(--fz,1))}
+/* Danh sách: các cột loại chương trình rộng bằng nhau */
+.pp .pp-wtbox>.pp-wt{table-layout:fixed;width:100%}
+/* Lịch: tuần nghỉ là một dải liền; ô của tuần nghỉ trong suốt để thấy dải */
+.pp .pp-ys-body{position:relative}
+.pp .pp-ys-r.pp-ys-ov{position:absolute;inset:0;z-index:1;pointer-events:none;align-items:stretch}
+.pp .pp-ys-ov>.pp-ys-g{height:100%;grid-template-rows:100%}
+.pp .pp-ys-ov>.pp-ys-g>div{grid-row:1;border-radius:5px;background:repeating-linear-gradient(135deg,rgba(251,233,192,.55) 0 5px,rgba(253,243,220,.25) 5px 9px);box-shadow:inset 0 0 0 1px #f5dfa6}
+.pp .pp-ys-c.x,.pp .pp-ys-s.x{background:transparent!important}
+.pp .pp-ys-w.x{background:transparent;position:relative;z-index:2}

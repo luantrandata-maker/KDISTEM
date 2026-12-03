@@ -3868,6 +3868,10 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .main .frgridbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .main .frgridwrap{overflow:auto;max-height:calc(100vh - 260px)}
 .main .frgridtbl{width:100%;border-collapse:separate;border-spacing:0;overflow:visible;border:0;border-radius:0}
+/* Bảng Tổng hợp Học phần × Khối: các cột khối rộng bằng nhau (table-layout fixed), cột Học phần và Tổng cố định */
+.main .frgridtbl{table-layout:fixed;min-width:calc(760px * var(--fz,1))}
+.main .frgridtbl col.frc-name{width:calc(220px * var(--fz,1))}.main .frgridtbl col.frc-tot{width:calc(76px * var(--fz,1))}
+.main .frgridtbl td.frmod,.main .frgridtbl td:first-child{overflow:hidden;text-overflow:ellipsis}
 .main .frgridtbl th{position:sticky;top:0;background:#e2e8f0;color:#1e293b;font-weight:700;z-index:3;white-space:nowrap;box-shadow:inset 0 -2px 0 #cbd5e1;height:44px;padding-top:0!important;padding-bottom:0!important}
 .main .frgridtbl td,.main .frgridtbl th{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .main .frgridtbl tr.frgrp>td{background:color-mix(in srgb,var(--k,#64748b) 7%,var(--surface,#fff));padding-top:7px;padding-bottom:7px}

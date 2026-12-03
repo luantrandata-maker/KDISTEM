@@ -19,6 +19,7 @@ import {
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
+import { InfoTip } from '../../components/InfoTip'
 import { dayKey, useHolidays } from '../../lib/holidays'
 import { PpctBar, ppctText, type GradeSt } from './PpctBar'
 import '../../styles/ppct.css'
@@ -496,12 +497,22 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   // Chọn nội dung ngay trên Lịch / Danh sách: mỗi loại trường mua trong gói là một dòng / cột
   const pickCtx: PickCtx | undefined = topics.length ? { topics, modules: fr.modules, chosen, onPick: pick, onLay: setLayout, order: vlay.order, onOrder: setOrder, locked } : undefined
   const showViews = items.length > 0 || (!!pickCtx && edit)
-  // Tổng tiết/tuần: cộng tiết/tuần các loại; có loại học cách tuần thì ghi khoảng tiết thực của các tuần
-  const ppwText = (() => { const cs = usedCodes(items)
-    if (cs.some(c => laneOf(vlay, c).alt)) { const v = [...weekSum].filter(([w, n]) => n > 0 && !restSet.has(w) && !cs.some(c => (vlay.tracks[c]?.wk ?? {})[w] != null)).map(([, n]) => n)
-      const a = Math.min(...v), b = Math.max(...v)
-      return v.length ? `${a === b ? a : `${a}–${b}`} tiết (xen kẽ theo tuần)` : `${plan.periods_per_week} tiết` }
-    return `${plan.periods_per_week} tiết` + (cs.length > 1 ? ` (${cs.map(c => laneOf(vlay, c).ppw).join(' + ')})` : '') })()
+  // Tiết/tuần theo lịch đã xếp (không cộng tiết/tuần cài đặt của các loại, dễ hiểu lầm là tuần nào cũng học đủ):
+  // khoảng tiết thực của các tuần có học; ⓘ ghi từng loại học mấy tiết, từ tuần nào tới tuần nào, tuần nào nhiều nhất
+  const span2 = (ws: number[]) => { const r: [number, number][] = []; ws.forEach(w => { const l = r[r.length - 1]; if (l && w === l[1] + 1) l[1] = w; else r.push([w, w]) })
+    return r.map(([a, b]) => a === b ? `T${a}` : `T${a}–${b}`).join(', ') }
+  const ppw = (() => {
+    const ws = [...weekSum].filter(([w, n]) => n > 0 && !restSet.has(w)).sort((x, y) => x[0] - y[0])
+    if (!ws.length) return { text: '—', tip: null as React.ReactNode }
+    const a = Math.min(...ws.map(x => x[1])), b = Math.max(...ws.map(x => x[1]))
+    const lanes = loadByLane.map(L => { const k = [...L.load.keys()].filter(w => (L.load.get(w) ?? 0) > 0).sort((x, y) => x - y); const c = laneOf(vlay, L.code)
+      return { code: L.code, line: `${fr.tracks.find(t => t.code === L.code)?.name ?? L.code}: ${c.ppw} tiết/${c.alt ? '2 tuần' : 'tuần'} · T${k[0]}–${k[k.length - 1]}` } })
+    const top = ws.filter(x => x[1] === b).map(x => x[0])
+    return { text: a === b ? `${a} tiết` : `${a}–${b} tiết`,
+      tip: <><b>{a === b ? `Tuần nào cũng ${a} tiết` : `Tuần ít nhất ${a}, nhiều nhất ${b} tiết`}</b>
+        {lanes.map(l => <div key={l.code}>{l.line}</div>)}
+        {a !== b && <div className="sub">{b} tiết ở {span2(top)}</div>}</> }
+  })()
   const schoolName = d.names.get(plan.org_id) ?? '(trường)'
   const pkg = fr.packages.find(p => p.id === plan.package_id)
   const lastSubmit = log.find(l => l.action === 'submit')
@@ -608,14 +619,14 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với Phiên bản {live}</button>}</div>}
     {edit ? <div className="pp-mform pp-mrow">
       <label><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
-      <label><span>Tổng tiết/tuần <i className="pp-lbh">· cộng từ các loại</i></span><input readOnly className="ro" value={ppwText} title={ppwText} /></label>
+      <label><span>Tiết/tuần <i className="pp-lbh">· theo lịch đã xếp</i>{ppw.tip && <InfoTip label="">{ppw.tip}</InfoTip>}</span><input readOnly className="ro" value={ppw.text} /></label>
       <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
       <label><span>Ghi chú</span><textarea className="pp-note1" rows={1} value={plan.note} title={plan.note || undefined} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
     </div>
     : <div className="pp-strip pp-strip5">
       <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
-      <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
+      <div><span>Tổng tiết</span><b>{total}</b><i> · {ppw.text}/tuần</i>{ppw.tip && <InfoTip label="">{ppw.tip}</InfoTip>}</div>
       <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}

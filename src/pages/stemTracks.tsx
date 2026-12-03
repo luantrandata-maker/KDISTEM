@@ -9,26 +9,26 @@ import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
 import { DetailHead } from '../components/DetailHead'
 import { ActionBar, type Act } from '../components/ActionBar'
-import { EDU_ACTIVITIES, EDU_ACTIVITY_NAME, SCHEDULE_MODES, SCHEDULE_MODE_NAME, STEM_LEVELS, STEM_LEVEL_NAME, useStemTracks, type EduActivity, type ScheduleMode, type StemLevel, type StemTrack, trackLabel } from '../lib/stemTracks'
+import { EDU_ACTIVITIES, EDU_ACTIVITY_NAME, ORDER_MODES, PICK_MODES, SCHEDULE_MODES, SCHEDULE_MODE_NAME, STEM_LEVELS, STEM_LEVEL_NAME, WEEK_MODES, orderModeOf, pickModeOf, schoolRules, useStemTracks, weekModeOf,
+  type EduActivity, type OrderMode, type PickMode, type ScheduleMode, type StemLevel, type StemTrack, type WeekMode, trackLabel } from '../lib/stemTracks'
 
 // Danh mục loại chương trình (migration 062, 064, 147): CT1–CT4; KDI thêm loại mới, sửa tên, mô tả, môn học,
 // cấp học áp dụng, ngừng dùng hoặc xoá loại chưa được dùng; đơn vị khác xem. Kèm các chương trình giáo dục đang ban hành của từng loại.
 type Prog = { id: string; code: string | null; title: string; ct_code: string; level: string; version_no: number }
 export const trackErr = (m: string) => (/stem_tracks_label_uq|duplicate key.*label/i.test(m) ? 'Mã hiển thị này đã có loại chương trình khác dùng.'
   : /stem_tracks_label_check/i.test(m) ? 'Mã hiển thị tối đa 12 ký tự.'
-  : /schema cache|does not exist|column .*(sort|active|form|schedule_mode|school_|label)/i.test(m) ? 'Hãy chạy migration 147–155 trên Supabase.'
+  : /schema cache|does not exist|column .*(sort|active|form|schedule_mode|school_|label|pick_mode|order_mode|week_mode|min_)/i.test(m) ? 'Hãy chạy migration 147–182 trên Supabase.'
   : /row-level|42501|permission/i.test(m) ? 'Chỉ quản trị nền tảng KDI sửa được danh mục này.'
   : /23503|foreign key/i.test(m) ? 'Loại này đang được chương trình, bài giảng, học liệu hoặc lớp dùng — hãy chuyển sang "Ngừng dùng".'
   : /23505|duplicate/i.test(m) ? 'Mã loại đã có.'
   : /stem_tracks_code_check/i.test(m) ? 'Mã gồm 2–12 ký tự: chữ in hoa, số, "-" hoặc "_", bắt đầu bằng chữ (vd. CT5).' : m)
 export const BLANK_TRACK: StemTrack = { code: '', name: '', title: '', description: '', subjects: [], levels: [], sort: 0, active: true,
-  form: '', edu_activity: '', teachers: '', audience: '', duration: '', notes: '', school_pick_topics: false, school_arrange_ppct: true, schedule_mode: 'timetable', use_modules: true }
-const yesNo = (v: boolean | undefined) => v ? 'Được' : 'Không'
+  form: '', edu_activity: '', teachers: '', audience: '', duration: '', notes: '', school_pick_topics: false, school_arrange_ppct: true, schedule_mode: 'timetable', use_modules: true,
+  pick_mode: 'module', order_mode: 'fixed', week_mode: 'school', min_per_module: null, min_total: null }
 /** Thiết lập KDI cấu hình cho trường (147) — dùng chung ở chi tiết và danh sách */
 const settingsOf = (t: StemTrack) => [
   t.use_modules === false ? 'Chỉ có chủ đề' : 'Chia học phần',
-  t.school_pick_topics ? 'Trường tự chọn chủ đề' : 'Học đủ chủ đề',
-  t.school_arrange_ppct !== false ? 'Trường tự xếp PPCT' : 'PPCT theo KDI / Sở',
+  schoolRules(t).pick, schoolRules(t).order, schoolRules(t).week,
   SCHEDULE_MODE_NAME[t.schedule_mode ?? 'timetable'],
 ]
 
@@ -106,8 +106,9 @@ export function StemTracksCatalog() {
           <div className="panel pdcard"><h4>Thiết lập cho trường</h4>
             <dl className="pddl sm">
               <dt>Chia theo học phần</dt><dd>{cur.use_modules === false ? 'Không (chỉ có chủ đề)' : 'Có'}</dd>
-              <dt>Trường tự chọn chủ đề</dt><dd>{yesNo(cur.school_pick_topics)}</dd>
-              <dt>Trường tự xếp PPCT</dt><dd>{yesNo(cur.school_arrange_ppct !== false)}</dd>
+              <dt>Trường chọn nội dung</dt><dd>{schoolRules(cur).pick}</dd>
+              <dt>Thứ tự chủ đề</dt><dd>{schoolRules(cur).order}</dd>
+              <dt>Xếp tuần</dt><dd>{schoolRules(cur).week}</dd>
               <dt>Cách xếp lịch</dt><dd>{SCHEDULE_MODE_NAME[cur.schedule_mode ?? 'timetable']}</dd>
             </dl>
             <small className="sub">Thứ tự học phần và chủ đề do KDI quy định, trường không đổi được.</small>
@@ -159,7 +160,8 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
     setBusy(true); setErr('')
     const row = { label: (f.label ?? '').trim(), name: f.name, title: f.title, description: f.description, subjects: f.subjects, levels: f.levels, sort: Number(f.sort) || 0, active: f.active !== false,
       form: f.form ?? '', edu_activity: f.edu_activity ?? '', teachers: f.teachers ?? '', audience: f.audience ?? '', duration: f.duration ?? '', notes: f.notes ?? '',
-      use_modules: f.use_modules !== false, school_pick_topics: !!f.school_pick_topics, school_arrange_ppct: f.school_arrange_ppct !== false, schedule_mode: f.schedule_mode ?? 'timetable' }
+      use_modules: f.use_modules !== false, schedule_mode: f.schedule_mode ?? 'timetable',
+      pick_mode: pickModeOf(f), order_mode: orderModeOf(f), week_mode: weekModeOf(f), min_per_module: pickModeOf(f) === 'topic' ? f.min_per_module ?? null : null, min_total: pickModeOf(f) === 'all' ? null : f.min_total ?? null }
     const { data, error } = isNew
       ? await supabase.from('stem_tracks').insert({ ...row, code }).select('code')
       : await supabase.from('stem_tracks').update(row).eq('code', t.code).select('code')
@@ -207,14 +209,25 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
           <div className="field"><span>Các môn học trong chương trình</span>
             <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} placeholder="Chọn môn từ danh mục Môn học…" ariaLabel="Các môn học trong chương trình" /></div>
           <label className="field inline"><input type="checkbox" checked={f.use_modules !== false} onChange={e => setF({ ...f, use_modules: e.target.checked })} /> Chia theo học phần</label>
+          <label className="field"><span>Cách xếp lịch</span><select value={f.schedule_mode ?? 'timetable'} onChange={e => setF({ ...f, schedule_mode: e.target.value as ScheduleMode })}>
+            {SCHEDULE_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         </div>
         <div className="pdsep" />
         <p className="pdsec">Thiết lập cho trường</p>
-        <div className="formgrid">
-          <label className="field inline"><input type="checkbox" checked={!!f.school_pick_topics} onChange={e => setF({ ...f, school_pick_topics: e.target.checked })} /> Trường được tự chọn chủ đề sẽ dạy</label>
-          <label className="field inline"><input type="checkbox" checked={f.school_arrange_ppct !== false} onChange={e => setF({ ...f, school_arrange_ppct: e.target.checked })} /> Trường được tự xếp PPCT (theo tuần)</label>
-          <label className="field"><span>Cách xếp lịch</span><select value={f.schedule_mode ?? 'timetable'} onChange={e => setF({ ...f, schedule_mode: e.target.value as ScheduleMode })}>
-            {SCHEDULE_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <div className="formgrid g2">
+          <label className="field wide"><span>Trường chọn nội dung</span><select value={pickModeOf(f)} onChange={e => setF({ ...f, pick_mode: e.target.value as PickMode })}>
+            {PICK_MODES.map(([k, l]) => <option key={k} value={k}>{k === 'topic' && f.use_modules === false ? 'Chọn từng chủ đề' : l}</option>)}</select></label>
+          {pickModeOf(f) !== 'all' && <>
+            {pickModeOf(f) === 'topic' && f.use_modules !== false && <label className="field"><span>Tối thiểu mỗi học phần</span>
+              <select value={f.min_per_module ?? ''} onChange={e => setF({ ...f, min_per_module: e.target.value ? +e.target.value : null })}>
+                <option value="">Không giới hạn</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} chủ đề</option>)}</select></label>}
+            <label className="field"><span>Tối thiểu cả năm</span>
+              <input type="number" min={1} max={500} placeholder="Không giới hạn" value={f.min_total ?? ''} onChange={e => setF({ ...f, min_total: e.target.value ? Math.max(1, +e.target.value) : null })} /></label>
+          </>}
+          <label className="field wide"><span>Thứ tự chủ đề/ dự án</span><select value={orderModeOf(f)} onChange={e => setF({ ...f, order_mode: e.target.value as OrderMode })}>
+            {ORDER_MODES.filter(([k]) => f.use_modules !== false || k !== 'free').map(([k, l]) => <option key={k} value={k}>{k === 'in_module' && f.use_modules === false ? 'Trường đổi thứ tự' : l}</option>)}</select></label>
+          <label className="field wide"><span>Xếp tuần</span><select value={weekModeOf(f)} onChange={e => setF({ ...f, week_mode: e.target.value as WeekMode })}>
+            {WEEK_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         </div>
       </aside>
     </div>

@@ -4544,6 +4544,7 @@ main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!imp
 @container (max-width:340px){.formgrid.g3{grid-template-columns:minmax(0,1fr)}.formgrid.g3 .s2{grid-column:1/-1}}
 .trackform{margin-top:0}
 .trackform .pdcard .formgrid{grid-template-columns:minmax(0,1fr)}
+.trackform .pdcard .formgrid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .trackform .pdsec{font-weight:700;font-size:calc(13px * var(--fz,1));color:var(--primary);margin:0 0 6px}
 .trackform .pdsec+*{margin-top:0}
 .trackform .pdsep{border-top:1px solid var(--line);margin:12px 0 10px}

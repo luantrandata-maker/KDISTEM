@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { supabase } from '../lib/supabase'
-import { EDU_ACTIVITY_NAME, SCHEDULE_MODE_NAME, STEM_LEVEL_NAME, useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
+import { EDU_ACTIVITY_NAME, SCHEDULE_MODE_NAME, STEM_LEVEL_NAME, useStemTracks, type StemTrack, trackLabel, schoolRules } from '../lib/stemTracks'
 import { fmtGrades } from '../lib/eduLevels'
 import { loadFrame, loadPackages, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { PROGRAM_COLOR } from './teacher/common'
@@ -148,8 +148,9 @@ function TrackInfo({ t, pkgs }: { t: StemTrack; pkgs: ProgramPackage[] }) {
         <div><small>Cấp học</small>{t.levels.length ? <b>{t.levels.map(l => STEM_LEVEL_NAME[l]).join(', ')}</b> : none}</div>
         <div><small>Cách xếp lịch</small><b>{SCHEDULE_MODE_NAME[t.schedule_mode ?? 'timetable']}</b></div>
         <div><small>Cấu trúc</small><b>{t.use_modules === false ? 'Chỉ có chủ đề' : 'Chia học phần'}</b></div>
-        <div><small>Chọn chủ đề</small><b>{t.school_pick_topics ? 'Trường tự chọn chủ đề' : 'Học đủ chủ đề'}</b></div>
-        <div><small>Phân phối chương trình</small><b>{t.school_arrange_ppct !== false ? 'Trường tự xếp PPCT' : 'PPCT theo KDI / Sở'}</b></div>
+        <div><small>Chọn nội dung</small><b>{schoolRules(t).pick}</b></div>
+        <div><small>Thứ tự chủ đề</small><b>{schoolRules(t).order}</b></div>
+        <div><small>Xếp tuần</small><b>{schoolRules(t).week}</b></div>
         <div><small>Hình thức</small>{t.form ? <b>{t.form}</b> : none}</div>
         <div><small>Giáo viên dạy</small>{t.teachers ? <b>{t.teachers}</b> : none}</div>
         <div><small>Đối tượng học sinh</small>{t.audience ? <b>{t.audience}</b> : none}</div>

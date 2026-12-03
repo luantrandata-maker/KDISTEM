@@ -591,3 +591,13 @@
 .pp-step.s-pending.has .pp-step-l{color:#b45309}.pp-step.s-approved.has .pp-step-l{color:#15803d}
 .pp-step small{white-space:nowrap}
 .pp-step-ar{padding:0 8px 0 2px;line-height:1.3}
+
+/* Khung nổi gắn với nút KDI / ô tuần (useAnchor): danh sách chủ đề cuộn bên trong cho vừa màn hình; tuần đang chỉnh viền xanh */
+.pp-wpop{overflow:auto;box-sizing:border-box}
+.pp-wpop.pp-dd{display:flex;flex-direction:column;overflow:hidden}
+.pp-wpop.pp-dd .pp-pk-list{max-height:none;flex:1 1 auto;min-height:60px}
+.pp .pp-ys-ov.pp-ys-cur{z-index:3}
+.pp .pp-ys-ov.pp-ys-cur>.pp-ys-g>div{background:rgba(37,99,235,.06);box-shadow:inset 0 0 0 2px var(--primary,#1d4ed8)}
+.pp .pp-ys-w.cur{color:var(--primary,#1d4ed8);font-weight:700}
+.pp .pp-wt tr.pp-wcur{outline:2px solid var(--primary,#1d4ed8);outline-offset:-2px}
+.pp .pp-wt tr.pp-wcur>td.pp-wk{background:#eef4ff}

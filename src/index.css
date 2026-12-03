@@ -3905,6 +3905,9 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .main .pkfchk.on{border-color:var(--primary,#2563eb);background:color-mix(in srgb,var(--primary,#2563eb) 8%,var(--surface,#fff))}
 .main .pkfchk.off{opacity:.45;cursor:not-allowed}
 .main .pkfchk input{margin:0}
+/* Khối áp dụng chung cho mọi loại CT (form gói): nằm trên hàng tab loại CT */
+.main .pkfgrades.pkfshared{margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--soft,#fafbfd)}
+.main .pkfgrades.pkfshared>b{margin-right:4px}
 
 /* Sửa gói: chọn chủ đề cho loại CT chỉ có chủ đề (168) */
 .pkfcur td { background: #eff6ff; }

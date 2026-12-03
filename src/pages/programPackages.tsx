@@ -6,6 +6,7 @@ import { useColResize } from '../components/ColResize'
 import { ApplyTag } from '../components/ApplyTag'
 import { supabase } from '../lib/supabase'
 import { EDU_ACTIVITY_NAME, useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
+import { InfoTip } from '../components/InfoTip'
 import { activeGrades, fmtGrades, gradeName, gradeShort, useEduLevels } from '../lib/eduLevels'
 import { frameErr, loadFrame, loadPackages, slotTopics, type PackageItem, type PackageSkip, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { PROGRAM_COLOR } from './teacher/common'
@@ -681,6 +682,23 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     else d[dk(t.code, g, 1)] = flat(t) ? flatMod(t)?.id ?? '' : ''
     setDraft(d)
   }
+  // Khối áp dụng chung cho mọi loại CT: tick một khối = đưa khối đó vào mọi loại có nội dung của khối (loại có học phần lấy sẵn học phần đầu tiên có chủ đề khối đó)
+  const modFor = (t: StemTrack, g: number) => flat(t) ? (flatTopics(t, g).length ? flatMod(t)?.id ?? null : null)
+    : modsOf(t).find(m => topics.some(x => x.module_id === m.id && x.grade === g && x.active !== false))?.id ?? null
+  const canG = (t: StemTrack, g: number) => modFor(t, g) != null
+  const sharedOn = (g: number) => tracks.some(t => keysOf(t.code, g).length > 0)
+  const sharedNone = (g: number) => !tracks.some(t => canG(t, g))
+  function addGrades(d: Draft, gs: number[], only?: StemTrack) {
+    for (const g of gs) for (const t of only ? [only] : tracks) if (!Object.keys(d).some(k => k.startsWith(`${t.code}|${g}|`))) { const id = modFor(t, g); if (id != null) d[dk(t.code, g, 1)] = id }
+    return d
+  }
+  function flipShared(g: number) {
+    const d = { ...draft }
+    if (sharedOn(g)) tracks.forEach(t => keysOf(t.code, g).forEach(k => delete d[k])); else addGrades(d, [g])
+    setDraft(d)
+  }
+  const pickAll = () => setDraft(addGrades({ ...draft }, activeGrades().filter(g => !sharedNone(g))))
+  const clearAll = () => setDraft({})
   const setMod = (t: string, g: number, sl: number, id: string) => {
     const d = { ...draft }
     if (id || sl === 1) d[dk(t, g, sl)] = id; else delete d[dk(t, g, sl)]
@@ -787,16 +805,22 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     </section>
     <section className="panel pkfpanel">
       <h4 style={{ margin: 0 }}>Nội dung gói <small className="sub" style={{ fontWeight: 400 }}>· chủ đề, học phần soạn ở tab Khung chương trình{f.copyFrom ? ' · đã lấy sẵn từ gói gốc' : ''}</small></h4>
+      <div className="pkfgrades pkfshared"><b>Khối áp dụng:</b>
+        <button type="button" onClick={pickAll}>Chọn tất cả</button><button type="button" className="linkbtn" onClick={clearAll} disabled={!Object.keys(draft).length}>Bỏ chọn</button>
+        {activeGrades().map(g => { const on = sharedOn(g), none = sharedNone(g)
+          return <label key={g} className={'pkfchk' + (on ? ' on' : '') + (none && !on ? ' off' : '')} title={none ? 'Khung chương trình chưa có chủ đề của khối này' : undefined}>
+            <input type="checkbox" checked={on} disabled={none && !on} onChange={() => flipShared(g)} /> {gradeShort(g)}</label> })}
+        <InfoTip label="Khối áp dụng">Chọn khối một lần, dùng chung cho cả 4 loại chương trình. Loại nào chưa có chủ đề của khối trong Khung chương trình thì để trống. Muốn bỏ một khối cho riêng một loại: bấm ✕ bỏ khối trong tab của loại đó.</InfoTip>
+      </div>
       <div className="distfilter" role="tablist" style={{ margin: '12px 0' }}>{tracks.map(t => <button key={t.code} type="button" role="tab" aria-selected={tab === t.code}
         className={'distfchip' + (tab === t.code ? ' on' : '')} onClick={() => setTab(t.code)} title={`${trackLabel(t.code)} · ${t.name}`}>{t.name} <small style={{ opacity: .75 }}>· {gradesOf(t.code).length} khối</small></button>)}</div>
       {tr && <div className="pkfsec">
-        <div className="pkfhead">{chip(tr.code)} <b>{tr.name}</b><span className="sub" style={{ marginLeft: 'auto' }}>{flat(tr) ? 'Tick khối đưa vào gói · chủ đề lấy theo Khung chương trình' : 'Tick khối, rồi chọn học phần HP1, HP2 cho từng khối'}</span></div>
-        <div className="pkfgrades"><span className="sub">Khối áp dụng:</span>{activeGrades().map(g => { const on = keysOf(tr.code, g).length > 0
-          const none = flat(tr) && !flatTopics(tr, g).length
-          return <label key={g} className={'pkfchk' + (on ? ' on' : '') + (none && !on ? ' off' : '')} title={none ? 'Khung chương trình chưa có chủ đề của khối này' : undefined}>
-            <input type="checkbox" checked={on} disabled={none && !on} onChange={() => flipGrade(tr, g)} /> {gradeShort(g)}{flat(tr) && !none ? <small className="sub"> · {flatTopics(tr, g).length}</small> : null}</label> })}</div>
+        <div className="pkfhead">{chip(tr.code)} <b>{tr.name}</b><span className="sub" style={{ marginLeft: 'auto' }}>{flat(tr) ? 'Chủ đề lấy theo Khung chương trình · bấm Chọn chủ đề để bớt chủ đề' : 'Chọn học phần HP1, HP2 cho từng khối'}</span></div>
+        {(() => { const miss = activeGrades().filter(g => sharedOn(g) && !keysOf(tr.code, g).length && canG(tr, g))
+          return miss.length > 0 && <div className="pkfgrades"><span className="sub">Khối đã chọn nhưng chưa đưa vào loại này:</span>
+            {miss.map(g => <button key={g} type="button" className="linkbtn" onClick={() => setDraft(addGrades({ ...draft }, [g], tr))}>+ {gradeShort(g)}</button>)}</div> })()}
         {flat(tr)
-          ? gradesOf(tr.code).length === 0 ? <p className="sub" style={{ margin: '8px 12px' }}>Chưa tick khối nào.</p>
+          ? gradesOf(tr.code).length === 0 ? <p className="sub" style={{ margin: '8px 12px' }}>Chưa có khối nào. Chọn khối ở hàng Khối áp dụng phía trên.</p>
           : <table className="table slt ttdense" style={{ width: '100%' }}>
             <thead><tr><th style={{ width: 120 }}>Khối</th><th style={{ width: 120 }}>Số chủ đề</th><th style={{ width: 110 }}>Tiết / năm</th><th /><th style={{ width: 90 }} /></tr></thead>
             <tbody>{gradesOf(tr.code).map(g => { const all = flatTopics(tr, g), on = flatOn(tr, g), cur = pick?.t.code === tr.code && pick.g === g
@@ -805,7 +829,7 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
                 <td>{on.reduce((x, t) => x + (t.periods || 0), 0) || <span className="sub">—</span>}</td>
                 <td><button type="button" className={'pkfpick' + (cur ? ' on' : '')} disabled={!all.length} onClick={() => setPick({ t: tr, g })}>☰ Chọn chủ đề ›</button></td>
                 <td><button type="button" className="linkbtn" onClick={() => flipGrade(tr, g)}>✕ bỏ khối</button></td></tr> })}</tbody></table>
-          : gradesOf(tr.code).length === 0 ? <p className="sub" style={{ margin: '8px 12px' }}>Chưa tick khối nào.</p>
+          : gradesOf(tr.code).length === 0 ? <p className="sub" style={{ margin: '8px 12px' }}>Chưa có khối nào. Chọn khối ở hàng Khối áp dụng phía trên.</p>
           : <table className="table slt ttdense" style={{ width: '100%' }}>
             <thead><tr><th style={{ width: 80 }}>Khối</th>{Array.from({ length: nSl(tr) }, (_, i) => <th key={i}>Học phần {i + 1}</th>)}<th style={{ width: 90 }}>Số chủ đề</th><th style={{ width: 90 }}>Tiết / năm</th><th style={{ width: 90 }} /></tr></thead>
             <tbody>{gradesOf(tr.code).map(g => { const all = Array.from({ length: nSl(tr) }, (_, i) => tps(tr.code, g, i + 1)).flat()

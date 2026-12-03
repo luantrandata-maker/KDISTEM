@@ -16,9 +16,11 @@ const chip = (code: string) => <span className="progchip" style={{ background: T
 const wk = (i?: PlanItem) => !i ? '—' : i.week_from === i.week_to ? `Tuần ${i.week_from}` : `Tuần ${i.week_from}–${i.week_to}`
 
 /** Xem một phiên bản cũ: chỉ xem, cùng dạng Danh sách / Lịch như bản đang soạn */
-export function VersionView({ grade, src, live, approvedAt, by, tracks, title, start, onBack, onCompare }: {
+export function VersionView({ grade, src, live, approvedAt, by, tracks, title, start, onBack, onCompare, onRestore, busy }: {
   start?: Date | null; grade: number; src: VerSrc; live: boolean; approvedAt: string; by: string; tracks: StemTrack[]; title: (i: PlanItem) => string
   onBack: () => void; onCompare: () => void
+  /** Dùng lại phiên bản cũ: chép thành phiên bản đang soạn (chỉ có ở bản "Đã thay", khi người xem được sửa phân phối) */
+  onRestore?: () => void; busy?: boolean
 }) {
   const [view, setView] = useState<'list' | 'cal'>('list')
   const cal = { ...src.meta, rest_weeks: src.meta.rest_weeks ?? [] }
@@ -32,7 +34,8 @@ export function VersionView({ grade, src, live, approvedAt, by, tracks, title, s
         <span className={'pp-pill ' + (live ? 'ok' : 'muted')}>{live ? 'Đang dùng' : 'Đã thay'}</span><span className="pp-pill muted">Chỉ xem</span></div>
         <div className="sub pp-hsub">{src.meta.name} · Ban hành {fmtDay(approvedAt)}{by ? ' · ' + by + ' duyệt' : ''}</div></div>
       <span className="pp-sp" />
-      <div className="pp-actions"><button type="button" onClick={onCompare}>So sánh với bản đang soạn</button></div>
+      <div className="pp-actions">{!live && onRestore && <button type="button" className="primary" disabled={busy} onClick={onRestore}>↺ Dùng lại phiên bản này</button>}
+        <button type="button" onClick={onCompare}>So sánh với bản đang soạn</button></div>
     </div>
     <div className="pp-vbar">
       {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as ['list' | 'cal', string][]).map(([k, l]) =>

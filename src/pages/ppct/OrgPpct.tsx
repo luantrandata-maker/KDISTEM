@@ -461,6 +461,21 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     }
     setEditing(false)
   }
+  /** Dùng lại phiên bản cũ k: chép nội dung (chủ đề, tuần, tiết/tuần, tuần nghỉ) thành phiên bản đang soạn, giáo viên vẫn dạy bản đang dùng tới khi duyệt */
+  async function restore(k: number) {
+    const v = vers.find(x => x.version === k); if (!v) return
+    const nv = drafting || live == null ? ver : live + 1
+    if (!confirm(`Dùng lại Phiên bản ${k}?\n\nNội dung Phiên bản ${k} được chép thành Phiên bản ${nv} (đang soạn).`
+      + (live != null ? `\n• Giáo viên vẫn dạy theo Phiên bản ${live} cho tới khi Phiên bản ${nv} được gửi duyệt và ban hành.` : '')
+      + `\n• Các phiên bản cũ giữ nguyên trong lịch sử.` + (drafting ? `\n• Phiên bản ${ver} đang soạn sẽ bị thay bằng nội dung Phiên bản ${k}.` : ''))) return
+    setBusy(true)
+    const m = v.meta
+    const r = await saveOrgPlan(plan!.id, { name: m.name, note: m.note, weeks_hk1: m.weeks_hk1, weeks_hk2: m.weeks_hk2, periods_per_week: m.periods_per_week, rest_weeks: m.rest_weeks ?? [], layout: m.layout }, v.items)
+    setBusy(false)
+    if (r.error) return setMsg([r.error, true])
+    setSub(null); await load()
+    setMsg([`Đã chép Phiên bản ${k} thành Phiên bản ${nv} (đang soạn). Sửa nếu cần rồi Gửi duyệt.`, false])
+  }
   async function act(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete', args: Record<string, unknown>, ok: string) {
     setBusy(true)
     const e = await orgRpc(fn, args)
@@ -473,7 +488,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
 
   if (sub?.k === 'view') { const v = vers.find(x => x.version === sub.v)
     if (v) return <VersionView grade={plan.grade} src={verOf(v)} live={v.version === live} approvedAt={v.approved_at} by={v.approved_by_name} tracks={fr.tracks} title={title} start={week1}
-      onBack={() => setSub(null)} onCompare={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v })} /> }
+      onBack={() => setSub(null)} onCompare={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v })}
+      busy={busy} onRestore={mayEdit && v.version !== live ? () => restore(v.version) : undefined} /> }
   if (sub?.k === 'cmp' && verList.length) return <VersionCompare grade={plan.grade} list={verList} a0={sub.a} b0={sub.b} tracks={fr.tracks} title={title} onBack={() => setSub(null)} />
 
   return <div className="pp pp-detail pp-tight">

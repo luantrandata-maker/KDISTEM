@@ -201,7 +201,6 @@ const eduProgramTabs = (mode: 'school' | 'authority') => {
 // Danh mục loại chương trình (CT1–CT4 và loại thêm sau): tên, mô tả, môn học, cấp học, thiết lập cho trường (062, 064, 147)
 const EduLevelsCatalog = lazy(() => import('./pages/eduLevels').then(m => ({ default: m.EduLevelsCatalog })))
 // Khung chương trình mới: loại → học phần → chủ đề theo khối; danh mục nhóm vật tư (147)
-const ProgramFrame = lazy(() => import('./pages/programFrame').then(m => ({ default: m.ProgramFrame })))
 const MaterialGroupsCatalog = lazy(() => import('./pages/programFrame').then(m => ({ default: m.MaterialGroupsCatalog })))
 const ModulesCatalog = lazy(() => import('./pages/programFrame').then(m => ({ default: m.ModulesCatalog })))
 // Gói STEM theo khung chương trình: gói gồm chương trình, học phần nào theo khối; so sánh các gói (148)
@@ -211,7 +210,12 @@ const SchoolPackages = lazy(() => import('./pages/schoolPackages').then(m => ({ 
 // const PpctStandard = lazy(() => import('./pages/ppctStandard').then(m => ({ default: m.PpctStandard })))
 // Môn học (danh sách chung các đơn vị) nằm trong Danh mục; PH2_TABS khai báo bên dưới, chỉ đọc khi hiển thị
 const SubjectsAllOrgs = (q: any) => { const S = PH2_TABS.subjects; return <S {...q} /> }
-const ProgramCatalogs = (p: any) => <TabbedPages {...p} actsInRow tabs={[['Môn học', SubjectsAllOrgs], ['Học phần', ModulesCatalog], ['Nhóm vật tư', MaterialGroupsCatalog], ['Cấp học & khối', EduLevelsCatalog], ['Mức độ phân phối', DistTiersCatalog], ['Khung năng lực', StudentFramework]]} />
+// Danh mục mở từ nút ⋯ của tab Loại chương trình. Mức độ phân phối tạm ẩn (03/12): chỉ màn phân phối cũ (đã bỏ khỏi menu) dùng; thêm lại vào CATALOG_TABS khi cần
+const CATALOG_TABS: [string, ComponentType<any>][] = [['Môn học', SubjectsAllOrgs], ['Học phần', ModulesCatalog], ['Nhóm vật tư', MaterialGroupsCatalog], ['Cấp học & khối', EduLevelsCatalog], ['Khung năng lực', StudentFramework]]
+void DistTiersCatalog
+// Tab Loại chương trình (03/12): bảng các loại CT → chi tiết loại (thông tin + học phần, chủ đề theo khối); nút ⋯: Tất cả chủ đề, Danh mục
+const ProgramTypes = lazy(() => import('./pages/programTypes').then(m => ({ default: m.ProgramTypes })))
+const ProgramTypesTab = (p: any) => <ProgramTypes {...p} catalogs={CATALOG_TABS} />
 const ProgressPlatform = (q: any) => <CurriculumProgress {...q} mode="platform" />
 // Định mức vật tư theo bài / chủ đề, danh mục vật tư, dự trù, đề xuất điều chỉnh (059)
 const MaterialNorms = lazy(() => import('./pages/materialNorms').then(m => ({ default: m.MaterialNorms })))
@@ -272,7 +276,7 @@ function PlatformEduProgramsPage(p: any) {
     // Nút quay lại nằm ở góc hàng tab (như nút Theo dõi thực hiện), không chiếm một hàng riêng
     ? <FramedTabs {...p} tabs={TRACK_TABS} actions={back} />
     // Quay lại từ Phân phối chương trình (nút ở thẻ gói của trường): mở sẵn tab Trường áp dụng
-    : <FramedTabs {...p} start={peekCtgdOpen() ? 'Trường áp dụng' : undefined} tabs={[['Gói STEM', ProgramPackages], ['Trường áp dụng', SchoolPackages], ['Khung chương trình', ProgramFrame], ['Danh mục', ProgramCatalogs]]}
+    : <FramedTabs {...p} start={peekCtgdOpen() ? 'Trường áp dụng' : undefined} tabs={[['Loại chương trình', ProgramTypesTab], ['Gói STEM', ProgramPackages], ['Trường áp dụng', SchoolPackages]]}
       // Nút "Theo dõi thực hiện" tạm ẩn (màn theo dõi vẫn giữ, bật lại bằng actions khi cần)
       />
 }

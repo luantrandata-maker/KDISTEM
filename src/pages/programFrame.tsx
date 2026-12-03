@@ -30,9 +30,11 @@ const pill = (on: boolean) => <Chip tone={on ? 'good' : ''}>{on ? 'Đang dùng' 
 const sum = (ts: ProgramTopic[]) => ts.reduce((s, t) => s + (t.periods || 0), 0)
 
 
-export function ProgramFrame() {
+/** trackCode: chỉ một loại CT (trang chi tiết loại ở tab Loại chương trình), cây Khối › Học phần; nút thêm chủ đề do trang ngoài gọi qua addRef.
+ *  noAdd: không có nút thêm chủ đề (màn Tất cả chủ đề). startMode: kiểu xem lúc mở (mặc định theo lần chọn trước). */
+export function ProgramFrame({ trackCode, noAdd, startMode, addRef }: { trackCode?: string; noAdd?: boolean; startMode?: 'list' | 'grid'; addRef?: { current: (() => void) | null } } = {}) {
   const { tracks } = useStemTracks()
-  const active = tracks.filter(t => t.active !== false)
+  const active = tracks.filter(t => trackCode ? t.code === trackCode : t.active !== false)
   const [admin, setAdmin] = useState(false)
   const [modules, setModules] = useState<ProgramModule[]>([])
   const [topics, setTopics] = useState<ProgramTopic[]>([])
@@ -159,7 +161,7 @@ export function ProgramFrame() {
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => delModule(cur) },
     ] : []
     return <>
-      <DetailHead back="Khung chương trình" onBack={() => { setOpenId(null); setMsg('') }} title={<>{chip(cur.track_code)} {cur.name}</>} extra={pill(cur.active)} />
+      <DetailHead back="Tất cả chủ đề" onBack={() => { setOpenId(null); setMsg('') }} title={<>{chip(cur.track_code)} {cur.name}</>} extra={pill(cur.active)} />
       <div className="bar"><small className="sub">{ts.length} chủ đề · {sum(ts)} tiết · {gs.length ? fmtGrades(gs) : 'chưa có khối'}{cur.description ? ' · ' + cur.description : ''}</small>
         {acts.length > 0 && <div className="tools"><ActionBar items={acts} /></div>}</div>
       {msg && <p className="msg" role="status">{msg}</p>}
@@ -180,19 +182,21 @@ export function ProgramFrame() {
   const newMod = () => setEditMod({ id: '', track_code: track!.code, name: '', description: '', periods: null, sort: mods.reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true })
   // Thêm chủ đề: điền sẵn học phần, khối theo mục đang chọn trên cây (chưa chọn học phần thì lấy học phần đầu)
   const addTopic = () => { setMsg('')
-    if (!sel) return setEditTopic({ module_id: '', grade: 1, seq: 1, code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null })
+    if (!sel && !trackCode) return setEditTopic({ module_id: '', grade: 1, seq: 1, code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null })
     if (flat) return addFlatTopic(selGrade ?? 1)
     const m = selMod ?? mods.filter(x => x.active !== false).sort((a, b) => a.sort - b.sort)[0]
     if (!m) return newMod()
     const ts = topicsOf(m.id), g = selGrade ?? ts[ts.length - 1]?.grade ?? 1
     setEditTopic({ module_id: m.id, grade: g, seq: nextSeqOf(m.id, g), code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null }) }
-  const acts = admin && track ? <>
+  const canAdd = admin && !!track && !noAdd
+  if (addRef) addRef.current = canAdd ? addTopic : null
+  const acts = canAdd && !trackCode ? <>
     <button type="button" className="primary" onClick={addTopic}>+ Thêm chủ đề/ dự án</button>
   </> : undefined
   return <>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <FrameTree tracks={active} all={all} modules={modules} topics={topics} sel={sel} onSel={setSel} actions={acts} busy={!!drawer}
-      onAdd={admin && track ? addTopic : undefined}
+    <FrameTree tracks={active} all={all} single={!!trackCode} startMode={startMode} modules={modules} topics={topics} sel={sel} onSel={setSel} actions={acts} busy={!!drawer}
+      onAdd={canAdd ? addTopic : undefined}
       rowMenu={admin ? t => [{ label: 'Sửa', onClick: () => { setMsg(''); setEditTopic(t) } }, { label: 'Xoá', danger: true, onClick: () => delTopic(t) }] : undefined}
       onOpen={t => { setMsg(''); setViewId(t.id) }} />
     {drawer}
@@ -210,15 +214,15 @@ const has = (n: FNode, sel: string): boolean => !!sel && sel.startsWith(n.key + 
 
 /** Khung chương trình dạng cây: trái là cây (đếm số chủ đề, dòng nhỏ là số tiết), phải là bảng chủ đề của mục đang chọn.
  *  Cả khung vừa một màn hình; cây và bảng cuộn riêng bên trong. */
-function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, rowMenu, busy, onAdd, onEditMod }: {
-  tracks: StemTrack[]; all: boolean; modules: ProgramModule[]; topics: ProgramTopic[]; sel: string; onSel: (k: string) => void
+function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel, onOpen, actions, rowMenu, busy, onAdd, onEditMod }: {
+  tracks: StemTrack[]; all: boolean; single?: boolean; startMode?: 'list' | 'grid'; modules: ProgramModule[]; topics: ProgramTopic[]; sel: string; onSel: (k: string) => void
   onOpen: (t: ProgramTopic) => void; actions?: React.ReactNode; rowMenu?: (t: ProgramTopic) => RowAction[]
   /** Đang mở ngăn khác (xem / sửa chủ đề): tạm ẩn ngăn chủ đề của ô, đóng ngăn kia thì hiện lại */
   busy?: boolean; onAdd?: () => void; onEditMod?: () => void
 }) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
   // Mặc định là Tổng hợp; chỉ nhớ khi người dùng đã chọn Danh sách
-  const [mode, setModeS] = useState<'list' | 'grid'>(() => { try { return localStorage.getItem('frame-mode') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
+  const [mode, setModeS] = useState<'list' | 'grid'>(() => { if (startMode) return startMode; try { return localStorage.getItem('frame-mode') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
   const setMode = (m: 'list' | 'grid') => { setModeS(m); try { localStorage.setItem('frame-mode', m) } catch { /* bỏ qua */ } }
   const [cell, setCell] = useState<string | null>(null)
   const parts = useTopicParts()
@@ -256,7 +260,10 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
     })
   }
   // Cây dựng từ các chủ đề khớp bộ lọc của bảng (src); khi đang lọc thì ẩn nhánh 0 chủ đề, trừ mục đang chọn và nhánh chứa nó
-  const rootsOf = (src: typeof ts): FNode[] => all
+  // Một loại CT (trang chi tiết loại): Tất cả › Khối › Học phần; loại chỉ có chủ đề: Tất cả › Khối
+  const rootsOf = (src: typeof ts): FNode[] => single && tracks[0] ? (() => { const tr = tracks[0], l = src.filter(r => r.m.track_code === tr.code)
+      return [{ key: '', label: 'Tất cả', sub: `${tiet(l)} tiết`, count: l.length }, ...(tr.use_modules === false ? gradeNodes(tr.code, l) : gradeModNodes(tr, l))] })()
+    : all
     // Mục "Tất cả" đứng đầu (khoá rỗng = không lọc), rồi đến từng loại CT
     ? [{ key: '', label: 'Tất cả', sub: `${tiet(src)} tiết`, count: src.length }, ...tracks.map(tr => { const l = src.filter(r => r.m.track_code === tr.code); const nm = modules.filter(m => m.track_code === tr.code && m.active !== false).length
         return { key: tr.code, label: <>{chip(tr.code)} {tr.name}</>, sub: tr.use_modules === false ? `chỉ có chủ đề · ${tiet(l)} tiết` : `${nm} học phần · ${tiet(l)} tiết`, count: l.length, kids: trackKids(tr, src) } })]
@@ -327,7 +334,7 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
       ]
       side = <Drawer onClose={() => setCell(null)} title={<>{tr && chip(tr.code)} {m ? m.name : tr?.name} · {gradeName(g)}</>}
         actions={<span className="frside-acts">
-          {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề/ dự án vào {gradeName(g)}</button>}
+          {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề/ dự án</button>}
         </span>}>
         <p className="sub" style={{ marginTop: 0 }}>{m && tr ? tr.name + ' · ' : ''}{list.length} chủ đề · {tiet(list)} tiết{hp[0] + hp[1] ? ` · HP1 ${hp[0]} chủ đề, HP2 ${hp[1]} chủ đề` : ''}{list.length > 0 && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(r => r.t.id))}/{list.length} chủ đề</b></> : null}</p>
         <DataTable id="frame-cell-v4" noTools noFoot rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
@@ -365,11 +372,12 @@ function FrameTree({ tracks, all, modules, topics, sel, onSel, onOpen, actions, 
       {side}
     </div>
   }
+  const treeTitle = single ? (tracks[0]?.use_modules === false ? 'Khối' : 'Khối › Học phần') : all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])
   return <div className="fwtree"><DataTable id="frame-topics-v7" right={rightTools} pro colFilter noFoot rows={rows} rowKey={r => r.t.id} cols={cols} noun="chủ đề" onRow={r => onOpen(r.t)}
     className="slt" rowMenu={rowMenu ? r => rowMenu(r.t) : undefined}
     empty={<span className="sub">Chưa có chủ đề.{actions ? ' Bấm "+ Thêm chủ đề/ dự án".' : ''}</span>}
-    tree={pre => ({ keep: r => inSel(r.key, r.t.grade, sel), aside: <nav className="gtree" aria-label={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])}>
-      <TreeHead title={all ? 'Loại CT › Khối › Học phần' : flatTitle(tracks[0])} />
+    tree={pre => ({ keep: r => inSel(r.key, r.t.grade, sel), aside: <nav className="gtree" aria-label={treeTitle}>
+      <TreeHead title={treeTitle} />
       {(pre.length === ts.length ? rootsOf(pre) : prune(rootsOf(pre))).map(n => item(n, 0))}
     </nav> })} /></div>
 }

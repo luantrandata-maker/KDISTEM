@@ -6,7 +6,6 @@ import { useColResize } from '../components/ColResize'
 import { ApplyTag } from '../components/ApplyTag'
 import { supabase } from '../lib/supabase'
 import { EDU_ACTIVITY_NAME, useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
-import { BLANK_TRACK, TrackForm, trackErr } from './stemTracks'
 import { activeGrades, fmtGrades, gradeName, gradeShort, useEduLevels } from '../lib/eduLevels'
 import { frameErr, loadFrame, loadPackages, slotTopics, type PackageItem, type PackageSkip, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { PROGRAM_COLOR } from './teacher/common'
@@ -19,7 +18,6 @@ import { Chip } from './dist/Editor'
 import { MultiSelect } from '../components/MultiSelect'
 import { Drawer } from '../components/Drawer'
 import { TopicContents } from './topicContents'
-import { Icon } from '../components/Icon'
 import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
 
 // Gói STEM theo khung chương trình (148): mỗi gói gồm các loại chương trình; mỗi loại, mỗi khối chọn học phần ở từng vị trí
@@ -81,7 +79,6 @@ export function ProgramPackages() {
   const [fullCards, setFullCardsS] = useState(() => { try { return localStorage.getItem('pkg-full-cards') === '1' } catch { return false } })
   const setFullCards = (v: boolean) => { setFullCardsS(v); try { localStorage.setItem('pkg-full-cards', v ? '1' : '0') } catch { /* bỏ qua */ } }
   const [cmpShow, setCmpShow] = useState(false)   // bảng so sánh nhanh dưới thẻ khi chưa chọn gói: bấm nút để mở / thu gọn
-  const [trackOpen, setTrackOpen] = useState(false)   // ngăn bên phải: các loại chương trình
   const [formSlot, setFormSlot] = useState<HTMLElement | null>(null)   // chỗ đặt nút Lưu / Huỷ trên hàng tiêu đề khi sửa gói
   const [by, setBy] = useState<'grade' | 'mod'>('mod')   // So sánh: xem theo học phần (mặc định) hoặc theo khối
   // Lọc theo cấp / khối, dùng chung cho Tổng quan gói và So sánh (tư vấn cho từng trường, trường liên cấp chọn nhiều cấp)
@@ -180,8 +177,6 @@ export function ProgramPackages() {
     <HeadAction>
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
-      {/* Thao tác ít dùng gom vào nút ⋮ cuối hàng */}
-      <span className="headmore"><RowMenu items={[{ label: 'Loại chương trình', onClick: () => setTrackOpen(true) }]} label="Gói STEM" /></span>
     </HeadAction>
     {msg && !cur && <p className="msg" role="status">{msg}</p>}
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
@@ -209,90 +204,7 @@ export function ProgramPackages() {
             extra={<>{extra}<Seg label="" items={[['grade', 'Khối'], ['mod', 'Học phần']] as ['grade' | 'mod', string][]} on={v => v === by} onPick={setBy} /></>} />} />
       </section>}
     </>}
-    {trackOpen && <TrackTable onClose={() => setTrackOpen(false)} tracks={[...active, ...tracks.filter(t => t.active === false)]} packages={live} has={(pkg, t) => items.some(i => i.package_id === pkg && i.track_code === t)}
-      differs={t => [...diffKeys].some(k => k.startsWith(t + '|'))} summary={t => {
-        const its = items.filter(i => i.track_code === t.code && live.some(p => p.id === i.package_id))
-        const gs = [...new Set(its.map(i => i.grade))].sort((a, b) => a - b)
-        if (!gs.length) return ''
-        if (t.use_modules === false) { const p0 = live.find(p => its.some(i => i.package_id === p.id)); return p0 ? sumOf(p0.id, t).text || fmtGrades(gs) : fmtGrades(gs) }
-        return `${fmtGrades(gs)} · ${slotsOf(t.code, live.map(p => p.id)).length} học phần/khối`
-      }} admin={admin} />}
   </>
-}
-
-// Ngăn bên phải "Các loại chương trình" (mở từ nút trên trang Gói STEM): thông tin chung của loại và gói nào có loại đó;
-// KDI thêm, sửa, ngừng dùng, xoá loại ngay trong ngăn. Bấm một dòng để xem đủ thông tin; nút ⋮ cuối dòng để sửa (chỉ KDI).
-function TrackTable({ tracks, packages, has, differs, summary, admin, onClose }: {
-  tracks: StemTrack[]; packages: ProgramPackage[]; has: (pkg: string, t: string) => boolean; differs: (t: string) => boolean
-  summary: (t: StemTrack) => string; admin: boolean; onClose: () => void
-}) {
-  const { reload } = useStemTracks()
-  const [view, setView] = useState<string | null>(null)
-  const [edit, setEdit] = useState<string | null>(null)   // '' = thêm loại mới
-  const [err, setErr] = useState('')
-  // Ngừng dùng / dùng lại; xoá chỉ được khi loại chưa được chương trình, bài giảng, học liệu hay lớp nào dùng
-  async function setActive(t: StemTrack, on: boolean) {
-    const { error } = await supabase.from('stem_tracks').update({ active: on }).eq('code', t.code)
-    if (error) return setErr(trackErr(error.message + ' ' + (error.code ?? '')))
-    setErr(''); reload()
-  }
-  async function remove(t: StemTrack) {
-    if (!confirm(`Xoá loại chương trình ${trackLabel(t.code)} · ${t.name}?\n\nChỉ xoá được khi chưa có chương trình, bài giảng, học liệu hay lớp nào dùng. Đã dùng thì chọn "Ngừng dùng".`)) return
-    const { data, error } = await supabase.from('stem_tracks').delete().eq('code', t.code).select('code')
-    if (error) return setErr(trackErr(error.message + ' ' + (error.code ?? '')))
-    if (!data?.length) return setErr(trackErr('row-level'))
-    setErr(''); setView(null); reload()
-  }
-  const inPkgs = (t: StemTrack) => {
-    const ps = packages.filter(p => has(p.id, t.code))
-    if (!ps.length) return <small className="sub">Chưa có gói nào</small>
-    const base = ps.length === packages.length && packages.length > 1 ? `Cả ${ps.length} gói` : ps.map(p => p.name).join(', ')
-    return differs(t.code) ? <><span>{base}</span>, <b style={{ color: 'var(--primary)' }}>mỗi gói học phần khác nhau</b></> : base
-  }
-  const et = edit ? tracks.find(t => t.code === edit) : undefined
-  const vt = view ? tracks.find(t => t.code === view) : undefined
-  const back = () => { if (edit !== null) setEdit(null); else setView(null) }
-  const title = edit === '' ? 'Thêm loại chương trình'
-    : et ? <>{chip(et.code)} Sửa loại chương trình</>
-    : vt ? <>{chip(vt.code)} {vt.title || vt.name}</> : 'Các loại chương trình'
-  return <Drawer title={title} onClose={onClose} onBack={edit !== null || vt ? back : undefined} closeOnOutside={edit === null}
-    actions={edit !== null ? undefined : vt ? (admin ? <button aria-label="Sửa" title="Sửa" className="abtn iconbtn" type="button" onClick={() => { setErr(''); setEdit(vt.code) }}><Icon n="pencil" size={17} /></button> : undefined)
-      : admin ? <button type="button" className="primary" onClick={() => { setErr(''); setEdit('') }}>+ Thêm loại chương trình</button> : undefined}>
-    {err && <p className="msg" role="status">{err}</p>}
-    {edit === '' ? <TrackForm t={{ ...BLANK_TRACK, sort: tracks.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1 }} isNew onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />
-    : et ? <TrackForm key={et.code} t={et} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />
-    : vt ? <>
-      <p style={{ marginTop: 0 }}>{vt.description || 'Chưa có mô tả.'}</p>
-      <dl className="kv">
-        <dt>Hình thức</dt><dd>{vt.form || '—'}</dd>
-        <dt>Hoạt động giáo dục</dt><dd>{vt.edu_activity ? EDU_ACTIVITY_NAME[vt.edu_activity] : '—'}</dd>
-        <dt>Giáo viên dạy</dt><dd>{vt.teachers || '—'}</dd>
-        <dt>Đối tượng học sinh</dt><dd>{vt.audience || '—'}</dd>
-        <dt>Thời lượng</dt><dd>{vt.duration || '—'}</dd>
-        <dt>Nội dung</dt><dd>{summary(vt) || '—'}</dd>
-        <dt>Trong gói</dt><dd>{inPkgs(vt)}</dd>
-      </dl>
-      {vt.notes && <><h5 style={{ margin: '10px 0 4px' }}>Ghi chú, căn cứ</h5><p style={{ margin: 0, whiteSpace: 'pre-line' }}>{vt.notes}</p></>}
-    </>
-    : <div className="panel" style={{ padding: 0, overflowX: 'auto', margin: 0 }}>
-      <table className="pkgtracks">
-        <thead><tr><th>Mã</th><th>Tên chương trình</th><th>Mô tả</th><th>Hoạt động</th><th>Đối tượng</th><th>Thời lượng</th><th>Nội dung</th><th>Trong gói</th>{admin && <th aria-label="Thao tác" />}</tr></thead>
-        <tbody>{tracks.map(t => <tr key={t.code} className={t.active === false ? 'trkoff' : undefined} tabIndex={0} title="Bấm để xem chi tiết" onClick={() => setView(t.code)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) setView(t.code) }}>
-          <td>{PROGRAM_COLOR[t.code] ? chip(t.code) : <span className="pkgc-code">{trackLabel(t.code)}</span>}</td>
-          <td><b>{t.name}</b>{t.active === false && <> <span className="pill inactive">Ngừng dùng</span></>}</td>
-          <td className="clamp trkdesc"><span title={t.description}>{t.description || '—'}</span></td>
-          <td>{t.edu_activity ? EDU_ACTIVITY_NAME[t.edu_activity] : '—'}</td>
-          <td className="clamp"><span title={t.audience}>{t.audience || '—'}</span></td>
-          <td className="clamp"><span title={t.duration}>{t.duration || '—'}</span></td>
-          <td className="trkw">{summary(t) || '—'}</td>
-          <td className="trkw">{inPkgs(t)}</td>
-          {admin && <td onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><RowMenu items={[{ label: 'Xem chi tiết', onClick: () => setView(t.code) }, { label: 'Sửa', onClick: () => { setErr(''); setEdit(t.code) } },
-            t.active === false ? { label: 'Dùng lại', onClick: () => setActive(t, true) } : { label: 'Ngừng dùng', onClick: () => setActive(t, false) },
-            { label: 'Xoá', danger: true, onClick: () => remove(t) }]} label={t.name} /></td>}
-        </tr>)}</tbody>
-      </table>
-    </div>}
-  </Drawer>
 }
 
 /** Chi tiết gói hiện ngay dưới thẻ gói: vừa một màn hình, bảng cuộn bên trong khung. Lọc cấp / khối dùng thanh lọc trên trang;
@@ -488,7 +400,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
     {flatPick && <Drawer onClose={() => setFlatPick(null)} title={<>{chip(flatPick.code)} {flatPick.name} · chọn khối</>}>
       <FlatGrades pkg={pkg} track={flatPick} items={items} modules={modules} topics={topics} onChanged={onChanged} onErr={setMsg} />
     </Drawer>}
-    {!edit && !empty && <p className="sub pkgdet-foot">{pv === 'table' ? 'Mỗi hàng là một khối, mỗi nhóm cột là một loại chương trình. Bấm một ô để xem chủ đề; bấm tên khối để xem mọi chủ đề của khối; bấm tên cấp để chỉ xem cấp đó.' : 'Mỗi cột là một khối, mỗi hàng là một loại chương trình. Bấm vào một ô để xem chủ đề.'} Chủ đề soạn ở tab "Khung chương trình".</p>}
+    {!edit && !empty && <p className="sub pkgdet-foot">{pv === 'table' ? 'Mỗi hàng là một khối, mỗi nhóm cột là một loại chương trình. Bấm một ô để xem chủ đề; bấm tên khối để xem mọi chủ đề của khối; bấm tên cấp để chỉ xem cấp đó.' : 'Mỗi cột là một khối, mỗi hàng là một loại chương trình. Bấm vào một ô để xem chủ đề.'} Chủ đề soạn ở tab "Loại chương trình".</p>}
     </section>
   </>
 }
@@ -525,7 +437,7 @@ function FlatGrades({ pkg, track, items, modules, topics, onChanged, onErr }: {
     if (!data?.length) return onErr(frameErr('row-level'))
     onErr(''); onChanged()
   }
-  if (!gs.length) return <p className="sub">Khung chương trình chưa có chủ đề nào của {trackLabel(track.code)}. Soạn chủ đề ở tab "Khung chương trình" trước.</p>
+  if (!gs.length) return <p className="sub">Khung chương trình chưa có chủ đề nào của {trackLabel(track.code)}. Soạn chủ đề ở tab "Loại chương trình" trước.</p>
   return <>
     <p className="sub" style={{ marginTop: 0 }}>Tick khối để đưa vào gói. Chủ đề của khối lấy theo Khung chương trình.</p>
     <table className="table slt ttdense" style={{ width: '100%' }}><thead><tr><th style={{ width: 40 }} /><th>Khối</th><th>Số chủ đề</th><th>Số tiết</th></tr></thead>
@@ -595,7 +507,7 @@ function TrackGrid({ pkg, track, admin, items, modules, topics, slots, diffKeys,
             <td colSpan={cols.length + 1}>
               <div className="sub" style={{ marginBottom: 4 }}><b>{openMod.name}</b> · {gradeName(g)} · {list.length} chủ đề</div>
               {list.length ? <ol style={{ margin: 0, paddingLeft: 20 }}>{list.map(t => <li key={t.id}>{t.title} <small className="sub">· {t.periods} tiết{t.main_subject ? ' · ' + t.main_subject : ''}</small></li>)}</ol>
-                : <small className="sub">Học phần chưa có chủ đề ở khối này. Thêm chủ đề ở tab "Khung chương trình".</small>}
+                : <small className="sub">Học phần chưa có chủ đề ở khối này. Thêm chủ đề ở tab "Loại chương trình".</small>}
             </td></tr> : null]
         })}</tbody>
       </table>}

@@ -11,7 +11,7 @@ import { schoolYear } from '../department/Governance'
 import { CTGD_OPEN, takePpctOpen } from './openTarget'
 import { groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
-import { arrange, itemKey, LaneList, laneCap, laneOf, laneTotal, PickPanel, readGaps, readLayout, weekLoad, YearStrip, type Layout } from './OrgPick'
+import { arrange, capOf, defAt, itemKey, laneBase, LaneList, laneOf, laneTotal, readGaps, readLayout, weekLoad, YearStrip, type Layout, type PickCtx } from './OrgPick'
 import {
   fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
@@ -253,7 +253,9 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [teachers, setTeachers] = useState(0)
   const [dirty, setDirty] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [view, setView] = useState<'list' | 'cal'>('list')
+  // Mặc định Lịch; nhớ view người dùng chọn lần trước
+  const [view, setView0] = useState<'list' | 'cal'>(() => localStorage.getItem('ppct.view') === 'list' ? 'list' : 'cal')
+  const setView = (v: 'list' | 'cal') => { setView0(v); localStorage.setItem('ppct.view', v) }
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -267,7 +269,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       const pkg = fr.packages.find(x => x.id === s.package_id)
       setPlan({ id: '', org_id: s.org_id, package_id: s.package_id, grade: s.grade, school_year: year, status: 'draft', name: `${pkg?.name ?? 'Gói'} K${s.grade}`,
         ...cal, periods_per_week: 1, note: '', submitted_at: null, reviewed_at: null, approved_at: null, created_by_kdi: admin, created_at: '', updated_at: '' })
-      setLay({ mode: 'parallel', tracks: {} }); setItems([]); setLog([]); setDirty(false); setEditing(true)
+      setLay({ mode: 'parallel', tracks: {} }); setItems([]); setLog([]); setDirty(false); setEditing(true); setNeedAll(true)
       supabase.rpc('ppct_org_teachers', { p_org: s.org_id, p_grade: s.grade }).then(({ data }) => setTeachers((data as number) ?? 0))
       return
     }
@@ -301,6 +303,10 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const slot = plan ? d.slots.find(s => slotKey(s) === slotKey(plan)) : undefined
   const topics = useMemo(() => slot ? orgTopics(fr.topics, fr.items, slot, d.skips, fr.tracks) : [], [slot, fr, d.skips])
   const topicById = useMemo(() => new Map(fr.topics.map(t => [t.id, t])), [fr.topics])
+  // Bản mới: tick sẵn mọi nội dung trường mua trong gói, trường bỏ tick phần không dạy
+  const pickAll = useRef<(() => void) | null>(null)
+  const [needAll, setNeedAll] = useState(false)
+  useEffect(() => { if (needAll && topics.length && plan && pickAll.current) { setNeedAll(false); pickAll.current() } }, [needAll, topics, plan])
   if (!plan) return <div className="pp"><button type="button" className="linkbtn" onClick={onBack}>‹ Quay lại</button>{msg && <p className="msg err">{msg[0]}</p>}</div>
 
   const st = plan.status
@@ -321,7 +327,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const onRest = items.filter(i => restSet.has(i.week_from) || restSet.has(i.week_to)).length
   const lastWeek = items.reduce((a, i) => Math.max(a, i.week_to), 0)
   // Tiết từng tuần của mọi loại (đã tính tuần nghỉ, tiết/tuần từng loại)
-  const loadByLane = lanesOf.map(l => ({ code: l[0].track_code, load: weekLoad(l, laneOf(vlay, l[0].track_code).ppw, restSet, laneCap(vlay, l[0].track_code)).load }))
+  const loadByLane = lanesOf.map(l => ({ code: l[0].track_code, load: weekLoad(l, laneOf(vlay, l[0].track_code).ppw, restSet, capOf(vlay, l[0].track_code, plan, items)).load }))
   const weekSum = new Map<number, number>()
   for (const L of loadByLane) L.load.forEach((n, w) => weekSum.set(w, (weekSum.get(w) ?? 0) + n))
   const peak = Math.max(0, ...weekSum.values())
@@ -342,7 +348,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   // Tuần trống giữa học kỳ: một loại không có tiết ở tuần học nằm giữa chủ đề đầu và cuối của loại đó
   const gaps = loadByLane.flatMap(L => { const ws = [...L.load.keys()]; if (!ws.length) return []
     const a = Math.min(...ws), b = Math.max(...ws), out: number[] = []
-    const cap = laneCap(vlay, L.code)
+    const cap = capOf(vlay, L.code, plan, items)
     for (let w = a; w <= b; w++) if (!restSet.has(w) && !L.load.get(w) && (cap ? cap(w) : 1) > 0) out.push(w)
     return out.length ? [{ code: L.code, ws: out }] : [] })
   const trName = (c: string) => fr.tracks.find(t => t.code === c)?.name ?? c
@@ -390,31 +396,50 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     list.forEach(x => { if (x.week_to > 60) x.week_to = 60; if (x.week_from > 60) x.week_from = 60 })
     setPlan({ ...p0, periods_per_week: Math.max(1, Math.min(20, laneTotal(l, usedCodes(list)))) }); setLay(l); change(list)
   }
+  pickAll.current = () => pick(topics.map(t => itemKey({ slot: t.slot, topic_id: t.topic.id })), true)
   function pick(keys: string[], on: boolean) { const sel = new Set(chosen); keys.forEach(k => on ? sel.add(k) : sel.delete(k)); re({ sel }) }
   /** Đổi tiết/tuần hoặc Bắt đầu: đổi tiết/tuần thì bỏ các tuần trống đã dời của loại đó */
   function setLayout(l: Layout) {
     const g = readGaps(items, plan!, vlay)
-    for (const c of Object.keys(l.tracks)) if (laneOf(l, c).ppw !== laneOf(vlay, c).ppw) items.filter(i => i.track_code === c).forEach(i => g.delete(itemKey(i)))
+    for (const c of Object.keys(l.tracks)) if (laneOf(l, c).ppw !== laneOf(vlay, c).ppw || !!laneOf(l, c).alt !== !!laneOf(vlay, c).alt) items.filter(i => i.track_code === c).forEach(i => g.delete(itemKey(i)))
     re({ l, gaps: g })
   }
-  /** Chỉnh số tiết riêng của tuần w (tuần có ngày nghỉ): các chủ đề sau tự lùi; caps null = đặt lại mặc định */
-  function setWeek(w: number, caps: Record<string, number> | null, note: string) {
+  /** Chỉnh số tiết riêng của tuần w (tuần có ngày nghỉ); caps null = đặt lại mặc định.
+   *  drop = false: tiết thiếu dồn sang tuần sau, các chủ đề sau tự lùi. drop = true: chủ đề của tuần đó bỏ luôn số tiết thiếu, lịch sau giữ nguyên. */
+  function setWeek(w: number, caps: Record<string, number> | null, note: string, drop = false) {
     const tracks = { ...vlay.tracks }
+    const dw: Record<string, number> = {}
     for (const c of usedCodes(items)) {
       const cfg = laneOf(vlay, c); const wk = { ...(cfg.wk ?? {}) }
+      const def = defAt(vlay, c, plan!, laneBase(vlay, c, plan!, items), w)
       const v = caps?.[c]
-      if (v == null || v >= cfg.ppw) delete wk[w]; else wk[w] = Math.max(0, v)
+      if (v == null || v >= def) delete wk[w]; else wk[w] = Math.max(0, v)
       tracks[c] = { ...cfg, wk }
+      if (drop && v != null && v < def) {
+        // Bỏ tiết của các chủ đề đang học tuần w (mỗi chủ đề giữ ít nhất 1 tiết)
+        let left = def - v
+        const lane = sorted.filter(i => i.track_code === c)
+        const at = weekLoad(lane, cfg.ppw, restSet, capOf({ ...vlay, drop: { ...vlay.drop, [w]: {} } }, c, plan!, items)).at
+        for (const i of [...lane].reverse()) {
+          const here = (at.get(itemKey(i)) ?? []).find(p => p.w === w)
+          const had = vlay.drop?.[w]?.[itemKey(i)] ?? 0
+          const take = here ? Math.min(left, here.n + had, i.periods + had - 1) : 0
+          if (take > 0) { dw[itemKey(i)] = take; left -= take }
+          if (left <= 0) break
+        }
+      }
     }
     const wkNote = { ...(vlay.wkNote ?? {}) }
     const cut = Object.values(tracks).some(t => t.wk?.[w] != null)
     if (cut && note) wkNote[w] = note; else delete wkNote[w]
-    re({ l: { ...vlay, tracks, wkNote }, gaps: readGaps(items, plan!, vlay) })
+    const dropAll = { ...(vlay.drop ?? {}) }; delete dropAll[w]
+    if (Object.keys(dw).length) dropAll[w] = dw
+    re({ l: { ...vlay, tracks, wkNote, drop: dropAll }, gaps: readGaps(items, plan!, vlay) })
   }
   /** Dời khối bôi đen (tuần a–b của một loại) d tuần: chỉ các bài trong khối dời, bài sau giữ tuần nếu còn chỗ, chồng thì tự lùi */
   function moveBlock(code: string, a: number, b: number, d: number) {
     const lane = sorted.filter(i => i.track_code === code)
-    const at = weekLoad(lane, laneOf(vlay, code).ppw, restSet, laneCap(vlay, code)).at
+    const at = weekLoad(lane, laneOf(vlay, code).ppw, restSet, capOf(vlay, code, plan!, items)).at
     const idx = lane.map((i, k) => ({ i, k })).filter(x => (at.get(itemKey(x.i)) ?? []).some(p => p.w >= a && p.w <= b)).map(x => x.k)
     if (!idx.length) return
     const f = Math.min(...idx), e = Math.max(...idx)
@@ -437,6 +462,15 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     re({ l: l2, gaps: g })
   }
   const change = (list: PlanItem[]) => { setItems(list); setDirty(true); setMsg(null) }
+  // Chọn nội dung ngay trên Lịch / Danh sách: mỗi loại trường mua trong gói là một dòng / cột
+  const pickCtx: PickCtx | undefined = topics.length ? { topics, modules: fr.modules, chosen, onPick: pick, onLay: setLayout } : undefined
+  const showViews = items.length > 0 || (!!pickCtx && edit)
+  // Tổng tiết/tuần: cộng tiết/tuần các loại; có loại học cách tuần thì ghi khoảng tiết thực của các tuần
+  const ppwText = (() => { const cs = usedCodes(items)
+    if (cs.some(c => laneOf(vlay, c).alt)) { const v = [...weekSum].filter(([w, n]) => n > 0 && !restSet.has(w) && !cs.some(c => (vlay.tracks[c]?.wk ?? {})[w] != null)).map(([, n]) => n)
+      const a = Math.min(...v), b = Math.max(...v)
+      return v.length ? `${a === b ? a : `${a}–${b}`} tiết (xen kẽ theo tuần)` : `${plan.periods_per_week} tiết` }
+    return `${plan.periods_per_week} tiết` + (cs.length > 1 ? ` (${cs.map(c => laneOf(vlay, c).ppw).join(' + ')})` : '') })()
   const schoolName = d.names.get(plan.org_id) ?? '(trường)'
   const pkg = fr.packages.find(p => p.id === plan.package_id)
   const lastSubmit = log.find(l => l.action === 'submit')
@@ -541,13 +575,12 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     {msg && !msg[1] && <p className="msg ok">{msg[0]}</p>}
     {drafting && <div className="pp-verban">ⓘ Giáo viên đang dạy theo <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.approved_at)})` : ''}. Phiên bản {ver} chỉ thay thế khi được duyệt.
       {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với Phiên bản {live}</button>}</div>}
-    {edit ? <><div className="pp-mform">
-      <label className="w2"><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
-      <label><span>Tổng tiết/tuần <i className="pp-lbh">· cộng từ các loại</i></span><input readOnly className="ro" value={`${plan.periods_per_week} tiết` + (usedCodes(items).length > 1 ? ` (${usedCodes(items).map(c => laneOf(vlay, c).ppw).join(' + ')})` : '')} /></label>
-      <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học của trường</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
-      <label className="w4"><span>Ghi chú</span><textarea rows={2} value={plan.note} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
-      <PickPanel topics={topics} tracks={fr.tracks} modules={fr.modules} chosen={chosen} lay={vlay} cal={plan} onPick={pick} onLay={setLayout} />
-    </div></>
+    {edit ? <div className="pp-mform pp-mrow">
+      <label><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
+      <label><span>Tổng tiết/tuần <i className="pp-lbh">· cộng từ các loại</i></span><input readOnly className="ro" value={ppwText} title={ppwText} /></label>
+      <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
+      <label><span>Ghi chú</span><textarea className="pp-note1" rows={1} value={plan.note} title={plan.note || undefined} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
+    </div>
     : <div className="pp-strip pp-strip5">
       <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
@@ -563,11 +596,11 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <span className="pp-sp" />
       {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
     </div>
-    <div className={'pp-body' + (items.length ? ' pp-body-full' : '')}>
+    <div className={'pp-body' + (showViews ? ' pp-body-full' : '')}>
       <div className="pp-main">
-        {!items.length && <p className="sub pp-empty">{edit ? 'Tick chủ đề hoặc học phần ở khung "Chọn chương trình từ gói", tuần sẽ tự xếp ở đây.' : 'Bản chưa có chủ đề nào.'}</p>}
-        {items.length > 0 && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} offs={offDays} onBlock={moveBlock} onWeek={setWeek} />}
-        {items.length > 0 && view === 'cal' && <YearStrip cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} edit={edit} start={week1} onBlock={moveBlock} />}
+        {!showViews && <p className="sub pp-empty">{topics.length ? 'Bản chưa có chủ đề nào.' : 'Gói chưa có chủ đề cho khối này.'}</p>}
+        {showViews && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} offs={offDays} onBlock={moveBlock} onWeek={setWeek} pick={pickCtx} />}
+        {showViews && view === 'cal' && <YearStrip cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} edit={edit} start={week1} onBlock={moveBlock} pick={pickCtx} offs={offDays} onWeek={setWeek} />}
       </div>
       <aside className="pp-side pp-side3">
         <div className="pp-col">

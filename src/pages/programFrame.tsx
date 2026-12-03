@@ -30,9 +30,9 @@ const pill = (on: boolean) => <Chip tone={on ? 'good' : ''}>{on ? 'Đang dùng' 
 const sum = (ts: ProgramTopic[]) => ts.reduce((s, t) => s + (t.periods || 0), 0)
 
 
-/** trackCode: chỉ một loại CT (trang chi tiết loại ở tab Loại chương trình), cây Khối › Học phần; nút thêm chủ đề do trang ngoài gọi qua addRef.
+/** trackCode: chỉ một loại CT (trang chi tiết loại ở tab Loại chương trình), cây Khối › Học phần; nút thêm chủ đề nằm ngay trên bảng (cạnh nút đổi kiểu xem).
  *  noAdd: không có nút thêm chủ đề (màn Tất cả chủ đề). startMode: kiểu xem lúc mở (mặc định theo lần chọn trước). */
-export function ProgramFrame({ trackCode, noAdd, startMode, addRef }: { trackCode?: string; noAdd?: boolean; startMode?: 'list' | 'grid'; addRef?: { current: (() => void) | null } } = {}) {
+export function ProgramFrame({ trackCode, noAdd, startMode }: { trackCode?: string; noAdd?: boolean; startMode?: 'list' | 'grid' } = {}) {
   const { tracks } = useStemTracks()
   const active = tracks.filter(t => trackCode ? t.code === trackCode : t.active !== false)
   const [admin, setAdmin] = useState(false)
@@ -189,8 +189,7 @@ export function ProgramFrame({ trackCode, noAdd, startMode, addRef }: { trackCod
     const ts = topicsOf(m.id), g = selGrade ?? ts[ts.length - 1]?.grade ?? 1
     setEditTopic({ module_id: m.id, grade: g, seq: nextSeqOf(m.id, g), code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null }) }
   const canAdd = admin && !!track && !noAdd
-  if (addRef) addRef.current = canAdd ? addTopic : null
-  const acts = canAdd && !trackCode ? <>
+  const acts = canAdd ? <>
     <button type="button" className="primary" onClick={addTopic}>+ Thêm chủ đề/ dự án</button>
   </> : undefined
   return <>
@@ -231,8 +230,9 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
   const modeSw = <div className="seg frmode" role="group" aria-label="Kiểu xem">
     <button type="button" className={mode === 'grid' ? 'on' : ''} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')}>▦ Tổng hợp</button>
     <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => { setCell(null); setMode('list') }}>☰ Danh sách</button></div>
-  // Nút thêm / sửa đứng cùng một chỗ ở cả hai kiểu xem: góc phải, ngay trước nút chuyển kiểu xem
-  const rightTools = <>{actions && <HeadAction>{actions}</HeadAction>}{modeSw}</>
+  // Nút thêm / sửa đứng cùng một chỗ ở cả hai kiểu xem: góc phải, ngay trước nút chuyển kiểu xem.
+  // Trang chi tiết loại (single): hàng tab bị ẩn nên nút nằm ngay trên bảng, không đưa lên HeadAction
+  const rightTools = <>{actions && (single ? <span className="sysright">{actions}</span> : <HeadAction>{actions}</HeadAction>)}{modeSw}</>
   const modOf = useMemo(() => new Map(modules.map(m => [m.id, m])), [modules])
   const trOf = (code?: string) => tracks.find(t => t.code === code)
   const isFlat = (code?: string) => trOf(code)?.use_modules === false

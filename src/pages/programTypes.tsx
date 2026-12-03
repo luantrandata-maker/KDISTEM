@@ -16,7 +16,7 @@ import { ProgramFrame } from './programFrame'
 import { BLANK_TRACK, TrackForm, trackErr } from './stemTracks'
 
 // Tab "Loại chương trình" của Chương trình giáo dục (cổng KDI): bảng các loại CT; bấm một loại → trang chi tiết loại
-// (thông tin loại + học phần, chủ đề theo khối, thêm chủ đề ở đây). Nút ⋯: Tất cả chủ đề (mọi loại) và các danh mục.
+// (thông tin loại + học phần, chủ đề theo khối; nút thêm chủ đề ngay trên bảng). Nút ⋯: Tất cả chủ đề (mọi loại) và các danh mục.
 
 const chip = (code: string) => <span className="progchip" style={{ background: PROGRAM_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
 const dash = <small className="sub">—</small>
@@ -35,7 +35,6 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   const [edit, setEdit] = useState<string | null>(null)   // '' = thêm loại mới
   const [msg, setMsg] = useState('')
   const trackSave = useRef<(() => void) | null>(null)
-  const addTopic = useRef<(() => void) | null>(null)
   const parts = useTopicParts()
   const reload = () => {
     loadFrame().then(r => { setModules(r.modules); setTopics(r.topics) })
@@ -87,7 +86,6 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   const cur = view?.k === 'track' ? tracks.find(t => t.code === view.code) : undefined
   if (cur) {
     const acts: Act[] = admin ? [
-      { key: 'add', label: '+ Thêm chủ đề/ dự án', kind: 'primary', onClick: () => { setMsg(''); addTopic.current?.() } },
       { key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(''); setEdit(cur.code) } },
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) },
     ] : []
@@ -96,7 +94,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
         actions={acts.length ? <ActionBar items={acts} /> : undefined} />
       {msg && <p className="msg" role="status">{msg}</p>}
       <TrackInfo t={cur} pkgs={pkgText(cur.code)} />
-      <ProgramFrame key={cur.code} trackCode={cur.code} addRef={addTopic} />
+      <ProgramFrame key={cur.code} trackCode={cur.code} />
     </>
   }
 

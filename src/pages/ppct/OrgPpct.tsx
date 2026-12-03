@@ -125,7 +125,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
             const gs = r.slots.filter((_, k) => sts.includes(stOf(r.plans[k]))), back = r.slots.filter((_, k) => stOf(r.plans[k]) === 'rejected').length
             return <span key={st} className="pp-stepw">{i > 0 && <span className="pp-step-ar" aria-hidden>›</span>}
               <span className={'pp-step s-' + st + (gs.length ? ' has' : '')} title={gs.length ? `${l}: ${gs.map(x => 'Khối ' + x.grade).join(', ')}${back && st === 'draft' ? ` (${back} khối bị trả lại)` : ''}` : `${l}: không có khối nào`}>
-                <b>{gs.length || '·'}</b><span>{l}</span><small>{gs.map(x => 'K' + x.grade).join(', ')}{back && st === 'draft' ? ' · trả lại' : ''}</small></span></span> })}</span> },
+                <span className="pp-step-l">{l}{gs.length ? ` (${gs.length})` : ''}</span><small>{gs.map(x => 'K' + x.grade).join(', ')}{back && st === 'draft' ? ' · trả lại' : ''}</small></span></span> })}</span> },
         { key: 'at', label: 'Cập nhật', w: '12%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
   </>

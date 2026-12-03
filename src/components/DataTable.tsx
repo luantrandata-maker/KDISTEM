@@ -115,7 +115,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
 
 export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
-  /** Bảng ít dòng: mặc định bật "Thu gọn cột" (vừa chiều ngang, không kéo qua lại; chữ dài xuống dòng, dòng cao hơn) */
+  /** Bảng ít dòng: luôn vừa khít chiều ngang (không kéo qua lại, không có nút Thu gọn cột); chữ dài xuống dòng với className "ttwrap" */
   fitCols?: boolean
   /** Thuộc tính thêm cho từng dòng (vd: kéo thả) */
   rowProps?: (r: T) => HTMLAttributes<HTMLTableRowElement>
@@ -275,7 +275,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
   // Chỉ nhắc số cột ẩn khi người dùng tự đổi so với mặc định
   const customHidden = [...view.hidden].sort().join() !== cols.filter(c => c.off).map(c => c.key).sort().join()
   const nHidden = cols.filter(c => !c.fixed && view.hidden.includes(c.key)).length
-  const changed = nHidden > 0 || view.order.length > 0 || Object.keys(view.widths).length > 0 || view.fit !== !!fitCols
+  const changed = nHidden > 0 || view.order.length > 0 || Object.keys(view.widths).length > 0 || (!fitCols && view.fit)
 
   // Cột chính (thường là tên): giữ độ rộng tối thiểu để tên không bị ép từng chữ khi màn hình hẹp
   // ---- Bảng pro: chọn dòng kiểu Gmail, ghim bộ lọc, lưu bộ lọc, sắp xếp ----
@@ -318,7 +318,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
   // Đã kéo độ rộng mọi cột đang hiện: dùng bố cục cố định theo đúng độ rộng đã kéo
   // Phân hệ 1: bảng luôn gọn (dòng thấp, 1 dòng), bỏ nút thu gọn dòng; vẫn có nút thu gọn cột cho vừa màn hình
   const ph1 = typeof document !== 'undefined' && document.querySelector('main.main')?.getAttribute('data-ui') === 'std'
-  const vfit = view.fit, vdense = !!view.dense || ph1
+  // fitCols: bảng luôn vừa khít chiều ngang, không có nút Thu gọn cột
+  const vfit = !!fitCols || view.fit, vdense = !!view.dense || ph1
   // Phân hệ 1: TẠM ẨN ngăn Bộ lọc, ghim, Lưu bộ lọc (mã vẫn giữ nguyên); mọi bảng dùng Lọc theo cột.
   // Muốn mở lại: đặt HIDE_FILTERS_PH1 = false ở đầu file.
   const hideF = ph1 && HIDE_FILTERS_PH1
@@ -432,7 +433,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
         {!hideF && saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}
         <div className="ticons" role="group" aria-label="Tuỳ chỉnh bảng">
           <button type="button" className={'tsq' + (view.sort ? ' on' : '')} title="Sắp xếp" aria-label="Sắp xếp" aria-expanded={pop?.k === 'sort'} onClick={e => setPop(pop?.k === 'sort' ? null : { k: 'sort', el: e.currentTarget })}>{ico(IC.sort)}</button>
-          {<button type="button" className={'tsq' + (view.fit ? ' on' : '')} aria-pressed={view.fit} title={view.fit ? 'Bỏ thu gọn cột' : 'Thu gọn cột cho vừa màn hình'} aria-label="Thu gọn cột" onClick={() => setView(v => ({ ...v, fit: !v.fit }))}>{ico(IC.fitc)}</button>}
+          {!fitCols && <button type="button" className={'tsq' + (view.fit ? ' on' : '')} aria-pressed={view.fit} title={view.fit ? 'Bỏ thu gọn cột' : 'Thu gọn cột cho vừa màn hình'} aria-label="Thu gọn cột" onClick={() => setView(v => ({ ...v, fit: !v.fit }))}>{ico(IC.fitc)}</button>}
           {!ph1 && <button type="button" className={'tsq' + (view.dense ? ' on' : '')} aria-pressed={!!view.dense} title={view.dense ? 'Mở rộng dòng' : 'Thu gọn dòng'} aria-label="Thu gọn dòng" onClick={() => setView(v => ({ ...v, dense: !v.dense }))}>{ico(IC.dense)}</button>}
           {colsMenu(true)}
         </div>
@@ -488,7 +489,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
       {!simple && <button type="button" className={filterOn ? 'on' : ''} aria-pressed={filterOn} onClick={() => { setFilterOn(!filterOn); if (filterOn) { setFlt({}); setRng({}) } }}
         title={filterOn ? 'Ẩn ô lọc dưới tiêu đề cột' : 'Hiện ô lọc dưới tiêu đề từng cột'}><TIcon d={IC.filter} />Lọc{active.length > 0 && <span className="ttbadge">{active.length}</span>}</button>}
       {colsMenu(false)}
-      {!simple && <button type="button" className={view.fit ? 'on' : ''} aria-pressed={view.fit} onClick={() => setView(v => ({ ...v, fit: !v.fit }))}
+      {!simple && !fitCols && <button type="button" className={view.fit ? 'on' : ''} aria-pressed={view.fit} onClick={() => setView(v => ({ ...v, fit: !v.fit }))}
         title="Thu bảng vừa chiều ngang màn hình, chữ dài tự xuống dòng"><TIcon d={IC.fit} />Thu gọn</button>}
       </div>
       {right}

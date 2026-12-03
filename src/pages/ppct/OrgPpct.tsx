@@ -103,6 +103,15 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
     return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? 'Chưa tạo khối nào' : parts.join(' · ')
   }
   type R = typeof orgs[number]
+  // Việc cần làm tiếp của từng trường: Duyệt (việc của BGH/KDI, tô vàng) trước, rồi việc của trường: Sửa (bị trả lại), Soạn tiếp, Tạo
+  const ks = (r: R, st: OrgStatus | 'none') => r.slots.filter((_, k) => stOf(r.plans[k]) === st).map(sl => 'K' + sl.grade).join(', ')
+  const todoOf = (r: R) => ([['pending', 'Duyệt'], ['rejected', 'Sửa'], ['draft', 'Soạn tiếp'], ['none', 'Tạo']] as [OrgStatus | 'none', string][])
+    .filter(([st]) => r.n(st)).map(([st, l]) => ({ st, l, ks: ks(r, st) }))
+  const todoText = (r: R) => { const t = todoOf(r); return t.length ? t.map(x => `${x.l} ${x.ks}`).join(' · ') : 'Đã ban hành đủ' }
+  const Todo = ({ r }: { r: R }) => { const t = todoOf(r)
+    if (!t.length) return <Pill s="approved">Đã ban hành đủ</Pill>
+    return <span className="pp-todo">{t.map((x, i) => <span key={x.st}>{i > 0 && <span className="sub"> · </span>}
+      {x.st === 'pending' || x.st === 'rejected' ? <><Pill s={x.st}>{x.l}</Pill> {x.ks}</> : <span className="sub">{x.l} {x.ks}</span>}</span>)}</span> }
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
@@ -113,10 +122,10 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
         { key: 'name', label: 'Trường', fixed: true, w: '24%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
         { key: 'pkg', label: 'Gói được gán', w: '10%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
-        { key: 'grades', label: 'Khối', w: '10%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
-        { key: 'prog', label: 'Tiến độ theo khối', w: '30%', text: r => summary(r), cell: r => <span className="pp-gline"><span className="pp-gbar">{r.plans.map((p, k) => <i key={k} className={'s-' + stOf(p)} title={`Khối ${r.slots[k].grade}: ${ORG_STATUS[stOf(p)][0]}`} />)}</span>
-          <span className="sub">{summary(r)}</span></span> },
-        { key: 'st', label: 'Trạng thái', w: '14%', text: r => ORG_STATUS[r.status][0], cell: r => <Pill s={r.status}>{ORG_STATUS[r.status][0]}{r.status === 'pending' ? ' ' + r.n('pending') : ''}</Pill> },
+        { key: 'prog', label: 'Tiến độ theo khối', w: '26%', text: r => summary(r), values: r => r.slots.map((sl, k) => `K${sl.grade}: ${ORG_STATUS[stOf(r.plans[k])][0]}`),
+          cell: r => <span className="pp-gchips">{r.slots.map((sl, k) => { const st = stOf(r.plans[k])
+            return <span key={k} className={'pp-gchip s-' + st} title={`Khối ${sl.grade}: ${ORG_STATUS[st][0]}`}>{st === 'approved' ? '✓ ' : ''}K{sl.grade}</span> })}</span> },
+        { key: 'todo', label: 'Việc cần làm', w: '22%', text: r => todoText(r), cell: r => <Todo r={r} /> },
         { key: 'at', label: 'Cập nhật', w: '12%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
   </>

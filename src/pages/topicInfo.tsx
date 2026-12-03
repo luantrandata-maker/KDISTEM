@@ -4,6 +4,7 @@ import type { StemTrack } from '../lib/stemTracks'
 import { gradeName, useEduLevels } from '../lib/eduLevels'
 import { frameErr, type ProgramModule, type ProgramTopic } from '../lib/programFrame'
 import { SubjectMulti, SubjectPicker } from '../components/Pickers'
+import { FormActions } from '../components/Drawer'
 import { STATUS_LABEL, topicStatus, type TopicStatus } from '../lib/topicParts'
 
 // Thông tin chung của một chủ đề (v71): phần xem (thẻ Học phần → Khối → Số tiết → Thứ tự bài → Mã, môn, sản phẩm, yêu cầu cần đạt)
@@ -64,41 +65,45 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
     onSaved(next, data[0].id)
   }
   if (saveRef) saveRef.current = () => { if (!busy) save() }
+  const lock = !!trackPick && !trackPick.value
+  const modSel = modules && <label className="field"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>
+    {!f.module_id && <option value="">— Chọn học phần —</option>}
+    {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>
+  // Lưới tối đa 3 cột (CLAUDE.md mục 5). Chưa chọn Loại CT thì khoá các ô khác (fieldset display:contents để vẫn nằm chung lưới)
   return <section className="panel">
-    {trackPick && <div className="formgrid">
-      <label className="field wide"><span>Loại CT *</span><select value={trackPick.value} disabled={!trackPick.onChange} onChange={e => trackPick.onChange?.(e.target.value, f)}>
+    <div className="formgrid g3">
+      <fieldset className="fgc" disabled={lock}>
+        <label className="field s2"><span>Tên chủ đề/ dự án *</span><input value={f.title} maxLength={200} placeholder="VD: Mô hình cối xay gió" onChange={e => setF({ ...f, title: e.target.value })} /></label>
+        <label className="field"><span>Trạng thái</span><select value={topicStatus(f)} onChange={e => { const v = e.target.value as TopicStatus; setF({ ...f, active: v !== 'off', released: v === 'released' ? true : v === 'building' ? false : !!f.released }) }}>
+          {(['building', 'released', 'off'] as TopicStatus[]).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
+      </fieldset>
+      {trackPick && <label className="field"><span>Loại CT *</span><select value={trackPick.value} disabled={!trackPick.onChange} onChange={e => trackPick.onChange?.(e.target.value, f)}>
         {!trackPick.value && <option value="">— Chọn loại chương trình —</option>}
-        {trackPick.tracks.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>
-      {modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>
-        {!f.module_id && <option value="">— Chọn học phần —</option>}
-        {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>}
-    </div>}
-    <fieldset className="formgrid" disabled={!!trackPick && !trackPick.value} style={{ border: 0, padding: 0, margin: trackPick ? '12px 0 0' : 0, minWidth: 0 }}>
-      {!trackPick && modules && <label className="field wide"><span>Học phần *</span><select value={f.module_id} onChange={e => e.target.value === '__new' ? onNewModule?.(f) : setF({ ...f, module_id: e.target.value })}>
-        {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>}
-      <label className="field"><span>Khối *</span><select value={f.grade} onChange={e => setF({ ...f, grade: Number(e.target.value) })}>
-        {gradeList.map(g => <option key={g} value={g}>{gradeName(g)}</option>)}</select></label>
-      <label className="field"><span>Thứ tự bài</span><input type="number" min={1} max={999} value={f.seq} onChange={e => { setSeqTouched(true); setF({ ...f, seq: Number(e.target.value) }) }} /></label>
-      <label className="field"><span>Mã chủ đề/ dự án</span><input value={f.code ?? ''} maxLength={40} placeholder="VD: G1-01" onChange={e => setF({ ...f, code: e.target.value })} /></label>
-      <label className="field"><span>Số tiết</span><input type="number" min={0} max={200} value={f.periods} onChange={e => setF({ ...f, periods: Number(e.target.value) })} /></label>
-      <label className="field wide"><span>Tên chủ đề/ dự án *</span><input value={f.title} maxLength={200} onChange={e => setF({ ...f, title: e.target.value })} /></label>
-      <label className="field"><span>Môn chủ trì</span><SubjectPicker value={f.main_subject} onChange={v => setF({ ...f, main_subject: v || null })} emptyLabel="— Không —" /></label>
-      <div className="field" style={{ gridColumn: 'span 2' }}><span>Môn phối hợp</span>
-        <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} exclude={f.main_subject ? [f.main_subject] : []} ariaLabel="Môn phối hợp" /></div>
-      {track?.use_modules !== false && <label className="field"><span>Phần</span><select value={f.part ?? ''} onChange={e => setF({ ...f, part: e.target.value ? Number(e.target.value) : null })}>
-        <option value="">Dùng chung (cả HP1 và HP2)</option><option value="1">Học phần 1 (HP1)</option><option value="2">Học phần 2 (HP2)</option></select></label>}
-      <label className="field"><span>Trạng thái</span><select value={topicStatus(f)} onChange={e => { const v = e.target.value as TopicStatus; setF({ ...f, active: v !== 'off', released: v === 'released' ? true : v === 'building' ? false : !!f.released }) }}>
-        {(['building', 'released', 'off'] as TopicStatus[]).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
-      {track?.schedule_mode === 'subject' && <label className="field wide"><span>Bài SGK liên quan / được thay</span>
-        <input value={f.textbook_ref} onChange={e => setF({ ...f, textbook_ref: e.target.value })} placeholder="VD: Toán 1 – Bài 12: Hình vuông, hình tròn" /></label>}
-      <label className="field wide"><span>Mục tiêu, yêu cầu cần đạt</span><textarea rows={3} value={f.objectives} onChange={e => setF({ ...f, objectives: e.target.value })} /></label>
-      <label className="field wide"><span>Sản phẩm</span><input value={f.product ?? ''} maxLength={300} placeholder="VD: Mô hình ngôi nhà mơ ước bằng bìa giấy" onChange={e => setF({ ...f, product: e.target.value })} /></label>
-    </fieldset>
+        {trackPick.tracks.map(x => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</select></label>}
+      <fieldset className="fgc" disabled={lock}>
+        {modSel}
+        {track?.use_modules !== false && <label className="field"><span>Phần</span><select value={f.part ?? ''} onChange={e => setF({ ...f, part: e.target.value ? Number(e.target.value) : null })}>
+          <option value="">Dùng chung (cả HP1 và HP2)</option><option value="1">Học phần 1 (HP1)</option><option value="2">Học phần 2 (HP2)</option></select></label>}
+        <label className="field"><span>Khối *</span><select value={f.grade} onChange={e => setF({ ...f, grade: Number(e.target.value) })}>
+          {gradeList.map(g => <option key={g} value={g}>{gradeName(g)}</option>)}</select></label>
+        <label className="field"><span>Thứ tự bài</span><input type="number" min={1} max={999} value={f.seq} onChange={e => { setSeqTouched(true); setF({ ...f, seq: Number(e.target.value) }) }} /></label>
+        <label className="field"><span>Số tiết</span><input type="number" min={0} max={200} value={f.periods} onChange={e => setF({ ...f, periods: Number(e.target.value) })} /></label>
+        <label className="field"><span>Môn chủ trì</span><SubjectPicker value={f.main_subject} onChange={v => setF({ ...f, main_subject: v || null })} emptyLabel="— Không —" /></label>
+        <div className="field s2"><span>Môn phối hợp</span>
+          <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} exclude={f.main_subject ? [f.main_subject] : []} ariaLabel="Môn phối hợp" /></div>
+        <label className="field"><span>Mã chủ đề/ dự án</span><input value={f.code ?? ''} maxLength={40} placeholder="VD: G1-01" onChange={e => setF({ ...f, code: e.target.value })} /></label>
+        <label className="field s2"><span>Sản phẩm</span><input value={f.product ?? ''} maxLength={300} placeholder="VD: Mô hình ngôi nhà mơ ước bằng bìa giấy" onChange={e => setF({ ...f, product: e.target.value })} /></label>
+        {track?.schedule_mode === 'subject' && <label className="field wide"><span>Bài SGK liên quan / được thay</span>
+          <input value={f.textbook_ref} onChange={e => setF({ ...f, textbook_ref: e.target.value })} placeholder="VD: Toán 1 – Bài 12: Hình vuông, hình tròn" /></label>}
+        <label className="field wide"><span>Mục tiêu, yêu cầu cần đạt</span><textarea rows={5} value={f.objectives} onChange={e => setF({ ...f, objectives: e.target.value })} /></label>
+      </fieldset>
+    </div>
     {err && <p className="warnline">{err}</p>}
-    {!bare && <div className="actions" style={{ marginTop: 12 }}>
-      <button className="primary" onClick={() => save()} disabled={busy || (!!trackPick && !trackPick.value)}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-      {!f.id && <button onClick={() => save(true)} disabled={busy || (!!trackPick && !trackPick.value)} title="Lưu chủ đề rồi mở chủ đề để thêm 6 nội dung: kế hoạch giảng dạy, bài giảng, phiếu học tập, kiểm tra, vật tư, kho học liệu">Lưu và thêm 6 nội dung</button>}
+    {/* Huỷ · Lưu: lên đầu ngăn chi tiết (FormActions), không có hàng nút cuối form */}
+    {!bare && <FormActions>
       <button onClick={onCancel} disabled={busy}>Huỷ</button>
-    </div>}
+      {!f.id && <button onClick={() => save(true)} disabled={busy || lock} title="Lưu chủ đề rồi mở chủ đề để thêm 6 nội dung: kế hoạch giảng dạy, bài giảng, phiếu học tập, kiểm tra, vật tư, kho học liệu">Lưu và thêm 6 nội dung</button>}
+      <button className="primary" onClick={() => save()} disabled={busy || lock}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+    </FormActions>}
   </section>
 }

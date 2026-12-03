@@ -48,6 +48,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Khung trượt phải (`Drawer`) chỉ dùng cho xem nhanh trong một màn phức tạp; mở ở cỡ thu gọn, có nút ⤢ toàn màn hình, không phủ menu trái.
 - Thêm / sửa mở **trang riêng** (`ElView` + `HeadSave`), không mở form ngay dưới bảng, không hộp thoại cho form dài.
 - Mặc định **chỉ xem**; muốn sửa bấm ✎ rồi mới thành form.
+- Form dạng lưới **tối đa 3 cột** (`formgrid g3`; ô rộng dùng `s2` = 2 cột, `wide` = cả hàng). Mỗi hàng một nhóm thông tin, ô quan trọng (tên) lên đầu. Không chia form thành nhiều khung con; form dài có cột phụ thì dùng `pdgrid` (một khối chính + một thẻ phụ).
 
 ## 6. Kiểu chữ và màu
 - Dùng biến có sẵn (`--primary`, `--muted`, `--soft`, `--fz` cho nút Aa). Mọi cỡ chữ / chiều cao viết `calc(Npx * var(--fz,1))` để co theo nút Aa.

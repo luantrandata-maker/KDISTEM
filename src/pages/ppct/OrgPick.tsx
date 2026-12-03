@@ -171,13 +171,41 @@ function TrackPickList({ t, p, edit, wk }: { t: StemTrack; p: PickCtx; edit: boo
   </>
 }
 
+/** Khung nổi gắn với phần tử neo (nút KDI / ô tuần): tính lại vị trí mỗi khi cuộn hoặc đổi cỡ cửa sổ, neo bị cuộn khuất thì đóng.
+ *  below: ngay dưới neo (thiếu chỗ thì mở lên trên), danh sách bên trong cuộn cho vừa màn hình. side: bên phải neo, gần mép phải thì sang trái. */
+function shown(el: HTMLElement) {
+  if (!el.isConnected) return false
+  const r = el.getBoundingClientRect()
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY
+    if (o === 'auto' || o === 'scroll' || o === 'hidden') { const b = p.getBoundingClientRect(); if (r.bottom <= b.top + 2 || r.top >= b.bottom - 2) return false }
+  }
+  return r.bottom > 0 && r.top < window.innerHeight
+}
+function useAnchor(el: HTMLElement, place: 'below' | 'side', w: number, onClose: () => void): React.CSSProperties {
+  const calc = (): React.CSSProperties => { const r = el.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight
+    if (place === 'below') { const left = Math.max(8, Math.min(r.left, vw - w - 8)), down = vh - r.bottom - 12, up = r.top - 12
+      return down < 260 && up > down ? { left, bottom: vh - r.top + 4, maxHeight: up } : { left, top: r.bottom + 4, maxHeight: down } }
+    const left = r.right + 6 + w <= vw - 8 ? r.right + 6 : Math.max(8, r.left - 6 - w), top = Math.max(8, Math.min(r.top, vh - 260))
+    return { left, top, maxHeight: vh - top - 8 } }
+  const [pos, setPos] = useState(calc)
+  const close = useRef(onClose); close.current = onClose
+  useEffect(() => { let raf = 0
+    const f = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!shown(el)) close.current(); else setPos(calc()) }) }
+    window.addEventListener('scroll', f, true); window.addEventListener('resize', f)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', f, true); window.removeEventListener('resize', f) }
+  }, [el])
+  return pos
+}
+
 /** Bảng xổ ở tiêu đề cột (Danh sách): tiết, lặp, bắt đầu và tick chủ đề / học phần */
-function PickPop({ t, p, lay, cal, codes, edit, x, y, wk, onClose }: { t: StemTrack; p: PickCtx; lay: Layout; cal: Cal; codes: string[]; edit: boolean; x: number; y: number
+function PickPop({ t, p, lay, cal, codes, edit, at, wk, onClose }: { t: StemTrack; p: PickCtx; lay: Layout; cal: Cal; codes: string[]; edit: boolean; at: HTMLElement
   wk: (keys: string[]) => string; onClose: () => void }) {
   const k = pickOf(t, p)
+  const pos = useAnchor(at, 'below', 400, onClose)
   return <>
     <div className="pp-wpop-bg" onMouseDown={onClose} />
-    <div className="pp-wpop pp-dd" style={{ left: Math.max(8, Math.min(x, window.innerWidth - 420)), top: y }} onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
+    <div className="pp-wpop pp-dd" style={pos} onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
       <div className="h"><b>{chip(t.code)} {t.name} <span className="sub">· chọn theo {k.unit}</span></b><button type="button" className="x" aria-label="Đóng" onClick={onClose}>×</button></div>
       {edit && <LaneCtl t={t} lay={lay} cal={cal} codes={codes} onLay={p.onLay} />}
       <TrackPickList t={t} p={p} edit={edit} wk={wk} />
@@ -265,8 +293,8 @@ type Offs = Record<number, { days: number; label: string; dates?: Date[] }>
 const offText = (o?: Offs[number]) => o ? `Nghỉ ${o.label}${o.dates ? ' ' + fmtDays(o.dates) : ''}` : ''
 
 /** Bảng chỉnh tiết của một tuần (tuần có ngày nghỉ), dùng chung cho Lịch và Danh sách (ảnh 9–11) */
-function WeekPop({ w, lanes, lay, range, off, x, y, onWeek, onClose }: { w: number; lanes: LaneData[]; lay: Layout; range: string; off?: Offs[number]
-  x: number; y: number; onWeek: WeekEdit; onClose: () => void }) {
+function WeekPop({ w, lanes, lay, range, off, at, onWeek, onClose }: { w: number; lanes: LaneData[]; lay: Layout; range: string; off?: Offs[number]
+  at: HTMLElement; onWeek: WeekEdit; onClose: () => void }) {
   const capW = (L: LaneData) => L.cap ? L.cap(w) : L.ppw
   const [caps, setCaps] = useState<Record<string, number>>(() => Object.fromEntries(lanes.map(L => [L.t.code, capW(L)])))
   const [note, setNote] = useState(lay.wkNote?.[w] ?? offText(off))
@@ -275,10 +303,10 @@ function WeekPop({ w, lanes, lay, range, off, x, y, onWeek, onClose }: { w: numb
   const act = lanes.filter(L => { const ks = [...L.load.keys()]; return (ks.length > 0 && w >= Math.min(...ks) && w <= Math.max(...ks) + 1) || capW(L) < L.def(w) })
   const shown = act.length ? act : lanes
   const cut = shown.some(L => (caps[L.t.code] ?? L.def(w)) < L.def(w))
-  const h = 190 + 44 * shown.length
+  const pos = useAnchor(at, 'side', 380, onClose)
   return <>
     <div className="pp-wpop-bg" onMouseDown={onClose} />
-    <div className="pp-wpop" style={{ left: Math.max(8, Math.min(x, window.innerWidth - 396)), top: Math.max(8, Math.min(y, window.innerHeight - h)) }} onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
+    <div className="pp-wpop pp-wk-pop" style={pos} onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
       <div className="h"><b>Tuần {w}{range ? ` · ${range}` : ''}</b><button type="button" className="x" aria-label="Đóng" onClick={onClose}>×</button></div>
       {off && <div className="pp-wpop-off">● {offText(off)} · nghỉ {off.days}/5 ngày học</div>}
       {shown.map(L => { const d = L.def(w), v = caps[L.t.code] ?? d
@@ -306,7 +334,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const W = cal.weeks_hk1 + cal.weeks_hk2
   const rest = new Map(cal.rest_weeks.map(r => [r.week, r.label]))
   const lanes = lanesOf(cal, lay, items, tracks, pick)
-  const [dd, setDd] = useState<{ code: string; x: number; y: number } | null>(null)
+  const [dd, setDd] = useState<{ code: string; at: HTMLElement } | null>(null)
   const last = Math.max(W, ...items.map(i => i.week_to))
   const bk = useBlock(edit, rest, onBlock)
   // Bảng vừa một màn hình: khi cuộn tới thanh công cụ của bảng thì đáy bảng chạm đáy màn hình
@@ -320,7 +348,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
       setBoxH(Math.max(320, Math.round(window.innerHeight - top - above - 16))) }
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f)
   }, [])
-  const [pop, setPop] = useState<{ w: number; x: number; y: number } | null>(null)
+  const [pop, setPop] = useState<{ w: number; at: HTMLElement } | null>(null)
   const day = (w: number, plus = 0) => start ? fmtD(new Date(start.getTime() + ((w - 1) * 7 + plus) * 864e5)) : ''
   const sumIn = (L: LaneData, a: number, b: number) => [...L.load].filter(([w]) => w >= a && w <= b).reduce((s, [, n]) => s + n, 0)
   const capW = (L: LaneData, w: number) => L.cap ? L.cap(w) : L.ppw
@@ -351,8 +379,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
     return <tr key={'t' + n} className={'pp-wt-tot' + (n === 0 ? ' yr' : '')}><td>{n ? `Tổng HK${n}` : 'Cả năm'}</td>{lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
   const openPop = (w: number) => (e: React.MouseEvent) => {
     if (!edit || !onWeek) return
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    setPop({ w, x: r.right + 4, y: r.top })
+    setPop({ w, at: e.currentTarget as HTMLElement })
   }
   // Tên chủ đề đang kéo, hiện trên nhãn thả
   const selName = (L: LaneData) => { const s = bk.sel; if (!s) return ''
@@ -369,7 +396,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
       <b>Tuần {w}</b> <span className="sub">{day(w)}</span>{anyCut ? <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>
         : off && <span className="pp-wkoff" title={`${off.label}${off.dates ? ' · ' + off.dates.map(d => `${THU[d.getDay()]} ${fmtD(d)}`).join(', ') : ''} · nghỉ ${off.days}/5 ngày học${edit && onWeek ? ' · bấm để giảm tiết tuần này' : ''}`}>nghỉ {off.dates ? fmtDays(off.dates) : `${off.days} ngày`}</span>}</td>
     if (rest.has(w)) { rows.push(<tr key={'r' + w} data-wk={w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
-    rows.push(<tr key={'w' + w} data-wk={w} className={w > W ? 'pp-over' : ''}>{wl}
+    rows.push(<tr key={'w' + w} data-wk={w} className={[w > W && 'pp-over', pop?.w === w && 'pp-wcur'].filter(Boolean).join(' ')}>{wl}
       {cells.map((c, j) => { const L = lanes[j], code = L.t.code
         const span = runs[j].get(w)
         if (span === 0) return null
@@ -393,13 +420,13 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   return <div ref={box} className="tablewrap pp-wtbox" style={{ maxHeight: boxH }}><table className={'table pp-wt' + (bk.dragging && bk.d ? ' drg' : '')}>
     <thead><tr><th className="pp-wkh">Tuần</th>{lanes.map(L => { const k = pick && pickOf(L.t, pick)
       return <th key={L.t.code} title={`${L.t.name} · ${L.ppw} tiết${L.alt ? ' · cách tuần' : '/tuần'}`}>{pick ? <button type="button" className={'pp-thb' + (dd?.code === L.t.code ? ' on' : '')}
-        onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setDd({ code: L.t.code, x: r.left, y: r.bottom + 4 }) }}>
+        onClick={e => setDd(dd?.code === L.t.code ? null : { code: L.t.code, at: e.currentTarget })}>
         {chip(L.t.code)} <span className="nm">{L.t.name}</span>{L.alt && <span className="pp-alt">Cách tuần</span>} <span className="pp-thb-s">· {L.ppw} tiết</span> <b className={k!.sel.length ? '' : 'none'}>{k!.count}</b> ▾</button>
         : <>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết{L.alt ? ' · cách tuần' : '/tuần'}</span></>}</th> })}<th className="n pp-nh">Tiết</th></tr></thead>
     <tbody>{rows}</tbody>
     <tfoot>{tot(0)}</tfoot></table>
-    {pop && onWeek && <WeekPop w={pop.w} lanes={lanes} lay={lay} range={day(pop.w) ? `${day(pop.w)}–${day(pop.w, 4)}` : ''} off={offs?.[pop.w]} x={pop.x} y={pop.y} onWeek={onWeek} onClose={() => setPop(null)} />}
-    {dd && pick && (() => { const t = lanes.find(L => L.t.code === dd.code)?.t; return t && <PickPop t={t} p={pick} lay={lay} cal={cal} codes={lanes.map(L => L.t.code)} edit={edit} x={dd.x} y={dd.y} wk={wkOf(lanes)} onClose={() => setDd(null)} /> })()}
+    {pop && onWeek && <WeekPop w={pop.w} lanes={lanes} lay={lay} range={day(pop.w) ? `${day(pop.w)}–${day(pop.w, 4)}` : ''} off={offs?.[pop.w]} at={pop.at} onWeek={onWeek} onClose={() => setPop(null)} />}
+    {dd && pick && (() => { const t = lanes.find(L => L.t.code === dd.code)?.t; return t && <PickPop t={t} p={pick} lay={lay} cal={cal} codes={lanes.map(L => L.t.code)} edit={edit} at={dd.at} wk={wkOf(lanes)} onClose={() => setDd(null)} /> })()}
   </div>
 }
 
@@ -416,7 +443,7 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
   const n = Math.max(W, ...items.map(i => i.week_to))
   const ws = Array.from({ length: n }, (_, k) => k + 1)
   const [pop, setPop] = useState<{ code: string; w: number } | null>(null)
-  const [wpop, setWpop] = useState<{ w: number; x: number; y: number } | null>(null)
+  const [wpop, setWpop] = useState<{ w: number; at: HTMLElement } | null>(null)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [openSl, setOpenSl] = useState<Set<string>>(new Set())
   const bk = useBlock(edit, rest, onBlock)
@@ -459,13 +486,15 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
     {/* Tuần nghỉ: một dải liền từ hàng Tuần xuống hàng Tổng số tiết */}
     {rest.size > 0 && <div className="pp-ys-r pp-ys-ov" aria-hidden><div /><div className="pp-ys-g" style={grid}>
       {[...rest.keys()].filter(w => w <= n).map(w => <div key={w} style={{ gridColumn: w }} />)}</div></div>}
+    {/* Tuần đang chỉnh: viền xanh cả cột */}
+    {wpop && <div className="pp-ys-r pp-ys-ov pp-ys-cur" aria-hidden><div /><div className="pp-ys-g" style={grid}><div style={{ gridColumn: wpop.w }} /></div></div>}
     <div className="pp-ys-r"><div className="pp-ys-lab"><b>Tuần</b></div><div className="pp-ys-g" style={grid}>
       {ws.map(w => { if (rest.has(w)) return <div key={w} className="pp-ys-w x" title={rest.get(w)}>Nghỉ<br />{w}</div>
         const o = offs?.[w], anyCut = lanes.some(L => cut(L, w))
         const tip = [day(w) ? `${day(w)}–${day(w, 4)}` : '', offText(o), lay.wkNote?.[w] ?? '', canWeek ? 'Bấm để chỉnh số tiết tuần này' : ''].filter(Boolean).join(' · ')
-        return <div key={w} className={'pp-ys-w' + (w > W ? ' over' : '') + (o || anyCut ? ' off' : '') + (canWeek ? ' ed' : '')} title={tip || undefined}
+        return <div key={w} className={'pp-ys-w' + (w > W ? ' over' : '') + (o || anyCut ? ' off' : '') + (canWeek ? ' ed' : '') + (wpop?.w === w ? ' cur' : '')} title={tip || undefined}
           role={canWeek ? 'button' : undefined} tabIndex={canWeek ? 0 : undefined}
-          onClick={canWeek ? e => { const r = e.currentTarget.getBoundingClientRect(); setWpop({ w, x: r.left - 8, y: r.bottom + 4 }) } : undefined}>{w}</div> })}</div></div>
+          onClick={canWeek ? e => setWpop(wpop?.w === w ? null : { w, at: e.currentTarget }) : undefined}>{w}</div> })}</div></div>
     {lanes.map(L => { const ex = open.has(L.t.code), canEx = !!pick
       return <Fragment key={L.t.code}><div className={'pp-ys-r ln' + (ex ? ' open' : '')}>
       <div className="pp-ys-lab">
@@ -501,7 +530,7 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
       {ws.map(w => { const s = lanes.reduce((x, L) => x + (L.load.get(w) ?? 0), 0); return <span key={w}>{rest.has(w) ? '—' : s || ''}</span> })}</div></div>
     </div>
     {over.length > 0 && <p className="msg err">{over.length} chủ đề vượt quá tuần {W}: {over.map(i => title(i)).join(', ')}. Bỏ bớt chủ đề, tăng tiết/tuần hoặc bắt đầu sớm hơn.</p>}
-    {wpop && onWeek && <WeekPop w={wpop.w} lanes={lanes} lay={lay} range={day(wpop.w) ? `${day(wpop.w)}–${day(wpop.w, 4)}` : ''} off={offs?.[wpop.w]} x={wpop.x} y={wpop.y} onWeek={onWeek} onClose={() => setWpop(null)} />}
+    {wpop && onWeek && <WeekPop w={wpop.w} lanes={lanes} lay={lay} range={day(wpop.w) ? `${day(wpop.w)}–${day(wpop.w, 4)}` : ''} off={offs?.[wpop.w]} at={wpop.at} onWeek={onWeek} onClose={() => setWpop(null)} />}
   </div>
 }
 

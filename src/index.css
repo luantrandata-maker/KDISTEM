@@ -4556,3 +4556,12 @@ main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!imp
 .main[data-ui="std"] .ttable.ttfit.ttwrap>tbody>tr>td,.main[data-ui="std"] .ttable.ttfit.ttwrap>tbody>tr>td *{white-space:normal!important;overflow-wrap:break-word}
 .main[data-ui="std"] .ttable.ttfit.ttwrap>tbody>tr>td{height:auto;padding-top:7px;padding-bottom:7px;line-height:1.4;vertical-align:top}
 .main[data-ui="std"] .ttable.ttfit.ttwrap .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;max-height:none}
+
+/* Thanh tiêu đề trang chi tiết / form (tên, trạng thái, nút thao tác, Huỷ · Lưu) đứng yên khi cuộn: dính ngay dưới thanh đường dẫn (.top 46px).
+   Dải tóm tắt và nội dung bên dưới vẫn cuộn. Áp dụng giao diện chuẩn (phân hệ 1). */
+.main[data-ui="std"]>.pagehead:has(.pdclose),
+.main[data-ui="std"] .pp>.pp-head:has(.pp-back){position:sticky;top:46px;z-index:4;box-shadow:0 8px 8px -8px rgba(15,23,42,.22)}
+.main[data-ui="std"]>.pagehead:has(.pdclose){background:var(--bg);margin-left:calc(-1 * var(--padx,6px));margin-right:calc(-1 * var(--padx,6px));padding:6px var(--padx,6px)}
+.main[data-ui="std"] .pp>.pp-head:has(.pp-back){background:var(--surface)}
+/* Khung trang không cắt thanh dính khi đang ở trang chi tiết */
+.main[data-ui="std"]:has(.pdclose,.pp-back)>.pframe{overflow:visible}

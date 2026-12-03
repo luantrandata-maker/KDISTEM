@@ -46,6 +46,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 
 ## 5. Chi tiết, thêm, sửa
 - Bấm dòng → **trang chi tiết tại chỗ** (`DetailHead` / `ElView`): nút ← nhỏ cạnh tiêu đề, Esc để quay lại, thanh nút cùng hàng tiêu đề, nội dung dạng `pdgrid` (cột chính + cột phụ là các thẻ `panel pdcard`).
+- Thanh tiêu đề trang chi tiết / form (tên, trạng thái, nút thao tác, Huỷ · Lưu) **đứng yên khi cuộn**, dính dưới thanh đường dẫn (CSS chung, không làm riêng từng trang). Trang tự vẽ đầu trang thì dùng `DetailHead` hoặc `.pp-head` + nút `.pp-back` để được dính.
 - Khung trượt phải (`Drawer`) chỉ dùng cho xem nhanh trong một màn phức tạp; mở ở cỡ thu gọn, có nút ⤢ toàn màn hình, không phủ menu trái.
 - Thêm / sửa mở **trang riêng** (`ElView` + `HeadSave`), không mở form ngay dưới bảng, không hộp thoại cho form dài.
 - Mặc định **chỉ xem**; muốn sửa bấm ✎ rồi mới thành form.

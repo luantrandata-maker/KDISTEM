@@ -169,46 +169,54 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
     onSaved()
   }
   if (saveRef) saveRef.current = () => { if (!busy) save() }
+  // Hai khối: trái = thông tin mô tả (lưới tối đa 3 cột), phải = phạm vi và thiết lập cho trường
   return (
-    <section className="panel">
-      <div className="formgrid">
-        {isNew && <label className="field"><span>Mã loại *</span><input value={f.code} maxLength={12} placeholder="VD: CT6" onChange={e => setF({ ...f, code: e.target.value.toUpperCase() })} /></label>}
-        <label className="field"><span>Mã hiển thị</span><input value={f.label ?? ''} maxLength={12} placeholder={isNew ? 'Để trống = dùng mã loại' : `Để trống = ${t.code}`}
-          title={'Mã hiện trên mọi màn hình.' + (isNew ? '' : ` Mã gốc ${t.code} giữ nguyên để nối dữ liệu.`)}
-          onChange={e => setF({ ...f, label: e.target.value })} /></label>
-        <label className="field"><span>Thứ tự hiển thị</span><input type="number" min={0} value={f.sort ?? 0} onChange={e => setF({ ...f, sort: Number(e.target.value) })} /></label>
-        <label className="field"><span>Trạng thái</span><select value={f.active === false ? 'off' : 'on'} onChange={e => setF({ ...f, active: e.target.value === 'on' })}>
-          <option value="on">Đang dùng</option><option value="off">Ngừng dùng (không chọn được khi soạn mới)</option></select></label>
-        <label className="field"><span>Tên ngắn (hiện trên thẻ)</span><input value={f.name} maxLength={80} onChange={e => setF({ ...f, name: e.target.value })} /></label>
-        <label className="field"><span>Tên đầy đủ</span><input value={f.title} maxLength={160} onChange={e => setF({ ...f, title: e.target.value })} /></label>
-        <label className="field wide"><span>Mô tả</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
-        <label className="field"><span>Hình thức</span><input value={f.form ?? ''} maxLength={120} placeholder="VD: Trải nghiệm STEM" onChange={e => setF({ ...f, form: e.target.value })} /></label>
-        <label className="field"><span>Hoạt động giáo dục</span><select value={f.edu_activity ?? ''} onChange={e => setF({ ...f, edu_activity: e.target.value as EduActivity })}>
-          {EDU_ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="field wide"><span>Giáo viên dạy</span><input value={f.teachers ?? ''} onChange={e => setF({ ...f, teachers: e.target.value })} /></label>
-        <label className="field wide"><span>Đối tượng học sinh</span><input value={f.audience ?? ''} onChange={e => setF({ ...f, audience: e.target.value })} /></label>
-        <label className="field wide"><span>Thời lượng</span><textarea rows={2} value={f.duration ?? ''} onChange={e => setF({ ...f, duration: e.target.value })} /></label>
-        <label className="field wide"><span>Ghi chú, căn cứ</span><textarea rows={3} value={f.notes ?? ''} onChange={e => setF({ ...f, notes: e.target.value })} /></label>
-      </div>
-      <fieldset className="panel" style={{ marginTop: 12 }}><legend>Cấu trúc</legend>
-        <label className="field inline"><input type="checkbox" checked={f.use_modules !== false} onChange={e => setF({ ...f, use_modules: e.target.checked })} /> Chương trình chia theo học phần (tắt: chỉ có chủ đề theo khối, không hiện học phần)</label>
-      </fieldset>
-      <fieldset className="panel" style={{ marginTop: 12 }}><legend>Thiết lập cho trường</legend>
-        <label className="field inline"><input type="checkbox" checked={!!f.school_pick_topics} onChange={e => setF({ ...f, school_pick_topics: e.target.checked })} /> Trường được tự chọn chủ đề sẽ dạy (KDI chỉ tư vấn)</label>
-        <label className="field inline"><input type="checkbox" checked={f.school_arrange_ppct !== false} onChange={e => setF({ ...f, school_arrange_ppct: e.target.checked })} /> Trường được tự xếp phân phối chương trình (theo tuần)</label>
-        <label className="field" style={{ maxWidth: 420 }}><span>Cách xếp lịch</span><select value={f.schedule_mode ?? 'timetable'} onChange={e => setF({ ...f, schedule_mode: e.target.value as ScheduleMode })}>
-          {SCHEDULE_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <small className="sub">Dù bật hay tắt, trường không đổi được thứ tự học phần và chủ đề.</small>
-      </fieldset>
-      <div className="field" style={{ marginTop: 12 }}><span className="sub">Các môn học trong chương trình</span>
-        <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} placeholder="Chọn môn từ danh mục Môn học…" ariaLabel="Các môn học trong chương trình" /></div>
-      <div className="field" style={{ marginTop: 12, maxWidth: 560 }}><span className="sub">Cấp học áp dụng</span>
-        <MultiSelect value={f.levels} onChange={v => setF({ ...f, levels: v as StemLevel[] })} options={STEM_LEVELS.map(([k, l]) => [k, l])} placeholder="Chọn cấp học…" ariaLabel="Cấp học áp dụng" /></div>
-      {err && <p className="warnline">{err}</p>}
-      {!saveRef && <div className="actions" style={{ marginTop: 12 }}>
-        <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-        <button onClick={onCancel} disabled={busy}>Huỷ</button>
-      </div>}
-    </section>
+    <div className="pdgrid trackform">
+      <section className="panel">
+        <div className="formgrid g3">
+          {isNew ? <label className="field"><span>Mã loại *</span><input value={f.code} maxLength={12} placeholder="VD: CT6" onChange={e => setF({ ...f, code: e.target.value.toUpperCase() })} /></label>
+            : <label className="field"><span>Mã loại</span><input value={t.code} disabled /></label>}
+          <label className="field"><span>Mã hiển thị</span><input value={f.label ?? ''} maxLength={12} placeholder={isNew ? 'Để trống = dùng mã loại' : `Để trống = ${t.code}`}
+            title={'Mã hiện trên mọi màn hình.' + (isNew ? '' : ` Mã gốc ${t.code} giữ nguyên để nối dữ liệu.`)}
+            onChange={e => setF({ ...f, label: e.target.value })} /></label>
+          <label className="field"><span>Thứ tự hiển thị</span><input type="number" min={0} value={f.sort ?? 0} onChange={e => setF({ ...f, sort: Number(e.target.value) })} /></label>
+          <label className="field"><span>Tên ngắn (hiện trên thẻ) *</span><input value={f.name} maxLength={80} placeholder="VD: Trải nghiệm STEM" onChange={e => setF({ ...f, name: e.target.value })} /></label>
+          <label className="field s2"><span>Tên đầy đủ *</span><input value={f.title} maxLength={160} placeholder="VD: Chương trình trải nghiệm STEM cơ bản" onChange={e => setF({ ...f, title: e.target.value })} /></label>
+          <label className="field"><span>Trạng thái</span><select value={f.active === false ? 'off' : 'on'} onChange={e => setF({ ...f, active: e.target.value === 'on' })}>
+            <option value="on">Đang dùng</option><option value="off">Ngừng dùng (không chọn được khi soạn mới)</option></select></label>
+          <label className="field"><span>Hình thức</span><input value={f.form ?? ''} maxLength={120} placeholder="VD: Trải nghiệm STEM" onChange={e => setF({ ...f, form: e.target.value })} /></label>
+          <label className="field"><span>Hoạt động giáo dục</span><select value={f.edu_activity ?? ''} onChange={e => setF({ ...f, edu_activity: e.target.value as EduActivity })}>
+            {EDU_ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label className="field wide"><span>Mô tả</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
+          <label className="field"><span>Giáo viên dạy</span><input value={f.teachers ?? ''} onChange={e => setF({ ...f, teachers: e.target.value })} /></label>
+          <label className="field s2"><span>Đối tượng học sinh</span><input value={f.audience ?? ''} onChange={e => setF({ ...f, audience: e.target.value })} /></label>
+          <label className="field"><span>Thời lượng</span><textarea rows={2} value={f.duration ?? ''} onChange={e => setF({ ...f, duration: e.target.value })} /></label>
+          <label className="field s2"><span>Ghi chú, căn cứ</span><textarea rows={2} value={f.notes ?? ''} onChange={e => setF({ ...f, notes: e.target.value })} /></label>
+        </div>
+        {err && <p className="warnline">{err}</p>}
+        {!saveRef && <div className="actions">
+          <button onClick={onCancel} disabled={busy}>Huỷ</button>
+          <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+        </div>}
+      </section>
+      <aside className="panel pdcard">
+        <p className="pdsec">Phạm vi</p>
+        <div className="formgrid">
+          <div className="field"><span>Cấp học áp dụng</span>
+            <MultiSelect value={f.levels} onChange={v => setF({ ...f, levels: v as StemLevel[] })} options={STEM_LEVELS.map(([k, l]) => [k, l])} placeholder="Chọn cấp học…" ariaLabel="Cấp học áp dụng" /></div>
+          <div className="field"><span>Các môn học trong chương trình</span>
+            <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} placeholder="Chọn môn từ danh mục Môn học…" ariaLabel="Các môn học trong chương trình" /></div>
+          <label className="field inline"><input type="checkbox" checked={f.use_modules !== false} onChange={e => setF({ ...f, use_modules: e.target.checked })} /> Chia theo học phần</label>
+        </div>
+        <div className="pdsep" />
+        <p className="pdsec">Thiết lập cho trường</p>
+        <div className="formgrid">
+          <label className="field inline"><input type="checkbox" checked={!!f.school_pick_topics} onChange={e => setF({ ...f, school_pick_topics: e.target.checked })} /> Trường được tự chọn chủ đề sẽ dạy</label>
+          <label className="field inline"><input type="checkbox" checked={f.school_arrange_ppct !== false} onChange={e => setF({ ...f, school_arrange_ppct: e.target.checked })} /> Trường được tự xếp PPCT (theo tuần)</label>
+          <label className="field"><span>Cách xếp lịch</span><select value={f.schedule_mode ?? 'timetable'} onChange={e => setF({ ...f, schedule_mode: e.target.value as ScheduleMode })}>
+            {SCHEDULE_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        </div>
+      </aside>
+    </div>
   )
 }

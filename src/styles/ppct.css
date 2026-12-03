@@ -621,3 +621,6 @@
 /* Dòng học phần tô nền nhạt để tách nhóm chủ đề */
 .pp .pp-ys-r.srow.hp{background:#eef2f7}
 .pp .pp-ys-r.srow.hp .pp-ys-sl .nm{font-weight:600}
+
+/* Trường chưa có lịch năm học: không tạo được phân phối */
+.pp .pp-verban.pp-nocal{background:#fde8e8;border-color:#f5b5b5;color:#991b1b}

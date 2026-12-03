@@ -19,6 +19,7 @@ import {
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
+import { TOPIC_KINDS, useTopicParts } from '../../lib/topicParts'
 import { InfoTip } from '../../components/InfoTip'
 import { dayKey, useHolidays } from '../../lib/holidays'
 import { PpctBar, ppctText, type GradeSt } from './PpctBar'
@@ -260,12 +261,16 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState(false)
+  // Trường chưa có lịch riêng thì curriculum_calendar tự lấy lịch chung của KDI; chỉ chặn khi cả hai đều chưa có năm học này
+  const [noCal, setNoCal] = useState(false)
+  const parts = useTopicParts()
 
   async function load() {
     if (isNew) {
       const s = d.slots.find(x => slotKey(x) === id.slice(NEW.length))
       if (!s) return setMsg(['Không tìm thấy khối được gán gói.', true])
-      const cal = (await orgCalendar(s.org_id, year)) ?? { weeks_hk1: 18, weeks_hk2: 17, rest_weeks: [] }
+      const c0 = await orgCalendar(s.org_id, year); setNoCal(!c0)
+      const cal = c0 ?? { weeks_hk1: 18, weeks_hk2: 17, rest_weeks: [] }
       const pkg = fr.packages.find(x => x.id === s.package_id)
       setPlan({ id: '', org_id: s.org_id, package_id: s.package_id, grade: s.grade, school_year: year, status: 'draft', name: `${pkg?.name ?? 'Gói'} K${s.grade}`,
         ...cal, periods_per_week: 1, note: '', submitted_at: null, reviewed_at: null, approved_at: null, created_by_kdi: admin, created_at: '', updated_at: '' })
@@ -356,6 +361,20 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const trName = (c: string) => fr.tracks.find(t => t.code === c)?.name ?? c
   const span = (ws: number[]) => ws.length > 1 ? `Tuần ${ws[0]}–${ws[ws.length - 1]}` : `Tuần ${ws[0]}`
   const chosen = new Set(items.map(itemKey))
+  // Chưa có lịch năm học; chủ đề đã xếp còn thiếu học liệu / vật tư (6 phần nội dung của chủ đề, KDI soạn): chỉ cảnh báo
+  function readyChecks(): Chk[] {
+    const out: Chk[] = []
+    if (isNew && noCal) out.push({ lv: 'er', label: 'Chưa có lịch năm học', val: year, note: 'Cả trường và lịch chung KDI đều chưa có năm học này. Thiết lập ở Quản trị › Năm học & học kỳ rồi mới tạo phân phối.' })
+    if (!parts) return out
+    const first = new Map<string, number>(); items.forEach(i => first.set(i.topic_id, Math.min(first.get(i.topic_id) ?? 1e9, i.week_from)))
+    const ids = [...first.keys()].sort((a, b) => first.get(a)! - first.get(b)!)
+    const noMat = ids.filter(id => !parts.get(id)?.has('material'))
+    const noDoc = ids.filter(id => [...TOPIC_KINDS].some(k => k.key !== 'material' && !parts.get(id)?.has(k.key)))
+    const names = (l: string[]) => l.slice(0, 3).map(id => topicById.get(id)?.title ?? '').join(', ') + (l.length > 3 ? ` và ${l.length - 3} chủ đề khác` : '')
+    if (noDoc.length) out.push({ lv: 'wn', label: 'Chủ đề thiếu học liệu', val: `${noDoc.length} chủ đề`, note: `Sớm nhất tuần ${first.get(noDoc[0])}: ${names(noDoc)}. KDI đang bổ sung; giáo viên chưa đủ tài liệu để dạy.`, week: first.get(noDoc[0]) })
+    if (noMat.length) out.push({ lv: 'wn', label: 'Chủ đề chưa có vật tư', val: `${noMat.length} chủ đề`, note: `Sớm nhất tuần ${first.get(noMat[0])}: ${names(noMat)}. Cần chuẩn bị vật tư trước buổi dạy.`, week: first.get(noMat[0]) })
+    return out
+  }
   // Thiết lập của loại chương trình (182): học đủ, tối thiểu mỗi học phần, tối thiểu cả năm
   function ruleChecks(): Chk[] {
     const out: Chk[] = []
@@ -387,6 +406,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       const no = ws.filter(w => !vlay.wkNote?.[w])
       return no.length ? [{ lv: 'wn', label: 'Tuần giảm tiết chưa ghi lý do', val: no.length > 1 ? `${no.length} tuần` : `Tuần ${no[0]}`, note: no.length > 1 ? no.map(w => 'Tuần ' + w).join(', ') + '.' : undefined, week: no[0] } as Chk] : [] })(),
     ...ruleChecks(),
+    ...readyChecks(),
     ...(hk1.periods && hk2.periods && Math.max(hk1.periods, hk2.periods) >= 2 * Math.min(hk1.periods, hk2.periods)
       ? [{ lv: 'wn', label: 'Lệch học kỳ', val: `HK1 ${hk1.periods} · HK2 ${hk2.periods}`, note: `${hk1.periods > hk2.periods ? 'HK1' : 'HK2'} nhiều gấp đôi ${hk1.periods > hk2.periods ? 'HK2' : 'HK1'} trở lên.` } as Chk] : []),
   ]
@@ -528,6 +548,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   }
   async function cancelEdit() { if (dirty) await load(); setEditing(false); setMsg(null) }
   async function createNew() {
+    if (noCal) return setMsg([`Chưa có lịch năm học ${year} (cả lịch trường và lịch chung KDI). Thiết lập ở Quản trị › Năm học & học kỳ rồi tạo phân phối.`, true])
     setBusy(true)
     const meta = { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay }
     const { data, error } = await supabase.rpc('ppct_org_create', { p_org: plan!.org_id, p_package: plan!.package_id, p_grade: plan!.grade, p_year: plan!.school_year, p_meta: meta, p_items: items })
@@ -593,7 +614,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <div className="pp-actions">
         {isNew ? <>
           <button type="button" disabled={busy} onClick={onBack}>Huỷ</button>
-          <button type="button" className="primary" disabled={busy || !items.length} title={items.length ? undefined : 'Chọn ít nhất một chủ đề hoặc học phần'} onClick={createNew}>{busy ? 'Đang tạo…' : 'Tạo phân phối'}</button>
+          <button type="button" className="primary" disabled={busy || !items.length || noCal} title={noCal ? 'Chưa có lịch năm học (trường và KDI)' : items.length ? undefined : 'Chọn ít nhất một chủ đề hoặc học phần'} onClick={createNew}>{busy ? 'Đang tạo…' : 'Tạo phân phối'}</button>
         </> : edit ? <>
           <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
           <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
@@ -614,6 +635,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     </div>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     {msg && !msg[1] && <p className="msg ok">{msg[0]}</p>}
+    {isNew && noCal && <div className="pp-verban pp-nocal">⚠ Chưa có <b>lịch năm học {year}</b>: trường chưa có lịch riêng và lịch chung KDI cũng chưa có năm học này, nên chưa tạo được phân phối.{!admin && <> <button type="button" className="linkbtn" onClick={() => window.dispatchEvent(new CustomEvent('go-page', { detail: 'Năm học & học kỳ' }))}>Thiết lập năm học ›</button></>}</div>}
     {drafting && <div className="pp-verban">ⓘ Giáo viên đang dạy theo <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.approved_at)})` : ''}. Phiên bản {ver} chỉ thay thế khi được duyệt.
       {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với Phiên bản {live}</button>}</div>}
     {edit ? <div className="pp-mform pp-mrow">

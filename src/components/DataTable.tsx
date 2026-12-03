@@ -29,13 +29,13 @@ export type Col<T> = {
 }
 type View = { hidden: string[]; order: string[]; widths: Record<string, number>; fit: boolean; seen?: string[]; pins?: string[]; sort?: [string, 1 | -1] | null; dense?: boolean }
 const EMPTY: View = { hidden: [], order: [], widths: {}, fit: false }
-const load = (id: string, cols: Col<unknown>[]): View => {
+const load = (id: string, cols: Col<unknown>[], fit = false): View => {
   try {
     const v = JSON.parse(localStorage.getItem('tt:' + id) ?? 'null')
     // Cột mới thêm sau khi người dùng đã lưu cách hiển thị: cột "ẩn mặc định" vẫn ẩn
     if (v) { const seen: string[] = v.seen ?? []; return { ...EMPTY, ...v, hidden: [...new Set([...(v.hidden ?? []), ...cols.filter(c => c.off && !seen.includes(c.key)).map(c => c.key)])] } }
   } catch { /* mặc định */ }
-  return { ...EMPTY, hidden: cols.filter(c => c.off).map(c => c.key) }
+  return { ...EMPTY, fit, hidden: cols.filter(c => c.off).map(c => c.key) }
 }
 const fold = (s: string) => norm(s).toLowerCase()
 const BLANK = '(Trống)'
@@ -113,8 +113,10 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
+  /** Bảng ít dòng: mặc định bật "Thu gọn cột" (vừa chiều ngang, không kéo qua lại; chữ dài xuống dòng, dòng cao hơn) */
+  fitCols?: boolean
   /** Thuộc tính thêm cho từng dòng (vd: kéo thả) */
   rowProps?: (r: T) => HTMLAttributes<HTMLTableRowElement>
   /** Ô đầu dòng tiêu đề / dòng dữ liệu (vd. ô chọn), không lọc, không ẩn */
@@ -156,7 +158,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
 }) {
   // Phân hệ 1, 2: bảng tự dùng dạng mới (ProDefault), trừ bảng nhỏ `simple` hoặc trang đặt pro={false}
   const pro = proProp ?? (useContext(ProDefault) && !simple)
-  const [view, setViewS] = useState<View>(() => load(id, cols as Col<unknown>[]))
+  const [view, setViewS] = useState<View>(() => load(id, cols as Col<unknown>[], !!fitCols))
   const setView = (f: (v: View) => View) => setViewS(v => { const n = { ...f(v), seen: [...new Set([...(v.seen ?? []), ...cols.map(c => c.key)])] }; try { localStorage.setItem('tt:' + id, JSON.stringify(n)) } catch { /* chỉ trong phiên */ } return n })
   const [filterOn, setFilterOn] = useState(false)
   const [rng, setRng] = useState<Record<string, Rng>>({})
@@ -273,7 +275,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
   // Chỉ nhắc số cột ẩn khi người dùng tự đổi so với mặc định
   const customHidden = [...view.hidden].sort().join() !== cols.filter(c => c.off).map(c => c.key).sort().join()
   const nHidden = cols.filter(c => !c.fixed && view.hidden.includes(c.key)).length
-  const changed = nHidden > 0 || view.order.length > 0 || Object.keys(view.widths).length > 0 || view.fit
+  const changed = nHidden > 0 || view.order.length > 0 || Object.keys(view.widths).length > 0 || view.fit !== !!fitCols
 
   // Cột chính (thường là tên): giữ độ rộng tối thiểu để tên không bị ép từng chữ khi màn hình hẹp
   // ---- Bảng pro: chọn dòng kiểu Gmail, ghim bộ lọc, lưu bộ lọc, sắp xếp ----
@@ -407,7 +409,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
             <span className="ttgrip" aria-hidden="true">⠿</span>
             <label><input type="checkbox" checked={c.fixed || !view.hidden.includes(c.key)} disabled={c.fixed} onChange={() => toggle(c.key)} /> {c.label}</label>
           </li>)}</ul>
-          {changed && <button type="button" className="ttreset" onClick={() => { setView(() => ({ ...EMPTY, hidden: cols.filter(c => c.off).map(c => c.key) })); setMenu(false) }}>Về mặc định</button>}
+          {changed && <button type="button" className="ttreset" onClick={() => { setView(() => ({ ...EMPTY, fit: !!fitCols, hidden: cols.filter(c => c.off).map(c => c.key) })); setMenu(false) }}>Về mặc định</button>}
         </div>}
       </div>
   </>

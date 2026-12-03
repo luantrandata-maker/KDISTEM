@@ -122,13 +122,13 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       <span className="headmore"><RowMenu items={menu} label="Loại chương trình" /></span>
     </HeadAction>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable fit pro colFilter id="program-types" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
+    <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
       onRow={r => { setMsg(''); setView({ k: 'track', code: r.t.code }) }} empty="Chưa có loại chương trình nào." />
   </>
 }
 
 /** Thông tin chung của loại CT ở đầu trang chi tiết (cùng kiểu Thông tin chung của chủ đề): thẻ nhãn, các ô thông tin, mô tả, ghi chú */
-function TrackInfo({ t, pkgs }: { t: StemTrack; pkgs: ProgramPackage[] }) {
+export function TrackInfo({ t, pkgs }: { t: StemTrack; pkgs: ProgramPackage[] }) {
   const none = <span className="tcnone">Chưa nhập</span>
   const pills = (l: string[]) => l.length ? <span>{l.map(x => <i key={x} className="tcpill">{x}</i>)}</span> : none
   const [min, setMin] = useState(() => localStorage.getItem('trkov.min') === '1')

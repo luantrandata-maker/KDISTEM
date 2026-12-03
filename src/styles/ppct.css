@@ -583,3 +583,11 @@
 .pp .pp-ys-ov>.pp-ys-g>div{grid-row:1;border-radius:5px;background:repeating-linear-gradient(135deg,rgba(251,233,192,.55) 0 5px,rgba(253,243,220,.25) 5px 9px);box-shadow:inset 0 0 0 1px #f5dfa6}
 .pp .pp-ys-c.x,.pp .pp-ys-s.x{background:transparent!important}
 .pp .pp-ys-w.x{background:transparent;position:relative;z-index:2}
+/* Tiến độ 2 dòng: "Chưa tạo (3)" tô màu theo trạng thái, dòng dưới là các khối */
+.pp-step{align-items:flex-start;min-width:calc(84px * var(--fz,1));font-size:calc(12px * var(--fz,1))}
+.pp-step .pp-step-l{white-space:nowrap}
+.pp-step.has .pp-step-l{font-weight:600}
+.pp-step.s-none.has .pp-step-l{color:#64748b}.pp-step.s-draft.has .pp-step-l{color:#2563eb}
+.pp-step.s-pending.has .pp-step-l{color:#b45309}.pp-step.s-approved.has .pp-step-l{color:#15803d}
+.pp-step small{white-space:nowrap}
+.pp-step-ar{padding:0 8px 0 2px;line-height:1.3}

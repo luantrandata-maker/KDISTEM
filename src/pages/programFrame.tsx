@@ -310,7 +310,8 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
   const allTs = ts, gridTs = fq ? ts.filter(r => fs.some(b => foldVi(b[2](r)).includes(fq))) : ts
   if (mode === 'grid') {
     // Tổng hợp theo khối: mỗi cột một khối, mỗi hàng một học phần (loại chỉ có chủ đề: một hàng); ô = số chủ đề · số tiết, bấm để xem danh sách
-    const gs = [...new Set(allTs.map(r => r.t.grade))].sort((a, b) => a - b)
+    // Luôn hiện đủ 12 khối (K1–K12), khối chưa có chủ đề để trống
+    const gs = Array.from({ length: 12 }, (_, i) => i + 1)
     const all0 = allTs, ts = gridTs
     // Bấm ô: chọn mục đó (để nút thêm / sửa điền sẵn) và mở ngăn bên phải với danh sách chủ đề, không chuyển sang Danh sách
     const pick = (k: string) => { if (sel !== k) onSel(k); setCell(k) }
@@ -330,14 +331,18 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
         { key: 'periods', label: 'Số tiết', thClass: 'fc-per', text: r => String(r.t.periods), cell: r => r.t.periods },
         { key: 'parts', label: 'Nội dung', thClass: 'fc-parts', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
         { key: 'st', label: 'Trạng thái', thClass: 'fc-st', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} /> },
-        ...(split.has(cell) ? [{ key: 'part', label: 'Phần', thClass: 'fc-part', text: partName, cell: (r: R) => partName(r) || dash }] : []),
       ]
+      // Học phần chia HP1 / HP2: nhóm danh sách theo phần (dòng nhóm: tên phần · số chủ đề · số tiết), không cần cột Phần
+      const partKey = (r: R) => r.t.part || 0
+      const partGroup = split.has(cell) ? (r: R, prev: R | undefined, span: number, shown: R[]) => prev && partKey(prev) === partKey(r) ? null : (() => {
+        const l = shown.filter(x => partKey(x) === partKey(r))
+        return <tr className="grprow"><td colSpan={span}><b>{r.t.part ? `Học phần ${r.t.part} (HP${r.t.part})` : 'Dùng chung'}</b> <small className="sub">· {l.length} chủ đề · {tiet(l)} tiết</small></td></tr> })() : undefined
       side = <Drawer onClose={() => setCell(null)} title={<>{tr && chip(tr.code)} {m ? m.name : tr?.name} · {gradeName(g)}</>}
         actions={<span className="frside-acts">
           {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề/ dự án</button>}
         </span>}>
         <p className="sub" style={{ marginTop: 0 }}>{m && tr ? tr.name + ' · ' : ''}{list.length} chủ đề · {tiet(list)} tiết{hp[0] + hp[1] ? ` · HP1 ${hp[0]} chủ đề, HP2 ${hp[1]} chủ đề` : ''}{list.length > 0 && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(r => r.t.id))}/{list.length} chủ đề</b></> : null}</p>
-        <DataTable id="frame-cell-v4" noTools noFoot rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
+        <DataTable id="frame-cell-v4" pro noTools noFoot groupRows={partGroup} rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
           rowMenu={rowMenu ? r => rowMenu(r.t) : undefined} empty={<span className="sub">Chưa có chủ đề.</span>} />
       </Drawer>
     }
@@ -361,7 +366,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
           const mods = modules.filter(m => m.track_code === tr.code && m.active !== false && (!fq || l.some(r => r.m.id === m.id))).sort((a, b) => a.sort - b.sort)
           if (fq && !l.length) return null
           return <Fragment key={tr.code}>
-            <tr className={'frgrp' + (sel === tr.code ? ' on' : '')} style={{ '--k': c } as React.CSSProperties} onClick={() => onSel(tr.code)} title="Chọn loại CT này"><td colSpan={gs.length + 2}>{chip(tr.code)} <b>{tr.name}</b> <small className="sub">· {tr.use_modules === false ? 'chỉ có chủ đề' : `${mods.length} học phần`} · {tiet(l)} tiết</small></td></tr>
+            {!single && <tr className={'frgrp' + (sel === tr.code ? ' on' : '')} style={{ '--k': c } as React.CSSProperties} onClick={() => onSel(tr.code)} title="Chọn loại CT này"><td colSpan={gs.length + 2}>{chip(tr.code)} <b>{tr.name}</b> <small className="sub">· {tr.use_modules === false ? 'chỉ có chủ đề' : `${mods.length} học phần`} · {tiet(l)} tiết</small></td></tr>}
             {tr.use_modules === false
               ? <tr className={sel.startsWith(tr.code + '/') ? 'on' : ''}><td>Chủ đề theo khối</td>{cellOf(l, g => `${tr.code}/${g}`, c)}<td className="frtot"><b>{l.length}</b> <small className="frcd">CĐ</small><small>{tiet(l)} tiết</small></td></tr>
               : mods.map(m => { const x = l.filter(r => r.m.id === m.id), mk = `${tr.code}/${m.id}`

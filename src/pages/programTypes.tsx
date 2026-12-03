@@ -3,7 +3,6 @@ import { supabase } from '../lib/supabase'
 import { EDU_ACTIVITY_NAME, SCHEDULE_MODE_NAME, STEM_LEVEL_NAME, useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
 import { fmtGrades } from '../lib/eduLevels'
 import { loadFrame, loadPackages, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
-import { fullCount, topicStatus, useTopicParts } from '../lib/topicParts'
 import { PROGRAM_COLOR } from './teacher/common'
 import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
@@ -11,6 +10,7 @@ import { DetailHead } from '../components/DetailHead'
 import { ElView, HeadSave } from '../components/ElView'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { RowMenu } from '../components/ProTools'
+import { Icon } from '../components/Icon'
 import { TabbedPages } from '../components/TabbedPages'
 import { ProgramFrame } from './programFrame'
 import { BLANK_TRACK, TrackForm, trackErr } from './stemTracks'
@@ -35,7 +35,6 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   const [edit, setEdit] = useState<string | null>(null)   // '' = thêm loại mới
   const [msg, setMsg] = useState('')
   const trackSave = useRef<(() => void) | null>(null)
-  const parts = useTopicParts()
   const reload = () => {
     loadFrame().then(r => { setModules(r.modules); setTopics(r.topics) })
     loadPackages().then(r => { setPackages(r.packages); setItems(r.items) })
@@ -47,7 +46,6 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   const pkgsOf = (code: string) => packages.filter(p => p.active !== false && items.some(i => i.package_id === p.id && i.track_code === code))
   const pkgText = (code: string) => { const ps = pkgsOf(code), live = packages.filter(p => p.active !== false)
     return !ps.length ? '' : ps.length === live.length && live.length > 1 ? `Cả ${ps.length} gói` : ps.map(p => p.name).join(', ') }
-  const tiet = (ts: ProgramTopic[]) => ts.reduce((x, t) => x + (t.periods || 0), 0)
   const gradesOf = (ts: ProgramTopic[]) => [...new Set(ts.map(t => t.grade))].sort((a, b) => a - b)
   const levels = (t: StemTrack) => t.levels.map(l => STEM_LEVEL_NAME[l]).join(', ')
 
@@ -93,7 +91,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       <DetailHead back="Loại chương trình" onBack={back} title={<>{chip(cur.code)} {cur.title || cur.name}</>} extra={onPill(cur)}
         actions={acts.length ? <ActionBar items={acts} /> : undefined} />
       {msg && <p className="msg" role="status">{msg}</p>}
-      <TrackInfo t={cur} pkgs={pkgText(cur.code)} />
+      <TrackInfo t={cur} pkgs={pkgsOf(cur.code)} />
       <ProgramFrame key={cur.code} trackCode={cur.code} />
     </>
   }
@@ -107,15 +105,12 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
     { key: 'desc', label: 'Mô tả', w: '22%', text: r => r.t.description ?? '', cell: r => r.t.description ? <span title={r.t.description}>{r.t.description}</span> : dash },
     { key: 'act', label: 'Hoạt động GD', text: r => r.t.edu_activity ? EDU_ACTIVITY_NAME[r.t.edu_activity] : '', values: r => [r.t.edu_activity ? EDU_ACTIVITY_NAME[r.t.edu_activity] : 'Chưa chọn'],
       cell: r => r.t.edu_activity ? EDU_ACTIVITY_NAME[r.t.edu_activity] : dash },
-    { key: 'lv', label: 'Cấp học', off: true, text: r => levels(r.t), values: r => r.t.levels.map(l => STEM_LEVEL_NAME[l]), cell: r => levels(r.t) || dash },
-    { key: 'mods', label: 'Học phần', text: r => r.t.use_modules === false ? '' : String(r.nm), cell: r => r.t.use_modules === false ? <small className="sub">Chỉ có chủ đề</small> : r.nm },
-    { key: 'topics', label: 'Chủ đề', text: r => String(r.ts.length), cell: r => r.ts.length ? `${r.ts.length} CĐ` : dash },
-    { key: 'periods', label: 'Số tiết', text: r => String(tiet(r.ts)), cell: r => r.ts.length ? tiet(r.ts) : dash },
-    { key: 'grades', label: 'Khối', text: r => fmtGrades(gradesOf(r.ts)), cell: r => r.ts.length ? fmtGrades(gradesOf(r.ts)) : dash },
-    { key: 'full', label: 'Đủ 6 phần', text: r => `${fullCount(parts, r.ts.map(t => t.id))}/${r.ts.length}`,
-      cell: r => !r.ts.length ? dash : parts ? `${fullCount(parts, r.ts.map(t => t.id))}/${r.ts.length}` : <small className="sub">…</small> },
-    { key: 'rel', label: 'Đã ban hành', text: r => `${r.ts.filter(t => topicStatus(t) === 'released').length}/${r.ts.length}`,
-      cell: r => r.ts.length ? `${r.ts.filter(t => topicStatus(t) === 'released').length}/${r.ts.length}` : dash },
+    { key: 'lv', label: 'Cấp học', text: r => levels(r.t), values: r => r.t.levels.map(l => STEM_LEVEL_NAME[l]), cell: r => levels(r.t) || dash },
+    { key: 'aud', label: 'Đối tượng học sinh', w: '14%', text: r => r.t.audience ?? '', cell: r => r.t.audience || dash },
+    { key: 'sch', label: 'Cách xếp lịch', text: r => SCHEDULE_MODE_NAME[r.t.schedule_mode ?? 'timetable'], values: r => [SCHEDULE_MODE_NAME[r.t.schedule_mode ?? 'timetable']],
+      cell: r => SCHEDULE_MODE_NAME[r.t.schedule_mode ?? 'timetable'] },
+    { key: 'size', label: 'Quy mô', off: true, text: r => `${r.nm} học phần ${r.ts.length} chủ đề`,
+      cell: r => r.ts.length ? <small>{r.t.use_modules === false ? '' : `${r.nm} HP · `}{r.ts.length} CĐ · {fmtGrades(gradesOf(r.ts))}</small> : dash },
     { key: 'pkg', label: 'Trong gói', text: r => pkgText(r.t.code), values: r => pkgsOf(r.t.code).map(p => p.name), cell: r => pkgText(r.t.code) || <small className="sub">Chưa có gói nào</small> },
     { key: 'st', label: 'Trạng thái', text: r => r.t.active === false ? 'Ngừng dùng' : 'Đang dùng', values: r => [r.t.active === false ? 'Ngừng dùng' : 'Đang dùng'], cell: r => onPill(r.t) },
   ]
@@ -132,24 +127,38 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   </>
 }
 
-/** Thông tin loại CT ở đầu trang chi tiết: mô tả bên trái (dài thì "Xem thêm", kèm ghi chú, căn cứ), các mục còn lại xếp lưới bên phải */
-function TrackInfo({ t, pkgs }: { t: StemTrack; pkgs: string }) {
-  const [more, setMore] = useState(false)
-  const settings = [t.use_modules === false ? 'Chỉ có chủ đề' : 'Chia học phần', t.school_pick_topics ? 'Trường tự chọn chủ đề' : 'Học đủ chủ đề',
-    t.school_arrange_ppct !== false ? 'Trường tự xếp PPCT' : 'PPCT theo KDI / Sở', SCHEDULE_MODE_NAME[t.schedule_mode ?? 'timetable']].join(' · ')
-  const long = (t.description?.length ?? 0) > 160 || !!t.notes
-  const kv: [string, string][] = [
-    ['Hình thức', t.form ?? ''], ['Hoạt động giáo dục', t.edu_activity ? EDU_ACTIVITY_NAME[t.edu_activity] : ''],
-    ['Giáo viên dạy', t.teachers ?? ''], ['Đối tượng học sinh', t.audience ?? ''], ['Thời lượng', t.duration ?? ''],
-    ['Cấp học', t.levels.map(l => STEM_LEVEL_NAME[l]).join(', ')], ['Môn học', t.subjects.join(', ')],
-    ['Thiết lập cho trường', settings], ['Trong gói', pkgs],
-  ]
-  return <section className="infogrid" aria-label="Thông tin loại chương trình">
-    <div className={'igdesc' + (more ? ' open' : '')}><small>Mô tả</small>
-      <p>{t.description || '—'}</p>
-      {more && t.notes && <><small>Ghi chú, căn cứ</small><p>{t.notes}</p></>}
-      {long && <button type="button" className="linkbtn" onClick={() => setMore(!more)}>{more ? 'Thu gọn' : 'Xem thêm'}</button>}
+/** Thông tin chung của loại CT ở đầu trang chi tiết (cùng kiểu Thông tin chung của chủ đề): thẻ nhãn, các ô thông tin, mô tả, ghi chú */
+function TrackInfo({ t, pkgs }: { t: StemTrack; pkgs: ProgramPackage[] }) {
+  const none = <span className="tcnone">Chưa nhập</span>
+  const pills = (l: string[]) => l.length ? <span>{l.map(x => <i key={x} className="tcpill">{x}</i>)}</span> : none
+  const [min, setMin] = useState(() => localStorage.getItem('trkov.min') === '1')
+  const toggle = () => { setMin(v => { localStorage.setItem('trkov.min', v ? '0' : '1'); return !v }); setTimeout(() => window.dispatchEvent(new Event('resize')), 0) }
+  const btn = <button type="button" className="trkmin" onClick={toggle} title={min ? 'Mở rộng thông tin' : 'Thu gọn thông tin'}
+    aria-label={min ? 'Mở rộng thông tin' : 'Thu gọn thông tin'} aria-expanded={!min}><Icon n={min ? 'chevDown' : 'chevUp'} /></button>
+  if (min) {
+    const sum = t.description?.replace(/\s+/g, ' ').trim() || 'Chưa có mô tả'
+    return <section className="tcsec tcbox trkov min" aria-label="Thông tin chung của loại chương trình">
+      <span className="trksum" title={sum}>{sum}</span>{btn}</section>
+  }
+  return <section className="tcsec tcbox trkov" aria-label="Thông tin chung của loại chương trình">
+    {btn}
+    <div className="tcov">
+      <div className="tccards">
+        <div><small>Hoạt động giáo dục</small>{t.edu_activity ? <b>{EDU_ACTIVITY_NAME[t.edu_activity]}</b> : none}</div>
+        <div><small>Cấp học</small>{t.levels.length ? <b>{t.levels.map(l => STEM_LEVEL_NAME[l]).join(', ')}</b> : none}</div>
+        <div><small>Cách xếp lịch</small><b>{SCHEDULE_MODE_NAME[t.schedule_mode ?? 'timetable']}</b></div>
+        <div><small>Cấu trúc</small><b>{t.use_modules === false ? 'Chỉ có chủ đề' : 'Chia học phần'}</b></div>
+        <div><small>Chọn chủ đề</small><b>{t.school_pick_topics ? 'Trường tự chọn chủ đề' : 'Học đủ chủ đề'}</b></div>
+        <div><small>Phân phối chương trình</small><b>{t.school_arrange_ppct !== false ? 'Trường tự xếp PPCT' : 'PPCT theo KDI / Sở'}</b></div>
+        <div><small>Hình thức</small>{t.form ? <b>{t.form}</b> : none}</div>
+        <div><small>Giáo viên dạy</small>{t.teachers ? <b>{t.teachers}</b> : none}</div>
+        <div><small>Đối tượng học sinh</small>{t.audience ? <b>{t.audience}</b> : none}</div>
+        <div><small>Thời lượng</small>{t.duration ? <b title={t.duration}>{t.duration}</b> : none}</div>
+        <div><small>Môn học</small>{pills(t.subjects)}</div>
+        <div><small>Trong gói</small>{pills(pkgs.map(p => p.name))}</div>
+      </div>
+      <div className="tcreq"><small>Mô tả</small>{t.description ? <p style={{ whiteSpace: 'pre-line' }}>{t.description}</p> : none}</div>
+      {t.notes && <div className="tcreq"><small>Ghi chú, căn cứ</small><p style={{ whiteSpace: 'pre-line' }}>{t.notes}</p></div>}
     </div>
-    {kv.map(([k, v]) => <div key={k} className="igcell"><small>{k}</small><span title={v || undefined}>{v || '—'}</span></div>)}
   </section>
 }

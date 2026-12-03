@@ -3883,7 +3883,7 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 @media (min-width:900px){.main .frgrid .fitscreen>.frgridwrap{max-height:none;overflow:visible}}
 .main .frgridtbl tr.frgrp,.main .frgridtbl td.frmod{cursor:pointer}
 .main .frgridtbl tr.frgrp.on>td,.main .frgridtbl tr.on>td{background:color-mix(in srgb,var(--primary,#1d4ed8) 11%,var(--surface,#fff))}
-.main .frgridtbl tr.frgrp.on>td:first-child,.main .frgridtbl tr.on>td:first-child{color:var(--primary,#1d4ed8);font-weight:600}
+.main .frgridtbl tr.frgrp.on>td:first-child{color:var(--primary,#1d4ed8);font-weight:600}
 .main .frgridtbl td.frmod:hover{color:var(--primary,#1d4ed8)}
 .frside-acts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* Nút thêm trong ngăn cao bằng nút × (36px) */
@@ -4514,12 +4514,18 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .tstatus.ok{background:var(--ok-bg,#dcfce7);color:var(--ok-fg,#15803d)}
 .tstatus.off{background:#e5e7eb;color:#5b6472}
 
-/* Khung thông tin đầu trang chi tiết (vd chi tiết loại chương trình): ô Mô tả bên trái (dài thì "Xem thêm"), các mục còn lại xếp lưới */
-.main[data-ui="std"] .infogrid{display:grid;grid-template-columns:minmax(260px,1.6fr) repeat(auto-fill,minmax(170px,1fr));border:1px solid var(--line);border-radius:8px;background:var(--surface);margin:0 0 8px;overflow:hidden}
-.main[data-ui="std"] .infogrid>div{padding:calc(6px * var(--fz,1)) 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0;font-size:calc(13px * var(--fz,1))}
-.main[data-ui="std"] .infogrid small{display:block;color:var(--muted);font-size:calc(11.5px * var(--fz,1));margin-bottom:2px}
-.main[data-ui="std"] .infogrid .igcell>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.main[data-ui="std"] .infogrid .igdesc{grid-row:span 2}
-.main[data-ui="std"] .infogrid .igdesc p{margin:0 0 4px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.main[data-ui="std"] .infogrid .igdesc.open p{display:block}
-.main[data-ui="std"] .infogrid .igdesc .linkbtn{padding:0;border:0;background:none;color:var(--primary);cursor:pointer;font-size:calc(12.5px * var(--fz,1))}
+/* Thông tin chung của loại chương trình (trang chi tiết loại): cùng kiểu Thông tin chung của chủ đề, khoảng cách gọn với bảng bên dưới */
+.main[data-ui="std"] .trkov{margin-bottom:8px;padding:10px 44px 10px 14px;position:relative}
+.main[data-ui="std"] .trkov .trkmin{position:absolute;top:8px;right:8px;width:28px;height:28px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--muted);cursor:pointer}
+.main[data-ui="std"] .trkov .trkmin:hover{color:var(--primary);border-color:var(--primary)}
+.main[data-ui="std"] .trkov.min{padding-top:8px;padding-bottom:8px;min-height:44px;display:flex;align-items:center}
+.main[data-ui="std"] .trkov .trksum{font-size:calc(13px * var(--fz,1));color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main[data-ui="std"] .trkov .tcov{gap:6px}
+.main[data-ui="std"] .trkov .tcreq{margin-top:6px}
+.main[data-ui="std"] .trkov .tccards{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.main[data-ui="std"] .trkov .tccards>div{padding:5px 10px;gap:1px;border-radius:8px}
+.main[data-ui="std"] .trkov .tccards small,.main[data-ui="std"] .trkov .tcreq small{font-size:calc(10.5px * var(--fz,1))}
+.main[data-ui="std"] .trkov .tccards b{font-size:calc(13px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main[data-ui="std"] .trkov .tcreq p{margin:2px 0 0;font-size:calc(13px * var(--fz,1))}
+/* Nút thêm đặt ngay trên bảng (cạnh nút Tổng hợp / Danh sách): cùng chiều cao với nút đổi kiểu xem */
+main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!important;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center}

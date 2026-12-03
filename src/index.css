@@ -4544,6 +4544,15 @@ main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!imp
 @container (max-width:340px){.formgrid.g3{grid-template-columns:minmax(0,1fr)}.formgrid.g3 .s2{grid-column:1/-1}}
 .trackform{margin-top:0}
 .trackform .pdcard .formgrid{grid-template-columns:minmax(0,1fr)}
+.trackform .pdcard .formgrid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .trackform .pdsec{font-weight:700;font-size:calc(13px * var(--fz,1));color:var(--primary);margin:0 0 6px}
 .trackform .pdsec+*{margin-top:0}
 .trackform .pdsep{border-top:1px solid var(--line);margin:12px 0 10px}
+
+/* Chi tiết loại chương trình: thông tin không đóng khung (bỏ các khối nền xám), chỉ nhãn + giá trị */
+.main[data-ui="std"] .trkov .tccards{gap:8px 24px}
+.main[data-ui="std"] .trkov .tccards>div{background:none;border:0;border-radius:0;padding:2px 0}
+/* Bảng ít dòng (DataTable fitCols + className "ttwrap"): vừa chiều ngang, chữ dài xuống dòng (tối đa 3 dòng), dòng cao theo nội dung */
+.main[data-ui="std"] .ttable.ttfit.ttwrap>tbody>tr>td,.main[data-ui="std"] .ttable.ttfit.ttwrap>tbody>tr>td *{white-space:normal!important;overflow-wrap:break-word}
+.main[data-ui="std"] .ttable.ttfit.ttwrap>tbody>tr>td{height:auto;padding-top:7px;padding-bottom:7px;line-height:1.4;vertical-align:top}
+.main[data-ui="std"] .ttable.ttfit.ttwrap .tdc:not(:has(input,select,textarea,[aria-expanded],details,.slact,.slopen)){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;max-height:none}

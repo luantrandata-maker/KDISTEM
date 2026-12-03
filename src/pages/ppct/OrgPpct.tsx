@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { useStemTracks, TRACK_COLOR } from '../../lib/stemTracks'
+import { pickModeOf, useStemTracks, weekModeOf, TRACK_COLOR } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
@@ -11,7 +11,7 @@ import { schoolYear } from '../department/Governance'
 import { CTGD_OPEN, takePpctOpen } from './openTarget'
 import { groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
-import { arrange, capOf, defAt, itemKey, laneBase, LaneList, laneOf, laneTotal, readGaps, readLayout, weekLoad, YearStrip, type Layout, type PickCtx } from './OrgPick'
+import { arrange, byOrder, capOf, defAt, itemKey, laneBase, LaneList, laneOf, laneTotal, readGaps, readLayout, weekLoad, YearStrip, type Layout, type PickCtx } from './OrgPick'
 import {
   fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
@@ -312,6 +312,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const st = plan.status
   const mayEdit = canEdit && st !== 'pending'
   const edit = mayEdit && editing
+  // Tuần do KDI xếp (week_mode 'kdi'): chỉ KDI (admin) chỉnh tuần, trường chỉ chọn nội dung
+  const locked = new Set(admin ? [] : fr.tracks.filter(t => weekModeOf(t) === 'kdi').map(t => t.code))
   const sorted = [...items].sort((a, b) => a.seq - b.seq)
   const usedCodes = (l: PlanItem[]) => [...new Set(l.map(i => i.track_code))]
   // Bản cũ xếp nối tiếp (trước 01/12): xem như mỗi loại một hàng; sửa thì chuyển sang cách xếp mới
@@ -353,6 +355,23 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     return out.length ? [{ code: L.code, ws: out }] : [] })
   const trName = (c: string) => fr.tracks.find(t => t.code === c)?.name ?? c
   const span = (ws: number[]) => ws.length > 1 ? `Tuần ${ws[0]}–${ws[ws.length - 1]}` : `Tuần ${ws[0]}`
+  const chosen = new Set(items.map(itemKey))
+  // Thiết lập của loại chương trình (182): học đủ, tối thiểu mỗi học phần, tối thiểu cả năm
+  function ruleChecks(): Chk[] {
+    const out: Chk[] = []
+    for (const t of fr.tracks) {
+      const ls = topics.filter(x => x.track_code === t.code); if (!ls.length) continue
+      const on = ls.filter(x => chosen.has(itemKey({ slot: x.slot, topic_id: x.topic.id })))
+      const mode = pickModeOf(t)
+      if (mode === 'all' && on.length < ls.length) out.push({ lv: 'er', label: `${t.name}: phải học đủ`, val: `${on.length}/${ls.length}`, note: edit ? 'Tick lại các chủ đề còn thiếu.' : 'Bấm ✎ để tick đủ.' })
+      if (mode === 'topic' && t.use_modules !== false && t.min_per_module) {
+        const low = [...new Set(ls.map(x => x.slot))].filter(sl => { const a = ls.filter(x => x.slot === sl), n = a.filter(x => on.includes(x)).length; return n > 0 && n < Math.min(t.min_per_module!, a.length) })
+        if (low.length) out.push({ lv: 'er', label: `${t.name}: thiếu chủ đề trong học phần`, val: `${low.length} học phần`, note: `Mỗi học phần đã chọn cần ít nhất ${t.min_per_module} chủ đề (HP${low.join(', HP')}).` })
+      }
+      if (mode !== 'all' && t.min_total && on.length < Math.min(t.min_total, ls.length)) out.push({ lv: 'er', label: `${t.name}: chưa đủ số chủ đề`, val: `${on.length}/${t.min_total}`, note: `Cả năm cần ít nhất ${t.min_total} chủ đề.` })
+    }
+    return out
+  }
   const checks: Chk[] = items.length === 0 ? [{ lv: 'er', label: 'Chưa chọn chủ đề nào', val: '0' }] : [
     extra ? { lv: 'er', label: `${extra} chủ đề không còn trong gói`, val: `${items.length - extra}/${items.length}`, note: nm(items.filter(i => !topics.some(t => t.slot === i.slot && t.topic.id === i.topic_id))) + (edit ? '. Bỏ tick các chủ đề này.' : '. Bấm ✎ để bỏ.') }
       : { lv: 'ok', label: isNew ? 'Đã chọn ít nhất 1 mục' : 'Chủ đề đã chọn thuộc gói', val: `${items.length}/${items.length}` },
@@ -367,6 +386,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     ...(() => { const ws = [...new Set(usedCodes(items).flatMap(c => Object.keys(laneOf(vlay, c).wk ?? {}).map(Number)))].sort((a, b) => a - b)
       const no = ws.filter(w => !vlay.wkNote?.[w])
       return no.length ? [{ lv: 'wn', label: 'Tuần giảm tiết chưa ghi lý do', val: no.length > 1 ? `${no.length} tuần` : `Tuần ${no[0]}`, note: no.length > 1 ? no.map(w => 'Tuần ' + w).join(', ') + '.' : undefined, week: no[0] } as Chk] : [] })(),
+    ...ruleChecks(),
     ...(hk1.periods && hk2.periods && Math.max(hk1.periods, hk2.periods) >= 2 * Math.min(hk1.periods, hk2.periods)
       ? [{ lv: 'wn', label: 'Lệch học kỳ', val: `HK1 ${hk1.periods} · HK2 ${hk2.periods}`, note: `${hk1.periods > hk2.periods ? 'HK1' : 'HK2'} nhiều gấp đôi ${hk1.periods > hk2.periods ? 'HK2' : 'HK1'} trở lên.` } as Chk] : []),
   ]
@@ -379,7 +399,6 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const restOf = new Map(plan.rest_weeks.map(r => [r.week, r.label]))
   const usedTracks = fr.tracks.filter(t => items.some(i => i.track_code === t.code))
   const title = (i: PlanItem) => topicById.get(i.topic_id)?.title ?? '(chủ đề đã xoá)'
-  const chosen = new Set(items.map(itemKey))
   // 179: phiên bản. live = phiên bản giáo viên đang dạy; drafting = đang soạn phiên bản mới sau bản đã ban hành
   const live = plan.live_version ?? null
   const ver = plan.version ?? 1
@@ -392,14 +411,24 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     const p0 = o.p ?? plan!, sel = o.sel ?? chosen
     const conv = (o.l ?? lay).mode !== 'parallel'
     const l = toPar(o.l ?? lay)
-    const list = arrange(topics.filter(t => sel.has(itemKey({ slot: t.slot, topic_id: t.topic.id }))), p0, l, fr.tracks, o.gaps ?? (conv ? new Map() : readGaps(items, plan!, l)))
+    const list = arrange(byOrder(topics.filter(t => sel.has(itemKey({ slot: t.slot, topic_id: t.topic.id }))), l), p0, l, fr.tracks, o.gaps ?? (conv ? new Map() : readGaps(items, plan!, l)))
     list.forEach(x => { if (x.week_to > 60) x.week_to = 60; if (x.week_from > 60) x.week_from = 60 })
     setPlan({ ...p0, periods_per_week: Math.max(1, Math.min(20, laneTotal(l, usedCodes(list)))) }); setLay(l); change(list)
   }
   pickAll.current = () => pick(topics.map(t => itemKey({ slot: t.slot, topic_id: t.topic.id })), true)
-  function pick(keys: string[], on: boolean) { const sel = new Set(chosen); keys.forEach(k => on ? sel.add(k) : sel.delete(k)); re({ sel }) }
+  // Loại học đủ (pick_mode 'all'): không bỏ tick được
+  const mustKeep = new Set(topics.filter(t => pickModeOf(fr.tracks.find(x => x.code === t.track_code)) === 'all').map(t => itemKey({ slot: t.slot, topic_id: t.topic.id })))
+  function pick(keys: string[], on: boolean) { const sel = new Set(chosen); keys.forEach(k => on ? sel.add(k) : !mustKeep.has(k) && sel.delete(k)); re({ sel }) }
+  /** Đổi thứ tự chủ đề của một loại (kéo ⠿); null = về thứ tự KDI. Bỏ các tuần trống đã dời của loại đó */
+  function setOrder(code: string, keys: string[] | null) {
+    const order = { ...(vlay.order ?? {}) }; if (keys) order[code] = keys; else delete order[code]
+    const g = readGaps(items, plan!, vlay); items.filter(i => i.track_code === code).forEach(i => g.delete(itemKey(i)))
+    re({ l: { ...vlay, order }, gaps: g })
+  }
   /** Đổi tiết/tuần hoặc Bắt đầu: đổi tiết/tuần thì bỏ các tuần trống đã dời của loại đó */
   function setLayout(l: Layout) {
+    // Loại có tuần do KDI xếp: giữ nguyên tiết/tuần, lặp, bắt đầu
+    if (locked.size) l = { ...l, tracks: Object.fromEntries(Object.entries(l.tracks).map(([c, v]) => [c, locked.has(c) ? laneOf(vlay, c) : v])) }
     const g = readGaps(items, plan!, vlay)
     for (const c of Object.keys(l.tracks)) if (laneOf(l, c).ppw !== laneOf(vlay, c).ppw || !!laneOf(l, c).alt !== !!laneOf(vlay, c).alt) items.filter(i => i.track_code === c).forEach(i => g.delete(itemKey(i)))
     re({ l, gaps: g })
@@ -410,6 +439,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     const tracks = { ...vlay.tracks }
     const dw: Record<string, number> = {}
     for (const c of usedCodes(items)) {
+      if (locked.has(c)) continue
       const cfg = laneOf(vlay, c); const wk = { ...(cfg.wk ?? {}) }
       const def = defAt(vlay, c, plan!, laneBase(vlay, c, plan!, items), w)
       const v = caps?.[c]
@@ -438,6 +468,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   }
   /** Dời khối bôi đen (tuần a–b của một loại) d tuần: chỉ các bài trong khối dời, bài sau giữ tuần nếu còn chỗ, chồng thì tự lùi */
   function moveBlock(code: string, a: number, b: number, d: number) {
+    if (locked.has(code)) return setMsg([`Tuần của ${fr.tracks.find(t => t.code === code)?.name ?? code} do KDI xếp, trường không dời được.`, true])
     const lane = sorted.filter(i => i.track_code === code)
     const at = weekLoad(lane, laneOf(vlay, code).ppw, restSet, capOf(vlay, code, plan!, items)).at
     const idx = lane.map((i, k) => ({ i, k })).filter(x => (at.get(itemKey(x.i)) ?? []).some(p => p.w >= a && p.w <= b)).map(x => x.k)
@@ -463,7 +494,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   }
   const change = (list: PlanItem[]) => { setItems(list); setDirty(true); setMsg(null) }
   // Chọn nội dung ngay trên Lịch / Danh sách: mỗi loại trường mua trong gói là một dòng / cột
-  const pickCtx: PickCtx | undefined = topics.length ? { topics, modules: fr.modules, chosen, onPick: pick, onLay: setLayout } : undefined
+  const pickCtx: PickCtx | undefined = topics.length ? { topics, modules: fr.modules, chosen, onPick: pick, onLay: setLayout, order: vlay.order, onOrder: setOrder, locked } : undefined
   const showViews = items.length > 0 || (!!pickCtx && edit)
   // Tổng tiết/tuần: cộng tiết/tuần các loại; có loại học cách tuần thì ghi khoảng tiết thực của các tuần
   const ppwText = (() => { const cs = usedCodes(items)

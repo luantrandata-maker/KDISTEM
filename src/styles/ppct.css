@@ -601,3 +601,17 @@
 .pp .pp-ys-w.cur{color:var(--primary,#1d4ed8);font-weight:700}
 .pp .pp-wt tr.pp-wcur{outline:2px solid var(--primary,#1d4ed8);outline-offset:-2px}
 .pp .pp-wt tr.pp-wcur>td.pp-wk{background:#eef4ff}
+
+/* Thiết lập cho trường (182): kéo ⠿ đổi thứ tự, đã đổi thứ tự, thiếu tối thiểu, tuần do KDI xếp */
+.pp-hdl{cursor:grab;color:var(--muted,#94a3b8);letter-spacing:-2px;width:12px;flex:none;user-select:none}
+[draggable="true"]{cursor:grab}
+[data-drag="1"]{opacity:.45}
+[data-over="1"]{box-shadow:inset 0 2px 0 var(--primary,#1d4ed8);background:#eef4ff}
+.pp-mv{color:#c2410c;font-size:calc(11px * var(--fz,1));font-weight:600}
+.pp-pk-ord{display:flex;align-items:center;gap:8px;color:#c2410c;font-size:calc(12px * var(--fz,1));font-weight:600;padding:4px 0}
+.pp-pk-ord button{margin-left:auto;height:calc(26px * var(--fz,1));font-size:calc(12px * var(--fz,1));padding:0 10px}
+.pp-low{color:#b91c1c!important;font-weight:600}
+.pp-ys-r.srow.low .pp-ys-sl .nm{color:#b91c1c}
+.pp-pk-min{padding:4px 0 0}
+.pp-lock{padding:4px 0}
+.pp-pk-r.hp{font-weight:600}

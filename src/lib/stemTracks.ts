@@ -16,7 +16,27 @@ export type StemTrack = {
   use_modules?: boolean
   // 155: mã hiển thị KDI tự đặt (để trống = dùng mã gốc). Mã gốc CT1… giữ nguyên làm khoá dữ liệu
   label?: string
+  // 182: thiết lập cho trường (thay school_pick_topics / school_arrange_ppct, hai cột cũ tự đồng bộ)
+  pick_mode?: PickMode; min_per_module?: number | null; min_total?: number | null; order_mode?: OrderMode; week_mode?: WeekMode
 }
+export type PickMode = 'all' | 'module' | 'topic'
+export type OrderMode = 'fixed' | 'in_module' | 'free'
+export type WeekMode = 'school' | 'kdi'
+export const PICK_MODES: [PickMode, string][] = [['all', 'Học đủ (không bỏ được)'], ['module', 'Chọn cả học phần'], ['topic', 'Chọn chủ đề (trong học phần)']]
+export const ORDER_MODES: [OrderMode, string][] = [['fixed', 'Giữ thứ tự của KDI'], ['in_module', 'Trường đổi trong học phần'], ['free', 'Trường đổi tự do (cả học phần)']]
+export const WEEK_MODES: [WeekMode, string][] = [['school', 'Trường tự xếp tuần'], ['kdi', 'Theo tuần KDI xếp (trường chỉ xem)']]
+/** Thiết lập cho trường của một loại; bản chưa chạy migration 182 thì suy từ hai cột cũ */
+export const pickModeOf = (t?: StemTrack): PickMode => t?.pick_mode ?? (t?.school_pick_topics ? 'topic' : 'module')
+export const orderModeOf = (t?: StemTrack): OrderMode => t?.order_mode ?? 'fixed'
+/** Mô tả ngắn thiết lập cho trường: dùng ở chi tiết loại và danh sách */
+export function schoolRules(t: StemTrack) {
+  const pm = pickModeOf(t), om = orderModeOf(t)
+  const pick = pm === 'all' ? 'Học đủ chủ đề' : pm === 'module' ? 'Trường chọn học phần' : 'Trường chọn chủ đề'
+  const min = pm === 'all' ? '' : [pm === 'topic' && t.min_per_module ? `≥ ${t.min_per_module}/học phần` : '', t.min_total ? `≥ ${t.min_total} cả năm` : ''].filter(Boolean).join(', ')
+  return { pick: min ? `${pick} (${min})` : pick, order: om === 'fixed' ? 'Giữ thứ tự KDI' : om === 'in_module' ? (t.use_modules === false ? 'Trường đổi thứ tự' : 'Trường đổi thứ tự trong học phần') : 'Trường đổi thứ tự tự do',
+    week: weekModeOf(t) === 'school' ? 'Trường tự xếp tuần' : 'Tuần theo KDI' }
+}
+export const weekModeOf = (t?: StemTrack): WeekMode => t?.week_mode ?? (t?.school_arrange_ppct === false ? 'kdi' : 'school')
 
 export const STEM_LEVELS: [StemLevel, string][] = [['mamnon', 'Mầm non'], ['tieuhoc', 'Tiểu học'], ['thcs', 'THCS'], ['thpt', 'THPT'], ['thpt_nghe', 'THPT Nghề']]
 export const STEM_LEVEL_NAME = Object.fromEntries(STEM_LEVELS) as Record<StemLevel, string>

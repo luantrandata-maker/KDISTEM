@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
+import { orderModeOf, pickModeOf, trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramModule, ProgramTopic } from '../../lib/programFrame'
 import { gapsOf, layoutGaps, teachIdx, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
 
 // Phân phối theo trường (ảnh v26a, v31a, v33, v34): chọn nội dung từ gói ngay trên màn khối, lịch tự xếp sau khi chọn.
-// • Loại chương trình cho trường chọn chủ đề (school_pick_topics): tick từng chủ đề. Loại khác: tick cả học phần (bấm ▸ xem chủ đề).
+// • Theo thiết lập của loại chương trình (182): pick_mode 'topic' tick từng chủ đề (nhóm theo học phần), 'module' tick cả học phần,
+//   'all' học đủ (không bỏ được). order_mode khác 'fixed': kéo ⠿ đổi thứ tự (lưu ở layout.order). week_mode 'kdi': trường không chỉnh tuần.
 // • Mỗi loại một hàng riêng: tiết/tuần và "Bắt đầu" riêng. Bắt đầu = một tuần (học cùng lúc với loại khác)
 //   hoặc "Sau khi xong KDIx" (học hết loại kia mới học loại này). Số tiết mỗi chủ đề lấy theo gói.
 // • Trong một loại, chủ đề sau học tiếp phần tiết còn lại của tuần, nên một tuần có thể có 2 bài.
@@ -15,7 +16,9 @@ export type LaneCfg = { ppw: number; ppt: number; start: number; after?: string;
   alt?: boolean }
 /** wkNote: lý do chỉnh tiết của tuần (tuần có ngày nghỉ); tracks[code].wk: số tiết riêng của tuần đó.
  *  drop[tuần][chủ đề] = số tiết bỏ luôn khi giảm tiết tuần đó (không dồn sang tuần sau) */
-export type Layout = { mode: 'parallel' | 'serial'; tracks: Record<string, LaneCfg>; wkNote?: Record<string, string>; drop?: Record<string, Record<string, number>> }
+export type Layout = { mode: 'parallel' | 'serial'; tracks: Record<string, LaneCfg>; wkNote?: Record<string, string>; drop?: Record<string, Record<string, number>>
+  /** Thứ tự chủ đề trường tự đổi (order_mode của loại): order[mã loại] = khoá chủ đề theo thứ tự mới; không có = thứ tự KDI */
+  order?: Record<string, string[]> }
 export type Cal = { weeks_hk1: number; weeks_hk2: number; rest_weeks: RestWeek[]; periods_per_week: number }
 
 export const itemKey = (x: { slot: number; topic_id: string }) => x.slot + '|' + x.topic_id
@@ -25,7 +28,15 @@ export function readLayout(v: unknown): Layout {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Layout>
   return { mode: o.mode === 'parallel' ? 'parallel' : 'serial', tracks: o.tracks && typeof o.tracks === 'object' ? o.tracks : {},
     ...(o.wkNote && typeof o.wkNote === 'object' ? { wkNote: o.wkNote } : {}),
-    ...(o.drop && typeof o.drop === 'object' ? { drop: o.drop } : {}) }
+    ...(o.drop && typeof o.drop === 'object' ? { drop: o.drop } : {}),
+    ...(o.order && typeof o.order === 'object' ? { order: o.order } : {}) }
+}
+/** Xếp chủ đề theo thứ tự trường đã đổi (layout.order); chủ đề không có trong danh sách giữ thứ tự KDI, đứng sau */
+export function byOrder<T extends { track_code: string; slot: number; topic: { id: string } }>(l: T[], lay: Layout): T[] {
+  const o = lay.order; if (!o || !Object.keys(o).length) return l
+  const rank = new Map<string, number>(); Object.values(o).forEach(ks => ks.forEach((k, i) => rank.set(k, i)))
+  return l.map((x, i) => ({ x, i, r: rank.get(itemKey({ slot: x.slot, topic_id: x.topic.id })) }))
+    .sort((a, b) => a.x.track_code !== b.x.track_code || (a.r == null && b.r == null) ? a.i - b.i : (a.r ?? 1e6 + a.i) - (b.r ?? 1e6 + b.i)).map(z => z.x)
 }
 /** Số tiết của loại code ở tuần w (đã tính chỉnh riêng từng tuần và cách tuần); base = vị trí tuần học bắt đầu lượt */
 export const laneCap = (lay: Layout, code: string, cal?: Cal, base?: number) => { const c = laneOf(lay, code); const wk = c.wk ?? {}
@@ -110,20 +121,73 @@ export function weekLoad(list: PlanItem[], ppw: number, rest: Set<number>, cap?:
 const chip = (code: string) => <span className="progchip" style={{ background: TRACK_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
 
 /** Chọn nội dung từ gói ngay trên Lịch / Danh sách (ảnh 1–3, chon-ct-tren-lich): mỗi loại trường mua trong gói là một dòng / cột, xổ ra để tick */
-export type PickCtx = { topics: PkgTopic[]; modules: ProgramModule[]; chosen: Set<string>; onPick: (keys: string[], on: boolean) => void; onLay: (l: Layout) => void }
+export type PickCtx = { topics: PkgTopic[]; modules: ProgramModule[]; chosen: Set<string>; onPick: (keys: string[], on: boolean) => void; onLay: (l: Layout) => void
+  /** Thứ tự trường đã đổi (layout.order) và lưu thứ tự mới của một loại (null = về thứ tự KDI) */
+  order?: Record<string, string[]>; onOrder?: (code: string, keys: string[] | null) => void
+  /** Loại có tuần do KDI xếp (week_mode 'kdi', người sửa không phải KDI): không chỉnh tiết, bắt đầu, dời tuần */
+  locked?: Set<string> }
 const keyT = (x: PkgTopic) => itemKey({ slot: x.slot, topic_id: x.topic.id })
 const perT = (x: PkgTopic) => Math.max(1, x.topic.periods || 1)
-/** Nội dung của loại t trong gói: theo chủ đề (school_pick_topics) hoặc theo học phần, số đã chọn */
+/** Nội dung của loại t trong gói theo thiết lập (182): mode 'topic' tick chủ đề, 'module' tick học phần, 'all' học đủ.
+ *  byTopic: danh sách phẳng (loại không chia học phần); inMod: tick chủ đề nhóm theo học phần. Thứ tự theo layout.order nếu trường đã đổi. */
 function pickOf(t: StemTrack, p: PickCtx) {
-  const l = p.topics.filter(x => x.track_code === t.code)
-  const byTopic = !!t.school_pick_topics
+  const mode = pickModeOf(t), om = orderModeOf(t)
+  const def = p.topics.filter(x => x.track_code === t.code)
+  const l = byOrder(def, { mode: 'parallel', tracks: {}, order: p.order?.[t.code] ? { [t.code]: p.order[t.code] } : undefined })
+  const flat = t.use_modules === false
+  const byTopic = mode !== 'module' && flat
+  const inMod = mode !== 'module' && !flat
   const slots = [...new Set(l.map(x => x.slot))]
   const inSlot = (sl: number) => l.filter(x => x.slot === sl)
   const sel = l.filter(x => p.chosen.has(keyT(x)))
   const nSlot = slots.filter(sl => inSlot(sl).every(x => p.chosen.has(keyT(x)))).length
-  const modName = (sl: number) => t.use_modules === false ? 'Cả khối' : `HP${sl} ${p.modules.find(m => m.id === inSlot(sl)[0]?.topic.module_id)?.name ?? ''}`.trim()
-  return { l, byTopic, slots, inSlot, sel, modName, unit: byTopic ? 'chủ đề' : 'học phần',
-    count: byTopic ? `${sel.length}/${l.length}` : `${nSlot}/${slots.length}`, periods: sel.reduce((a, x) => a + perT(x), 0) }
+  const modName = (sl: number) => flat ? 'Cả khối' : `HP${sl} ${p.modules.find(m => m.id === inSlot(sl)[0]?.topic.module_id)?.name ?? ''}`.trim()
+  const byT = mode !== 'module'
+  // Số chủ đề tối thiểu: mỗi học phần đã chọn (min_per_module) và cả năm (min_total)
+  const minMod = mode === 'topic' && !flat ? t.min_per_module ?? 0 : 0
+  const lowSlot = (sl: number) => { const n = inSlot(sl).filter(x => p.chosen.has(keyT(x))).length; return minMod > 0 && n > 0 && n < Math.min(minMod, inSlot(sl).length) }
+  const moved = l.filter((x, i) => def[i] !== x).length
+  return { l, mode, all: mode === 'all', byTopic, inMod, slots, inSlot, sel, modName, unit: byT ? 'chủ đề' : 'học phần', minMod, lowSlot,
+    minTotal: mode === 'all' ? 0 : t.min_total ?? 0, canOrder: om !== 'fixed' && !!p.onOrder, freeMod: om === 'free' && !flat, moved,
+    count: byT ? `${sel.length}/${l.length}` : `${nSlot}/${slots.length}`, periods: sel.reduce((a, x) => a + perT(x), 0) }
+}
+/** Kéo ⠿ đổi thứ tự: chủ đề kéo trong cùng học phần (loại không chia học phần: cả danh sách); order 'free' kéo được cả học phần */
+function useReorder(t: StemTrack, p: PickCtx, k: ReturnType<typeof pickOf>) {
+  const [drag, setDrag] = useState<{ key: string; mod: boolean } | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const keys = k.l.map(keyT)
+  const slotOf = (key: string) => k.l.find(x => keyT(x) === key)?.slot
+  const save = (next: string[]) => { const def = p.topics.filter(x => x.track_code === t.code).map(keyT)
+    p.onOrder?.(t.code, next.every((x, i) => x === def[i]) ? null : next) }
+  const drop = (target: string, mod: boolean) => {
+    const d = drag; setDrag(null); setOver(null); if (!d || d.key === target) return
+    if (d.mod) { // kéo cả học phần: target là học phần
+      const a = +d.key.slice(1), b = mod ? +target.slice(1) : slotOf(target)!
+      if (a === b) return
+      const block = keys.filter(x => slotOf(x) === a), rest = keys.filter(x => slotOf(x) !== a)
+      const at = rest.findIndex(x => slotOf(x) === b); const after = k.slots.indexOf(a) < k.slots.indexOf(b)
+      const pos = after ? rest.length - [...rest].reverse().findIndex(x => slotOf(x) === b) : at
+      return save([...rest.slice(0, pos), ...block, ...rest.slice(pos)])
+    }
+    if (mod || (!k.byTopic && slotOf(d.key) !== slotOf(target))) return
+    const from = keys.indexOf(d.key), to = keys.indexOf(target)
+    const next = keys.filter(x => x !== d.key); next.splice(to > from ? next.indexOf(target) + 1 : next.indexOf(target), 0, d.key)
+    save(next)
+  }
+  /** Thuộc tính cho một dòng: key chủ đề, hoặc 'h'+slot cho dòng học phần */
+  const row = (key: string, mod = false) => {
+    if (!k.canOrder || (mod && !k.freeMod)) return { handle: null, props: {} }
+    const ok = (d: typeof drag) => !!d && (d.mod ? true : !mod && (k.byTopic || slotOf(d.key) === slotOf(key)))
+    return { handle: <span className="pp-hdl" title={mod ? 'Kéo để đổi thứ tự học phần' : 'Kéo để đổi thứ tự'} aria-hidden>⠿</span>,
+      props: { draggable: true, 'data-over': over === key && ok(drag) ? '1' : undefined, 'data-drag': drag?.key === key ? '1' : undefined,
+        onDragStart: (e: React.DragEvent) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', key); setDrag({ key, mod }) },
+        onDragOver: (e: React.DragEvent) => { if (ok(drag)) { e.preventDefault(); if (over !== key) setOver(key) } },
+        onDragEnd: () => { setDrag(null); setOver(null) },
+        onDrop: (e: React.DragEvent) => { e.preventDefault(); drop(key, mod) } } }
+  }
+  const def = p.topics.filter(x => x.track_code === t.code).map(keyT)
+  const from = (key: string) => { const i = def.indexOf(key), j = keys.indexOf(key); return i !== j && i >= 0 ? i + 1 : 0 }
+  return { row, from, reset: () => p.onOrder?.(t.code, null) }
 }
 const tick = (p: PickCtx, on: boolean, some: boolean, keys: string[], label: string) =>
   <input type="checkbox" aria-label={label} checked={on} ref={el => { if (el) el.indeterminate = !on && some }} onChange={e => p.onPick(keys, e.target.checked)} onClick={e => e.stopPropagation()} />
@@ -150,24 +214,37 @@ function LaneCtl({ t, lay, cal, codes, onLay }: { t: StemTrack; lay: Layout; cal
   </div>
 }
 
-/** Danh sách tick của một loại (bảng xổ ở tiêu đề cột Danh sách) */
+/** Danh sách tick của một loại (bảng xổ ở tiêu đề cột Danh sách). Học đủ: không bỏ tick được. Đổi thứ tự: kéo ⠿. */
 function TrackPickList({ t, p, edit, wk }: { t: StemTrack; p: PickCtx; edit: boolean; wk: (keys: string[]) => string }) {
   const [exp, setExp] = useState<Set<number>>(new Set())
   const k = pickOf(t, p)
-  const row = (key: string, cb: React.ReactNode, name: React.ReactNode, n: string, cls = '', tg?: React.ReactNode) =>
-    <div key={key} className={'pp-pk-r ' + cls}>{cb}{tg}<span className="nm">{name}</span><span className="n">{n}</span></div>
+  const ro = useReorder(t, p, k)
+  const can = edit && !k.all
+  const tk = (on: boolean, some: boolean, keys: string[], label: string) => edit && (k.all ? <input type="checkbox" checked disabled aria-label={label} title="Học đủ: không bỏ được" /> : tick(p, on, some, keys, label))
+  const row = (key: string, cb: React.ReactNode, name: React.ReactNode, n: string, cls = '', tg?: React.ReactNode, mod = false) => {
+    const r = edit ? ro.row(key, mod) : { handle: null, props: {} }
+    return <div key={key} className={'pp-pk-r ' + cls} {...r.props}>{r.handle}{cb}{tg}<span className="nm">{name}</span><span className="n">{n}</span></div> }
   const w = (keys: string[]) => { const s = wk(keys); return s ? ' · ' + s : '' }
+  const mv = (key: string) => { const f = edit && ro.from(key); return f ? <span className="pp-mv" title={`Thứ tự KDI: #${f}`}> · từ #{f}</span> : null }
+  const topicRow = (x: PkgTopic, cls = '') => row(keyT(x), tk(p.chosen.has(keyT(x)), false, [keyT(x)], x.topic.title),
+    <>{k.byTopic ? `${x.topic.seq}. ` : ''}{x.topic.title}{mv(keyT(x))}</>, `${perT(x)} tiết${w([keyT(x)])}`, (p.chosen.has(keyT(x)) ? '' : 'off ') + cls)
   return <>
-    {edit && <div className="pp-pk-r all">{tick(p, k.sel.length === k.l.length && k.l.length > 0, k.sel.length > 0, k.l.map(keyT), 'Chọn tất cả ' + t.name)}<span className="nm">Chọn tất cả</span><span className="n">{k.count} · {k.periods} tiết</span></div>}
+    {edit && k.canOrder && k.moved > 0 && <div className="pp-pk-ord"><span>Đã đổi thứ tự {k.moved} chủ đề</span><button type="button" onClick={ro.reset}>Về thứ tự KDI</button></div>}
+    {edit && <div className="pp-pk-r all">{tk(k.sel.length === k.l.length && k.l.length > 0, k.sel.length > 0, k.l.map(keyT), 'Chọn tất cả ' + t.name)}<span className="nm">{k.all ? 'Học đủ các chủ đề' : 'Chọn tất cả'}</span><span className="n">{k.count} · {k.periods} tiết</span></div>}
     <div className="pp-pk-list">
-      {k.byTopic ? k.l.map(x => row(keyT(x), edit && tick(p, p.chosen.has(keyT(x)), false, [keyT(x)], x.topic.title), `${x.topic.seq}. ${x.topic.title}`, `${perT(x)} tiết${w([keyT(x)])}`, p.chosen.has(keyT(x)) ? '' : 'off'))
-      : k.slots.map(sl => { const ls = k.inSlot(sl); const n = ls.filter(x => p.chosen.has(keyT(x))).length; const ex = exp.has(sl)
+      {k.byTopic ? k.l.map(x => topicRow(x))
+      : k.slots.map(sl => { const ls = k.inSlot(sl); const n = ls.filter(x => p.chosen.has(keyT(x))).length
+        // Chọn chủ đề trong học phần: luôn mở; chọn cả học phần: bấm ▸ xem chủ đề
+        const ex = k.inMod || exp.has(sl), low = k.lowSlot(sl)
         return <Fragment key={sl}>
-          {row('h' + sl, edit && tick(p, n === ls.length, n > 0, ls.map(keyT), k.modName(sl)), <>{k.modName(sl)} <span className="sub">· {ls.length} chủ đề</span></>, `${ls.reduce((a, x) => a + perT(x), 0)} tiết${w(ls.map(keyT))}`, n ? '' : 'off',
-            <button type="button" className="pp-tg" aria-expanded={ex} aria-label={ex ? 'Thu gọn' : 'Xem chủ đề'} onClick={() => { const s = new Set(exp); ex ? s.delete(sl) : s.add(sl); setExp(s) }}>{ex ? '▾' : '▸'}</button>)}
-          {ex && ls.map(x => row(keyT(x), null, x.topic.title, `${perT(x)} tiết`, 'i2'))}
+          {row('h' + sl, tk(n === ls.length, n > 0, ls.map(keyT), k.modName(sl)),
+            <>{k.modName(sl)} <span className={'sub' + (low ? ' pp-low' : '')}>· {k.inMod ? `${n}/${ls.length}` : ls.length} chủ đề{low ? ` (tối thiểu ${k.minMod})` : ''}</span></>,
+            `${ls.reduce((a, x) => a + perT(x), 0)} tiết${w(ls.map(keyT))}`, (n ? '' : 'off ') + 'hp',
+            k.inMod ? undefined : <button type="button" className="pp-tg" aria-expanded={ex} aria-label={ex ? 'Thu gọn' : 'Xem chủ đề'} onClick={() => { const s = new Set(exp); ex ? s.delete(sl) : s.add(sl); setExp(s) }}>{ex ? '▾' : '▸'}</button>, true)}
+          {ex && ls.map(x => k.inMod ? topicRow(x, 'i2') : row(keyT(x), null, <>{x.topic.title}{mv(keyT(x))}</>, `${perT(x)} tiết`, 'i2'))}
         </Fragment> })}
     </div>
+    {can && (k.minMod > 0 || k.minTotal > 0) && <div className="pp-pk-min sub">{[k.minMod ? `Mỗi học phần đã chọn: tối thiểu ${k.minMod} chủ đề` : '', k.minTotal ? `Cả năm: tối thiểu ${k.minTotal} chủ đề` : ''].filter(Boolean).join(' · ')}</div>}
   </>
 }
 
@@ -206,8 +283,8 @@ function PickPop({ t, p, lay, cal, codes, edit, at, wk, onClose }: { t: StemTrac
   return <>
     <div className="pp-wpop-bg" onMouseDown={onClose} />
     <div className="pp-wpop pp-dd" style={pos} onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
-      <div className="h"><b>{chip(t.code)} {t.name} <span className="sub">· chọn theo {k.unit}</span></b><button type="button" className="x" aria-label="Đóng" onClick={onClose}>×</button></div>
-      {edit && <LaneCtl t={t} lay={lay} cal={cal} codes={codes} onLay={p.onLay} />}
+      <div className="h"><b>{chip(t.code)} {t.name} <span className="sub">· {k.all ? 'học đủ' : `chọn theo ${k.unit}`}</span></b><button type="button" className="x" aria-label="Đóng" onClick={onClose}>×</button></div>
+      {edit && (p.locked?.has(t.code) ? <div className="pp-lock sub">Tuần do KDI xếp, trường không chỉnh tiết / bắt đầu.</div> : <LaneCtl t={t} lay={lay} cal={cal} codes={codes} onLay={p.onLay} />)}
       <TrackPickList t={t} p={p} edit={edit} wk={wk} />
       <div className="ft"><span className="sub pp-sp">{k.count} {k.unit} · {k.periods} tiết</span><button type="button" className="primary" onClick={onClose}>Xong</button></div>
     </div></>
@@ -293,8 +370,8 @@ type Offs = Record<number, { days: number; label: string; dates?: Date[] }>
 const offText = (o?: Offs[number]) => o ? `Nghỉ ${o.label}${o.dates ? ' ' + fmtDays(o.dates) : ''}` : ''
 
 /** Bảng chỉnh tiết của một tuần (tuần có ngày nghỉ), dùng chung cho Lịch và Danh sách (ảnh 9–11) */
-function WeekPop({ w, lanes, lay, range, off, at, onWeek, onClose }: { w: number; lanes: LaneData[]; lay: Layout; range: string; off?: Offs[number]
-  at: HTMLElement; onWeek: WeekEdit; onClose: () => void }) {
+function WeekPop({ w, lanes, lay, range, off, at, locked, onWeek, onClose }: { w: number; lanes: LaneData[]; lay: Layout; range: string; off?: Offs[number]
+  at: HTMLElement; locked?: Set<string>; onWeek: WeekEdit; onClose: () => void }) {
   const capW = (L: LaneData) => L.cap ? L.cap(w) : L.ppw
   const [caps, setCaps] = useState<Record<string, number>>(() => Object.fromEntries(lanes.map(L => [L.t.code, capW(L)])))
   const [note, setNote] = useState(lay.wkNote?.[w] ?? offText(off))
@@ -311,7 +388,7 @@ function WeekPop({ w, lanes, lay, range, off, at, onWeek, onClose }: { w: number
       {off && <div className="pp-wpop-off">● {offText(off)} · nghỉ {off.days}/5 ngày học</div>}
       {shown.map(L => { const d = L.def(w), v = caps[L.t.code] ?? d
         return <div key={L.t.code} className="r"><span className="nm">{chip(L.t.code)} {L.t.name}</span>
-          {d === 0 ? <span className="def">không tới lượt (cách tuần)</span> : <><span className="def">mặc định {d}</span>
+          {locked?.has(L.t.code) ? <span className="def">{d === 0 ? 'không tới lượt' : `${v} tiết`} · KDI xếp</span> : d === 0 ? <span className="def">không tới lượt (cách tuần)</span> : <><span className="def">mặc định {d}</span>
           <span className={'pp-stp' + (v !== d ? ' ch' : '')}>
             <button type="button" aria-label="Bớt 1 tiết" disabled={v <= 0} onClick={() => setCaps({ ...caps, [L.t.code]: v - 1 })}>−</button><b>{v}</b>
             <button type="button" aria-label="Thêm 1 tiết" disabled={v >= d} onClick={() => setCaps({ ...caps, [L.t.code]: v + 1 })}>+</button></span></>}</div> })}
@@ -323,6 +400,28 @@ function WeekPop({ w, lanes, lay, range, off, at, onWeek, onClose }: { w: number
       <div className="ft"><button type="button" onClick={() => { onWeek(w, null, ''); onClose() }}>Đặt lại mặc định</button><span className="pp-sp" />
         <button type="button" className="primary" onClick={() => { onWeek(w, caps, note.trim(), drop); onClose() }}>Áp dụng</button></div>
     </div></>
+}
+
+type Dnd = { handle: React.ReactNode; props: Record<string, unknown> }
+type SubRow = (L: LaneData, key: string, cb: React.ReactNode, name: string, per: number, keys: string[], on: boolean, cls?: string, tg?: React.ReactNode, dnd?: Dnd) => React.ReactNode
+/** Lịch: các dòng chủ đề / học phần của một loại khi xổ ra (tick theo thiết lập, kéo ⠿ đổi thứ tự) */
+function StripPick({ L, p, edit, sub, openSl, tog }: { L: LaneData; p: PickCtx; edit: boolean; sub: SubRow; openSl: Set<string>; tog: (k: string) => void }) {
+  const k = pickOf(L.t, p)
+  const ro = useReorder(L.t, p, k)
+  const tk = (on: boolean, some: boolean, keys: string[], label: string) => edit && (k.all ? <input type="checkbox" checked disabled aria-label={label} title="Học đủ: không bỏ được" /> : tick(p, on, some, keys, label))
+  const dnd = (key: string, mod = false) => edit ? ro.row(key, mod) : undefined
+  const tRow = (x: PkgTopic, cls = '') => sub(L, keyT(x), tk(p.chosen.has(keyT(x)), false, [keyT(x)], x.topic.title), (k.byTopic ? `${x.topic.seq}. ` : '') + x.topic.title + (edit && ro.from(keyT(x)) ? ` · từ #${ro.from(keyT(x))}` : ''),
+    perT(x), [keyT(x)], p.chosen.has(keyT(x)), cls, undefined, dnd(keyT(x)))
+  return <>
+    {edit && k.canOrder && k.moved > 0 && <div className="pp-ys-r srow"><div className="pp-ys-lab pp-pk-ord"><span>Đã đổi thứ tự {k.moved} chủ đề</span><button type="button" onClick={ro.reset}>Về thứ tự KDI</button></div><div /></div>}
+    {k.byTopic ? k.l.map(x => tRow(x))
+    : k.slots.map(sl => { const ls = k.inSlot(sl), keys = ls.map(keyT), c = ls.filter(x => p.chosen.has(keyT(x))).length, ok = L.t.code + sl, ex = k.inMod || openSl.has(ok), low = k.lowSlot(sl)
+      return <Fragment key={sl}>
+        {sub(L, 'h' + sl, tk(c === ls.length, c > 0, keys, k.modName(sl)), `${k.modName(sl)} · ${k.inMod ? `${c}/${ls.length}` : ls.length} chủ đề${low ? ` (tối thiểu ${k.minMod})` : ''}`, ls.reduce((a, x) => a + perT(x), 0), keys, c > 0, low ? 'low' : '',
+          k.inMod ? undefined : <button type="button" className="pp-tg" aria-expanded={ex} aria-label={ex ? 'Thu gọn' : 'Xem chủ đề'} onClick={() => tog(ok)}>{ex ? '▾' : '▸'}</button>, dnd('h' + sl, true))}
+        {ex && ls.map(x => k.inMod ? tRow(x, 'i2') : sub(L, keyT(x), null, x.topic.title, perT(x), [keyT(x)], p.chosen.has(keyT(x)), 'i2'))}
+      </Fragment> })}
+  </>
 }
 
 /** Danh sách: mỗi tuần một dòng, mỗi loại chương trình một cột (ảnh y8, y10). Chủ đề học nhiều tuần gộp thành một ô.
@@ -425,7 +524,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
         : <>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết{L.alt ? ' · cách tuần' : '/tuần'}</span></>}</th> })}<th className="n pp-nh">Tiết</th></tr></thead>
     <tbody>{rows}</tbody>
     <tfoot>{tot(0)}</tfoot></table>
-    {pop && onWeek && <WeekPop w={pop.w} lanes={lanes} lay={lay} range={day(pop.w) ? `${day(pop.w)}–${day(pop.w, 4)}` : ''} off={offs?.[pop.w]} at={pop.at} onWeek={onWeek} onClose={() => setPop(null)} />}
+    {pop && onWeek && <WeekPop w={pop.w} lanes={lanes} lay={lay} range={day(pop.w) ? `${day(pop.w)}–${day(pop.w, 4)}` : ''} off={offs?.[pop.w]} at={pop.at} locked={pick?.locked} onWeek={onWeek} onClose={() => setPop(null)} />}
     {dd && pick && (() => { const t = lanes.find(L => L.t.code === dd.code)?.t; return t && <PickPop t={t} p={pick} lay={lay} cal={cal} codes={lanes.map(L => L.t.code)} edit={edit} at={dd.at} wk={wkOf(lanes)} onClose={() => setDd(null)} /> })()}
   </div>
 }
@@ -465,18 +564,11 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
     </div> }
   /** Số tiết thực của nhóm chủ đề (đã trừ tiết bỏ luôn); chưa chọn thì theo gói */
   const perK = (L: LaneData, keys: string[], per: number) => { const its = L.l.filter(i => keys.includes(itemKey(i))); return its.length ? its.reduce((a, i) => a + i.periods, 0) : per }
-  const sub = (L: LaneData, key: string, cb: React.ReactNode, name: string, per: number, keys: string[], on: boolean, cls = '', tg?: React.ReactNode) =>
-    <div key={key} className={'pp-ys-r srow ' + cls + (on ? '' : ' off')}>
-      <div className="pp-ys-lab pp-ys-sl">{cb}{tg}<span className="nm" title={name}>{name}</span><span className="n">{perK(L, keys, per)} tiết</span></div>
+  const sub: SubRow = (L, key, cb, name, per, keys, on, cls = '', tg, dnd) =>
+    <div key={key} className={'pp-ys-r srow ' + cls + (on ? '' : ' off')} {...(dnd?.props ?? {})}>
+      <div className="pp-ys-lab pp-ys-sl">{dnd?.handle}{cb}{tg}<span className="nm" title={name}>{name}</span><span className="n">{perK(L, keys, per)} tiết</span></div>
       {on ? segs(L, keys) : <div />}</div>
-  const expand = (L: LaneData) => { if (!pick) return null; const k = pickOf(L.t, pick)
-    return k.byTopic ? k.l.map(x => sub(L, keyT(x), edit && tick(pick, pick.chosen.has(keyT(x)), false, [keyT(x)], x.topic.title), `${x.topic.seq}. ${x.topic.title}`, perT(x), [keyT(x)], pick.chosen.has(keyT(x))))
-      : k.slots.map(sl => { const ls = k.inSlot(sl), keys = ls.map(keyT), c = ls.filter(x => pick.chosen.has(keyT(x))).length, ok = L.t.code + sl, ex = openSl.has(ok)
-        return <Fragment key={sl}>
-          {sub(L, 'h' + sl, edit && tick(pick, c === ls.length, c > 0, keys, k.modName(sl)), `${k.modName(sl)} · ${ls.length} chủ đề`, ls.reduce((a, x) => a + perT(x), 0), keys, c > 0, '',
-            <button type="button" className="pp-tg" aria-expanded={ex} aria-label={ex ? 'Thu gọn' : 'Xem chủ đề'} onClick={() => tog(openSl, setOpenSl, ok)}>{ex ? '▾' : '▸'}</button>)}
-          {ex && ls.map(x => sub(L, keyT(x), null, x.topic.title, perT(x), [keyT(x)], pick.chosen.has(keyT(x)), 'i2'))}
-        </Fragment> }) }
+  const expand = (L: LaneData) => pick ? <StripPick key={'x' + L.t.code} L={L} p={pick} edit={edit} sub={sub} openSl={openSl} tog={k => tog(openSl, setOpenSl, k)} /> : null
   return <div className={'pp-ys' + (pick ? ' pk' : '')} onKeyDown={e => { if (e.key === 'Escape') setPop(null) }}>
     <div className="pp-ys-r"><div className="pp-ys-lab" /><div className="pp-ys-g" style={grid}>
       <div className="pp-ys-hk h1" style={{ gridColumn: `1 / span ${cal.weeks_hk1}` }}>Học kỳ 1 · tuần 1–{cal.weeks_hk1}</div>
@@ -500,9 +592,9 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
       <div className="pp-ys-lab">
         <div className="pp-ys-ln">{canEx && <button type="button" className="pp-tg" aria-expanded={ex} aria-label={ex ? 'Thu gọn' : 'Xổ ra chọn'} onClick={() => tog(open, setOpen, L.t.code)}>{ex ? '▾' : '▸'}</button>}
           {chip(L.t.code)} <b title={L.t.name}>{L.t.name}</b>{L.alt && <span className="pp-alt">Cách tuần</span>}</div>
-        {ex && edit && pick ? <><LaneCtl t={L.t} lay={lay} cal={cal} codes={lanes.map(x => x.t.code)} onLay={pick.onLay} />
-          {(() => { const k = pickOf(L.t, pick); return <label className="pp-ys-all">{tick(pick, k.sel.length === k.l.length && k.l.length > 0, k.sel.length > 0, k.l.map(keyT), 'Chọn tất cả ' + L.t.name)}
-            Chọn tất cả <b>{k.count}</b> <span className="sub">· {k.periods} tiết</span></label> })()}</>
+        {ex && edit && pick ? <>{pick.locked?.has(L.t.code) ? <div className="pp-lock sub">Tuần do KDI xếp</div> : <LaneCtl t={L.t} lay={lay} cal={cal} codes={lanes.map(x => x.t.code)} onLay={pick.onLay} />}
+          {(() => { const k = pickOf(L.t, pick); return <label className="pp-ys-all">{k.all ? <input type="checkbox" checked disabled aria-label={'Học đủ ' + L.t.name} /> : tick(pick, k.sel.length === k.l.length && k.l.length > 0, k.sel.length > 0, k.l.map(keyT), 'Chọn tất cả ' + L.t.name)}
+            {k.all ? 'Học đủ' : 'Chọn tất cả'} <b>{k.count}</b> <span className="sub">· {k.periods} tiết</span></label> })()}</>
           : <small>{laneSum(L.t, pick, laneOf(lay, L.t.code), L.l.reduce((a, i) => a + i.periods, 0))}</small>}
       </div>
       <div className="pp-ys-g" style={grid}>
@@ -530,7 +622,7 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
       {ws.map(w => { const s = lanes.reduce((x, L) => x + (L.load.get(w) ?? 0), 0); return <span key={w}>{rest.has(w) ? '—' : s || ''}</span> })}</div></div>
     </div>
     {over.length > 0 && <p className="msg err">{over.length} chủ đề vượt quá tuần {W}: {over.map(i => title(i)).join(', ')}. Bỏ bớt chủ đề, tăng tiết/tuần hoặc bắt đầu sớm hơn.</p>}
-    {wpop && onWeek && <WeekPop w={wpop.w} lanes={lanes} lay={lay} range={day(wpop.w) ? `${day(wpop.w)}–${day(wpop.w, 4)}` : ''} off={offs?.[wpop.w]} at={wpop.at} onWeek={onWeek} onClose={() => setWpop(null)} />}
+    {wpop && onWeek && <WeekPop w={wpop.w} lanes={lanes} lay={lay} range={day(wpop.w) ? `${day(wpop.w)}–${day(wpop.w, 4)}` : ''} off={offs?.[wpop.w]} at={wpop.at} locked={pick?.locked} onWeek={onWeek} onClose={() => setWpop(null)} />}
   </div>
 }
 

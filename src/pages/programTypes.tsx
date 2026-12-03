@@ -122,7 +122,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       <span className="headmore"><RowMenu items={menu} label="Loại chương trình" /></span>
     </HeadAction>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
+    <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
       onRow={r => { setMsg(''); setView({ k: 'track', code: r.t.code }) }} empty="Chưa có loại chương trình nào." />
   </>
 }

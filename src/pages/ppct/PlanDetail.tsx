@@ -23,7 +23,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
   const [items, setItems] = useState<PlanItem[]>([])
   const [versions, setVersions] = useState<Plan[]>([])
   const [dirty, setDirty] = useState(false)
-  const [view, setView] = useState<View>('list')
+  const [view, setView] = useState<View>('cal')
   const [tab, setTab] = useState<Tab>('weeks')
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -233,7 +233,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
       {tab === 'weeks' && <div className="pp-body">
         <div className="pp-main">
           <div className="pp-vbar">
-            {([['list', '☰ Danh sách'], ['cal', '▦ Lịch']] as [View, string][]).map(([k, l]) =>
+            {([['cal', '▦ Lịch'], ['list', '☰ Danh sách']] as [View, string][]).map(([k, l]) =>
               <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
             {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
             <span className="pp-sp" />

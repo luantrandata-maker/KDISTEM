@@ -455,6 +455,10 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
       <div className="pp-ys-hk h1" style={{ gridColumn: `1 / span ${cal.weeks_hk1}` }}>Học kỳ 1 · tuần 1–{cal.weeks_hk1}</div>
       {cal.weeks_hk2 > 0 && <div className="pp-ys-hk h2" style={{ gridColumn: `${cal.weeks_hk1 + 1} / span ${n - cal.weeks_hk1}` }}>Học kỳ 2 · tuần {cal.weeks_hk1 + 1}–{W}</div>}
     </div></div>
+    <div className="pp-ys-body">
+    {/* Tuần nghỉ: một dải liền từ hàng Tuần xuống hàng Tổng số tiết */}
+    {rest.size > 0 && <div className="pp-ys-r pp-ys-ov" aria-hidden><div /><div className="pp-ys-g" style={grid}>
+      {[...rest.keys()].filter(w => w <= n).map(w => <div key={w} style={{ gridColumn: w }} />)}</div></div>}
     <div className="pp-ys-r"><div className="pp-ys-lab"><b>Tuần</b></div><div className="pp-ys-g" style={grid}>
       {ws.map(w => { if (rest.has(w)) return <div key={w} className="pp-ys-w x" title={rest.get(w)}>Nghỉ<br />{w}</div>
         const o = offs?.[w], anyCut = lanes.some(L => cut(L, w))
@@ -495,6 +499,7 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
       {ex && expand(L)}</Fragment> })}
     <div className="pp-ys-r tot"><div className="pp-ys-lab"><b>Tổng số tiết</b></div><div className="pp-ys-g" style={grid}>
       {ws.map(w => { const s = lanes.reduce((x, L) => x + (L.load.get(w) ?? 0), 0); return <span key={w}>{rest.has(w) ? '—' : s || ''}</span> })}</div></div>
+    </div>
     {over.length > 0 && <p className="msg err">{over.length} chủ đề vượt quá tuần {W}: {over.map(i => title(i)).join(', ')}. Bỏ bớt chủ đề, tăng tiết/tuần hoặc bắt đầu sớm hơn.</p>}
     {wpop && onWeek && <WeekPop w={wpop.w} lanes={lanes} lay={lay} range={day(wpop.w) ? `${day(wpop.w)}–${day(wpop.w, 4)}` : ''} off={offs?.[wpop.w]} x={wpop.x} y={wpop.y} onWeek={onWeek} onClose={() => setWpop(null)} />}
   </div>

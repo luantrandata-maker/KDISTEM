@@ -615,3 +615,9 @@
 .pp-pk-min{padding:4px 0 0}
 .pp-lock{padding:4px 0}
 .pp-pk-r.hp{font-weight:600}
+
+/* Lịch: học phần đang mở ra (thấy các chủ đề bên dưới) thì dòng học phần không lặp lại ô số tiết theo tuần */
+.pp .pp-ys-r.srow.nobar>.pp-ys-g>.pp-ys-s:not(.x){display:none}
+/* Dòng học phần tô nền nhạt để tách nhóm chủ đề */
+.pp .pp-ys-r.srow.hp{background:#eef2f7}
+.pp .pp-ys-r.srow.hp .pp-ys-sl .nm{font-weight:600}

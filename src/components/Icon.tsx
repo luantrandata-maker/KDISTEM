@@ -57,6 +57,8 @@ const P: Record<string, string> = {
   chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   arrows: 'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
   dot: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
+  chevUp: 'M18 15l-6-6-6 6',
+  chevDown: 'M6 9l6 6 6-6',
 }
 // Ký tự cũ (emoji) → tên biểu tượng, để dữ liệu cũ vẫn hiện đúng
 const EMOJI: Record<string, string> = {

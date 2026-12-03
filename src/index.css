@@ -4512,6 +4512,17 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .tstatus.off{background:#e5e7eb;color:#5b6472}
 
 /* Thông tin chung của loại chương trình (trang chi tiết loại): cùng kiểu Thông tin chung của chủ đề, khoảng cách gọn với bảng bên dưới */
-.main[data-ui="std"] .trkov{margin-bottom:8px;padding:14px 18px}
+.main[data-ui="std"] .trkov{margin-bottom:8px;padding:10px 44px 10px 14px;position:relative}
+.main[data-ui="std"] .trkov .trkmin{position:absolute;top:8px;right:8px;width:28px;height:28px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--muted);cursor:pointer}
+.main[data-ui="std"] .trkov .trkmin:hover{color:var(--primary);border-color:var(--primary)}
+.main[data-ui="std"] .trkov.min{padding-top:8px;padding-bottom:8px;min-height:44px;display:flex;align-items:center}
+.main[data-ui="std"] .trkov .trksum{font-size:calc(13px * var(--fz,1));color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main[data-ui="std"] .trkov .tcov{gap:6px}
+.main[data-ui="std"] .trkov .tcreq{margin-top:6px}
+.main[data-ui="std"] .trkov .tccards{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.main[data-ui="std"] .trkov .tccards>div{padding:5px 10px;gap:1px;border-radius:8px}
+.main[data-ui="std"] .trkov .tccards small,.main[data-ui="std"] .trkov .tcreq small{font-size:calc(10.5px * var(--fz,1))}
+.main[data-ui="std"] .trkov .tccards b{font-size:calc(13px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main[data-ui="std"] .trkov .tcreq p{margin:2px 0 0;font-size:calc(13px * var(--fz,1))}
 /* Nút thêm đặt ngay trên bảng (cạnh nút Tổng hợp / Danh sách): cùng chiều cao với nút đổi kiểu xem */
 main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!important;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center}

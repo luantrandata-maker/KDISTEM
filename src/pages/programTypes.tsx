@@ -10,6 +10,7 @@ import { DetailHead } from '../components/DetailHead'
 import { ElView, HeadSave } from '../components/ElView'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { RowMenu } from '../components/ProTools'
+import { Icon } from '../components/Icon'
 import { TabbedPages } from '../components/TabbedPages'
 import { ProgramFrame } from './programFrame'
 import { BLANK_TRACK, TrackForm, trackErr } from './stemTracks'
@@ -106,7 +107,6 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       cell: r => r.t.edu_activity ? EDU_ACTIVITY_NAME[r.t.edu_activity] : dash },
     { key: 'lv', label: 'Cấp học', text: r => levels(r.t), values: r => r.t.levels.map(l => STEM_LEVEL_NAME[l]), cell: r => levels(r.t) || dash },
     { key: 'aud', label: 'Đối tượng học sinh', w: '14%', text: r => r.t.audience ?? '', cell: r => r.t.audience || dash },
-    { key: 'dur', label: 'Thời lượng', w: '12%', text: r => r.t.duration ?? '', cell: r => r.t.duration || dash },
     { key: 'sch', label: 'Cách xếp lịch', text: r => SCHEDULE_MODE_NAME[r.t.schedule_mode ?? 'timetable'], values: r => [SCHEDULE_MODE_NAME[r.t.schedule_mode ?? 'timetable']],
       cell: r => SCHEDULE_MODE_NAME[r.t.schedule_mode ?? 'timetable'] },
     { key: 'size', label: 'Quy mô', off: true, text: r => `${r.nm} học phần ${r.ts.length} chủ đề`,
@@ -131,22 +131,29 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
 function TrackInfo({ t, pkgs }: { t: StemTrack; pkgs: ProgramPackage[] }) {
   const none = <span className="tcnone">Chưa nhập</span>
   const pills = (l: string[]) => l.length ? <span>{l.map(x => <i key={x} className="tcpill">{x}</i>)}</span> : none
-  const settings = [t.use_modules === false ? 'Chỉ có chủ đề' : 'Chia học phần', t.school_pick_topics ? 'Trường tự chọn chủ đề' : 'Học đủ chủ đề',
-    t.school_arrange_ppct !== false ? 'Trường tự xếp PPCT' : 'PPCT theo KDI / Sở']
+  const [min, setMin] = useState(() => localStorage.getItem('trkov.min') === '1')
+  const toggle = () => { setMin(v => { localStorage.setItem('trkov.min', v ? '0' : '1'); return !v }); setTimeout(() => window.dispatchEvent(new Event('resize')), 0) }
+  const btn = <button type="button" className="trkmin" onClick={toggle} title={min ? 'Mở rộng thông tin' : 'Thu gọn thông tin'}
+    aria-label={min ? 'Mở rộng thông tin' : 'Thu gọn thông tin'} aria-expanded={!min}><Icon n={min ? 'chevDown' : 'chevUp'} /></button>
+  if (min) {
+    const sum = t.description?.replace(/\s+/g, ' ').trim() || 'Chưa có mô tả'
+    return <section className="tcsec tcbox trkov min" aria-label="Thông tin chung của loại chương trình">
+      <span className="trksum" title={sum}>{sum}</span>{btn}</section>
+  }
   return <section className="tcsec tcbox trkov" aria-label="Thông tin chung của loại chương trình">
-    <div className="tcsech"><span className="tcno ov">i</span><h3>Thông tin chung</h3></div>
+    {btn}
     <div className="tcov">
-      <div className="tctags">
-        {t.edu_activity && <span><b>{EDU_ACTIVITY_NAME[t.edu_activity]}</b></span>}
-        {t.levels.length > 0 && <span>{t.levels.map(l => STEM_LEVEL_NAME[l]).join(', ')}</span>}
-        <span>{SCHEDULE_MODE_NAME[t.schedule_mode ?? 'timetable']}</span>
-        {settings.map(x => <span key={x}>{x}</span>)}
-      </div>
       <div className="tccards">
+        <div><small>Hoạt động giáo dục</small>{t.edu_activity ? <b>{EDU_ACTIVITY_NAME[t.edu_activity]}</b> : none}</div>
+        <div><small>Cấp học</small>{t.levels.length ? <b>{t.levels.map(l => STEM_LEVEL_NAME[l]).join(', ')}</b> : none}</div>
+        <div><small>Cách xếp lịch</small><b>{SCHEDULE_MODE_NAME[t.schedule_mode ?? 'timetable']}</b></div>
+        <div><small>Cấu trúc</small><b>{t.use_modules === false ? 'Chỉ có chủ đề' : 'Chia học phần'}</b></div>
+        <div><small>Chọn chủ đề</small><b>{t.school_pick_topics ? 'Trường tự chọn chủ đề' : 'Học đủ chủ đề'}</b></div>
+        <div><small>Phân phối chương trình</small><b>{t.school_arrange_ppct !== false ? 'Trường tự xếp PPCT' : 'PPCT theo KDI / Sở'}</b></div>
         <div><small>Hình thức</small>{t.form ? <b>{t.form}</b> : none}</div>
         <div><small>Giáo viên dạy</small>{t.teachers ? <b>{t.teachers}</b> : none}</div>
         <div><small>Đối tượng học sinh</small>{t.audience ? <b>{t.audience}</b> : none}</div>
-        <div><small>Thời lượng</small>{t.duration ? <b style={{ whiteSpace: 'pre-line' }}>{t.duration}</b> : none}</div>
+        <div><small>Thời lượng</small>{t.duration ? <b title={t.duration}>{t.duration}</b> : none}</div>
         <div><small>Môn học</small>{pills(t.subjects)}</div>
         <div><small>Trong gói</small>{pills(pkgs.map(p => p.name))}</div>
       </div>

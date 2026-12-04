@@ -23,3 +23,13 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 **Liên quan (đang bàn, chưa chốt)**
 - Gia hạn sang năm học mới: trong thời hạn hợp đồng thì tự chép gói, khối, phần áp dụng sang năm sau; hết hạn thì KDI xác nhận gia hạn (chọn nhiều trường).
 - "Tạo từ phân phối năm trước" cho trường.
+
+## Phương án B cho thời hạn gói (ghi ngày 04/12/2026, chưa làm)
+
+Đã chọn **phương án A**: thêm lớp "Đăng ký gói" (trường, gói, khối, ngày gán, ngày kích hoạt, thời hạn tới năm học X); hệ thống sinh bản gán theo từng năm trong thời hạn.
+
+Phương án B (để xem lại khi làm phần hợp đồng):
+- Không thêm lớp đăng ký; thêm cột "tới năm học X" (và ngày kích hoạt) thẳng vào bản gán theo năm `school_packages`.
+- Sang năm mới, chép bản gán năm trước sang năm sau nếu năm sau còn trong thời hạn.
+- Ưu: ít thay đổi, làm nhanh. Nhược: thời hạn lặp ở nhiều dòng (mỗi năm một dòng) dễ lệch; nối với hợp đồng khó hơn vì không có một bản ghi đại diện cho cả kỳ hợp đồng.
+- Khi làm phần hợp đồng: so lại A và B — nếu hợp đồng đã có bảng riêng giữ thời hạn thì có thể chỉ cần B + khoá ngoại tới hợp đồng.

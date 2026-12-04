@@ -43,6 +43,19 @@ export function BarRows({ rows, max, legend }: { rows: BarRow[]; max: number; le
   </div>
 }
 
+/** Các bước nối tiếp (vd tiến độ triển khai): số thứ tự hoặc ✓ khi đủ, tên + thanh mảnh, "x/y", số còn thiếu */
+export function StepList({ steps, total, unit = '' }: { steps: { label: string; n: number }[]; total: number; unit?: string }) {
+  return <ol className="dash-steps">
+    {steps.map((s, i) => { const full = total > 0 && s.n >= total
+      return <li key={s.label} className={full ? 'ok' : s.n ? '' : 'no'}>
+        <span className="dash-sn" aria-hidden>{full ? '✓' : i + 1}</span>
+        <span className="dash-sl">{s.label}<span className="dash-sb"><i style={{ width: `${total ? (s.n / total) * 100 : 0}%` }} /></span></span>
+        <b>{s.n}/{total}</b>
+        <em>{total - s.n > 0 ? `${total - s.n} ${unit}chưa` : ''}</em>
+      </li> })}
+  </ol>
+}
+
 /** Thanh tiến độ: phần đã làm (màu theo mức chậm so với kế hoạch) + vạch kế hoạch; pct, plan theo % */
 export const progressTone = (pct: number, plan: number): Tone => pct >= plan ? 'good' : plan - pct <= 8 ? 'warn' : 'bad'
 export function Progress({ pct, plan }: { pct: number | null; plan?: number | null }) {

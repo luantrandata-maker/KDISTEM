@@ -59,7 +59,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Biểu tượng dùng `Icon` (nét mảnh), không dùng emoji trên nút.
 
 ## 6b. Màn Tổng quan
-- Dùng thành phần chung `components/Dash.tsx`: `StatTiles` (ô số), `DashCard` (thẻ, chú thích trong ⓘ), `BarRows` (phân bố / các bước), `Progress` (thanh tiến độ có vạch kế hoạch), `WeekChart` (đường theo tuần). Không vẽ riêng cho từng vai trò.
+- Dùng thành phần chung `components/Dash.tsx`: `StatTiles` (ô số), `DashCard` (thẻ, chú thích trong ⓘ), `BarRows` (phân bố, thanh thẳng hàng), `StepList` (các bước nối tiếp, ✓ khi đủ), `Progress` (thanh tiến độ có vạch kế hoạch), `WeekChart` (đường theo tuần). Không vẽ riêng cho từng vai trò.
 - Bộ lọc của màn (năm học, cấp, tỉnh) nằm một hàng đầu khung; bảng trong màn dùng `DataTable` (bảng ít dòng `fitCols ttwrap simple`), bấm dòng mở trường.
 
 ## 7. Khi làm view mới

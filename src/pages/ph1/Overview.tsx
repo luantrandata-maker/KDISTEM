@@ -1,124 +1,24 @@
 // Tổng quan phân hệ 1 · Quản trị KDI (183): trường đang dùng gói, phân bố theo gói / cấp, tiến độ triển khai,
 // tiến độ dạy theo tuần, trường cần hỗ trợ, bảng theo trường. Bấm trường → Chương trình giáo dục › Trường áp dụng (mở sẵn trường).
-// Số liệu: gán gói (school_packages), chủ đề trường áp dụng, phân phối theo trường (ppct_org_plans, phiên bản đang dùng),
-// lịch năm học (curriculum_calendar), học liệu 6 phần của chủ đề, tiến độ dạy (ph1_progress, ph1_progress_weeks, từ "Đã dạy" của giáo viên).
-import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../../lib/supabase'
+// Số liệu tính ở ./status (useSchoolStatus), dùng chung với Trường áp dụng và Phân phối theo trường.
+import { useState } from 'react'
 import { DataTable, type Col } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
-import { BarRows, DashCard, Progress, StatTiles, WeekChart, progressTone, type Tone } from '../../components/Dash'
-import { useStemTracks } from '../../lib/stemTracks'
+import { BarRows, DashCard, Progress, StatTiles, StepList, WeekChart, progressTone } from '../../components/Dash'
 import { levelsNow, useEduLevels } from '../../lib/eduLevels'
-import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
-import { currentYear, kRange, loadSchoolPkgs, shiftYear, spState, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
-import { partsOf, PART_N, useTopicParts } from '../../lib/topicParts'
-import { loadOrgPlans, loadSlots, orgTopics, orgWeek1, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
-import { PpctBar, type GradeSt } from '../ppct/PpctBar'
+import { currentYear, kRange, shiftYear, yearLabel } from '../../lib/schoolPackages'
+import { PpctBar } from '../ppct/PpctBar'
 import { CTGD_OPEN } from '../ppct/openTarget'
-import type { PlanItem } from '../ppct/lib'
-
-// Ngưỡng "cần hỗ trợ" (chốt 04/12): chờ duyệt quá 5 ngày, dạy chậm hơn kế hoạch trên 8%, chủ đề sắp dạy (4 tuần tới) thiếu học liệu,
-// chưa tạo phân phối khi còn 3 tuần nữa vào năm học
-const PENDING_DAYS = 5, BEHIND = 8, SOON_WEEKS = 4, CREATE_BEFORE = 3
-const PKG_C = ['#2563eb', '#9333ea', '#ea580c', '#e11d48']
-const DAY = 86400000
-
-type Prog = { plan_id: string; org_id: string; package_id: string; grade: number; classes: number; week_now: number; total: number; planned: number; taught: number }
-type Issue = { tone: 'bad' | 'warn'; text: string }
-type School = {
-  org_id: string; name: string; level: string | null; province: string | null; pkgs: string[]; grades: number[]
-  slots: OrgSlot[]; assigned: number; emptySlots: number; hasCal: boolean; week: number | null
-  ppct: GradeSt[]; total: number; planned: number; taught: number; issues: Issue[]
-}
-const pct = (a: number, t: number) => t > 0 ? Math.round((a / t) * 100) : 0
+import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, teachState, useSchoolStatus, type SchoolStatus } from './status'
 
 export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
-  const { tracks } = useStemTracks()
   useEduLevels()
-  const parts = useTopicParts()
   const [year, setYear] = useState(currentYear)
   const [fLevel, setFLevel] = useState<string[]>([])
   const [fProv, setFProv] = useState<string[]>([])
-  const [msg, setMsg] = useState('')
-  const [loaded, setLoaded] = useState(false)
-  const [pk, setPk] = useState<{ packages: ProgramPackage[]; items: PackageItem[] }>({ packages: [], items: [] })
-  const [topics, setTopics] = useState<ProgramTopic[]>([])
-  const [rows, setRows] = useState<SchoolPkgRow[]>([])
-  const [slots, setSlots] = useState<{ slots: OrgSlot[]; skips: Skip[] }>({ slots: [], skips: [] })
-  const [plans, setPlans] = useState<OrgPlan[]>([])
-  const [live, setLive] = useState<Map<string, PlanItem[]>>(new Map())
-  const [prog, setProg] = useState<Prog[]>([])
-  const [weeks, setWeeks] = useState<{ week: number; planned: number; taught: number }[]>([])
-  const [cal, setCal] = useState<Map<string, Date | null>>(new Map())
-
-  useEffect(() => { loadPackages().then(r => setPk({ packages: r.packages, items: r.items })); loadFrame().then(f => setTopics(f.topics)) }, [])
-  useEffect(() => {
-    let off = false
-    setLoaded(false); setMsg('')
-    ;(async () => {
-      const [r, s, p, pr, wk] = await Promise.all([loadSchoolPkgs(year), loadSlots(year, null), loadOrgPlans(year, null),
-        supabase.rpc('ph1_progress', { p_year: year }), supabase.rpc('ph1_progress_weeks', { p_year: year })])
-      if (off) return
-      setRows(r.rows); setSlots({ slots: s.slots, skips: s.skips }); setPlans(p.plans)
-      setProg((pr.data ?? []) as Prog[]); setWeeks((wk.data ?? []) as { week: number; planned: number; taught: number }[])
-      const err = r.error || s.error || p.error || (pr.error ? (/ph1_progress/.test(pr.error.message) ? 'Hãy chạy migration 183 trên Supabase để xem tiến độ dạy.' : pr.error.message) : '')
-      setMsg(err)
-      // Phiên bản đang dùng của các bản đã ban hành (để biết chủ đề sắp dạy)
-      const lp = p.plans.filter(x => x.live_version != null)
-      const v = lp.length ? await supabase.from('ppct_org_versions').select('plan_id, version, items').in('plan_id', lp.map(x => x.id)) : { data: [] }
-      const vm = new Map<string, PlanItem[]>()
-      for (const x of (v.data ?? []) as { plan_id: string; version: number; items: PlanItem[] }[]) if (lp.some(y => y.id === x.plan_id && y.live_version === x.version)) vm.set(x.plan_id, x.items)
-      // Lịch năm học từng trường (trường chưa có lịch riêng thì lấy lịch chung KDI)
-      const orgs = [...new Set(r.rows.filter(x => x.sp_id).map(x => x.org_id))]
-      const cm = new Map(await Promise.all(orgs.map(async o => [o, await orgWeek1(o, year)] as const)))
-      if (off) return
-      setLive(vm); setCal(cm); setLoaded(true)
-    })()
-    return () => { off = true }
-  }, [year])
-
-  const pkgIdx = (id: string) => Math.max(0, pk.packages.findIndex(p => p.id === id))
-  const pkgColor = (id: string) => pk.packages[pkgIdx(id)]?.color || PKG_C[pkgIdx(id) % PKG_C.length]
-  const pkgName = (id: string) => pk.packages.find(p => p.id === id)?.name ?? '—'
+  const { schools, loaded, msg, weeks, packages, pkgColor, pkgName } = useSchoolStatus(year)
   const levelName = (c: string | null) => (c && levelsNow().find(l => l.code === c)?.name) || 'Chưa ghi cấp'
-
-  const schools = useMemo<School[]>(() => {
-    const today = Date.now()
-    const byOrg = new Map<string, SchoolPkgRow[]>()
-    for (const r of rows) if (r.sp_id && spState(r) === 'live') byOrg.set(r.org_id, [...(byOrg.get(r.org_id) ?? []), r])
-    const planOf = new Map(plans.map(p => [slotKey(p), p]))
-    return [...byOrg.values()].map(sps => {
-      const r0 = sps[0], org = r0.org_id
-      const ss = slots.slots.filter(s => s.org_id === org)
-      const counts = ss.map(s => orgTopics(topics, pk.items, s, slots.skips, tracks).length)
-      const w1 = cal.get(org) ?? null
-      const week = w1 ? Math.floor((today - w1.getTime()) / (7 * DAY)) + 1 : null
-      const ppct: GradeSt[] = ss.map(s => { const p = planOf.get(slotKey(s)); return { grade: s.grade, status: p ? (p.live_version != null && p.status !== 'approved' ? 'approved' : p.status) : 'none', pkg: s.package_id, at: p?.updated_at } })
-      const pr = prog.filter(x => x.org_id === org)
-      const total = pr.reduce((a, x) => a + x.total, 0), planned = pr.reduce((a, x) => a + x.planned, 0), taught = pr.reduce((a, x) => a + x.taught, 0)
-      const issues: Issue[] = []
-      const empty = counts.filter(c => c === 0).length
-      if (empty) issues.push({ tone: 'bad', text: `Chưa gán chủ đề ${empty} khối` })
-      if (loaded && !w1) issues.push({ tone: 'bad', text: 'Chưa có lịch năm học' })
-      const none = ppct.filter(g => g.status === 'none').length
-      if (none && w1 && today >= w1.getTime() - CREATE_BEFORE * 7 * DAY) issues.push({ tone: today >= w1.getTime() ? 'bad' : 'warn', text: `Chưa tạo phân phối ${none} khối` })
-      const pend = plans.filter(p => p.org_id === org && p.status === 'pending' && p.submitted_at).map(p => Math.floor((today - new Date(p.submitted_at!).getTime()) / DAY))
-      const late = pend.filter(d => d > PENDING_DAYS)
-      if (late.length) issues.push({ tone: 'warn', text: `${late.length} khối chờ duyệt ${Math.max(...late)} ngày` })
-      if (total && pct(planned - taught, total) > BEHIND) issues.push({ tone: 'bad', text: `Dạy chậm ${pct(planned - taught, total)}%` })
-      if (week != null && parts) {
-        const soon = new Set<string>()
-        for (const p of plans.filter(x => x.org_id === org)) for (const it of live.get(p.id) ?? [])
-          if (it.week_to >= week && it.week_from <= week + SOON_WEEKS - 1 && partsOf(parts, it.topic_id) < PART_N) soon.add(it.topic_id)
-        if (soon.size) issues.push({ tone: 'warn', text: `Thiếu học liệu ${soon.size} chủ đề sắp dạy` })
-      }
-      return {
-        org_id: org, name: r0.name, level: r0.level, province: r0.province_name, pkgs: [...new Set(sps.map(x => x.package_id!))],
-        grades: sps.flatMap(x => x.grades ?? []), slots: ss, assigned: counts.filter(c => c > 0).length, emptySlots: empty,
-        hasCal: !!w1, week, ppct, total, planned, taught, issues,
-      }
-    }).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
-  }, [rows, slots, plans, prog, topics, pk, tracks, cal, live, parts, loaded])
+  type School = SchoolStatus
 
   const provs = [...new Set(schools.map(s => s.province ?? 'Chưa rõ tỉnh'))].sort((a, b) => a.localeCompare(b, 'vi'))
   const levels = [...new Set(schools.map(s => s.level ?? ''))]
@@ -133,7 +33,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const T = shown.reduce((a, s) => a + s.total, 0), P = shown.reduce((a, s) => a + s.planned, 0), D = shown.reduce((a, s) => a + s.taught, 0)
   const help = shown.filter(s => s.issues.length)
   const helpBad = help.filter(s => s.issues.some(i => i.tone === 'bad')).length
-  const pkgsUsed = pk.packages.filter(p => shown.some(s => s.pkgs.includes(p.id)))
+  const pkgsUsed = packages.filter(p => shown.some(s => s.pkgs.includes(p.id)))
   const maxPkg = Math.max(1, ...pkgsUsed.map(p => shown.filter(s => s.pkgs.includes(p.id)).length))
   const lvRows = levels.map(l => ({ l, list: shown.filter(s => (s.level ?? '') === l) })).filter(x => x.list.length)
   const maxLv = Math.max(1, ...lvRows.map(x => x.list.length))
@@ -151,7 +51,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const cum = (k: 'planned' | 'taught') => { let a = 0; return Array.from({ length: nowWeek }, (_, i) => { a += scoped.find(w => w.week === i + 1)?.[k] ?? 0; return pct(a, T) }) }
   const allSel = !fLevel.length && !fProv.length
 
-  const status = (s: School): [string, Tone] => !s.total ? ['Chưa dạy', undefined] : [({ good: 'Đúng tiến độ', warn: 'Chậm nhẹ', bad: 'Chậm' } as const)[progressTone(pct(s.taught, s.total), pct(s.planned, s.total))!], progressTone(pct(s.taught, s.total), pct(s.planned, s.total))]
+  const status = teachState
   const pkgCell = (s: School) => <span className="dash-issues">{s.pkgs.map(id => <span key={id} className="pill" style={{ background: pkgColor(id) + '22', color: pkgColor(id) }}>{pkgName(id)}</span>)}</span>
   const progCell = (s: School) => <Progress pct={s.total ? pct(s.taught, s.total) : null} plan={s.total ? pct(s.planned, s.total) : null} />
   const assignText = (s: School) => s.emptySlots ? `Thiếu ${s.emptySlots}/${s.slots.length} khối` : 'Đủ'
@@ -197,8 +97,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
             parts: pkgsUsed.map(p => ({ v: x.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
       </DashCard>
       <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước, từ gắn gói tới khi giáo viên bắt đầu ghi nhận đã dạy.">
-        <BarRows max={Math.max(1, n)} rows={steps.map(([l, c], i) => ({ key: l, label: l, parts: [{ v: c, color: 'var(--primary)' }], right: c,
-          note: i && i < 4 && n - c ? `${n - c} chưa` : undefined }))} />
+        <StepList total={n} unit="trường " steps={steps.map(([label, c]) => ({ label, n: c }))} />
       </DashCard>
     </div>
     <div className="dash-row" style={{ gridTemplateColumns: 'minmax(260px, 300px) 1fr' }}>

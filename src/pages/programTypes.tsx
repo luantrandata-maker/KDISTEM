@@ -14,6 +14,8 @@ import { Icon } from '../components/Icon'
 import { TabbedPages } from '../components/TabbedPages'
 import { ProgramFrame } from './programFrame'
 import { BLANK_TRACK, TrackForm, trackErr } from './stemTracks'
+import { usePackageSchools } from './ph1/status'
+import { currentYear } from '../lib/schoolPackages'
 
 // Tab "Loại chương trình" của Chương trình giáo dục (cổng KDI): bảng các loại CT; bấm một loại → trang chi tiết loại
 // (thông tin loại + học phần, chủ đề theo khối; nút thêm chủ đề ngay trên bảng). Nút ⋯: Tất cả chủ đề (mọi loại) và các danh mục.
@@ -43,6 +45,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
 
   const modsOf = (code: string) => modules.filter(m => m.track_code === code)
   const topicsOf = (code: string) => { const ids = new Set(modsOf(code).map(m => m.id)); return topics.filter(t => ids.has(t.module_id) && t.active !== false) }
+  const pkgSchools = usePackageSchools(currentYear())
   const pkgsOf = (code: string) => packages.filter(p => p.active !== false && items.some(i => i.package_id === p.id && i.track_code === code))
   const pkgText = (code: string) => { const ps = pkgsOf(code), live = packages.filter(p => p.active !== false)
     return !ps.length ? '' : ps.length === live.length && live.length > 1 ? `Cả ${ps.length} gói` : ps.map(p => p.name).join(', ') }
@@ -99,6 +102,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   // ----- Danh sách các loại -----
   type R = { t: StemTrack; ts: ProgramTopic[]; nm: number }
   const rows: R[] = tracks.map(t => ({ t, ts: topicsOf(t.code), nm: modsOf(t.code).filter(m => m.active !== false).length }))
+  const schoolsOf = (code: string) => new Set(pkgsOf(code).flatMap(p => [...(pkgSchools.get(p.id) ?? [])])).size
   const cols: Col<R>[] = [
     { key: 'code', label: 'Mã', fixed: true, thClass: 'c-no c-code', text: r => trackLabel(r.t.code), cell: r => chip(r.t.code) },
     { key: 'title', label: 'Loại chương trình', fixed: true, thClass: 'c-ttl', text: r => r.t.title || r.t.name, cell: r => <b>{r.t.title || r.t.name}</b> },
@@ -111,6 +115,8 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       cell: r => SCHEDULE_MODE_NAME[r.t.schedule_mode ?? 'timetable'] },
     { key: 'size', label: 'Quy mô', off: true, text: r => `${r.nm} học phần ${r.ts.length} chủ đề`,
       cell: r => r.ts.length ? <small>{r.t.use_modules === false ? '' : `${r.nm} HP · `}{r.ts.length} CĐ · {fmtGrades(gradesOf(r.ts))}</small> : dash },
+    // 183: trường đang dùng loại chương trình (trường dùng gói có loại này)
+    { key: 'schools', label: 'Trường đang dùng', text: r => String(schoolsOf(r.t.code)), cell: r => schoolsOf(r.t.code) || dash },
     { key: 'pkg', label: 'Trong gói', text: r => pkgText(r.t.code), values: r => pkgsOf(r.t.code).map(p => p.name), cell: r => pkgText(r.t.code) || <small className="sub">Chưa có gói nào</small> },
     { key: 'st', label: 'Trạng thái', text: r => r.t.active === false ? 'Ngừng dùng' : 'Đang dùng', values: r => [r.t.active === false ? 'Ngừng dùng' : 'Đang dùng'], cell: r => onPill(r.t) },
   ]

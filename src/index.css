@@ -1281,6 +1281,8 @@ body.drawer-resizing .drawer{animation:none}
 @media (max-width:700px){.drawer{width:100vw!important}.drawerresize{display:none}}
 .drawerhead{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .drawerhead{flex-wrap:wrap}
+/* Ngăn chi tiết luôn sát mép phải màn hình: không nhận lề của khung trang (vd quy tắc lề 18px cho trang có cây bên trái) */
+.drawerwrap{margin:0!important}
 .main .drawerbtn,.drawerbtn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;font-size:calc(24px * var(--fz,1));line-height:1;padding:0;border:1px solid var(--line);border-radius:5px;background:var(--surface,#fff);color:var(--text);cursor:pointer;flex:none}
 .drawerbtn:hover{background:var(--soft)}
 .draweractions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -4054,6 +4056,8 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcbarin{display:flex;justify-content:flex-end;margin-bottom:10px}
 .tcediting{color:var(--primary);font-weight:600}
 .drawerslot button{padding:6px 12px;font-size:calc(13px * var(--fz,1))}
+/* Nút biểu tượng (✎, thùng rác) trên đầu ngăn: cùng cỡ, cùng góc bo với nút ⤢ / × */
+.drawerslot button.iconbtn{width:36px;height:36px;min-width:36px;padding:0;border-radius:5px}
 /* So sánh gói theo khối (v86): nhóm "Chung cả N gói" + mỗi gói một màu, tiêu đề 3 hàng gói / loại CT / học phần */
 .main .cmpk{table-layout:auto;border-collapse:separate;border-spacing:0}
 .main .fitscreen .cmpk>thead{position:sticky;top:0;z-index:2}

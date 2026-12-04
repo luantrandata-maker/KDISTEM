@@ -9,8 +9,10 @@ import { TopicContents, TOPIC_KINDS } from '../topicContents'
 import { itemCols, ItemDrawer, type Kind, type Row as Item } from './Catalog'
 import { DataTable, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
-import { StatusPill, statusText } from '../../lib/topicParts'
+import { PartsCell, StatusPill, statusText, useTopicParts } from '../../lib/topicParts'
 import { currentYear } from '../../lib/schoolPackages'
+import { Icon } from '../../components/Icon'
+import { orgWeek1 } from '../ppct/org'
 
 // Học liệu theo chương trình (khung mới, thay tab cũ theo Chương trình giáo dục): Loại CT › Khối › Học phần → chủ đề,
 // mỗi chủ đề có 6 nội dung (164–165). Cột cho biết chủ đề đã có kế hoạch giảng dạy, bài giảng chưa và số phiếu, bài kiểm tra, vật tư, học liệu.
@@ -35,8 +37,9 @@ export function useLibFrame(orgId: string | null) {
       if (!adm && orgId) {
         const { data: o } = await supabase.from('organizations').select('type').eq('id', orgId).maybeSingle()
         if ((o as { type?: string } | null)?.type === 'school') {
+          // Năm học: năm hiện tại của trường; trường chưa khai báo năm học thì lấy năm học theo ngày (189: gói nhiều năm)
           const { data: y } = await supabase.from('academic_years').select('name').eq('org_id', orgId).eq('is_current', true).maybeSingle()
-          const { data: ts } = y ? await supabase.rpc('school_package_topic_list', { p_org: orgId, p_year: (y as { name: string }).name }) : { data: [] }
+          const { data: ts } = await supabase.rpc('school_package_topic_list', { p_org: orgId, p_year: (y as { name: string } | null)?.name ?? currentYear() })
           setAllowed(new Set(((ts ?? []) as { topic_id: string }[]).map(x => x.topic_id)))
         }
       }
@@ -60,14 +63,22 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
       const pl = (data ?? []) as { id: string; org_id: string; live_version: number }[]
       if (!pl.length) return
       const v = await supabase.from('ppct_org_versions').select('plan_id, version, items').in('plan_id', pl.map(x => x.id))
-      const m = new Map<string, Set<string>>()
-      for (const x of (v.data ?? []) as { plan_id: string; version: number; items: { topic_id: string }[] }[]) {
+      const m = new Map<string, Set<string>>(), wk = new Map<string, [number, number]>()
+      for (const x of (v.data ?? []) as { plan_id: string; version: number; items: { topic_id: string; week_from: number; week_to: number }[] }[]) {
         const p = pl.find(y => y.id === x.plan_id && y.live_version === x.version); if (!p) continue
-        for (const it of x.items ?? []) m.set(it.topic_id, (m.get(it.topic_id) ?? new Set()).add(p.org_id))
+        for (const it of x.items ?? []) { m.set(it.topic_id, (m.get(it.topic_id) ?? new Set()).add(p.org_id)); if (p.org_id === orgId) wk.set(it.topic_id, [it.week_from, it.week_to]) }
       }
-      setSched(m)
+      setSched(m); setWeeks(wk)
+      if (orgId) { const w1 = await orgWeek1(orgId, currentYear()); setNowWeek(w1 ? Math.floor((Date.now() - w1.getTime()) / (7 * 86400000)) + 1 : null) }
     })()
   }, [])
+  const tparts = useTopicParts()
+  const [weeks, setWeeks] = useState<Map<string, [number, number]>>(new Map())   // tuần dạy chủ đề theo phân phối đang dùng của trường
+  const [nowWeek, setNowWeek] = useState<number | null>(null)
+  const [cards, setCards] = useState<boolean | null>(null)   // null = mặc định: trường xem dạng thẻ, KDI dạng bảng
+  const [cg, setCg] = useState<number | null>(null)          // khối đang xem ở dạng thẻ
+  const [thisWeek, setThisWeek] = useState(false)
+  const [q, setQ] = useState('')
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
   const [open, setOpen] = useState<ProgramTopic | null>(null)
   const [fold, setFold] = useState<Record<string, boolean>>({})   // nhánh cây đang mở
@@ -162,12 +173,25 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'plan', thClass: 'c-fit', label: 'Kế hoạch GD', text: t => has(cnt(t).plan), cell: t => n(cnt(t).plan) },
     { key: 'lecture', thClass: 'c-fit', label: 'Bài giảng', text: t => has(cnt(t).lecture), cell: t => n(cnt(t).lecture) },
     num('worksheet', 'Phiếu học tập'), num('test', 'Kiểm tra'), num('material', 'Vật tư'), num('resource', 'Kho HL'),
-    { key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: t => String(sched.get(t.id)?.size ?? 0),
-      cell: t => { const k = sched.get(t.id)?.size ?? 0; return k ? <span className="cnum">{k}</span> : <span className="sub">—</span> } },
-    { key: 'pkg', label: 'Gói', thClass: 'c-fit', text: t => (pkgOf.get(t.id) ?? []).map(p => p.name).join(', '),
-      cell: t => { const ps = pkgOf.get(t.id) ?? []; return ps.length ? <span className="nw">{ps.map(p => p.name).join(', ')}</span> : <span className="sub">—</span> } },
+    // Số trường đã xếp lịch chủ đề: chỉ KDI cần (trường xem học liệu của mình thì bỏ cột này)
+    ...(admin ? [{ key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: (t: ProgramTopic) => String(sched.get(t.id)?.size ?? 0),
+      cell: (t: ProgramTopic) => { const k = sched.get(t.id)?.size ?? 0; return k ? <span className="cnum">{k}</span> : <span className="sub">—</span> } }] : []),
+    // Cột Gói (mọi gói KDI có chủ đề này): chỉ KDI; trường chỉ thấy chủ đề trong gói của mình
+    ...(admin ? [{ key: 'pkg', label: 'Gói', thClass: 'c-fit', text: (t: ProgramTopic) => (pkgOf.get(t.id) ?? []).map(p => p.name).join(', '),
+      cell: (t: ProgramTopic) => { const ps = pkgOf.get(t.id) ?? []; return ps.length ? <span className="nw">{ps.map(p => p.name).join(', ')}</span> : <span className="sub">—</span> } }] : []),
     { key: 'track', label: 'Loại CT', thClass: 'c-fit', text: t => tracks.find(x => x.code === modOf.get(t.module_id)!.track_code)?.name ?? trackLabel(modOf.get(t.module_id)!.track_code),
       cell: t => { const c = modOf.get(t.module_id)!.track_code; return <span className="nw"><span className="progdot" style={{ background: PROGRAM_COLOR[c] }} />{tracks.find(x => x.code === c)?.name ?? trackLabel(c)}</span> } },
+  ]
+  // Bảng của trường (chốt 04/12): gọn 7 cột; 6 phần học liệu gộp một cột biểu tượng (như dạng thẻ), thêm tuần dạy theo phân phối của trường
+  // 6 chấm như các màn khác (PartsCell): chấm xanh = phần đã có; rê chuột xem từng phần
+  const partIcons = (t: ProgramTopic) => <PartsCell m={tparts} topicId={t.id} />
+  const wkText = (t: ProgramTopic) => { const w = weeks.get(t.id); return w ? (w[0] === w[1] ? `Tuần ${w[0]}` : `Tuần ${w[0]}–${w[1]}`) : '' }
+  const schoolCols: Col<ProgramTopic>[] = [
+    cols[0], cols[1],
+    { key: 'track', label: 'Loại CT', thClass: 'c-fit', text: t => trackLabel(modOf.get(t.module_id)!.track_code), cell: t => chip(modOf.get(t.module_id)!.track_code) },
+    cols[2], cols[3],
+    { key: 'week', label: 'Tuần dạy', thClass: 'c-fit', text: t => wkText(t), cell: t => wkText(t) || <span className="sub">—</span> },
+    { key: 'parts', label: 'Học liệu', text: t => nParts(t) >= 6 ? 'Đủ 6 phần' : 'Còn thiếu', cell: partIcons },
   ]
   const crumb = !sel ? 'Tất cả' : [`${trackLabel(selTr!)} · ${tracks.find(x => x.code === selTr)?.name ?? ''}`,
     selGrade != null && gradeName(selGrade), selMod && modOf.get(selMod)?.name].filter(Boolean).join(' › ')
@@ -187,11 +211,45 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
       {k.label} <small className="sub">{nOf(k.key)}</small></button>)}
   </div>
 
+  const asCards = mode === 'topic' && (cards ?? !admin)
+  const viewBtn = <div className="seg libview" role="group" aria-label="Kiểu xem">
+    <button type="button" className={asCards ? 'on' : ''} onClick={() => setCards(true)}><Icon n="cards" /> Thẻ</button>
+    <button type="button" className={!asCards ? 'on' : ''} onClick={() => { setCards(false); setMode('topic') }}><Icon n="grid" /> Bảng</button></div>
+  const grades = [...new Set(sorted.map(t => t.grade))].sort((a, b) => a - b)
+  const g0 = cg != null && grades.includes(cg) ? cg : grades[0]
+  const inWeek = (t: ProgramTopic) => { const w = weeks.get(t.id); return !!w && nowWeek != null && w[0] <= nowWeek + 1 && w[1] >= nowWeek }
+  const cardList = sorted.filter(t => (thisWeek ? inWeek(t) : t.grade === g0) && (!q || t.title.toLowerCase().includes(q.toLowerCase())))
+  const byTrack = tracksSorted.map(tr => ({ tr, list: cardList.filter(t => modOf.get(t.module_id)?.track_code === tr.code) })).filter(x => x.list.length)
+
+  if (asCards) return <>
+    {msg && <p className="msg">{msg}</p>}
+    <div className="libbar">{viewBtn}<span className="libmodesep" aria-hidden />
+      <div className="seg" role="tablist" aria-label="Khối">{grades.map(g => <button key={g} type="button" role="tab" aria-selected={!thisWeek && g === g0} className={!thisWeek && g === g0 ? 'on' : ''}
+        onClick={() => { setCg(g); setThisWeek(false) }}>{gradeName(g)} <small className="sub">{sorted.filter(t => t.grade === g).length}</small></button>)}</div>
+      {nowWeek != null && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
+      <input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" /></div>
+    {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Trường chưa được gán Gói STEM cho năm học hiện tại.' : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : 'Không có chủ đề phù hợp.'}</p>}
+    {byTrack.map(({ tr, list }) => <section key={tr.code} className="libgrp" style={{ borderTopColor: PROGRAM_COLOR[tr.code] }}>
+      <h3>{chip(tr.code)} {tr.name} <small className="sub">{list.length} chủ đề · {tiet(list)} tiết</small></h3>
+      <div className="libcards">{list.map(t => { const w = weeks.get(t.id)
+        return <button key={t.id + t.grade} type="button" className="libcard" onClick={() => setOpen(t)}>
+          <b className="libct">{t.title}</b>
+          <span className="sub">{thisWeek ? gradeName(t.grade) + ' · ' : ''}{modOf.get(t.module_id)?.name} · {t.periods} tiết{w ? ` · tuần ${w[0] === w[1] ? w[0] : `${w[0]}–${w[1]}`}` : ''}</span>
+          {partIcons(t)}
+        </button> })}</div>
+    </section>)}
+    {open && (() => { const m = modOf.get(open.module_id)
+      return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<>{m && chip(m.track_code)} {open.title}</>}>
+        <TopicContents topic={open} admin={admin} module={m} />
+      </Drawer> })()}
+  </>
+
   return <>
     {msg && <p className="msg">{msg}</p>}
-    {pills}
-    <div className="fwtree ttcompact"><DataTable key={mode} id={mode === 'topic' ? 'lib-topics-v2' : 'lib-items-' + mode} pro rows={(mode === 'topic' ? sorted : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
-      cols={(mode === 'topic' ? cols : kcols) as never[]} noun={mode === 'topic' ? 'chủ đề' : 'mục'}
+    <div className="libbar">{viewBtn}{pills}
+      {!admin && mode === 'topic' && nowWeek != null && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này (T{nowWeek}–{nowWeek + 1})</button>}</div>
+    <div className="fwtree ttcompact"><DataTable key={mode + admin} id={mode === 'topic' ? (admin ? 'lib-topics-v2' : 'lib-topics-school') : 'lib-items-' + mode} pro rows={(mode === 'topic' ? (!admin && thisWeek ? sorted.filter(inWeek) : sorted) : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
+      cols={(mode === 'topic' ? (admin ? cols : schoolCols) : kcols) as never[]} noun={mode === 'topic' ? 'chủ đề' : 'mục'}
       onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicAll.get(r.topic_id)!) : setView(r)) as never} className="slt"
       left={<span className="fwcap"><b>{crumb}</b>{allowed ? <span className="sub"> · theo gói trường đang dùng</span> : null}</span>}
       empty={<span className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Trường chưa được gán Gói STEM cho năm học hiện tại.' : 'Không có chủ đề phù hợp.'}</span>}

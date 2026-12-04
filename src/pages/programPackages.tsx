@@ -20,6 +20,8 @@ import { MultiSelect } from '../components/MultiSelect'
 import { Drawer } from '../components/Drawer'
 import { TopicContents } from './topicContents'
 import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
+import { usePackageSchools } from './ph1/status'
+import { currentYear } from '../lib/schoolPackages'
 
 // Gói STEM theo khung chương trình (148): mỗi gói gồm các loại chương trình; mỗi loại, mỗi khối chọn học phần ở từng vị trí
 // (Học phần 1, Học phần 2…). Xem một gói, so sánh các gói (tô màu chỗ khác nhau). Chỉ KDI sửa.
@@ -39,8 +41,10 @@ const hasCard = (p: ProgramPackage) => !!(p.card_tagline?.trim() || p.card_highl
 
 /** Thẻ gói: đầu thẻ theo màu gói; thân thẻ giống nhau ở mọi gói. KDI đã soạn thẻ (169) thì hiện câu giới thiệu, các dòng nổi bật, dòng cuối;
  *  chưa soạn thì hiện nội dung tự động (`auto`). Dùng ở trang Gói STEM và phần xem trước khi sửa gói. */
-function PkgCard({ p, color, auto, selected, onOpen, menu }: {
+function PkgCard({ p, color, auto, selected, onOpen, menu, schools }: {
   p: ProgramPackage; color: string; auto: React.ReactNode; selected?: boolean; onOpen?: () => void; menu?: React.ReactNode
+  /** 183: số trường đang dùng gói trong năm học hiện tại */
+  schools?: number
 }) {
   const card = hasCard(p)
   return <div className={'pkgc' + (selected ? ' on' : '') + (onOpen ? '' : ' still')} style={{ '--c': color } as React.CSSProperties}
@@ -58,6 +62,7 @@ function PkgCard({ p, color, auto, selected, onOpen, menu }: {
         {p.card_tagline?.trim() && <div className="pkgc-tg">{p.card_tagline}</div>}
         {(p.card_highlights ?? []).filter(x => x.trim()).map((h, k) => <div key={k} className="pkgc-row">{tick()}<div>{h}</div></div>)}
       </> : auto}
+      {schools != null && <div className="pkgc-cnt"><b>{schools}</b> trường đang dùng</div>}
       <div className="pkgc-foot"><b>{card ? p.card_footer : ''}</b><span className="pkgc-more">{selected ? '▲ Đang xem' : 'Xem chi tiết ▾'}</span></div>
     </div>
   </div>
@@ -68,6 +73,7 @@ export function ProgramPackages() {
   const { tracks } = useStemTracks()
   useEduLevels() // vẽ lại khi danh mục cấp học tải xong (khối Mầm, Chồi, Lá khi bật cấp Mầm non)
   const active = tracks.filter(t => t.active !== false)
+  const pkgSchools = usePackageSchools(currentYear())
   const [admin, setAdmin] = useState(false)
   const [packages, setPackages] = useState<ProgramPackage[]>([])
   const [items, setItems] = useState<PackageItem[]>([])
@@ -190,7 +196,7 @@ export function ProgramPackages() {
         <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d={fullCards ? 'M3 9l4-4 4 4' : 'M3 5l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
-          return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)}
+          return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)} schools={pkgSchools.get(p.id)?.size ?? 0}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
       </div>

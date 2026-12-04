@@ -20,6 +20,8 @@ import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
 import { TOPIC_KINDS, useTopicParts } from '../../lib/topicParts'
+import { PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type Prog } from '../ph1/status'
+import { Progress } from '../../components/Dash'
 import { InfoTip } from '../../components/InfoTip'
 import { dayKey, useHolidays } from '../../lib/holidays'
 import { PpctBar, ppctText, type GradeSt } from './PpctBar'
@@ -32,7 +34,6 @@ import '../../styles/ppct.css'
 type Frame = { topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[]; modules: ProgramModule[] }
 type Data = { slots: OrgSlot[]; skips: Skip[]; plans: OrgPlan[]; names: Map<string, string> }
 /** Các bước của bản phân phối một khối (bị trả lại tính ở bước Đang soạn) */
-const STEPS: [OrgStatus | 'none', string][] = [['none', 'Chưa tạo'], ['draft', 'Đang soạn'], ['pending', 'Chờ duyệt'], ['approved', 'Ban hành']]
 const stOf = (p?: OrgPlan): OrgStatus | 'none' => p?.status ?? 'none'
 const Pill = ({ s, children }: { s: OrgStatus | 'none'; children?: React.ReactNode }) =>
   <span className={'pp-pill ' + ORG_STATUS[s][1]} style={{ marginLeft: 0 }}>{children ?? ORG_STATUS[s][0]}</span>
@@ -70,6 +71,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const [org, setOrg] = useState<string | null>(pre?.org ?? null)
   const [open, setOpen] = useState<string | null>(null)
   const [tsel, setTsel] = useGroupSel('ppct-org-kdi')
+  const cur = useSchoolStatus(schoolYear())   // 183: chờ duyệt, thiếu học liệu, tiến độ dạy (năm học hiện tại)
   const loadYear = (y: string) => loadData(y, null).then(r => { setAll(a => ({ ...a, [y]: r })); if (r.error) setMsg([r.error, true]) })
   const reload = () => loadYear(year)
   useEffect(() => {
@@ -108,6 +110,8 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
     return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? 'Chưa tạo khối nào' : parts.join(' · ')
   }
   type R = typeof orgs[number]
+  const REST: [OrgStatus | 'none'][] = [['pending'], ['rejected'], ['draft'], ['none']]
+  const stOrg = (r: R) => r.y === schoolYear() ? cur.byOrg.get(r.o) : undefined
   const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
@@ -116,19 +120,24 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
       empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
       cols={[
-        { key: 'name', label: 'Trường', fixed: true, w: '24%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
-        { key: 'pkg', label: 'Gói được gán', w: '10%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
+        { key: 'name', label: 'Trường', fixed: true, w: '20%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
+        { key: 'pkg', label: 'Gói được gán', w: '9%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
-        { key: 'grades', label: 'Khối', w: '10%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
-        { key: 'ban', label: 'Ban hành', w: '13%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
-        { key: 'steps', label: 'Tiến độ', w: '31%', text: r => summary(r),
-          values: r => STEPS.filter(([st]) => r.n(st) || (st === 'draft' && r.n('rejected'))).map(([, l]) => l),
-          cell: r => <span className="pp-steps">{STEPS.map(([st, l], i) => { const sts = st === 'draft' ? ['draft', 'rejected'] : [st]
-            const gs = r.slots.filter((_, k) => sts.includes(stOf(r.plans[k]))), back = r.slots.filter((_, k) => stOf(r.plans[k]) === 'rejected').length
-            return <span key={st} className="pp-stepw">{i > 0 && <span className="pp-step-ar" aria-hidden>›</span>}
-              <span className={'pp-step s-' + st + (gs.length ? ' has' : '')} title={gs.length ? `${l}: ${gs.map(x => 'Khối ' + x.grade).join(', ')}${back && st === 'draft' ? ` (${back} khối bị trả lại)` : ''}` : `${l}: không có khối nào`}>
-                <span className="pp-step-l">{l}{gs.length ? ` (${gs.length})` : ''}</span><small>{gs.map(x => 'K' + x.grade).join(', ')}{back && st === 'draft' ? ' · trả lại' : ''}</small></span></span> })}</span> },
-        { key: 'at', label: 'Cập nhật', w: '12%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
+        { key: 'grades', label: 'Khối', w: '8%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
+        { key: 'ban', label: 'Ban hành', w: '12%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
+        // Chưa ban hành (chốt 04/12, thay cột các bước): chỉ hiện khối còn lại theo trạng thái; đủ thì "✓ Đủ"
+        { key: 'rest', label: 'Chưa ban hành', w: '21%', text: r => summary(r),
+          values: r => REST.filter(([st]) => r.n(st)).map(([st]) => ORG_STATUS[st][0]).concat(r.n('approved') === r.slots.length ? ['Đủ'] : []),
+          cell: r => r.n('approved') === r.slots.length ? <span className="pp-ok">✓ Đủ</span>
+            : <span className="dash-issues">{REST.map(([st]) => { const gs = r.slots.filter((_, k) => stOf(r.plans[k]) === st)
+              return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}</span> },
+        { key: 'pend', label: 'Chờ duyệt', w: '7%', text: r => String(stOrg(r)?.pendingDays ?? ''),
+          cell: r => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
+        { key: 'miss', label: 'Thiếu học liệu', w: '7%', text: r => String(stOrg(r)?.missing || ''),
+          cell: r => { const m = stOrg(r)?.missing; return m ? <span className="pill warn" title={`${m} chủ đề ${SOON_WEEKS} tuần tới chưa đủ 6 phần học liệu`}>{m} CĐ</span> : <span className="sub">—</span> } },
+        { key: 'prog', label: 'Tiến độ dạy', w: '16%', text: r => { const x = stOrg(r); return x?.total ? String(pct(x.taught, x.total)) : '' },
+          cell: r => { const x = stOrg(r); return <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} /> } },
+        { key: 'at', label: 'Cập nhật', off: true, w: '8%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
   </>
 }
@@ -172,6 +181,9 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
       .then(x => setCounts(new Map(x)))
   }, [d.plans, org])
   // Số tiết đã xếp trong từng bản phân phối (để cột Số tiết ghi "đã xếp/cả gói")
+  // 183: tiến độ dạy từng khối (tiết đã dạy / tiết theo kế hoạch tới tuần này / cả năm)
+  const [prog, setProg] = useState<Map<string, Prog>>(new Map())
+  useEffect(() => { supabase.rpc('ph1_progress', { p_year: year }).then(({ data }) => setProg(new Map(((data ?? []) as Prog[]).map(x => [x.plan_id, x])))) }, [year, d.plans])
   const [used, setUsed] = useState<Map<string, number>>(new Map())
   useEffect(() => {
     const ids = rows.filter(r => r.plan).map(r => r.plan!.id)
@@ -201,7 +213,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
       left={setYear && <YearSelect value={year} onChange={setYear} />}
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '10%', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
-        { key: 'pkg', label: 'Gói · chương trình trong gói', w: '50%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
+        { key: 'pkg', label: 'Gói · chương trình trong gói', w: '40%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
         { key: 'per', label: 'Số tiết', w: '10%', cell: ({ topics, plan }) => {
@@ -212,6 +224,8 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
         { key: 'st', label: 'Trạng thái', w: '15%', text: r => ORG_STATUS[stOf(r.plan)][0], cell: ({ plan }) => { const st = stOf(plan)
           return <><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
             {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
+        { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = r.plan && prog.get(r.plan.id); return x && x.total ? String(pct(x.taught, x.total)) : '' },
+          cell: r => { const x = r.plan && prog.get(r.plan.id); return <Progress pct={x && x.total ? pct(x.taught, x.total) : null} plan={x && x.total ? pct(x.planned, x.total) : null} /> } },
       ]} />
   const sub = <>{pkgNames || 'Chưa được gán gói'} · Năm học {year}{stat}</>
   const calBtn = <button type="button" className="pp-calbtn" onClick={() => setCal(true)} title="Lịch năm học và ngày nghỉ của trường: tuần học, tuần nghỉ của phân phối lấy theo lịch này"><Icon n="calendar" size={15} /> Lịch năm học</button>

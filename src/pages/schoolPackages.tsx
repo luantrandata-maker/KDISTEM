@@ -20,6 +20,8 @@ import { MultiSelect } from '../components/MultiSelect'
 import { FitScreen } from '../components/FitScreen'
 import { TopicContents } from './topicContents'
 import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
+import { pct, teachState, useSchoolStatus } from './ph1/status'
+import { Progress, type Tone } from '../components/Dash'
 
 // Trường dùng gói (156, 158): danh sách trường (lọc tỉnh, gói) → chi tiết trường theo khối × loại chương trình → sửa phạm vi áp dụng
 // (đủ gói hoặc bỏ tick phần trường không áp dụng). Trường dùng được nhiều gói, mỗi khối một gói; nâng cấp gói từ một ngày, lưu lịch sử. Chỉ KDI gán / sửa; Sở, Phòng, trường xem được trường thuộc mình.
@@ -116,6 +118,16 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
     })
   }, [year])
 
+  // 183: trạng thái triển khai từng trường (Tổng quan dùng chung): cần hỗ trợ → tiến độ dạy
+  const st = useSchoolStatus(year)
+  const stateOf = (org: string): [string, Tone, string] => {
+    const x = st.byOrg.get(org)
+    if (!x) return ['—', undefined, '']
+    const why = x.issues.map(i => i.text).join(' · ')
+    if (x.issues.some(i => i.tone === 'bad')) return ['Cần hỗ trợ', 'bad', why]
+    if (x.issues.length) return ['Cần chú ý', 'warn', why]
+    const [t, tone] = teachState(x); return [t, tone, '']
+  }
   const ctx: Ctx = { tracks, items, modules, topics }
   const modName = (id: string) => modules.find(m => m.id === id)?.name ?? '?'
   const pkgName = (id: string | null) => packages.find(p => p.id === id)?.name ?? '—'
@@ -189,6 +201,9 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
       actions={<><button type="button" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button>
         {admin && <button type="button" className="primary" onClick={() => setAssign(cur.org_id)}>+ Thêm gói</button>}</>}>
       {msg && <p className="msg" role="status">{msg}</p>}
+      {/* 183: việc cần hỗ trợ của trường (cùng quy tắc với Tổng quan) */}
+      {(st.byOrg.get(cur.org_id)?.issues.length ?? 0) > 0 && <div className="spneed"><b>Cần hỗ trợ</b>
+        <span className="dash-issues">{st.byOrg.get(cur.org_id)!.issues.map(i => <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span></div>}
       {/* Mỗi gói một thanh ngang hết chiều rộng: thông tin bên trái, nút bên phải */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
         {active.map(r => { const from = upgradedFrom(r); const st = spState(r)
@@ -225,17 +240,18 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
         const two = shownT.some(t => nSl(t) > 0)
         const rs = two ? 2 : 1
         // Mỗi loại chương trình rộng bằng nhau; loại có học phần chia đều phần đó cho HP1, HP2…
-        const fixedPct = (live.length > 1 ? 11 : 4) + 14
+        const fixedPct = (live.length > 1 ? 11 : 4) + 14 + 12
+        const gsAt = (g: number) => st.byOrg.get(cur.org_id)?.gs.find(x => x.grade === g)
         const grpPct = (100 - fixedPct) / Math.max(1, shownT.length)
         return <div className="tablewrap">
         <table className="table cmplined" style={{ tableLayout: 'fixed', width: '100%', minWidth: 900 }}>
           <colgroup><col style={{ width: live.length > 1 ? '4%' : `${fixedPct}%` }} />{live.length > 1 && <col style={{ width: '7%' }} />}
-            {shownT.flatMap(t => { const n = Math.max(1, nSl(t)); return Array.from({ length: n }, (_, i) => <col key={t.code + i} style={{ width: `${grpPct / n}%` }} />) })}<col style={{ width: '14%' }} /></colgroup>
+            {shownT.flatMap(t => { const n = Math.max(1, nSl(t)); return Array.from({ length: n }, (_, i) => <col key={t.code + i} style={{ width: `${grpPct / n}%` }} />) })}<col style={{ width: '14%' }} /><col style={{ width: '12%' }} /></colgroup>
           <thead><tr><th rowSpan={rs} style={{ width: 70 }}>Khối</th>{live.length > 1 && <th rowSpan={rs} style={{ width: 110 }}>Gói</th>}
             {shownT.map(t => nSl(t) > 0
               ? <th key={t.code} colSpan={nSl(t)} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>
               : <th key={t.code} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>)}
-            <th rowSpan={rs} style={GAP}>Phân phối CT</th></tr>
+            <th rowSpan={rs} style={GAP}>Phân phối CT</th><th rowSpan={rs}>Tiến độ dạy</th></tr>
             {/* Tên 4 loại chương trình cùng một hàng; loại không chia học phần ghi "Chủ đề" ở hàng dưới */}
             {two && <tr>{shownT.flatMap(t => nSl(t) > 0 ? Array.from({ length: nSl(t) }, (_, i) => <th key={t.code + i} style={i ? undefined : GAP}>HP{i + 1}</th>)
               : [<th key={t.code} style={GAP}>Chủ đề/ Dự án</th>])}</tr>}</thead>
@@ -258,7 +274,8 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
           })}
             {(() => { const p = ppAt(g); if (!p) return <td style={GAP}><span className="sub">—</span></td>
               const [lb, cl] = ORG_STATUS[p.status]
-              return <td style={GAP} className="spppct-td"><span className={'pp-pill ' + cl}>{lb}</span>{p.at && <span className="sub">{fmtDM(p.at)}</span>}</td> })()}</tr> })}</tbody>
+              return <td style={GAP} className="spppct-td"><span className={'pp-pill ' + cl}>{lb}</span>{p.at && <span className="sub">{fmtDM(p.at)}</span>}</td> })()}
+            {(() => { const x = gsAt(g); return <td><Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} /></td> })()}</tr> })}</tbody>
         </table>
       </div> })()}
       {hist && <>
@@ -315,7 +332,12 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
         { key: 'grades', label: 'Khối', text: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])), cell: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])) },
         { key: 'scope', label: 'Phạm vi', text: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần', cell: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần' },
         ...tracks.map(t => ({ key: 't' + t.code, label: t.name || trackLabel(t.code), cell: (r: School) => <Count {...summary(liveOf(r), t)} /> })),
-        { key: 'ppct', label: 'Phân phối CT', w: '15%', text: r => ppctText(ppct.get(r.org_id) ?? []), cell: r => <PpctBar grades={ppct.get(r.org_id) ?? []} /> },
+        { key: 'ppct', label: 'Phân phối CT', w: '13%', text: r => ppctText(ppct.get(r.org_id) ?? []), cell: r => <PpctBar grades={ppct.get(r.org_id) ?? []} /> },
+        // 183: tiến độ dạy (vạch = kế hoạch) và tình trạng triển khai (cùng quy tắc với Tổng quan)
+        { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = st.byOrg.get(r.org_id); return x?.total ? String(pct(x.taught, x.total)) : '' },
+          cell: r => { const x = st.byOrg.get(r.org_id); return <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} /> } },
+        { key: 'stt', label: 'Tình trạng', w: '10%', text: r => stateOf(r.org_id)[0], cell: r => { const [t, tone, why] = stateOf(r.org_id)
+          return t === '—' ? <span className="sub">—</span> : <span className={'pill ' + (tone ?? '')} title={why}>{t}</span> } },
       ]} />
     {assignDrawer}
   </>

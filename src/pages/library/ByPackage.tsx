@@ -10,6 +10,7 @@ import { itemCols, ItemDrawer, type Kind, type Row as Item } from './Catalog'
 import { DataTable, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
 import { StatusPill, statusText } from '../../lib/topicParts'
+import { currentYear } from '../../lib/schoolPackages'
 
 // Học liệu theo chương trình (khung mới, thay tab cũ theo Chương trình giáo dục): Loại CT › Khối › Học phần → chủ đề,
 // mỗi chủ đề có 6 nội dung (164–165). Cột cho biết chủ đề đã có kế hoạch giảng dạy, bài giảng chưa và số phiếu, bài kiểm tra, vật tư, học liệu.
@@ -51,6 +52,22 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   const { tracks } = useStemTracks()
   const { admin, modules, modOf, usable, allowed, msg, loaded } = useLibFrame(orgId)
   const [counts, setCounts] = useState<Map<string, Count>>(new Map())
+  // 183: số trường đã xếp chủ đề vào phân phối đang dùng (năm học hiện tại) — ưu tiên soạn học liệu cho chủ đề sắp dạy
+  const [sched, setSched] = useState<Map<string, Set<string>>>(new Map())
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from('ppct_org_plans').select('id, org_id, live_version').eq('school_year', currentYear()).not('live_version', 'is', null)
+      const pl = (data ?? []) as { id: string; org_id: string; live_version: number }[]
+      if (!pl.length) return
+      const v = await supabase.from('ppct_org_versions').select('plan_id, version, items').in('plan_id', pl.map(x => x.id))
+      const m = new Map<string, Set<string>>()
+      for (const x of (v.data ?? []) as { plan_id: string; version: number; items: { topic_id: string }[] }[]) {
+        const p = pl.find(y => y.id === x.plan_id && y.live_version === x.version); if (!p) continue
+        for (const it of x.items ?? []) m.set(it.topic_id, (m.get(it.topic_id) ?? new Set()).add(p.org_id))
+      }
+      setSched(m)
+    })()
+  }, [])
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
   const [open, setOpen] = useState<ProgramTopic | null>(null)
   const [fold, setFold] = useState<Record<string, boolean>>({})   // nhánh cây đang mở
@@ -132,6 +149,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
         <span className="gtlbl">{label}{sub && <small className="gtsubl">{sub}</small>}</span><span className="gtcnt">{count}</span></button></div>
 
   const has = (v: number) => (v ? 'Đã có' : 'Chưa có')
+  const nParts = (t: ProgramTopic) => { const c = cnt(t); return (['plan', 'lecture', 'worksheet', 'test', 'material', 'resource'] as const).filter(k => c[k]).length }
   const num = (k: keyof Count, label: string): Col<ProgramTopic> => ({ key: k, label, thClass: 'c-fit', text: t => has(cnt(t)[k]), cell: t => n(cnt(t)[k]) })
   const cols: Col<ProgramTopic>[] = [
     { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, text: t => `${t.title} ${t.code ?? ''}`, cell: t => <b title={t.code ?? undefined}>{t.title}</b> },
@@ -139,9 +157,13 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'mod', thClass: 'c-fit', label: 'Học phần', text: t => modOf.get(t.module_id)!.name, cell: t => <span className="nw">{modOf.get(t.module_id)!.name}</span> },
     { key: 'periods', thClass: 'c-fit', label: 'Tiết', text: t => String(t.periods), cell: t => <span className="cnum">{t.periods}</span> },
     { key: 'state', thClass: 'c-fit', label: 'Trạng thái', text: t => statusText(t), cell: t => <StatusPill t={t} /> },
+    { key: 'full', label: 'Đủ 6 phần', thClass: 'c-fit', text: t => nParts(t) === 6 ? 'Đủ 6 phần' : 'Còn thiếu',
+      cell: t => <span className={'pill ' + (nParts(t) === 6 ? 'good' : 'warn')}>{nParts(t)}/6</span> },
     { key: 'plan', thClass: 'c-fit', label: 'Kế hoạch GD', text: t => has(cnt(t).plan), cell: t => n(cnt(t).plan) },
     { key: 'lecture', thClass: 'c-fit', label: 'Bài giảng', text: t => has(cnt(t).lecture), cell: t => n(cnt(t).lecture) },
     num('worksheet', 'Phiếu học tập'), num('test', 'Kiểm tra'), num('material', 'Vật tư'), num('resource', 'Kho HL'),
+    { key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: t => String(sched.get(t.id)?.size ?? 0),
+      cell: t => { const k = sched.get(t.id)?.size ?? 0; return k ? <span className="cnum">{k}</span> : <span className="sub">—</span> } },
     { key: 'pkg', label: 'Gói', thClass: 'c-fit', text: t => (pkgOf.get(t.id) ?? []).map(p => p.name).join(', '),
       cell: t => { const ps = pkgOf.get(t.id) ?? []; return ps.length ? <span className="nw">{ps.map(p => p.name).join(', ')}</span> : <span className="sub">—</span> } },
     { key: 'track', label: 'Loại CT', thClass: 'c-fit', text: t => tracks.find(x => x.code === modOf.get(t.module_id)!.track_code)?.name ?? trackLabel(modOf.get(t.module_id)!.track_code),

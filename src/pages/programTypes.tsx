@@ -9,6 +9,7 @@ import { HeadAction } from '../components/PageFrame'
 import { DetailHead } from '../components/DetailHead'
 import { ElView, HeadSave } from '../components/ElView'
 import { ActionBar, type Act } from '../components/ActionBar'
+import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { RowMenu } from '../components/ProTools'
 import { Icon } from '../components/Icon'
 import { TabbedPages } from '../components/TabbedPages'
@@ -91,8 +92,10 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) },
     ] : []
     return <>
-      <DetailHead back="Loại chương trình" onBack={back} title={<>{chip(cur.code)} {cur.title || cur.name}</>} extra={onPill(cur)}
-        actions={acts.length ? <ActionBar items={acts} /> : undefined} />
+      {/* Chuyển trạng thái một lần bấm (chốt 04/12), đặt trước ✎ */}
+      <DetailHead back="Loại chương trình" onBack={back} title={<>{chip(cur.code)} {cur.title || cur.name}</>} extra={admin ? undefined : onPill(cur)}
+        actions={acts.length ? <>{<StatusSwitch {...onOffSteps(cur.active !== false, `loại chương trình ${trackLabel(cur.code)}`, async v => {
+          const { error } = await supabase.from('stem_tracks').update({ active: v }).eq('code', cur.code); if (error) return error.message; reloadTracks() })} />}<ActionBar items={acts} /></> : undefined} />
       {msg && <p className="msg" role="status">{msg}</p>}
       <TrackInfo t={cur} pkgs={pkgsOf(cur.code)} />
       <ProgramFrame key={cur.code} trackCode={cur.code} />

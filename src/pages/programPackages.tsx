@@ -134,8 +134,15 @@ export function ProgramPackages() {
     return { its, mods: [...new Set(its.map(i => i.module_id))], topics: its.reduce((x, i) => x + topicsOfItem(i).length, 0),
       tracks: [...new Set(its.map(i => i.track_code))] }
   }
+  async function setPkgActive(p: ProgramPackage, v: boolean) {
+    if (!v && !confirm(`Ngừng dùng gói ${p.name}?`)) return
+    const { error } = await supabase.from('program_packages').update({ active: v }).eq('id', p.id)
+    if (error) return setMsg(error.message); reload()
+  }
   const pkgMenu = (p: ProgramPackage) => [
     { label: 'Sửa gói', onClick: () => setEditPkg(p) },
+    // Chuyển trạng thái một lần bấm (chốt 04/12): để trong menu ⋮ của thẻ gói
+    { label: p.active ? 'Ngừng dùng' : 'Dùng lại', onClick: () => setPkgActive(p, !p.active) },
     { label: 'Sao chép thành gói mới', onClick: () => setEditPkg({ ...p, id: '', code: '', name: p.name + ' (bản sao)', sort: p.sort + 1, copyFrom: p.id }) },
     { label: 'Xoá', danger: true, onClick: () => delPkg(p) }]
 

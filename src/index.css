@@ -4645,3 +4645,7 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 
 /* Tổng quan: hàng bộ lọc đứng yên khi cuộn (chốt 04/12), dính dưới thanh đường dẫn */
 .main[data-ui="std"] .dash>.dash-flt{position:sticky;top:46px;z-index:5;background:var(--surface,#fff);margin:-8px -8px 0;padding:8px;box-shadow:0 6px 6px -6px rgba(15,23,42,.18)}
+/* Chuyển trạng thái một lần bấm (StatusSwitch, chốt 04/12): nhãn trạng thái + nút bước tiếp theo, đặt trước ✎ */
+.stswitch{display:inline-flex;align-items:center;gap:8px}
+.stswitch>.tstatus{white-space:nowrap}
+.main button.stswstop,.drawer button.stswstop,button.stswstop{color:#c0392b}

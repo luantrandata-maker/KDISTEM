@@ -4133,6 +4133,8 @@ select pg_temp.chk('kdi', 'Tiến độ 183: KDI xem tiến độ dạy của tr
 select pg_temp.chk('admin_ph', 'Tiến độ 183: trường xem tiến độ của mình', $q$select count(*) from ph1_progress('2026-2027') where plan_id = (select id from ppct_org_plans where name = 'ISO 183')$q$, '1');
 select pg_temp.chk('admin_kb', 'Tiến độ 183: trường khác không xem tiến độ', $q$select count(*) from ph1_progress('2026-2027')$q$, '0');
 select pg_temp.chk('kdi', 'Tiến độ 183: kế hoạch theo tuần đủ tổng tiết', $q$select (sum(planned) >= 4)::text from ph1_progress_weeks('2026-2027')$q$, 'true');
+select pg_temp.chk('kdi', 'Tiến độ 185: biểu đồ tuần lọc theo trường', $q$select (sum(planned) >= 4)::text from ph1_progress_weeks('2026-2027', array[(select id from organizations where code = 'THCS-PH')])$q$, 'true');
+select pg_temp.chk('kdi', 'Tiến độ 185: trường khác không có số liệu tuần', $q$select count(*) from ph1_progress_weeks('2026-2027', array[(select id from organizations where code = 'THCS-KB')]) where planned > 0 and week <= 2$q$, '0');
 delete from ppct_org_plans where name = 'ISO 183';
 delete from classes where name = 'ISO 183';
 

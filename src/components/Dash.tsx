@@ -68,15 +68,15 @@ export function Progress({ pct, plan }: { pct: number | null; plan?: number | nu
 }
 
 /** Biểu đồ đường theo tuần: đã làm (liền) so với kế hoạch (nét đứt), % cộng dồn; dừng ở tuần hiện tại */
-export function WeekChart({ plan, done, upto, labels = ['Đã dạy', 'Kế hoạch'] }: { plan: number[]; done: number[]; upto: number; labels?: [string, string] }) {
+export function WeekChart({ plan, done, upto, labels = ['Đã dạy', 'Kế hoạch'], big }: { plan: number[]; done: number[]; upto: number; labels?: [string, string]; big?: boolean }) {
   const n = Math.max(2, upto)
   const top = Math.max(10, Math.ceil(Math.max(...plan.slice(0, n), ...done.slice(0, n), 0) / 10) * 10)
-  const W = 320, H = 150, L = 30, B = 18, T = 8
+  const W = big ? 520 : 320, H = big ? 200 : 150, L = 30, B = 18, T = 8
   const x = (i: number) => L + (i / (n - 1)) * (W - L - 6)
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
   const path = (a: number[]) => a.slice(0, n).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
   const ticks = [0, top / 2, top]
-  return <div className="dash-chart">
+  return <div className={'dash-chart' + (big ? ' big' : '')}>
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${labels[0]} so với ${labels[1]} theo tuần`}>
       {ticks.map(t => <g key={t}><line x1={L} x2={W - 4} y1={y(t)} y2={y(t)} className="dash-grid" /><text x={L - 4} y={y(t) + 3} textAnchor="end">{t}%</text></g>)}
       {[1, Math.ceil(n / 2), n].map(w => <text key={w} x={x(w - 1)} y={H - 4} textAnchor="middle">T{w}</text>)}

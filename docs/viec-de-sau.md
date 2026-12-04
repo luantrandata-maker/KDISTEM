@@ -19,6 +19,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Hợp đồng hết hạn / chưa gia hạn → báo ở Tổng quan KDI ("Sắp hết hạn") và khoá tạo phân phối năm sau cho tới khi gia hạn.
 - [ ] Nâng cấp gói giữa năm (`school_package_upgrade`) ghi kèm phụ lục hợp đồng.
 - [ ] Báo cáo doanh thu theo gói / trường (Nghiệm thu & doanh thu) đọc từ cùng dữ liệu.
+- [ ] Gia hạn gói: hiện nhập tay "Số hợp đồng / phụ lục" + ghi chú (lưu ở nhật ký thay đổi gói). Khi có phần hợp đồng: đổi thành **chọn hợp đồng**, tự nối các số đã nhập tay với hợp đồng tương ứng, thời hạn lấy theo hợp đồng.
 
 **Liên quan (đang bàn, chưa chốt)**
 - Gia hạn sang năm học mới: trong thời hạn hợp đồng thì tự chép gói, khối, phần áp dụng sang năm sau; hết hạn thì KDI xác nhận gia hạn (chọn nhiều trường).

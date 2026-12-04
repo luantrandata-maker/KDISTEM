@@ -4587,6 +4587,8 @@ button.dash-tile{cursor:pointer}button.dash-tile:hover{border-color:var(--primar
 .dash-card>h4 .dash-r{margin-left:auto;font-weight:400;font-size:calc(12px * var(--fz,1));color:var(--muted)}
 .dash-bars{display:grid;grid-template-columns:max-content minmax(60px,1fr) max-content max-content;gap:7px 10px;align-items:center}
 .dash-bars>.dash-legend{grid-column:1/-1}
+.dash-bars.sel>.dash-br:not(.on){opacity:.4}.dash-bars>.dash-br.on .dash-bl{font-weight:600;color:var(--primary)}
+.dash-steps.sel>li:not(.on){opacity:.45}.main .dash-steps em button{color:inherit;padding:0;font-size:inherit}.dash-steps em button:hover,.dash-steps>li.on em button{text-decoration:underline}.dash-steps>li.on em button{font-weight:600}
 .dash-br{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;font-size:calc(13px * var(--fz,1));border:0;background:none;padding:0;text-align:left;color:inherit;font-family:inherit}
 button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary);text-decoration:underline}
 .dash-bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4633,6 +4635,8 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .spterm small.sub{margin-right:4px}
 .spppct{order:2}
 .panel.pdcard.spcard{margin-top:14px}
+/* Khoảng giữa các khối trang chi tiết: 8px (quy tắc mục 1) */
+.main[data-ui="std"] .elview{gap:8px}.main[data-ui="std"] .elview>*{margin-top:0;margin-bottom:0}
 .termto{display:block;padding-top:calc(8px * var(--fz,1));font-size:calc(13.5px * var(--fz,1))}
 .dash-chart.big text{font-size:10px}
 /* Tổng quan: hàng bộ lọc đứng yên khi cuộn (chốt 04/12), dính dưới thanh đường dẫn */

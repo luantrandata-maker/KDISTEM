@@ -20,6 +20,10 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const [fLevel, setFLevel] = useState<string[]>([])
   const [fProv, setFProv] = useState<string[]>([])
   const [fOrg, setFOrg] = useState<string[]>([])   // lọc theo trường (chọn nhiều)
+  const [fPkg, setFPkg] = useState<string[]>([])   // lọc theo gói (bấm thanh ở Phân bố theo gói)
+  const [fStep, setFStep] = useState<number | null>(null)   // bấm "N trường chưa" ở Tiến độ triển khai: chỉ xem các trường chưa qua bước đó
+  // Biểu đồ tương tác (chốt 04/12): bấm một thanh (tỉnh / gói / cấp) bật / tắt bộ lọc đó, mọi biểu đồ và bảng cùng đổi
+  const tog = (set: (f: (v: string[]) => string[]) => void, v: string) => set(a => a.includes(v) ? a.filter(x => x !== v) : [...a, v])
   const { schools, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
   const years = useYears(year)
   // 184: gói sắp hết hạn (năm cuối, còn ≤ 60 ngày) và đã hết hạn năm trước mà chưa gia hạn
@@ -38,10 +42,19 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const levels = [...new Set(schools.map(s => s.level ?? ''))]
   const inLP = (lv: string | null, pv: string | null) => (!fLevel.length || fLevel.includes(lv ?? '')) && (!fProv.length || fProv.includes(pv ?? 'Chưa rõ tỉnh'))
   const orgOpts = schools.filter(s => inLP(s.level, s.province))
-  const shown = orgOpts.filter(s => !fOrg.length || fOrg.includes(s.org_id))
-  const ending = endingAll.filter(r => inLP(r.level, r.province_name) && (!fOrg.length || fOrg.includes(r.org_id)))
+  const pre = orgOpts.filter(s => (!fOrg.length || fOrg.includes(s.org_id)) && (!fPkg.length || s.pkgs.some(p => fPkg.includes(p))))
+  const stepOk: ((s: SchoolStatus) => boolean)[] = [
+    () => true,
+    s => !s.emptySlots,
+    s => s.hasCal,
+    s => s.ppct.some(g => g.status !== 'none'),
+    s => !!s.ppct.length && s.ppct.every(g => g.status === 'approved'),
+    s => s.taught > 0,
+  ]
+  const shown = fStep == null ? pre : pre.filter(s => !stepOk[fStep](s))
+  const ending = endingAll.filter(r => inLP(r.level, r.province_name) && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPkg.length || fPkg.includes(r.package_id ?? '')))
   // Biểu đồ tuần: có lọc thì chỉ tính các trường đang xem (185)
-  const filtered = fLevel.length + fProv.length + fOrg.length > 0
+  const filtered = fLevel.length + fProv.length + fOrg.length + fPkg.length > 0 || fStep != null
   const orgKey = filtered ? shown.map(s => s.org_id).sort().join(',') : ''
   const [wkSel, setWkSel] = useState<{ key: string; rows: { week: number; planned: number; taught: number }[] } | null>(null)
   useEffect(() => {
@@ -55,6 +68,10 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
 
   // Số liệu tổng
   const n = shown.length
+  // Phân bố theo tỉnh (chốt 04/12): chỉ trường đang dùng gói, chia màu theo gói như Phân bố theo cấp
+  const provRows = [...new Set(shown.map(s => s.province ?? 'Chưa rõ tỉnh'))].map(pv => ({ pv, list: shown.filter(s => (s.province ?? 'Chưa rõ tỉnh') === pv) }))
+    .sort((a, b) => b.list.length - a.list.length || a.pv.localeCompare(b.pv, 'vi'))
+  const maxProv = Math.max(1, ...provRows.map(r => r.list.length))
   const slotsAll = shown.flatMap(s => s.ppct)
   const approved = slotsAll.filter(g => g.status === 'approved').length
   const T = shown.reduce((a, s) => a + s.total, 0), P = shown.reduce((a, s) => a + s.planned, 0), D = shown.reduce((a, s) => a + s.taught, 0)
@@ -72,6 +89,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
     ['Ban hành đủ khối', shown.filter(s => s.ppct.length && s.ppct.every(g => g.status === 'approved')).length],
     ['Đang dạy', shown.filter(s => s.taught > 0).length],
   ]
+  const stepN = steps.map(([label], i) => ({ label, n: pre.filter(stepOk[i]).length }))
   // Biểu đồ tuần: cộng dồn theo tuần học, so với tổng tiết cả năm của các trường đang xem (cộng chung mọi trường)
   const nowWeek = Math.max(1, ...shown.map(s => s.week ?? 0))
   const scoped = !T ? [] : orgKey ? (wkSel?.key === orgKey ? wkSel.rows : []) : weeks
@@ -101,10 +119,13 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
       <MultiSelect value={fLevel} onChange={setFLevel} options={levels.map(l => [l, levelName(l || null)] as [string, string])} placeholder="Cấp học" ariaLabel="Cấp học" compact />
       <MultiSelect value={fProv} onChange={setFProv} options={provs.map(p => [p, p] as [string, string])} placeholder="Tỉnh / Thành phố" ariaLabel="Tỉnh / Thành phố" compact />
       <MultiSelect value={fOrg.filter(id => orgOpts.some(s => s.org_id === id))} onChange={setFOrg} options={orgOpts.map(s => [s.org_id, s.name] as [string, string])} placeholder="Trường" ariaLabel="Trường" compact />
+      <MultiSelect value={fPkg} onChange={setFPkg} options={packages.filter(p => schools.some(s => s.pkgs.includes(p.id))).map(p => [p.id, pkgName(p.id)] as [string, string])} placeholder="Gói" ariaLabel="Gói" compact />
+      {fStep != null && <span className="chip">Chưa: {steps[fStep][0].toLowerCase()}<button type="button" aria-label="Bỏ lọc" onClick={() => setFStep(null)}>×</button></span>}
     </div>
     {msg && <p className="msg err" role="status">{msg}</p>}
     <StatTiles items={[
-      { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: openAll, sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
+      { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: openAll,
+        sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
       { label: 'Đã gắn gói xong', value: `${steps[1][1]}/${n}`, unit: 'trường', sub: 'gói + chủ đề, học phần' },
       { label: 'Phân phối ban hành', value: `${approved}/${slotsAll.length}`, unit: `khối · ${pct(approved, slotsAll.length)}%`, sub: `${steps[4][1]} trường xong cả trường` },
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
@@ -114,26 +135,37 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
     {renewRows && <Drawer title={`Gia hạn gói · ${new Set(renewRows.map(r => r.org_id)).size} trường`} closeOnOutside={false} onClose={() => setRenewRows(null)}>
       <RenewForm rows={renewRows} packages={packages} pkgName={id => pkgName(id ?? '')} onCancel={() => setRenewRows(null)} onSaved={() => { setRenewRows(null); reload() }} />
     </Drawer>}
-    <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.1fr 1.25fr' }}>
-      <DashCard title="Phân bố theo gói" right={`${n} trường`} info="Số trường đang dùng mỗi gói. Trường dùng nhiều gói (mỗi khối một gói) được tính ở từng gói.">
+    {/* Thứ tự chốt 04/12: ai dùng (tỉnh, gói, cấp) → triển khai tới đâu → dạy tới đâu → việc cần làm (hỗ trợ, gia hạn) */}
+    <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.2fr 1.2fr' }}>
+      <DashCard title="Phân bố theo gói" right={`${n} trường`} info="Số trường đang dùng mỗi gói. Trường dùng nhiều gói (mỗi khối một gói) được tính ở từng gói. Bấm một gói để lọc cả màn, bấm lại để bỏ.">
         <BarRows max={maxPkg} rows={pkgsUsed.map(p => { const c = shown.filter(s => s.pkgs.includes(p.id)).length
-          return { key: p.id, label: pkgName(p.id), parts: [{ v: c, color: pkgColor(p.id) }], right: `${c} · ${pct(c, n)}%` } })} />
+          return { key: p.id, label: pkgName(p.id), onClick: () => tog(setFPkg, p.id), on: fPkg.includes(p.id), parts: [{ v: c, color: pkgColor(p.id) }], right: `${c} · ${pct(c, n)}%` } })} />
       </DashCard>
-      <DashCard title="Phân bố theo cấp × gói" info="Số trường mỗi cấp học, chia màu theo gói. Bấm một cấp để chỉ xem cấp đó.">
+      <DashCard title="Phân bố theo tỉnh" right={`${n} trường`} info="Số trường đang dùng gói ở mỗi tỉnh, chia màu theo gói. Bấm một tỉnh để lọc cả màn, bấm lại để bỏ.">
+        <BarRows max={maxProv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
+          rows={provRows.map(r => ({ key: r.pv, label: r.pv, right: `${r.list.length} trường`, onClick: () => tog(setFProv, r.pv), on: fProv.includes(r.pv),
+            parts: pkgsUsed.map(p => ({ v: r.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
+      </DashCard>
+      <DashCard title="Phân bố theo cấp × gói" info="Số trường mỗi cấp học, chia màu theo gói. Bấm một cấp để lọc cả màn, bấm lại để bỏ.">
         <BarRows max={maxLv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
-          rows={lvRows.map(x => ({ key: x.l || '-', label: levelName(x.l || null), right: `${x.list.length} trường`, onClick: () => setFLevel([x.l]),
+          rows={lvRows.map(x => ({ key: x.l || '-', label: levelName(x.l || null), right: `${x.list.length} trường`, onClick: () => tog(setFLevel, x.l), on: fLevel.includes(x.l),
             parts: pkgsUsed.map(p => ({ v: x.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
       </DashCard>
-      <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước, từ gắn gói tới khi giáo viên bắt đầu ghi nhận đã dạy.">
-        <StepList total={n} unit="trường " steps={steps.map(([label, c]) => ({ label, n: c }))} />
-      </DashCard>
     </div>
-    {/* Bố cục chốt 04/12: biểu đồ tuần + gói sắp hết hạn cùng hàng; trường cần hỗ trợ cả hàng */}
-    <div className="dash-row" style={{ gridTemplateColumns: ending.length ? '1fr 1.4fr' : '1fr' }}>
+    <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.5fr' }}>
+      <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước, từ gắn gói tới khi giáo viên bắt đầu ghi nhận đã dạy. Bấm &quot;N trường chưa&quot; để chỉ xem các trường đó.">
+        <StepList total={pre.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} />
+      </DashCard>
       <DashCard title="Tiến độ dạy theo tuần" info={`% tiết đã dạy so với tổng tiết cả năm, cộng dồn theo tuần học. Nét đứt: kế hoạch theo phân phối đã ban hành.${filtered ? ' Chỉ tính các trường đang lọc.' : ''}`}>
         {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
       </DashCard>
-      {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info="Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn. Tick chọn rồi bấm Gia hạn.">
+    </div>
+    <DashCard title="Trường cần hỗ trợ" right={`${help.length} trường`}
+        info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, chưa tạo phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, chờ duyệt quá ${PENDING_DAYS} ngày, dạy chậm hơn kế hoạch trên ${BEHIND}%, chủ đề ${SOON_WEEKS} tuần tới thiếu học liệu.`}>
+        <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"
+          onRow={s => open(s.org_id)} empty={loaded ? 'Không có trường nào cần hỗ trợ.' : 'Đang tải…'} />
+      </DashCard>
+    {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info="Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn. Tick chọn rồi bấm Gia hạn.">
       <DataTable<SchoolPkgRow> id="ph1-kdi-ending" className="ttwrap" fitCols simple noFoot rows={ending} rowKey={r => r.sp_id!} noun="gói"
         bulk={(sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
         onRow={r => open(r.org_id)}
@@ -145,11 +177,5 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
           { key: 'h', label: 'Hết hạn', text: r => String(daysLeft(r)), cell: r => { const d = daysLeft(r); return <span className={'pill ' + (d < 0 ? 'bad' : 'warn')}>{d < 0 ? 'đã hết hạn' : `còn ${d} ngày`}</span> } },
         ]} />
     </DashCard>}
-    </div>
-    <DashCard title="Trường cần hỗ trợ" right={`${help.length} trường`}
-        info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, chưa tạo phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, chờ duyệt quá ${PENDING_DAYS} ngày, dạy chậm hơn kế hoạch trên ${BEHIND}%, chủ đề ${SOON_WEEKS} tuần tới thiếu học liệu.`}>
-        <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"
-          onRow={s => open(s.org_id)} empty={loaded ? 'Không có trường nào cần hỗ trợ.' : 'Đang tải…'} />
-      </DashCard>
   </div>
 }

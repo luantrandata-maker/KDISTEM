@@ -38,7 +38,9 @@ export function TermFields({ value: t, onChange }: { value: Term; onChange: (t: 
 }
 
 /** Sửa thời hạn và trạng thái của một bản gán (Kích hoạt / Chưa kích hoạt / Ngừng) */
-export function TermEdit({ row, onCancel, onSaved }: { row: SchoolPkgRow; onCancel: () => void; onSaved: () => void }) {
+/** Thời hạn & trạng thái của một bản gán (184), dùng trong trang sửa gói (chốt 04/12: gộp với phạm vi, một nút ✎, một lần Lưu).
+ *  Trả về ô nhập, kiểm tra lỗi và phần cần ghi vào school_packages. */
+export function useTermEditor(row: SchoolPkgRow) {
   const from0 = row.from_year ?? currentYear(), to0 = row.to_year ?? from0
   const [from, setFrom] = useState(from0)
   const [to, setTo] = useState(to0)
@@ -46,41 +48,29 @@ export function TermEdit({ row, onCancel, onSaved }: { row: SchoolPkgRow; onCanc
   const [act, setAct] = useState(row.activated_on ?? todayIso())
   const [stopOn, setStopOn] = useState(row.stop_reason ? row.ends_on ?? todayIso() : todayIso())
   const [reason, setReason] = useState(row.stop_reason ?? '')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
   const toYears = Array.from({ length: 8 }, (_, k) => shiftYear(from, k))
-  async function save() {
-    if (to < from) return setErr('Năm học cuối phải từ năm học bắt đầu trở đi.')
-    if (st === 'off' && act <= todayIso()) return setErr('Chưa kích hoạt: chọn ngày kích hoạt sau hôm nay.')
-    if (st === 'stop' && !reason.trim()) return setErr('Nhập lý do ngừng.')
-    setBusy(true); setErr('')
-    const patch = st === 'stop' ? { school_year: from, to_year: to, ends_on: stopOn, stop_reason: reason.trim() }
-      : { school_year: from, to_year: to, activated_on: st === 'off' ? act : row.activated_on && row.activated_on <= todayIso() ? row.activated_on : todayIso(),
-        ...(row.stop_reason ? { ends_on: null, stop_reason: null } : {}) }
-    const { error } = await supabase.from('school_packages').update(patch).eq('id', row.sp_id!)
-    setBusy(false)
-    if (error) return setErr(spErr(error.message + ' ' + (error.code ?? '')))
-    onSaved()
-  }
-  return <div style={{ display: 'grid', gap: 12 }}>
-    <div className="formgrid g3">
-      <label className="field"><span>Năm học bắt đầu</span>
-        <select value={from} onChange={e => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value) }}>{[...new Set([from0, ...startYears()])].sort().map(y => <option key={y} value={y}>{yearLabel(y)}</option>)}</select></label>
-      <label className="field"><span>Hiệu lực tới hết năm học</span>
-        <select value={to} onChange={e => setTo(e.target.value)}>{toYears.map(y => <option key={y} value={y}>{yearLabel(y)}</option>)}</select></label>
-      <div className="field"><span>Thời hạn</span><b className="termto">{Number(to.slice(0, 4)) - Number(from.slice(0, 4)) + 1} năm học</b></div>
-      <label className="field"><span>Trạng thái</span>
-        <select value={st} onChange={e => setSt(e.target.value as typeof st)}>
-          <option value="on">Kích hoạt</option><option value="off">Chưa kích hoạt</option><option value="stop">Ngừng</option></select></label>
-      {st === 'off' && <label className="field"><span>Ngày kích hoạt</span><input type="date" value={act} min={todayIso()} onChange={e => setAct(e.target.value)} /></label>}
-      {st === 'stop' && <>
-        <label className="field"><span>Ngừng từ ngày</span><input type="date" value={stopOn} onChange={e => setStopOn(e.target.value)} /></label>
-        <label className="field wide"><span>Lý do ngừng *</span><input value={reason} onChange={e => setReason(e.target.value)} placeholder="VD: thanh lý hợp đồng sớm" /></label></>}
-    </div>
-    {st === 'stop' && <small className="sub">Từ ngày ngừng: trường không tạo phân phối mới, giáo viên không tải học liệu của gói. Năm cũ vẫn xem lại được; bật lại bằng cách chọn Kích hoạt.</small>}
-    {err && <p className="warnline">{err}</p>}
-    <FormActions><button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button><button onClick={onCancel} disabled={busy}>Huỷ</button></FormActions>
-  </div>
+  const check = () => to < from ? 'Năm học cuối phải từ năm học bắt đầu trở đi.'
+    : st === 'off' && act <= todayIso() ? 'Chưa kích hoạt: chọn ngày kích hoạt sau hôm nay.'
+    : st === 'stop' && !reason.trim() ? 'Nhập lý do ngừng.' : ''
+  const patch = () => st === 'stop' ? { school_year: from, to_year: to, ends_on: stopOn, stop_reason: reason.trim() }
+    : { school_year: from, to_year: to, activated_on: st === 'off' ? act : row.activated_on && row.activated_on <= todayIso() ? row.activated_on : todayIso(),
+      ...(row.stop_reason ? { ends_on: null, stop_reason: null } : {}) }
+  const fields = <>
+    <label className="field"><span>Năm học bắt đầu</span>
+      <select value={from} onChange={e => { setFrom(e.target.value); if (to < e.target.value) setTo(e.target.value) }}>{[...new Set([from0, ...startYears()])].sort().map(y => <option key={y} value={y}>{yearLabel(y)}</option>)}</select></label>
+    <label className="field"><span>Hiệu lực tới hết năm học</span>
+      <select value={to} onChange={e => setTo(e.target.value)}>{toYears.map(y => <option key={y} value={y}>{yearLabel(y)}</option>)}</select></label>
+    <div className="field"><span>Thời hạn</span><b className="termto">{Number(to.slice(0, 4)) - Number(from.slice(0, 4)) + 1} năm học</b></div>
+    <label className="field"><span>Trạng thái</span>
+      <select value={st} onChange={e => setSt(e.target.value as typeof st)}>
+        <option value="on">Kích hoạt</option><option value="off">Chưa kích hoạt</option><option value="stop">Ngừng</option></select></label>
+    {st === 'off' && <label className="field"><span>Ngày kích hoạt</span><input type="date" value={act} min={todayIso()} onChange={e => setAct(e.target.value)} /></label>}
+    {st === 'stop' && <>
+      <label className="field"><span>Ngừng từ ngày</span><input type="date" value={stopOn} onChange={e => setStopOn(e.target.value)} /></label>
+      <label className="field wide"><span>Lý do ngừng *</span><input value={reason} onChange={e => setReason(e.target.value)} placeholder="VD: thanh lý hợp đồng sớm" /></label></>}
+    {st === 'stop' && <small className="sub wide">Từ ngày ngừng: trường không tạo phân phối mới, giáo viên không tải học liệu của gói. Năm cũ vẫn xem lại được; bật lại bằng cách chọn Kích hoạt.</small>}
+  </>
+  return { fields, check, patch }
 }
 
 /** Gia hạn một hoặc nhiều bản gán: thêm N năm học, giữ hoặc đổi gói, ghi số hợp đồng / phụ lục và ghi chú vào nhật ký */
@@ -134,9 +124,9 @@ export function PkgLog({ org, reloadKey }: { org: string; reloadKey?: unknown })
   return <DataTable id="pkg-log" className="ttwrap" fitCols simple noFoot noTools rows={rows ?? []} rowKey={r => r.id} noun="thay đổi"
     empty={rows ? 'Chưa có thay đổi nào.' : 'Đang tải…'}
     cols={[
-      { key: 'at', label: 'Lúc', w: '16%', text: r => fmtDay(r.at.slice(0, 10)), cell: r => fmtDay(r.at.slice(0, 10)) },
-      { key: 'by', label: 'Người', w: '18%', text: r => r.by_name, cell: r => r.by_name || '—' },
-      { key: 'act', label: 'Việc', w: '14%', text: r => ACT[r.action] ?? r.action, cell: r => ACT[r.action] ?? r.action },
-      { key: 'd', label: 'Nội dung', text: r => r.detail, cell: r => <>{r.detail}{r.contract_ref && <span className="sub"> · Số HĐ: {r.contract_ref}</span>}{r.note && <span className="sub"> · {r.note}</span>}</> },
+      { key: 'at', label: 'Lúc', w: '10%', text: r => fmtDay(r.at.slice(0, 10)), cell: r => fmtDay(r.at.slice(0, 10)) },
+      { key: 'by', label: 'Người', w: '14%', text: r => r.by_name, cell: r => r.by_name || '—' },
+      { key: 'act', label: 'Việc', w: '10%', text: r => ACT[r.action] ?? r.action, cell: r => ACT[r.action] ?? r.action },
+      { key: 'd', label: 'Nội dung', w: '66%', text: r => r.detail, cell: r => <>{r.detail}{r.contract_ref && <span className="sub"> · Số HĐ: {r.contract_ref}</span>}{r.note && <span className="sub"> · {r.note}</span>}</> },
     ]} />
 }

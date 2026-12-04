@@ -78,7 +78,8 @@ const byGrade = (a: SchoolPkgRow, b: SchoolPkgRow) => (a.grades?.[0] ?? 0) - (b.
 /** Khối đã có gói (bản gán chưa kết thúc) của trường */
 const takenGrades = (s: School | undefined, except?: string) => (s?.sps ?? []).filter(x => x.sp_id !== except && spState(x) !== 'ended').flatMap(x => x.grades ?? [])
 
-export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
+/** own: màn của trường (chốt 04/12) — mở thẳng trường của mình, chỉ xem, không có danh sách trường */
+export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?: boolean } = {}) {
   const { tracks: allTracks } = useStemTracks()
   useEduLevels() // vẽ lại khi danh mục cấp học tải xong (khối Mầm, Chồi, Lá khi bật cấp Mầm non)
   const tracks = allTracks.filter(t => t.active !== false && t.code !== 'DX' && t.code !== 'KDI-SC')
@@ -165,7 +166,7 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
     return { on, all, unit: t.use_modules !== false ? 'HP' : 'chủ đề' }
   }
 
-  const cur = openOrg ? schools.find(s => s.org_id === openOrg && s.sps.length) : undefined
+  const cur = openOrg ? schools.find(s => s.org_id === openOrg && s.sps.length) : own ? schools.find(s => s.sps.length) : undefined
   // 184: các năm học có dữ liệu (gói theo thời hạn, phân phối) + năm sau
   const yearSel = <select aria-label="Năm học" value={year} onChange={e => { setYear(e.target.value); setOpenOrg(null); setEdit(null) }}>
     {years.map(y => <option key={y} value={y}>Năm học {yearLabel(y)}</option>)}</select>
@@ -215,9 +216,8 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
     const openPpct = () => { try { sessionStorage.setItem(PPCT_OPEN, JSON.stringify({ org: cur.org_id, year })) } catch { /* bỏ qua */ } go?.('Phân phối chương trình') }
     const ppAt = (g: number) => (ppct.get(cur.org_id) ?? []).find(x => x.grade === g && x.pkg === spAt(g)?.package_id)
     const hist = cur.sps.length > live.length
-    return <ElView back="Danh sách trường" onBack={() => { setOpenOrg(null); setView(null) }} title={cur.name} sub={sub}
-      actions={<><button type="button" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button>
-        {admin && <button type="button" className="primary" onClick={() => setAssign(cur.org_id)}>+ Thêm gói</button>}</>}>
+    // Màn của trường (own): không có đầu trang chi tiết (trường đang xem chính mình); năm học + So sánh một hàng đầu tab
+    const body = <>
       {msg && <p className="msg" role="status">{msg}</p>}
       {/* 183: việc cần hỗ trợ của trường (cùng quy tắc với Tổng quan) */}
       {(st.byOrg.get(cur.org_id)?.issues.length ?? 0) > 0 && <div className="spneed"><b>Cần hỗ trợ</b>
@@ -333,6 +333,16 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
           onCancel={() => setUpgrade(null)} onSaved={() => { setUpgrade(null); reloadSchools() }} />
       </Drawer>}
       {assignDrawer}
+    </>
+    if (own) return <div className="elview">
+      <div className="dash-flt"><select value={year} onChange={e => setYear(e.target.value)} aria-label="Năm học">{years.map(y => <option key={y} value={y}>Năm học {yearLabel(y)}</option>)}</select>
+        <span className="sub">{sub}</span><button type="button" className="dash-flt-end" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button></div>
+      {body}
+    </div>
+    return <ElView back="Danh sách trường" onBack={() => { setOpenOrg(null); setView(null) }} title={cur.name} sub={sub}
+      actions={<><button type="button" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button>
+        {admin && <button type="button" className="primary" onClick={() => setAssign(cur.org_id)}>+ Thêm gói</button>}</>}>
+      {body}
     </ElView>
   }
 

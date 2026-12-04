@@ -272,6 +272,8 @@ const PlatformPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan'
 // Tổng quan chương trình của trường (188, chốt 04/12): khối, số tiết theo loại CT, việc cần làm, tiến độ theo tuần / lớp, sắp dạy
 const Ph1OverviewSchool = lazy(() => import('./pages/ph1/OverviewSchool').then(m => ({ default: m.Ph1OverviewSchool })))
 const SchoolPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewSchool]]} />
+const SchoolTopics = lazy(() => import('./pages/ph1/SchoolTopics').then(m => ({ default: m.SchoolTopics })))
+const SchoolEduProgram = (p: any) => <FramedTabs {...p} tabs={[['Gói của trường', (q: any) => <SchoolPackages {...q} own />], ['Chủ đề theo khối', SchoolTopics], ['Các gói STEM', ProgramPackages]]} />
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -366,7 +368,8 @@ const SCHOOL: PageMap = {
   'Tổng quan chương trình': SchoolPh1Overview,
   // Mô hình mới (chốt 04/12): chỉ còn phân phối theo khối; 6 tab cũ (Bản phân phối cũ, Kế hoạch năm, Phân bổ tiết, Lịch dự kiến, Lớp × môn, Tiến độ dạy) ẩn khỏi menu trường
   'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo khối', OrgPpctSchool]]} />,
-  'Chương trình giáo dục': eduProgramTabs('school'),
+  // Mô hình mới (chốt 04/12): gói của trường (chỉ xem) · chủ đề theo khối · danh mục gói KDI; gộp mục Gói STEM cũ
+  'Chương trình giáo dục': SchoolEduProgram,
   'Hồ sơ Trường học': SchoolProfile,
   'Chương trình đào tạo': TrainingProgramsPage,
   'Kế hoạch đào tạo': SchoolTrainingPlans,

@@ -4139,6 +4139,9 @@ select pg_temp.chk('admin_kb', 'Tiến độ 183: trường khác không xem ti�
 select pg_temp.chk('kdi', 'Tiến độ 183: kế hoạch theo tuần đủ tổng tiết', $q$select (sum(planned) >= 4)::text from ph1_progress_weeks('2026-2027')$q$, 'true');
 select pg_temp.chk('kdi', 'Tiến độ 185: biểu đồ tuần lọc theo trường', $q$select (sum(planned) >= 4)::text from ph1_progress_weeks('2026-2027', array[(select id from organizations where code = 'THCS-PH')])$q$, 'true');
 select pg_temp.chk('kdi', 'Tiến độ 185: trường khác không có số liệu tuần', $q$select count(*) from ph1_progress_weeks('2026-2027', array[(select id from organizations where code = 'THCS-KB')]) where planned > 0 and week <= 2$q$, '0');
+update organizations set ward = 'Phố Hiến' where code = 'THCS-PH';
+insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2041-2042', '2041-2042', '{6}', 'ISO-187' from program_packages where code = '1T';
+select pg_temp.chk('kdi', 'ND 187: danh sách trường dùng gói có phường/xã', $q$select ward from school_package_schools('2041-2042') where org_id = (select id from organizations where code = 'THCS-PH') limit 1$q$, 'Phố Hiến');
 select pg_temp.chk('kdi', 'ND 186: gán gói thì trường thành khách hàng đang dùng', $q$select customer_status from organizations where code = 'THCS-PH'$q$, 'active');
 update organizations set level = 'thcs' where code = 'THCS-PH';
 select pg_temp.chk('kdi', 'ND 186: không gán khối ngoài cấp học của trường', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2040-2041', '2040-2041', '{1}', 'ISO-186' from program_packages where code = '1T'$q$, 'ERR*');

@@ -21,6 +21,8 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const [fProv, setFProv] = useState<string[]>([])
   const [fOrg, setFOrg] = useState<string[]>([])   // lọc theo trường (chọn nhiều)
   const [fPkg, setFPkg] = useState<string[]>([])   // lọc theo gói (bấm thanh ở Phân bố theo gói)
+  const [fWard, setFWard] = useState<string[]>([])   // phường/xã (chỉ khi đang xem một tỉnh, bấm ở thẻ phân bố)
+  useEffect(() => { setFWard([]) }, [fProv.join('|')])
   const [fStep, setFStep] = useState<number | null>(null)   // bấm "N trường chưa" ở Tiến độ triển khai: chỉ xem các trường chưa qua bước đó
   // Biểu đồ tương tác (chốt 04/12): bấm một thanh (tỉnh / gói / cấp) bật / tắt bộ lọc đó, mọi biểu đồ và bảng cùng đổi
   const tog = (set: (f: (v: string[]) => string[]) => void, v: string) => set(a => a.includes(v) ? a.filter(x => x !== v) : [...a, v])
@@ -51,10 +53,16 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
     s => !!s.ppct.length && s.ppct.every(g => g.status === 'approved'),
     s => s.taught > 0,
   ]
-  const shown = fStep == null ? pre : pre.filter(s => !stepOk[fStep](s))
-  const ending = endingAll.filter(r => inLP(r.level, r.province_name) && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPkg.length || fPkg.includes(r.package_id ?? '')))
+  const preStep = fStep == null ? pre : pre.filter(s => !stepOk[fStep](s))
+  // Drill down (chốt 04/12): chọn đúng một tỉnh thì thẻ Phân bố theo tỉnh chuyển sang phường/xã của tỉnh đó; bấm phường/xã để lọc cả màn
+  const NOWARD = 'Chưa có thông tin'
+  const wOf = (w: string | null | undefined) => w || NOWARD
+  const drill = fProv.length === 1 ? fProv[0] : null
+  const wardOn = drill ? fWard : []
+  const shown = wardOn.length ? preStep.filter(s => wardOn.includes(wOf(s.ward))) : preStep
+  const ending = endingAll.filter(r => inLP(r.level, r.province_name) && (!wardOn.length || wardOn.includes(wOf(r.ward))) && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPkg.length || fPkg.includes(r.package_id ?? '')))
   // Biểu đồ tuần: có lọc thì chỉ tính các trường đang xem (185)
-  const filtered = fLevel.length + fProv.length + fOrg.length + fPkg.length > 0 || fStep != null
+  const filtered = fLevel.length + fProv.length + fOrg.length + fPkg.length + wardOn.length > 0 || fStep != null
   const orgKey = filtered ? shown.map(s => s.org_id).sort().join(',') : ''
   const [wkSel, setWkSel] = useState<{ key: string; rows: { week: number; planned: number; taught: number }[] } | null>(null)
   useEffect(() => {
@@ -69,8 +77,10 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   // Số liệu tổng
   const n = shown.length
   // Phân bố theo tỉnh (chốt 04/12): chỉ trường đang dùng gói, chia màu theo gói như Phân bố theo cấp
-  const provRows = [...new Set(shown.map(s => s.province ?? 'Chưa rõ tỉnh'))].map(pv => ({ pv, list: shown.filter(s => (s.province ?? 'Chưa rõ tỉnh') === pv) }))
-    .sort((a, b) => b.list.length - a.list.length || a.pv.localeCompare(b.pv, 'vi'))
+  const provRows = (drill
+    ? [...new Set(preStep.map(s => wOf(s.ward)))].map(pv => ({ pv, list: preStep.filter(s => wOf(s.ward) === pv) }))
+    : [...new Set(shown.map(s => s.province ?? 'Chưa rõ tỉnh'))].map(pv => ({ pv, list: shown.filter(s => (s.province ?? 'Chưa rõ tỉnh') === pv) })))
+    .sort((a, b) => Number(a.pv === NOWARD) - Number(b.pv === NOWARD) || b.list.length - a.list.length || a.pv.localeCompare(b.pv, 'vi'))
   const maxProv = Math.max(1, ...provRows.map(r => r.list.length))
   const slotsAll = shown.flatMap(s => s.ppct)
   const approved = slotsAll.filter(g => g.status === 'approved').length
@@ -141,11 +151,17 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
         <BarRows max={maxPkg} rows={pkgsUsed.map(p => { const c = shown.filter(s => s.pkgs.includes(p.id)).length
           return { key: p.id, label: pkgName(p.id), onClick: () => tog(setFPkg, p.id), on: fPkg.includes(p.id), parts: [{ v: c, color: pkgColor(p.id) }], right: `${c} · ${pct(c, n)}%` } })} />
       </DashCard>
-      <DashCard title="Phân bố theo tỉnh" right={`${n} trường`} info="Số trường đang dùng gói ở mỗi tỉnh, chia màu theo gói. Bấm một tỉnh để lọc cả màn, bấm lại để bỏ.">
+      {drill ? <DashCard title={`Phân bố theo phường/xã · ${drill}`} right={<button type="button" className="linkbtn" onClick={() => setFProv([])}>‹ Tất cả tỉnh</button>}
+        info="Số trường đang dùng gói ở mỗi phường/xã của tỉnh đang xem, chia màu theo gói. Bấm một phường/xã để lọc cả màn, bấm lại để bỏ. Bấm ‹ Tất cả tỉnh để quay lại.">
+        <BarRows max={maxProv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
+          rows={provRows.map(r => ({ key: r.pv, label: r.pv, right: `${r.list.length} trường`, onClick: () => tog(setFWard, r.pv), on: fWard.includes(r.pv),
+            parts: pkgsUsed.map(p => ({ v: r.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
+      </DashCard>
+      : <DashCard title="Phân bố theo tỉnh" right={`${n} trường`} info="Số trường đang dùng gói ở mỗi tỉnh, chia màu theo gói. Bấm một tỉnh để xem theo phường/xã và lọc cả màn.">
         <BarRows max={maxProv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
           rows={provRows.map(r => ({ key: r.pv, label: r.pv, right: `${r.list.length} trường`, onClick: () => tog(setFProv, r.pv), on: fProv.includes(r.pv),
             parts: pkgsUsed.map(p => ({ v: r.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
-      </DashCard>
+      </DashCard>}
       <DashCard title="Phân bố theo cấp × gói" info="Số trường mỗi cấp học, chia màu theo gói. Bấm một cấp để lọc cả màn, bấm lại để bỏ.">
         <BarRows max={maxLv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
           rows={lvRows.map(x => ({ key: x.l || '-', label: levelName(x.l || null), right: `${x.list.length} trường`, onClick: () => tog(setFLevel, x.l), on: fLevel.includes(x.l),

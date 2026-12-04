@@ -4603,8 +4603,8 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-pgt i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#22c55e}
 .dash-pgt i.warn{background:#f59e0b}.dash-pgt i.bad{background:#ef4444}
 .dash-pgt u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--primary-dark,#13336b)}
-.dash-chart svg{width:100%;height:auto;display:block}
-.dash-chart text{font-size:9px;fill:var(--muted)}
+.dash-chart svg{display:block;max-width:100%}
+.dash-chart text{font-size:calc(11px * var(--fz,1));fill:var(--muted)}
 .dash-chart .dash-grid{stroke:#eef2f7}
 .dash-lplan{fill:none;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:4 3}
 .dash-ldone{fill:none;stroke:var(--primary);stroke-width:2}
@@ -4634,6 +4634,6 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .spppct{order:2}
 .panel.pdcard.spcard{margin-top:14px}
 .termto{display:block;padding-top:calc(8px * var(--fz,1));font-size:calc(13.5px * var(--fz,1))}
-.dash-chart.big text{font-size:10px}
+
 /* Tổng quan: hàng bộ lọc đứng yên khi cuộn (chốt 04/12), dính dưới thanh đường dẫn */
 .main[data-ui="std"] .dash>.dash-flt{position:sticky;top:46px;z-index:5;background:var(--surface,#fff);margin:-8px -8px 0;padding:8px;box-shadow:0 6px 6px -6px rgba(15,23,42,.18)}

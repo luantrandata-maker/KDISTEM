@@ -1,7 +1,7 @@
 // Thành phần chung cho các màn Tổng quan (phân hệ 1: KDI, Sở, Ban Giám hiệu, Giáo viên).
 // Ô số (StatTiles), thanh phân bố / các bước (BarRows), thanh tiến độ có vạch kế hoạch (Progress), biểu đồ tuần (WeekChart),
 // thẻ có tiêu đề + nút ⓘ (DashCard). CSS: index.css › "Tổng quan" (.dash-…), cỡ chữ theo --fz.
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { InfoTip } from './InfoTip'
 
 export type Tone = 'good' | 'warn' | 'bad' | undefined
@@ -69,15 +69,23 @@ export function Progress({ pct, plan }: { pct: number | null; plan?: number | nu
 
 /** Biểu đồ đường theo tuần: đã làm (liền) so với kế hoạch (nét đứt), % cộng dồn; dừng ở tuần hiện tại */
 export function WeekChart({ plan, done, upto, labels = ['Đã dạy', 'Kế hoạch'], big }: { plan: number[]; done: number[]; upto: number; labels?: [string, string]; big?: boolean }) {
+  // Vẽ theo đúng bề rộng khung (không phóng to cả hình khi thẻ rộng): đo bề rộng, chiều cao cố định
+  const box = useRef<HTMLDivElement>(null)
+  const [bw, setBw] = useState(0)
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return
+    const ro = new ResizeObserver(() => setBw(el.clientWidth)); ro.observe(el); setBw(el.clientWidth)
+    return () => ro.disconnect()
+  }, [])
   const n = Math.max(2, upto)
   const top = Math.max(10, Math.ceil(Math.max(...plan.slice(0, n), ...done.slice(0, n), 0) / 10) * 10)
-  const W = big ? 520 : 320, H = big ? 200 : 150, L = 30, B = 18, T = 8
+  const W = Math.max(240, bw || (big ? 520 : 320)), H = big ? 200 : 150, L = 34, B = 18, T = 8
   const x = (i: number) => L + (i / (n - 1)) * (W - L - 6)
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
   const path = (a: number[]) => a.slice(0, n).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
   const ticks = [0, top / 2, top]
-  return <div className={'dash-chart' + (big ? ' big' : '')}>
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${labels[0]} so với ${labels[1]} theo tuần`}>
+  return <div ref={box} className={'dash-chart' + (big ? ' big' : '')}>
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${labels[0]} so với ${labels[1]} theo tuần`}>
       {ticks.map(t => <g key={t}><line x1={L} x2={W - 4} y1={y(t)} y2={y(t)} className="dash-grid" /><text x={L - 4} y={y(t) + 3} textAnchor="end">{t}%</text></g>)}
       {[1, Math.ceil(n / 2), n].map(w => <text key={w} x={x(w - 1)} y={H - 4} textAnchor="middle">T{w}</text>)}
       <path d={path(plan)} className="dash-lplan" />

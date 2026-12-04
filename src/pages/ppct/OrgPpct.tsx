@@ -13,7 +13,7 @@ import { groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
 import { arrange, byOrder, capOf, defAt, itemKey, laneBase, LaneList, laneOf, laneTotal, readGaps, readLayout, weekLoad, YearStrip, type Layout, type PickCtx } from './OrgPick'
 import {
-  fmtAt, fmtDay, loadOrgPlans, loadSlots, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
+  fmtAt, fmtDay, loadOrgPlans, loadSlots, slotBlock, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
 } from './org'
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
@@ -21,6 +21,7 @@ import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
 import { TOPIC_KINDS, useTopicParts } from '../../lib/topicParts'
 import { PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type Prog } from '../ph1/status'
+import { useYears } from '../../lib/schoolPackages'
 import { Progress } from '../../components/Dash'
 import { InfoTip } from '../../components/InfoTip'
 import { dayKey, useHolidays } from '../../lib/holidays'
@@ -62,7 +63,8 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const fr = useFrame()
   const [pre] = useState(takePpctOpen)   // mở thẳng trường từ thẻ gói (Chương trình giáo dục › Trường áp dụng)
   // Danh sách: mọi năm học (năm sau, năm nay, năm trước) trong một bảng, cây Năm học › Tỉnh / Thành phố bên trái
-  const years = useMemo(() => { const a = Number(schoolYear().slice(0, 4)); return [...new Set([`${a + 1}-${a + 2}`, `${a}-${a + 1}`, `${a - 1}-${a}`, ...(pre ? [pre.year] : [])])] }, [])
+  // 184: mọi năm học có dữ liệu (gói theo thời hạn, phân phối) + năm sau
+  const years = useYears(pre?.year)
   const [year, setYear] = useState(pre?.year ?? schoolYear())   // năm của trường đang mở
   const [all, setAll] = useState<Record<string, Data>>({})
   const [provOf, setProvOf] = useState<Map<string, string>>(new Map())
@@ -82,7 +84,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
       for (const r of rs) for (const x of (r.data ?? []) as { org_id: string; province_name: string | null }[]) if (x.province_name) m.set(x.org_id, x.province_name)
       setProvOf(m)
     })
-  }, [])
+  }, [years.join(',')])
 
   if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
   // Mở từ thẻ gói (Chương trình giáo dục › Trường áp dụng): quay lại thì về đúng màn trường đó
@@ -209,7 +211,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> chưa tạo</> : ''}</> : null
   const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
     : <DataTable<R> id="ppct-org-school" className="ppw" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
-      onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length) onOpen(NEW + slotKey(r.s)) }}
+      onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length && !slotBlock(r.s)) onOpen(NEW + slotKey(r.s)) }}
       left={setYear && <YearSelect value={year} onChange={setYear} />}
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '10%', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
@@ -221,7 +223,8 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
           if (!all) return '—'
           return plan && used.has(plan.id) ? <span title={`Đã xếp ${used.get(plan.id)} tiết / cả gói ${all} tiết`}>{used.get(plan.id)}/{all}</span> : all } },
         { key: 'by', label: 'Người soạn', w: '15%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
-        { key: 'st', label: 'Trạng thái', w: '15%', text: r => ORG_STATUS[stOf(r.plan)][0], cell: ({ plan }) => { const st = stOf(plan)
+        { key: 'st', label: 'Trạng thái', w: '15%', text: r => !r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0], cell: ({ plan, s: sl }) => { const st = stOf(plan)
+          if (!plan && slotBlock(sl)) return <span className="pp-pill muted pp-none" title="Chưa tạo được phân phối">{slotBlock(sl)}</span>
           return <><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
             {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
         { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = r.plan && prog.get(r.plan.id); return x && x.total ? String(pct(x.taught, x.total)) : '' },
@@ -253,6 +256,22 @@ function RejectForm({ plan, busy, onCancel, onOk }: { plan: OrgPlan; busy: boole
   </Drawer>
 }
 
+/** 184: bản phân phối của khối ở năm học trước (ưu tiên cùng gói): phiên bản đang dùng, không có thì bản đang soạn */
+async function loadPrev(org: string, grade: number, pkg: string, year: string) {
+  const { data } = await supabase.from('ppct_org_plans').select('id, package_id, school_year, layout, live_version, version').eq('org_id', org).eq('grade', grade).order('school_year', { ascending: false })
+  const ps = ((data ?? []) as { id: string; package_id: string; school_year: string; layout: unknown; live_version: number | null; version: number }[])
+    .filter(p => p.school_year < year)
+  const p = ps.find(x => x.package_id === pkg) ?? ps[0]
+  if (!p) return null
+  if (p.live_version != null) {
+    const v = await supabase.from('ppct_org_versions').select('meta, items').eq('plan_id', p.id).eq('version', p.live_version).maybeSingle()
+    const x = v.data as { meta: { layout?: unknown }; items: PlanItem[] } | null
+    if (x) return { year: p.school_year, label: `phiên bản ${p.live_version} đã ban hành`, layout: x.meta?.layout ?? p.layout, items: x.items ?? [] }
+  }
+  const i = await supabase.from('ppct_org_plan_items').select('seq, track_code, slot, topic_id, periods, week_from, week_to').eq('plan_id', p.id).order('seq')
+  return { year: p.school_year, label: 'bản đang soạn', layout: p.layout, items: (i.data ?? []) as PlanItem[] }
+}
+
 /** Chi tiết khối: bố cục như màn gói, Lịch sử duyệt ở cột phải */
 function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCreated }: {
   id: string; year: string; fr: ReturnType<typeof useFrame>; d: Data; admin: boolean; approver: boolean; canEdit: boolean; onBack: () => void; onCreated: (id: string) => void
@@ -278,6 +297,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   // Trường chưa có lịch riêng thì curriculum_calendar tự lấy lịch chung của KDI; chỉ chặn khi cả hai đều chưa có năm học này
   const [noCal, setNoCal] = useState(false)
   const parts = useTopicParts()
+  // 184: bản phân phối năm học trước của cùng khối (phiên bản đang dùng, hoặc bản đang soạn) để "Lấy từ năm trước"
+  const [prevSrc, setPrevSrc] = useState<{ year: string; label: string; layout: unknown; items: PlanItem[] } | null>(null)
 
   async function load() {
     if (isNew) {
@@ -290,6 +311,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
         ...cal, periods_per_week: 1, note: '', submitted_at: null, reviewed_at: null, approved_at: null, created_by_kdi: admin, created_at: '', updated_at: '' })
       setLay({ mode: 'parallel', tracks: {} }); setItems([]); setLog([]); setDirty(false); setEditing(true); setNeedAll(true)
       supabase.rpc('ppct_org_teachers', { p_org: s.org_id, p_grade: s.grade }).then(({ data }) => setTeachers((data as number) ?? 0))
+      loadPrev(s.org_id, s.grade, s.package_id, year).then(setPrevSrc)
       return
     }
     supabase.from('ppct_org_versions').select('version, meta, items, approved_at, approved_by_name, made_by_name').eq('plan_id', id).order('version', { ascending: false })
@@ -561,6 +583,19 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     re({ p: { ...plan!, ...c, rest_weeks: rests } })
   }
   async function cancelEdit() { if (dirty) await load(); setEditing(false); setMsg(null) }
+  /** 184: lấy thứ tự chủ đề và cách xếp từ năm trước; chủ đề không còn trong gói thì bỏ, chủ đề mới thêm theo thứ tự KDI; tuần xếp lại theo lịch năm nay */
+  function fromPrev() {
+    if (!prevSrc) return
+    const now = new Set(topics.map(t => itemKey({ slot: t.slot, topic_id: t.topic.id })))
+    const had = new Set(prevSrc.items.map(itemKey))
+    const fresh = topics.filter(t => !prevSrc.items.some(i => i.topic_id === t.topic.id)).map(t => itemKey({ slot: t.slot, topic_id: t.topic.id }))
+    const sel = new Set([...[...had].filter(k => now.has(k)), ...fresh])
+    const l0 = toPar(readLayout(prevSrc.layout))
+    const order = Object.fromEntries(Object.entries(l0.order ?? {}).map(([c, ks]) => [c, ks.filter(k => now.has(k))]))
+    re({ sel, l: { ...l0, order }, gaps: new Map() })
+    const gone = [...had].filter(k => !now.has(k)).length
+    setMsg([`Đã lấy ${[...had].filter(k => now.has(k)).length} chủ đề và cách xếp từ năm ${prevSrc.year.replace('-', '–')} (${prevSrc.label})${gone ? `, bỏ ${gone} chủ đề không còn trong gói` : ''}${fresh.length ? `, thêm ${fresh.length} chủ đề mới` : ''}. Tuần đã xếp lại theo lịch năm nay; kiểm tra rồi bấm Tạo phân phối.`, false])
+  }
   async function createNew() {
     if (noCal) return setMsg([`Chưa có lịch năm học ${year} (cả lịch trường và lịch chung KDI). Thiết lập ở Quản trị › Năm học & học kỳ rồi tạo phân phối.`, true])
     setBusy(true)
@@ -628,6 +663,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <div className="pp-actions">
         {isNew ? <>
           <button type="button" disabled={busy} onClick={onBack}>Huỷ</button>
+          {prevSrc && <button type="button" onClick={fromPrev} title={`Lấy thứ tự chủ đề, cách xếp của khối ${plan.grade} năm ${prevSrc.year.replace('-', '–')} (${prevSrc.label})`}>Lấy từ năm {prevSrc.year.replace('-', '–')}</button>}
           <button type="button" className="primary" disabled={busy || !items.length || noCal} title={noCal ? 'Chưa có lịch năm học (trường và KDI)' : items.length ? undefined : 'Chọn ít nhất một chủ đề hoặc học phần'} onClick={createNew}>{busy ? 'Đang tạo…' : 'Tạo phân phối'}</button>
         </> : edit ? <>
           <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>

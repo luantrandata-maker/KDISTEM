@@ -1,12 +1,14 @@
 // Tổng quan phân hệ 1 · Quản trị KDI (183): trường đang dùng gói, phân bố theo gói / cấp, tiến độ triển khai,
 // tiến độ dạy theo tuần, trường cần hỗ trợ, bảng theo trường. Bấm trường → Chương trình giáo dục › Trường áp dụng (mở sẵn trường).
 // Số liệu tính ở ./status (useSchoolStatus), dùng chung với Trường áp dụng và Phân phối theo trường.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Drawer } from '../../components/Drawer'
+import { RenewForm } from './term'
 import { DataTable, type Col } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
 import { BarRows, DashCard, Progress, StatTiles, StepList, WeekChart, progressTone } from '../../components/Dash'
 import { levelsNow, useEduLevels } from '../../lib/eduLevels'
-import { currentYear, kRange, shiftYear, yearLabel } from '../../lib/schoolPackages'
+import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termState, termText, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { PpctBar } from '../ppct/PpctBar'
 import { CTGD_OPEN } from '../ppct/openTarget'
 import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, teachState, useSchoolStatus, type SchoolStatus } from './status'
@@ -16,7 +18,17 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const [year, setYear] = useState(currentYear)
   const [fLevel, setFLevel] = useState<string[]>([])
   const [fProv, setFProv] = useState<string[]>([])
-  const { schools, loaded, msg, weeks, packages, pkgColor, pkgName } = useSchoolStatus(year)
+  const { schools, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
+  const years = useYears(year)
+  // 184: gói sắp hết hạn (năm cuối, còn ≤ 60 ngày) và đã hết hạn năm trước mà chưa gia hạn
+  const [prev, setPrev] = useState<SchoolPkgRow[]>([])
+  const [renewRows, setRenewRows] = useState<SchoolPkgRow[] | null>(null)
+  useEffect(() => { if (year !== currentYear()) { setPrev([]); return } loadSchoolPkgs(shiftYear(year, -1)).then(r => setPrev(r.rows)) }, [year, rows])
+  const usable = (r: SchoolPkgRow) => !!r.sp_id && !r.stop_reason && spState(r) !== 'ended'
+  const expiring = rows.filter(r => usable(r) && termState(r) === 'expiring')
+  const expired = prev.filter(r => usable(r) && r.to_year === shiftYear(year, -1)
+    && !rows.some(c => c.org_id === r.org_id && c.sp_id && (c.grades ?? []).some(g => (r.grades ?? []).includes(g))))
+  const ending = [...expiring, ...expired]
   const levelName = (c: string | null) => (c && levelsNow().find(l => l.code === c)?.name) || 'Chưa ghi cấp'
   type School = SchoolStatus
 
@@ -74,7 +86,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   return <div className="dash">
     <div className="dash-flt">
       <select aria-label="Năm học" value={year} onChange={e => setYear(e.target.value)}>
-        {[-1, 0, 1].map(k => shiftYear(currentYear(), k)).map(y => <option key={y} value={y}>Năm học {yearLabel(y)}</option>)}</select>
+        {years.map(y => <option key={y} value={y}>Năm học {yearLabel(y)}</option>)}</select>
       <MultiSelect value={fLevel} onChange={setFLevel} options={levels.map(l => [l, levelName(l || null)] as [string, string])} placeholder="Cấp học" ariaLabel="Cấp học" compact />
       <MultiSelect value={fProv} onChange={setFProv} options={provs.map(p => [p, p] as [string, string])} placeholder="Tỉnh / Thành phố" ariaLabel="Tỉnh / Thành phố" compact />
     </div>
@@ -85,7 +97,23 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
       { label: 'Phân phối ban hành', value: `${approved}/${slotsAll.length}`, unit: `khối · ${pct(approved, slotsAll.length)}%`, sub: `${steps[4][1]} trường xong cả trường` },
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
       { label: 'Trường cần hỗ trợ', value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
+      { label: 'Gói sắp hết hạn', value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: expired.length ? `${new Set(expired.map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },
     ]} />
+    {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info="Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn. Tick chọn rồi bấm Gia hạn.">
+      <DataTable<SchoolPkgRow> id="ph1-kdi-ending" className="ttwrap" fitCols simple noFoot rows={ending} rowKey={r => r.sp_id!} noun="gói"
+        bulk={(sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
+        onRow={r => open(r.org_id)}
+        cols={[
+          { key: 'n', label: 'Trường', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },
+          { key: 'p', label: 'Gói', text: r => pkgName(r.package_id!), cell: r => <span className="pill" style={{ background: pkgColor(r.package_id!) + '22', color: pkgColor(r.package_id!) }}>{pkgName(r.package_id!)}</span> },
+          { key: 'k', label: 'Khối', text: r => kRange(r.grades ?? []), cell: r => kRange(r.grades ?? []) },
+          { key: 't', label: 'Thời hạn', text: r => termText(r), cell: r => termText(r) },
+          { key: 'h', label: 'Hết hạn', text: r => String(daysLeft(r)), cell: r => { const d = daysLeft(r); return <span className={'pill ' + (d < 0 ? 'bad' : 'warn')}>{d < 0 ? 'đã hết hạn' : `còn ${d} ngày`}</span> } },
+        ]} />
+    </DashCard>}
+    {renewRows && <Drawer title={`Gia hạn gói · ${new Set(renewRows.map(r => r.org_id)).size} trường`} closeOnOutside={false} onClose={() => setRenewRows(null)}>
+      <RenewForm rows={renewRows} packages={packages} pkgName={id => pkgName(id ?? '')} onCancel={() => setRenewRows(null)} onSaved={() => { setRenewRows(null); reload() }} />
+    </Drawer>}
     <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.1fr 1.25fr' }}>
       <DashCard title="Phân bố theo gói" right={`${n} trường`} info="Số trường đang dùng mỗi gói. Trường dùng nhiều gói (mỗi khối một gói) được tính ở từng gói.">
         <BarRows max={maxPkg} rows={pkgsUsed.map(p => { const c = shown.filter(s => s.pkgs.includes(p.id)).length

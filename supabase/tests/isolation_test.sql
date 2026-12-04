@@ -4056,7 +4056,32 @@ select pg_temp.probe('kdi@iso-test.local', $q$insert into program_topic_items (t
 select pg_temp.chk('admin_ph', 'ND 164: trường không thêm được nội dung chủ đề', $q$insert into program_topic_items (topic_id, kind, title) select id, 'plan', 'x' from program_topics where title = 'ISO 164'$q$, 'ERR 42501');
 select pg_temp.chk('admin_ph', 'ND 164: trường không sửa được nội dung chủ đề', $q$with x as (update program_topic_items set title = 'x' returning 1) select count(*) from x$q$, '0');
 select pg_temp.chk('gv_both', 'ND 164: giáo viên xem được nội dung chủ đề', $q$select count(*) from program_topic_items x join program_topics t on t.id = x.topic_id where t.title = 'ISO 164'$q$, '2');
-select pg_temp.chk('gv_both', 'ND 164: giáo viên mở được tệp nội dung chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'true');
+-- 184: nhân sự trường chỉ tải tệp chủ đề thuộc gói trường đang dùng (còn hiệu lực, đã kích hoạt, chưa ngừng)
+select pg_temp.chk('gv_both', 'ND 184: trường chưa có gói thì không mở tệp chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'false');
+select pg_temp.chk('so_hy', 'ND 184: Sở vẫn mở được tệp chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'true');
+insert into school_packages (org_id, package_id, school_year, to_year, grades)
+  select o.id, (select id from program_packages where code = '2T'), school_year_add(school_year_of(current_date), -1), school_year_add(school_year_of(current_date), 1), array[5]
+    from organizations o where o.code in ('THCS-PH', 'THCS-KB');
+select pg_temp.chk('gv_both', 'ND 164: giáo viên mở được tệp nội dung chủ đề (gói còn hiệu lực)', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'true');
+update school_packages set activated_on = current_date + 30 where school_year <> to_year and grades = array[5];
+select pg_temp.chk('gv_both', 'ND 184: gói chưa kích hoạt thì không mở tệp chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'false');
+update school_packages set activated_on = null, ends_on = current_date - 1, stop_reason = 'ISO ngừng' where school_year <> to_year and grades = array[5];
+select pg_temp.chk('gv_both', 'ND 184: gói đã ngừng thì không mở tệp chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'false');
+select pg_temp.chk('kdi', 'ND 184: nhật ký ghi gán và ngừng', $q$select count(distinct action) from school_package_log l join organizations o on o.id = l.org_id where o.code = 'THCS-PH' and action in ('assign', 'edit', 'stop')$q$, '3');
+select pg_temp.chk('admin_kb', 'ND 184: trường khác không xem nhật ký gói', $q$select count(*) from school_package_log l join organizations o on o.id = l.org_id where o.code = 'THCS-PH'$q$, '0');
+select pg_temp.chk('kdi', 'ND 184: năm học có dữ liệu gồm năm trước (theo thời hạn)', $q$select (school_year_add(school_year_of(current_date), -1) in (select ph1_years()))::text$q$, 'true');
+select pg_temp.chk('kdi', 'ND 184: gói 3 năm hiện ở năm sau', $q$select count(*) from school_package_schools(school_year_add(school_year_of(current_date), 1)) s join organizations o on o.id = s.org_id where o.code = 'THCS-PH' and 5 = any(s.grades)$q$, '1');
+select pg_temp.chk('kdi', 'ND 184: không gán trùng khối trong thời hạn', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades) select o.id, (select id from program_packages where code = '1T'), school_year_add(school_year_of(current_date), 1), school_year_add(school_year_of(current_date), 2), array[5] from organizations o where o.code = 'THCS-KB'$q$, 'ERR*');
+update school_packages set ends_on = null, stop_reason = null where school_year <> to_year and grades = array[5];
+select pg_temp.chk('admin_ph', 'ND 184: trường không gia hạn được', $q$select school_package_renew(array(select id from school_packages where grades = array[5]), 1, null, 'HĐ-1', '')$q$, 'ERR 42501');
+select pg_temp.chk('kdi', 'ND 184: KDI gia hạn thêm 1 năm, ghi số hợp đồng', $q$select school_package_renew(array(select s.id from school_packages s join organizations o on o.id = s.org_id where o.code = 'THCS-PH' and s.grades = array[5]), 1, null, 'HĐ-ISO', 'gia hạn')::text$q$, '1');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_package_renew(array(select s.id from school_packages s join organizations o on o.id = s.org_id where o.code = 'THCS-PH' and s.grades = array[5]), 1, null, 'HĐ-ISO', 'gia hạn')::text$q$, true);
+select pg_temp.chk('kdi', 'ND 184: gia hạn kéo dài to_year và ghi nhật ký', $q$select (s.to_year = school_year_add(school_year_of(current_date), 2))::text || ',' || (select contract_ref from school_package_log l where l.sp_id = s.id and l.action = 'renew' limit 1) from school_packages s join organizations o on o.id = s.org_id where o.code = 'THCS-PH' and s.grades = array[5]$q$, 'true,HĐ-ISO');
+update school_packages set activated_on = current_date + 10 where grades = array[5] and school_year <> to_year;
+select pg_temp.chk('kdi', 'ND 184: gói chưa kích hoạt thì chưa tạo được phân phối', $q$select ppct_org_create((select id from organizations where code = 'THCS-PH'), (select id from program_packages where code = '2T'), 5, school_year_of(current_date), '{}'::jsonb, '[]'::jsonb)::text$q$, 'ERR*');
+update school_packages set activated_on = null where grades = array[5] and school_year <> to_year;
+select pg_temp.chk('kdi', 'ND 184: năm sau trong thời hạn tạo được phân phối', $q$select (ppct_org_create((select id from organizations where code = 'THCS-PH'), (select id from program_packages where code = '2T'), 5, school_year_add(school_year_of(current_date), 1), '{}'::jsonb, '[]'::jsonb) is not null)::text$q$, 'true');
+delete from school_packages where grades = array[5] and school_year <> to_year;
 select pg_temp.chk('hs_kb', 'ND 164: học sinh không mở được tệp nội dung chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'false');
 select pg_temp.chk('kdi', 'ND 164: kind sai bị chặn', $q$insert into program_topic_items (topic_id, kind, title) select id, 'xx', 'x' from program_topics where title = 'ISO 164'$q$, 'ERR*');
 select pg_temp.chk('kdi', 'ND 165: vật tư tính theo 1 sản phẩm', $q$insert into program_topic_items (topic_id, kind, title, qty, unit, per) select id, 'material', 'Que tre', 1, 'cái', 'product' from program_topics where title = 'ISO 164'$q$, 'rows:1');

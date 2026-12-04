@@ -25,7 +25,9 @@ export type OrgVersion = {
 }
 export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen'; note: string; by_name: string; by_kdi: boolean; at: string }
 /** Một khối trường được gán gói trong năm học */
-export type OrgSlot = { org_id: string; package_id: string; grade: number; full_package: boolean; sp_id: string }
+export type OrgSlot = { org_id: string; package_id: string; grade: number; full_package: boolean; sp_id: string
+  /** 184: ngày kích hoạt, ngày ngừng / kết thúc, lý do ngừng */
+  activated_on?: string | null; ends_on?: string | null; stop_reason?: string | null }
 export type Skip = { school_package_id: string; track_code: string; grade: number; slot: number | null; topic_id: string | null }
 
 export const ORG_STATUS: Record<OrgStatus | 'none', [string, string]> = {
@@ -84,13 +86,16 @@ export async function orgWeek1(org: string, year: string): Promise<Date | null> 
 
 /** Khối trường được gán gói (bản gán chưa kết thúc) và phần trường không áp dụng */
 export async function loadSlots(year: string, org: string | null) {
-  let q = supabase.from('school_packages').select('id, org_id, package_id, grades, full_package, school_package_skips(track_code, grade, slot, topic_id)')
-    .eq('school_year', year).is('ends_on', null)
+  // 184: gói còn hiệu lực trong năm học (năm nằm trong thời hạn); bản đã ngừng vẫn lấy (hiện "Ngừng", không tạo mới được)
+  let q = supabase.from('school_packages').select('id, org_id, package_id, grades, full_package, activated_on, ends_on, stop_reason, school_package_skips(track_code, grade, slot, topic_id)')
+    .lte('school_year', year).gte('to_year', year).or('ends_on.is.null,stop_reason.not.is.null')
   if (org) q = q.eq('org_id', org)
   const { data, error } = await q
-  type Row = { id: string; org_id: string; package_id: string; grades: number[] | null; full_package: boolean; school_package_skips: Omit<Skip, 'school_package_id'>[] | null }
+  type Row = { id: string; org_id: string; package_id: string; grades: number[] | null; full_package: boolean; activated_on?: string | null; ends_on?: string | null; stop_reason?: string | null
+    school_package_skips: Omit<Skip, 'school_package_id'>[] | null }
   const rows = (data ?? []) as Row[]
-  const slots: OrgSlot[] = rows.flatMap(r => (r.grades ?? []).map(g => ({ org_id: r.org_id, package_id: r.package_id, grade: g, full_package: r.full_package, sp_id: r.id })))
+  const slots: OrgSlot[] = rows.flatMap(r => (r.grades ?? []).map(g => ({ org_id: r.org_id, package_id: r.package_id, grade: g, full_package: r.full_package, sp_id: r.id,
+    activated_on: r.activated_on ?? null, ends_on: r.ends_on ?? null, stop_reason: r.stop_reason ?? null })))
   const skips: Skip[] = rows.flatMap(r => (r.school_package_skips ?? []).map(k => ({ ...k, school_package_id: r.id })))
   return { slots: slots.sort((a, b) => a.grade - b.grade), skips, error: error ? error.message : '' }
 }
@@ -145,4 +150,12 @@ export async function loadOrgTaught(planIds: string[]): Promise<OrgTaught[]> {
   if (!planIds.length) return []
   const { data } = await supabase.from('ppct_org_taught').select('plan_id, class_id, slot, topic_id, periods, taught_at').in('plan_id', planIds)
   return (data ?? []) as OrgTaught[]
+}
+
+/** 184: khối có tạo phân phối được không (gói đã kích hoạt, chưa ngừng); trả lý do nếu không */
+export function slotBlock(s: Pick<OrgSlot, 'activated_on' | 'ends_on' | 'stop_reason'> | undefined, today = new Date().toISOString().slice(0, 10)): string {
+  if (!s) return ''
+  if (s.stop_reason && s.ends_on && s.ends_on <= today) return `Gói đã ngừng từ ${s.ends_on.slice(8, 10)}/${s.ends_on.slice(5, 7)}/${s.ends_on.slice(0, 4)}`
+  if (s.activated_on && s.activated_on > today) return `Sắp áp dụng · kích hoạt ${s.activated_on.slice(8, 10)}/${s.activated_on.slice(5, 7)}/${s.activated_on.slice(0, 4)}`
+  return ''
 }

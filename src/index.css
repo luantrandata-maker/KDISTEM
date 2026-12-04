@@ -4627,3 +4627,10 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-flt select{height:calc(32px * var(--fz,1))}
 .main .dash button.dash-br,.main .dash button.dash-br:hover{height:auto;min-height:0;border:0;background:none;padding:0;box-shadow:none;border-radius:0;font-weight:inherit;font-size:calc(13px * var(--fz,1));color:inherit;width:100%}
 .main .dash button.dash-tile{height:auto;min-height:0;font-weight:inherit;padding:8px 12px;justify-content:flex-start}
+
+/* ===== 184: thời hạn gói (Trường áp dụng) ===== */
+.spterm{order:1;flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;font-size:calc(13px * var(--fz,1))}
+.spterm small.sub{margin-right:4px}
+.spppct{order:2}
+.panel.pdcard.spcard{margin-top:14px}
+.termto{display:block;padding-top:calc(8px * var(--fz,1));font-size:calc(13.5px * var(--fz,1))}

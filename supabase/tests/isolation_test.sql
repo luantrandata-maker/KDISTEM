@@ -4136,6 +4136,12 @@ select pg_temp.chk('hs_iso', 'Tiến độ 183: học sinh không ghi nhận đ�
 select pg_temp.chk('kdi', 'Tiến độ 183: KDI xem tiến độ dạy của trường', $q$select (taught = 4 and classes >= 1 and total = 4 * classes)::text from ph1_progress('2026-2027') where plan_id = (select id from ppct_org_plans where name = 'ISO 183')$q$, 'true');
 select pg_temp.chk('admin_ph', 'Tiến độ 183: trường xem tiến độ của mình', $q$select count(*) from ph1_progress('2026-2027') where plan_id = (select id from ppct_org_plans where name = 'ISO 183')$q$, '1');
 select pg_temp.chk('admin_kb', 'Tiến độ 183: trường khác không xem tiến độ', $q$select count(*) from ph1_progress('2026-2027')$q$, '0');
+select pg_temp.chk('admin_ph', 'Tiến độ 188: trường xem tiến độ từng lớp', $q$select (sum(taught) = 4)::text from ph1_progress_classes('2026-2027') where plan_id = (select id from ppct_org_plans where name = 'ISO 183')$q$, 'true');
+select pg_temp.chk('admin_kb', 'Tiến độ 188: trường khác không xem lớp của trường khác', $q$select count(*) from ph1_progress_classes('2026-2027')$q$, '0');
+select pg_temp.chk('admin_ph', 'Tiến độ 188: biểu đồ tuần lọc theo lớp chỉ cộng ghi nhận của lớp', $q$select (sum(taught) = 4)::text from ph1_progress_weeks('2026-2027', null, null, array(select class_id from ppct_org_taught where plan_id = (select id from ppct_org_plans where name = 'ISO 183')))$q$, 'true');
+select pg_temp.chk('admin_ph', 'Tiến độ 188: biểu đồ tuần lọc khối khác thì không có số', $q$select coalesce(sum(planned), 0) from ph1_progress_weeks('2026-2027', null, array[12])$q$, '0');
+select pg_temp.chk('admin_ph', 'Tiến độ 188: tiết đã dạy theo loại chương trình', $q$select (sum(taught) = 4 and sum(total) >= 4)::text from ph1_progress_tracks('2026-2027')$q$, 'true');
+select pg_temp.chk('admin_kb', 'Tiến độ 188: trường khác không có số theo loại chương trình', $q$select count(*) from ph1_progress_tracks('2026-2027')$q$, '0');
 select pg_temp.chk('kdi', 'Tiến độ 183: kế hoạch theo tuần đủ tổng tiết', $q$select (sum(planned) >= 4)::text from ph1_progress_weeks('2026-2027')$q$, 'true');
 select pg_temp.chk('kdi', 'Tiến độ 185: biểu đồ tuần lọc theo trường', $q$select (sum(planned) >= 4)::text from ph1_progress_weeks('2026-2027', array[(select id from organizations where code = 'THCS-PH')])$q$, 'true');
 select pg_temp.chk('kdi', 'Tiến độ 185: trường khác không có số liệu tuần', $q$select count(*) from ph1_progress_weeks('2026-2027', array[(select id from organizations where code = 'THCS-KB')]) where planned > 0 and week <= 2$q$, '0');

@@ -4649,3 +4649,12 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .stswitch{display:inline-flex;align-items:center;gap:8px}
 .stswitch>.tstatus{white-space:nowrap}
 .main button.stswstop,.drawer button.stswstop,button.stswstop{color:#c0392b}
+/* Tổng quan trường: danh sách việc cần làm (mỗi việc một dòng + nút mở màn), số chậm màu đỏ */
+.dash-todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.dash-todo li{display:flex;align-items:center;gap:8px;padding:6px 0 6px 10px;border-bottom:1px solid var(--line);border-left:3px solid #f59e0b;font-size:calc(13px * var(--fz,1))}
+.dash-todo li.bad{border-left-color:#dc2626}.dash-todo li>span{flex:1;min-width:0}
+.main .dash-todo li>button{height:auto;min-height:0;padding:2px 10px;font-size:calc(12px * var(--fz,1));white-space:nowrap}
+.dash-bad{color:#dc2626;font-weight:600}
+.dash-dim{opacity:.4}.dash-on{color:var(--primary)}
+.dash-pick{cursor:pointer}.dash-pick:hover{text-decoration:underline}
+.main button.linkpill{height:auto;min-height:0;border:0;cursor:pointer;font:inherit;font-size:calc(12px * var(--fz,1))}

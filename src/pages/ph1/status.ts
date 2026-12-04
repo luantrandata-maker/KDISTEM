@@ -23,7 +23,9 @@ export type Prog = { plan_id: string; org_id: string; package_id: string; grade:
 export type Issue = { tone: 'bad' | 'warn'; text: string }
 /** Một khối của trường: gói, số chủ đề đã gán, bản phân phối, tiến độ dạy, chủ đề sắp dạy thiếu học liệu */
 export type GradeStatus = { grade: number; package_id: string; topics: number; plan: OrgPlan | null; status: GradeSt['status']; pendingDays: number | null
-  total: number; planned: number; taught: number; missing: number }
+  total: number; planned: number; taught: number; missing: number
+  /** Chủ đề dạy tuần này và tuần sau (theo bản đã ban hành): tổng quan của trường */
+  next: { topic_id: string; name: string; week_from: number; week_to: number; parts: number }[] }
 export type SchoolStatus = {
   org_id: string; name: string; level: string | null; province: string | null; ward: string | null; pkgs: string[]; grades: number[]
   slots: OrgSlot[]; gs: GradeStatus[]; emptySlots: number; hasCal: boolean; week: number | null
@@ -96,8 +98,12 @@ export function useSchoolStatus(year: string) {
         const soon = new Set<string>()
         if (p && week != null && parts) for (const it of live.get(p.id) ?? [])
           if (it.week_to >= week && it.week_from <= week + SOON_WEEKS - 1 && partsOf(parts, it.topic_id) < PART_N) soon.add(it.topic_id)
+        const next: GradeStatus['next'] = []
+        if (p && week != null) for (const it of live.get(p.id) ?? [])
+          if (it.week_to >= week && it.week_from <= week + 1) next.push({ topic_id: it.topic_id, name: topics.find(t => t.id === it.topic_id)?.title ?? '—',
+            week_from: it.week_from, week_to: it.week_to, parts: parts ? partsOf(parts, it.topic_id) : 0 })
         return { grade: s.grade, package_id: s.package_id, topics: orgTopics(topics, pk.items, s, slots.skips, tracks).length, plan: p, status, pendingDays,
-          total: pr?.total ?? 0, planned: pr?.planned ?? 0, taught: pr?.taught ?? 0, missing: soon.size }
+          total: pr?.total ?? 0, planned: pr?.planned ?? 0, taught: pr?.taught ?? 0, missing: soon.size, next }
       })
       const sum = (k: 'total' | 'planned' | 'taught' | 'missing') => gs.reduce((a, g) => a + g[k], 0)
       const total = sum('total'), planned = sum('planned'), taught = sum('taught'), missing = sum('missing')

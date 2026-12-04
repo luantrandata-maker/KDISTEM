@@ -270,6 +270,9 @@ const PlatformLibraryPage = framed(LibraryPage)
 // Tổng quan phân hệ 1 (183): mục đầu menu Chương trình & học liệu của KDI
 const Ph1OverviewKdi = lazy(() => import('./pages/ph1/Overview').then(m => ({ default: m.Ph1OverviewKdi })))
 const PlatformPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewKdi]]} />
+// Tổng quan chương trình của trường (188, chốt 04/12): khối, số tiết theo loại CT, việc cần làm, tiến độ theo tuần / lớp, sắp dạy
+const Ph1OverviewSchool = lazy(() => import('./pages/ph1/OverviewSchool').then(m => ({ default: m.Ph1OverviewSchool })))
+const SchoolPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewSchool]]} />
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -361,6 +364,7 @@ const SCHOOL: PageMap = {
   'Gói STEM': Packages,
   'Kế hoạch GD toàn trường': EduPlan,
   'Phân công GV dạy STEM': StemAssign,
+  'Tổng quan chương trình': SchoolPh1Overview,
   'Phân phối chương trình': ppctTabs('school', [], [['Bản phân phối của trường', SchoolPpct]], OrgPpctSchool),
   'Chương trình giáo dục': eduProgramTabs('school'),
   'Hồ sơ Trường học': SchoolProfile,

@@ -58,6 +58,10 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Màu gói / loại chương trình lấy theo màu đã cài (`program_packages.color`, `PROGRAM_COLOR`), không đặt màu cứng.
 - Biểu tượng dùng `Icon` (nét mảnh), không dùng emoji trên nút.
 
+## 6b. Màn Tổng quan
+- Dùng thành phần chung `components/Dash.tsx`: `StatTiles` (ô số), `DashCard` (thẻ, chú thích trong ⓘ), `BarRows` (phân bố / các bước), `Progress` (thanh tiến độ có vạch kế hoạch), `WeekChart` (đường theo tuần). Không vẽ riêng cho từng vai trò.
+- Bộ lọc của màn (năm học, cấp, tỉnh) nằm một hàng đầu khung; bảng trong màn dùng `DataTable` (bảng ít dòng `fitCols ttwrap simple`), bấm dòng mở trường.
+
 ## 7. Khi làm view mới
 1. Copy trang mẫu `src/pages/_mau/MauDanhSach.tsx` (danh sách → chi tiết → thêm / sửa đã đúng quy tắc trên).
 2. Chỉ dùng thành phần chung ở mục 1–5; thiếu thì thêm vào `src/components` cho mọi trang cùng dùng, không vá CSS riêng cho một trang.

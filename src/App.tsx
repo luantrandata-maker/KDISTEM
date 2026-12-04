@@ -267,6 +267,9 @@ const DIST_TABS: [string, ComponentType<any>][] = [['Phân phối theo gói', Pp
 const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={DIST_TABS.filter(t => !DIST_HIDDEN.includes(t[0]))} />
 // Học liệu các đơn vị gộp vào Danh mục học liệu (Nguồn: Tất cả đơn vị)
 const PlatformLibraryPage = framed(LibraryPage)
+// Tổng quan phân hệ 1 (183): mục đầu menu Chương trình & học liệu của KDI
+const Ph1OverviewKdi = lazy(() => import('./pages/ph1/Overview').then(m => ({ default: m.Ph1OverviewKdi })))
+const PlatformPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewKdi]]} />
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -530,6 +533,7 @@ const PLATFORM: PageMap = {
   // 2. Chương trình & học liệu
   // Theo file thiết kế Phân hệ 2: 2 tab chính; danh mục nhóm chương trình, cấp học gom vào tab "Danh mục"
   // Tạm thời: "Theo dõi Chương trình/Môn học" mở bằng nút góc trên phải của trang này (không còn là mục menu riêng)
+  'Tổng quan chương trình': PlatformPh1Overview,
   'Chương trình giáo dục': PlatformEduProgramsPage,
   'Học liệu': PlatformLibraryPage,
   'Theo dõi chương trình CT1–CT5 (Môn học)': PlatformProgramTrack,

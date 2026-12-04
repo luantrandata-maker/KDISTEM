@@ -3,19 +3,22 @@ import { supabase } from '../../lib/supabase'
 import { trackLabel, TRACK_COLOR } from '../../lib/stemTracks'
 import { loadFrame, type ProgramTopic } from '../../lib/programFrame'
 import { schoolYear } from '../department/Governance'
-import { totalWeeks } from './lib'
-import { currentWeek, itemKey, loadSchoolBundles, loadTaught, schoolSchedule, weekDates, type SchoolBundle, type SItem, type Taught } from './school'
+import { itemKey, weekDates } from './school'
+import { loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from './org'
+import type { PlanItem } from './lib'
+import { InfoTip } from '../../components/InfoTip'
 import '../../styles/ppct.css'
 
 // Màn giáo viên (v251, bản đơn giản): lịch dạy STEM theo tuần lấy từ bản phân phối của trường, cho các lớp của giáo viên.
 // Giáo viên chỉ xem và bấm "✓ Đã dạy" (bấm lại để bỏ). Số liệu dùng cho màn Tiến độ; ghi nhận gắn với chủ đề nên giữ khi trường dời tuần.
+// 183: đọc phân phối theo trường (ppct_org_plans, phiên bản đang dùng) và ghi vào ppct_org_taught (trước là bản kiểu cũ, ppct_taught).
 
 type Cls = { id: string; name: string; grade: number }
 
 export function TeacherPpct({ orgId }: { orgId: string | null }) {
   const year = schoolYear()
-  const [list, setList] = useState<SchoolBundle[]>([])
-  const [taught, setTaught] = useState<Taught[]>([])
+  const [list, setList] = useState<LivePlan[]>([])
+  const [taught, setTaught] = useState<OrgTaught[]>([])
   const [classes, setClasses] = useState<Cls[]>([])
   const [mine, setMine] = useState<Set<string>>(new Set())
   const [onlyMine, setOnlyMine] = useState(true)
@@ -30,8 +33,12 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
     if (!orgId) return
     loadFrame().then(f => setTopics(new Map(f.topics.map(t => [t.id, t]))))
     supabase.from('classes').select('id, name, grade').eq('org_id', orgId).order('name').then(({ data }) => setClasses((data ?? []) as Cls[]))
-    currentWeek(orgId, year).then(w => { setNow(w.week); setWeek(Math.max(1, w.week)); setStart(w.start) })
-    loadSchoolBundles(orgId, year).then(async r => { setList(r.list); if (r.error) setMsg(r.error); setTaught(await loadTaught(r.list.map(b => b.sp.id))) })
+    orgWeek1(orgId, year).then(d => {
+      const st = d ?? new Date(`${year.slice(0, 4)}-09-05T00:00:00`)
+      const w = Math.floor((Date.now() - st.getTime()) / (7 * 86400000)) + 1
+      setNow(w); setWeek(Math.max(1, w)); setStart(st)
+    })
+    loadLivePlans(year, orgId).then(async r => { setList(r.list); if (r.error) setMsg(r.error); setTaught(await loadOrgTaught(r.list.map(b => b.plan.id))) })
     supabase.rpc('my_teacher_id').then(async ({ data }) => {
       const tid = data as string | null
       if (!tid) { setOnlyMine(false); return }
@@ -45,27 +52,28 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
     })
   }, [orgId])
 
-  const sched = useMemo(() => new Map(list.map(b => [b.sp.grade, { b, s: schoolSchedule(b) }])), [list])
+  // Mỗi khối một bản (trường dùng nhiều gói thì khối nào theo gói đó)
+  const sched = useMemo(() => new Map(list.map(b => [b.plan.grade, b])), [list])
   const shownCls = classes.filter(c => sched.has(c.grade) && (!onlyMine || mine.has(c.id)))
-  const W = Math.max(35, ...[...sched.values()].map(x => totalWeeks(x.s.plan)))
+  const W = Math.max(35, ...list.map(b => b.plan.weeks_hk1 + b.plan.weeks_hk2))
   // Tuần đang xem và hai tuần trước (để ghi nhận bù)
-  const rows: { w: number; it: SItem; c: Cls; b: SchoolBundle }[] = []
+  const rows: { w: number; it: PlanItem; c: Cls; b: LivePlan }[] = []
   for (const c of shownCls) {
-    const x = sched.get(c.grade)!
-    for (const it of x.s.items) if (it.week_to >= week - 2 && it.week_from <= week) rows.push({ w: it.week_from, it, c, b: x.b })
+    const b = sched.get(c.grade)!
+    for (const it of b.items) if (it.week_to >= week - 2 && it.week_from <= week) rows.push({ w: it.week_from, it, c, b })
   }
   rows.sort((a, b) => a.w - b.w || a.it.seq - b.it.seq || a.c.name.localeCompare(b.c.name, 'vi'))
-  const isDone = (r: typeof rows[number]) => taught.find(t => t.school_plan_id === r.b.sp.id && t.class_id === r.c.id && itemKey(t) === itemKey(r.it))
+  const isDone = (r: typeof rows[number]) => taught.find(t => t.plan_id === r.b.plan.id && t.class_id === r.c.id && itemKey(t) === itemKey(r.it))
 
   async function toggle(r: typeof rows[number]) {
     setMsg('')
     const done = isDone(r)
-    const key = { school_plan_id: r.b.sp.id, class_id: r.c.id, slot: r.it.slot, topic_id: r.it.topic_id }
+    const key = { plan_id: r.b.plan.id, class_id: r.c.id, slot: r.it.slot, topic_id: r.it.topic_id }
     const { error } = done
-      ? await supabase.from('ppct_taught').delete().match(key)
-      : await supabase.from('ppct_taught').insert({ ...key, periods: r.it.periods })
-    if (error) return setMsg(/row-level|42501/i.test(error.message) ? 'Bạn không ghi nhận được cho lớp này.' : error.message)
-    setTaught(await loadTaught(list.map(b => b.sp.id)))
+      ? await supabase.from('ppct_org_taught').delete().match(key)
+      : await supabase.from('ppct_org_taught').insert({ ...key, periods: r.it.periods })
+    if (error) return setMsg(/row-level|42501/i.test(error.message) ? 'Bạn không ghi nhận được cho lớp này.' : /ppct_org_taught/.test(error.message) ? 'Hãy chạy migration 183 trên Supabase.' : error.message)
+    setTaught(await loadOrgTaught(list.map(b => b.plan.id)))
   }
 
   if (!orgId) return <p className="sub">Chọn trường để xem lịch dạy.</p>
@@ -75,14 +83,14 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
       <h2 className="pp-h2">Lịch dạy STEM của tôi</h2>
       {me && <span className="pp-pill muted">{onlyMine ? `${shownCls.length} lớp của tôi: ${shownCls.map(c => c.name).join(', ')}` : 'Tất cả lớp'}</span>}
       {mine.size > 0 && <label className="pp-chk"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} /> Chỉ lớp của tôi</label>}
+      <InfoTip label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường. Giáo viên chỉ xem và ghi nhận đã dạy, không sửa lịch. Số liệu "Đã dạy" dùng cho tiến độ dạy, và giữ lại bài đã dạy khi trường dời tuần.</InfoTip>
       <span className="pp-sp" />
       <button type="button" disabled={week <= 1} onClick={() => setWeek(w => w - 1)}>← Tuần trước</button>
       <button type="button" className="primary" onClick={() => setWeek(Math.max(1, now))}>Tuần {week}{start ? ` · ${weekDates(start, week)}` : ''}</button>
       <button type="button" disabled={week >= W} onClick={() => setWeek(w => w + 1)}>Tuần sau →</button>
     </div>
-    <div className="pp-note">Lịch lấy từ bản phân phối của trường. Giáo viên chỉ xem và ghi nhận đã dạy, không sửa lịch. Số liệu "Đã dạy" dùng cho màn Tiến độ, và giữ lại bài đã dạy khi trường dời tuần.</div>
     {msg && <p className="msg err">{msg}</p>}
-    {!rows.length ? <p className="sub pp-empty">{!list.length ? 'Trường chưa có bản phân phối nào trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : 'Không có chủ đề nào từ tuần ' + Math.max(1, week - 2) + ' đến tuần ' + week + '.'}</p>
+    {!rows.length ? <p className="sub pp-empty">{!list.length ? 'Trường chưa có bản phân phối nào được ban hành trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : 'Không có chủ đề nào từ tuần ' + Math.max(1, week - 2) + ' đến tuần ' + week + '.'}</p>
       : <table className="table pp-tbl">
         <thead><tr><th>Tuần</th><th>Chủ đề/ Dự án</th><th>Loại</th><th>Lớp</th><th>Trạng thái</th><th>Ghi nhận</th></tr></thead>
         <tbody>{rows.map(r => {

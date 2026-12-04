@@ -125,3 +125,24 @@ export async function orgRpc(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_o
   const { error } = await supabase.rpc(fn, args)
   return error ? orgErr(error.message + ' ' + (error.code ?? '')) : ''
 }
+
+/** 183: bản phân phối đang dùng của trường (đã ban hành ít nhất một lần) và chủ đề của phiên bản đang dùng */
+export type LivePlan = { plan: OrgPlan; items: PlanItem[] }
+export async function loadLivePlans(year: string, org: string): Promise<{ list: LivePlan[]; error: string }> {
+  const { data, error } = await supabase.from('ppct_org_plans').select('*').eq('school_year', year).eq('org_id', org).not('live_version', 'is', null)
+  const plans = (data ?? []) as OrgPlan[]
+  if (error || !plans.length) return { list: [], error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
+  const v = await supabase.from('ppct_org_versions').select('plan_id, version, items').in('plan_id', plans.map(p => p.id))
+  const rows = (v.data ?? []) as { plan_id: string; version: number; items: PlanItem[] }[]
+  return {
+    list: plans.map(p => ({ plan: p, items: rows.find(r => r.plan_id === p.id && r.version === p.live_version)?.items ?? [] })).sort((a, b) => a.plan.grade - b.plan.grade),
+    error: v.error ? orgErr(v.error.message) : '',
+  }
+}
+/** 183: giáo viên ghi nhận đã dạy chủ đề cho lớp (theo bản phân phối của trường) */
+export type OrgTaught = { plan_id: string; class_id: string; slot: number; topic_id: string; periods: number; taught_at: string }
+export async function loadOrgTaught(planIds: string[]): Promise<OrgTaught[]> {
+  if (!planIds.length) return []
+  const { data } = await supabase.from('ppct_org_taught').select('plan_id, class_id, slot, topic_id, periods, taught_at').in('plan_id', planIds)
+  return (data ?? []) as OrgTaught[]
+}

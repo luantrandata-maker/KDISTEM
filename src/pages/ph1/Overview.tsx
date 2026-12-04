@@ -11,7 +11,7 @@ import { levelsNow, useEduLevels } from '../../lib/eduLevels'
 import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termShort, termState, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { PpctBar } from '../ppct/PpctBar'
 import { CTGD_OPEN } from '../ppct/openTarget'
-import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, teachState, useSchoolStatus, type SchoolStatus } from './status'
+import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type SchoolStatus } from './status'
 
 export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   useEduLevels()
@@ -36,6 +36,8 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const levels = [...new Set(schools.map(s => s.level ?? ''))]
   const shown = schools.filter(s => (!fLevel.length || fLevel.includes(s.level ?? '')) && (!fProv.length || fProv.includes(s.province ?? 'Chưa rõ tỉnh')))
 
+  // Bỏ bảng Theo trường (trùng Trường áp dụng, chốt 04/12): bấm ô "Trường đang dùng gói" mở danh sách Trường áp dụng của năm học
+  const openAll = () => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org: '', year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
   const open = (org: string) => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
 
   // Số liệu tổng
@@ -63,7 +65,6 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const cum = (k: 'planned' | 'taught') => { let a = 0; return Array.from({ length: nowWeek }, (_, i) => { a += scoped.find(w => w.week === i + 1)?.[k] ?? 0; return pct(a, T) }) }
   const allSel = !fLevel.length && !fProv.length
 
-  const status = teachState
   const pkgCell = (s: School) => <span className="dash-issues">{s.pkgs.map(id => <span key={id} className="pill" style={{ background: pkgColor(id) + '22', color: pkgColor(id) }}>{pkgName(id)}</span>)}</span>
   const progCell = (s: School) => <Progress pct={s.total ? pct(s.taught, s.total) : null} plan={s.total ? pct(s.planned, s.total) : null} />
   const assignText = (s: School) => s.emptySlots ? `Thiếu ${s.emptySlots}/${s.slots.length} khối` : 'Đủ'
@@ -80,8 +81,6 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const helpCols: Col<School>[] = [...base.filter(c => c.key !== 'gr'),
     { key: 'iss', label: 'Cần hỗ trợ', text: s => s.issues.map(i => i.text).join(', '), values: s => s.issues.map(i => i.text.replace(/\d+/g, 'N')),
       cell: s => <span className="dash-issues">{s.issues.map(i => <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span> }]
-  const allCols: Col<School>[] = [...base,
-    { key: 'st', label: 'Tình trạng', text: s => status(s)[0], cell: s => { const [t, tone] = status(s); return <span className={'pill ' + (tone ?? '')}>{t}</span> } }]
 
   return <div className="dash">
     <div className="dash-flt">
@@ -92,7 +91,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
     </div>
     {msg && <p className="msg err" role="status">{msg}</p>}
     <StatTiles items={[
-      { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
+      { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: openAll, sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
       { label: 'Đã gắn gói xong', value: `${steps[1][1]}/${n}`, unit: 'trường', sub: 'gói + chủ đề, học phần' },
       { label: 'Phân phối ban hành', value: `${approved}/${slotsAll.length}`, unit: `khối · ${pct(approved, slotsAll.length)}%`, sub: `${steps[4][1]} trường xong cả trường` },
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
@@ -139,9 +138,5 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
           { key: 'h', label: 'Hết hạn', text: r => String(daysLeft(r)), cell: r => { const d = daysLeft(r); return <span className={'pill ' + (d < 0 ? 'bad' : 'warn')}>{d < 0 ? 'đã hết hạn' : `còn ${d} ngày`}</span> } },
         ]} />
     </DashCard>}
-    <DashCard title="Theo trường" right={`${shown.length} trường`}>
-      <DataTable id="ph1-kdi-schools" rows={shown} rowKey={s => s.org_id} cols={allCols} noun="trường" onRow={s => open(s.org_id)}
-        empty={loaded ? (schools.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'} />
-    </DashCard>
   </div>
 }

@@ -4679,3 +4679,11 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .libparts>small{margin-left:auto;font-weight:600;font-size:calc(12px * var(--fz,1))}
 .libparts>small.good{color:#15803d}.libparts>small.warn{color:#b45309}
 .libgrp>h3>small{font-weight:400;font-size:calc(12px * var(--fz,1));margin:0;align-self:center;position:static}
+.main button.pp-sm{min-height:0;height:calc(24px * var(--fz,1));padding:0 10px;font-size:calc(12px * var(--fz,1))}
+/* Tổng quan giáo viên › STEM tuần này: mỗi bài một dòng (lớp · chủ đề · học liệu · trạng thái) */
+.tstem{margin-bottom:8px}.tstem>h3{display:flex;align-items:center;gap:8px}.tstem>h3>.linkbtn{margin-left:auto;font-size:calc(13px * var(--fz,1))}
+.main button.tstemrow{display:grid;grid-template-columns:calc(56px * var(--fz,1)) 1fr auto calc(110px * var(--fz,1));align-items:center;gap:12px;width:100%;height:auto;min-height:0;
+  padding:6px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;font-weight:400;font-size:calc(13px * var(--fz,1))}
+.main button.tstemrow:hover{background:var(--soft)}
+.tstemrow>.pp-pill{justify-self:start}
+.tstem>h3>small{font-weight:400;font-size:calc(12px * var(--fz,1));position:static;align-self:center}

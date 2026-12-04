@@ -79,6 +79,18 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   const [cg, setCg] = useState<number | null>(null)          // khối đang xem ở dạng thẻ
   const [thisWeek, setThisWeek] = useState(false)
   const [q, setQ] = useState('')
+  // Giáo viên (chốt 05/12): mở sẵn khối mình dạy và bật Tuần này
+  useEffect(() => {
+    if (admin || !orgId) return
+    supabase.rpc('my_teacher_id').then(async ({ data }) => {
+      const tid = data as string | null; if (!tid) return
+      const [a, b] = await Promise.all([supabase.from('timetable_entries').select('classes(grade)').eq('teacher_id', tid).eq('kind', 'stem'),
+        supabase.from('teaching_assignments').select('classes(grade)').eq('teacher_id', tid)])
+      const gs = [...(a.data ?? []), ...(b.data ?? [])].map(x => (x as unknown as { classes: { grade: number } | null }).classes?.grade).filter((g): g is number => g != null)
+      if (gs.length) setCg(Math.min(...gs))
+      setThisWeek(true)
+    })
+  }, [admin, orgId])
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
   const [open, setOpen] = useState<ProgramTopic | null>(null)
   const [fold, setFold] = useState<Record<string, boolean>>({})   // nhánh cây đang mở

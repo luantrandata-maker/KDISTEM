@@ -7,6 +7,10 @@ import { itemKey, weekDates } from './school'
 import { loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from './org'
 import type { PlanItem } from './lib'
 import { InfoTip } from '../../components/InfoTip'
+import { DataTable } from '../../components/DataTable'
+import { Drawer } from '../../components/Drawer'
+import { PartsCell, useTopicParts } from '../../lib/topicParts'
+import { TopicContents } from '../topicContents'
 import '../../styles/ppct.css'
 
 // Màn giáo viên (v251, bản đơn giản): lịch dạy STEM theo tuần lấy từ bản phân phối của trường, cho các lớp của giáo viên.
@@ -28,6 +32,8 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
   const [week, setWeek] = useState(1)
   const [msg, setMsg] = useState('')
   const [me, setMe] = useState('')
+  const parts = useTopicParts()
+  const [open, setOpen] = useState<ProgramTopic | null>(null)
 
   useEffect(() => {
     if (!orgId) return
@@ -78,35 +84,70 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
 
   if (!orgId) return <p className="sub">Chọn trường để xem lịch dạy.</p>
   const fmt = (s?: string) => { const d = s ? new Date(s) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : 'vừa xong' }
-  return <div className="pp">
-    <div className="pp-bar">
-      <h2 className="pp-h2">Lịch dạy STEM của tôi</h2>
-      {me && <span className="pp-pill muted">{onlyMine ? `${shownCls.length} lớp của tôi: ${shownCls.map(c => c.name).join(', ')}` : 'Tất cả lớp'}</span>}
-      {mine.size > 0 && <label className="pp-chk"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} /> Chỉ lớp của tôi</label>}
-      <InfoTip label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường. Giáo viên chỉ xem và ghi nhận đã dạy, không sửa lịch. Số liệu "Đã dạy" dùng cho tiến độ dạy, và giữ lại bài đã dạy khi trường dời tuần.</InfoTip>
-      <span className="pp-sp" />
-      <button type="button" disabled={week <= 1} onClick={() => setWeek(w => w - 1)}>← Tuần trước</button>
-      <button type="button" className="primary" onClick={() => setWeek(Math.max(1, now))}>Tuần {week}{start ? ` · ${weekDates(start, week)}` : ''}</button>
-      <button type="button" disabled={week >= W} onClick={() => setWeek(w => w + 1)}>Tuần sau →</button>
-    </div>
+  // Giao diện chuẩn (chốt 04/12): một hàng công cụ (lớp của tôi, chọn tuần), bảng DataTable, bấm dòng mở chủ đề xem / tải học liệu
+  type R = typeof rows[number]
+  const wk = (r: R) => r.it.week_from === r.it.week_to ? `Tuần ${r.it.week_from}` : `Tuần ${r.it.week_from}–${r.it.week_to}`
+  const stateOf = (r: R): [string, string] => isDone(r) ? ['Đã dạy', 'ok'] : r.it.week_to < now ? ['Chưa ghi nhận', 'warn'] : r.it.week_from <= now ? ['Tuần này', 'info'] : ['Sắp tới', 'muted']
+  return <>
     {msg && <p className="msg err">{msg}</p>}
-    {!rows.length ? <p className="sub pp-empty">{!list.length ? 'Trường chưa có bản phân phối nào được ban hành trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : 'Không có chủ đề nào từ tuần ' + Math.max(1, week - 2) + ' đến tuần ' + week + '.'}</p>
-      : <table className="table pp-tbl">
-        <thead><tr><th>Tuần</th><th>Chủ đề/ Dự án</th><th>Loại</th><th>Lớp</th><th>Trạng thái</th><th>Ghi nhận</th></tr></thead>
-        <tbody>{rows.map(r => {
-          const d = isDone(r)
-          const state = d ? <span className="pp-pill ok">Đã dạy</span> : r.it.week_to < now ? <span className="pp-pill warn">Chưa ghi nhận</span>
-            : r.it.week_from <= now ? <span className="pp-pill info">Tuần này</span> : <span className="pp-pill muted">Sắp tới</span>
-          return <tr key={r.c.id + itemKey(r.it)}>
-            <td><b>{r.it.week_from === r.it.week_to ? `Tuần ${r.it.week_from}` : `Tuần ${r.it.week_from}–${r.it.week_to}`}</b></td>
-            <td><b>{topics.get(r.it.topic_id)?.title ?? '(chủ đề)'}</b><div className="sub">{r.b.plan.name} · {r.it.periods} tiết</div></td>
-            <td><span className="progchip" style={{ background: TRACK_COLOR[r.it.track_code], color: '#fff' }}>{trackLabel(r.it.track_code)}</span></td>
-            <td>{r.c.name}</td>
-            <td>{state}</td>
-            <td>{d ? <span className="sub">Ghi nhận {fmt(d.taught_at)} · {d.periods} tiết <button type="button" className="linkbtn" onClick={() => toggle(r)}>Bỏ</button></span>
-              : <button type="button" className="primary pp-sm" onClick={() => toggle(r)}>✓ Đã dạy</button>}</td>
-          </tr>
-        })}</tbody>
-      </table>}
-  </div>
+    <DataTable id="teacher-ppct" fit rows={rows} rowKey={r => r.c.id + itemKey(r.it)} noun="buổi"
+      onRow={r => { const t = topics.get(r.it.topic_id); if (t) setOpen(t) }}
+      left={<>
+        {mine.size > 0 && <label className="pp-chk"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} /> Chỉ lớp của tôi{onlyMine ? ` (${shownCls.map(c => c.name).join(', ')})` : ''}</label>}
+        <InfoTip label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường: tuần đang chọn và 2 tuần trước (để ghi nhận bù). Bấm một dòng để xem và tải học liệu của chủ đề. Bấm "Đã dạy" sau khi dạy xong; số liệu dùng cho tiến độ dạy của trường.</InfoTip>
+      </>}
+      right={<div className="seg" role="group" aria-label="Tuần">
+        <button type="button" disabled={week <= 1} onClick={() => setWeek(w => w - 1)}>←</button>
+        <button type="button" className={week === now ? 'on' : ''} onClick={() => setWeek(Math.max(1, now))}>Tuần {week}{start ? ` · ${weekDates(start, week)}` : ''}</button>
+        <button type="button" disabled={week >= W} onClick={() => setWeek(w => w + 1)}>→</button></div>}
+      empty={!list.length ? 'Trường chưa có bản phân phối nào được ban hành trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : `Không có chủ đề nào từ tuần ${Math.max(1, week - 2)} đến tuần ${week}.`}
+      cols={[
+        { key: 'w', label: 'Tuần', w: '9%', text: wk, cell: r => <b>{wk(r)}</b> },
+        { key: 't', label: 'Chủ đề / Dự án', fixed: true, w: '28%', text: r => topics.get(r.it.topic_id)?.title ?? '', cell: r => <b>{topics.get(r.it.topic_id)?.title ?? '(chủ đề)'}</b> },
+        { key: 'k', label: 'Loại CT', w: '8%', text: r => trackLabel(r.it.track_code), cell: r => <span className="progchip" style={{ background: TRACK_COLOR[r.it.track_code], color: '#fff' }}>{trackLabel(r.it.track_code)}</span> },
+        { key: 'c', label: 'Lớp', w: '7%', text: r => r.c.name, cell: r => r.c.name },
+        { key: 'p', label: 'Tiết', w: '5%', text: r => String(r.it.periods), cell: r => r.it.periods },
+        { key: 'h', label: 'Học liệu', w: '11%', text: r => String(parts?.get(r.it.topic_id)?.size ?? 0), cell: r => <PartsCell m={parts} topicId={r.it.topic_id} /> },
+        { key: 's', label: 'Trạng thái', w: '11%', text: r => stateOf(r)[0], cell: r => <span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span> },
+        { key: 'g', label: 'Ghi nhận', w: '17%', text: r => isDone(r) ? 'Đã dạy' : '', cell: r => { const d = isDone(r)
+          return d ? <span className="sub">{fmt(d.taught_at)} · {d.periods} tiết <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); toggle(r) }}>Bỏ</button></span>
+            : <button type="button" className="primary pp-sm" onClick={e => { e.stopPropagation(); toggle(r) }}>✓ Đã dạy</button> } },
+      ]} />
+    {open && <Drawer closeOnOutside title={open.title} onClose={() => setOpen(null)}><TopicContents topic={open} admin={false} /></Drawer>}
+  </>
+}
+
+/** Tổng quan giáo viên › STEM tuần này (chốt 05/12): các bài STEM của lớp mình trong tuần này và 2 tuần trước,
+ *  đã ghi nhận đã dạy hay chưa, học liệu đủ chưa. Đọc giống Lịch dạy STEM của tôi (bản phân phối đã ban hành). */
+export function useStemWeek(orgId: string | null) {
+  const year = schoolYear()
+  const [st, setSt] = useState<{ rows: { topic: string; topic_id: string; cls: string; week_from: number; week_to: number; done: boolean }[]; now: number; ready: boolean }>({ rows: [], now: 0, ready: false })
+  useEffect(() => {
+    if (!orgId) return
+    let off = false
+    ;(async () => {
+      const [f, cl, w1, lp, tid] = await Promise.all([loadFrame(), supabase.from('classes').select('id, name, grade').eq('org_id', orgId),
+        orgWeek1(orgId, year), loadLivePlans(year, orgId), supabase.rpc('my_teacher_id')])
+      const t = tid.data as string | null
+      const [a, b] = t ? await Promise.all([supabase.from('timetable_entries').select('class_id').eq('teacher_id', t).eq('kind', 'stem'),
+        supabase.from('teaching_assignments').select('class_id').eq('teacher_id', t)]) : [{ data: [] }, { data: [] }]
+      const mine = new Set([...(a.data ?? []), ...(b.data ?? [])].map((x: { class_id: string }) => x.class_id))
+      const st0 = w1 ?? new Date(`${year.slice(0, 4)}-09-05T00:00:00`)
+      const now = Math.floor((Date.now() - st0.getTime()) / (7 * 86400000)) + 1
+      const taught = await loadOrgTaught(lp.list.map(x => x.plan.id))
+      const sched = new Map(lp.list.map(x => [x.plan.grade, x]))
+      const names = new Map(f.topics.map(x => [x.id, x.title]))
+      const rows: { topic: string; topic_id: string; cls: string; week_from: number; week_to: number; done: boolean }[] = []
+      for (const c of ((cl.data ?? []) as Cls[]).filter(c => sched.has(c.grade) && (!mine.size || mine.has(c.id)))) {
+        const pl = sched.get(c.grade)!
+        for (const it of pl.items) if (it.week_to >= now - 2 && it.week_from <= now)
+          rows.push({ topic: names.get(it.topic_id) ?? '(chủ đề)', topic_id: it.topic_id, cls: c.name, week_from: it.week_from, week_to: it.week_to,
+            done: taught.some(x => x.plan_id === pl.plan.id && x.class_id === c.id && itemKey(x) === itemKey(it)) })
+      }
+      rows.sort((x, y) => x.week_from - y.week_from || x.cls.localeCompare(y.cls, 'vi'))
+      if (!off) setSt({ rows, now, ready: true })
+    })()
+    return () => { off = true }
+  }, [orgId])   // eslint-disable-line react-hooks/exhaustive-deps
+  return st
 }

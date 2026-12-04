@@ -34,3 +34,9 @@ Phương án B (để xem lại khi làm phần hợp đồng):
 - Sang năm mới, chép bản gán năm trước sang năm sau nếu năm sau còn trong thời hạn.
 - Ưu: ít thay đổi, làm nhanh. Nhược: thời hạn lặp ở nhiều dòng (mỗi năm một dòng) dễ lệch; nối với hợp đồng khó hơn vì không có một bản ghi đại diện cho cả kỳ hợp đồng.
 - Khi làm phần hợp đồng: so lại A và B — nếu hợp đồng đã có bảng riêng giữ thời hạn thì có thể chỉ cần B + khoá ngoại tới hợp đồng.
+
+## Phễu khách hàng (để làm ở màn Khách hàng, chốt 04/12)
+
+- Không đặt ở Tổng quan phân hệ 1. Khi làm màn Khách hàng: Trường trong hệ thống → Trường mục tiêu → Đàm phán → Đang dùng gói, lọc theo tỉnh / cấp.
+- Trường mục tiêu = có trạng thái khách hàng (của trường, không có thì theo Sở), trừ Tạm dừng / Đã kết thúc; tổng tính trên số trường đã nhập.
+- Đã có sẵn (186): gán gói thì trường tự thành "Đang dùng".

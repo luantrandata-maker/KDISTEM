@@ -5,9 +5,9 @@ import { useStemTracks, type StemTrack, trackLabel, TRACK_COLOR } from '../lib/s
 import { gradeName, gradeShort, useEduLevels } from '../lib/eduLevels'
 import { loadFrame, loadPackages, slotTopics, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { allGrades, currentYear, fmtDay, gradesOfLevel, kRange, loadSchoolPkgs, spErr, spState, termShort, termState, termText, termYears, TERM_LABEL, todayIso, useYears, yearLabel, type PkgSkip, type SchoolPkgRow } from '../lib/schoolPackages'
-import { PkgLog, RenewForm, TermEdit, TermFields, termDefault, termErr, termRow } from './ph1/term'
+import { PkgLog, RenewForm, useTermEditor, TermFields, termDefault, termErr, termRow } from './ph1/term'
 import { ColFilter, DataTable } from '../components/DataTable'
-import { ElView } from '../components/ElView'
+import { ElView, HeadSave } from '../components/ElView'
 import { HeadAction } from '../components/PageFrame'
 import { PPCT_OPEN, takeCtgdOpen } from './ppct/openTarget'
 import { ORG_STATUS, loadOrgPlans, loadSlots, slotKey } from './ppct/org'
@@ -16,6 +16,7 @@ import { ORDER, PpctBar, ppctText, type GradeSt } from './ppct/PpctBar'
 import { ApplyTag } from '../components/ApplyTag'
 import { useColResize } from '../components/ColResize'
 import { LevelTicks } from '../components/LevelTicks'
+import { ActionBar } from '../components/ActionBar'
 import { Drawer, FormActions } from '../components/Drawer'
 import { MultiSelect } from '../components/MultiSelect'
 import { FitScreen } from '../components/FitScreen'
@@ -33,7 +34,7 @@ const tchip = (code: string) => <span className="progchip" style={{ background: 
 const trackHead = (t: StemTrack) => `${trackLabel(t.code)} · ${t.name}`
 // Tiêu đề cột loại CT: chip màu + tên; GAP: khe dọc tách các loại CT trong bảng gói của trường
 const trackTh = (t: StemTrack) => <><span className="progchip" style={{ background: TRACK_COLOR[t.code], color: '#fff', marginRight: 8 }}>{trackLabel(t.code)}</span>{t.name}</>
-const GAP = { borderLeft: '3px solid #e9eef5' }
+const GAP = {}
 const keyM = (t: string, g: number, s: number) => `m|${t}|${g}|${s}`
 const keyT = (topic: string) => `t|${topic}`
 
@@ -97,7 +98,6 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
   const [edit, setEdit] = useState<string | null>(null)        // bản gán đang sửa phạm vi
   const [assign, setAssign] = useState<string | boolean>(false) // true = gán mới; org_id = thêm gói cho khối khác của trường đó
   const [upgrade, setUpgrade] = useState<string | null>(null)  // bản gán đang nâng cấp
-  const [termEd, setTermEd] = useState<string | null>(null)    // 184: bản gán đang sửa thời hạn / trạng thái
   const [renew, setRenew] = useState<string | null>(null)      // 184: bản gán đang gia hạn
   const [logKey, setLogKey] = useState(0)
   const [view, setView] = useState<{ t: string; g: number; sl?: number } | null>(null)
@@ -185,10 +185,10 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
     const spAt = (g: number) => live.find(x => (x.grades ?? []).includes(g))
     const sub = <>{cur.province_name ?? 'Chưa rõ tỉnh'} · Năm học {yearLabel(year)} · {kRange(grades)} · {live.length > 1 ? `${live.length} gói` : live.length ? (live[0].full_package ? 'Áp dụng đủ gói' : 'Áp dụng một phần') : 'Chưa có gói đang dùng'}</>
     const ed = edit ? byId.get(edit) : undefined
-    if (ed) return <ElView back={cur.name} onBack={() => setEdit(null)} title={<>Phạm vi áp dụng · {cur.name} · {pkgName(ed.package_id)}</>} sub={sub}>
-      <ScopeEdit ctx={ctx} row={ed} skips={skips} packages={packages} modName={modName} allowed={allGrades().filter(g => !takenGrades(cur, ed.sp_id!).includes(g))}
-        onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reloadSchools() }} />
-    </ElView>
+    // ✎ (chốt 04/12): một trang sửa gồm thời hạn, trạng thái, gói, khối, phạm vi; Huỷ · Lưu trên đầu trang
+    if (ed) return <PkgEdit key={ed.sp_id} ctx={ctx} row={ed} skips={skips} packages={packages} modName={modName} back={cur.name} sub={sub} pkgName={pkgName}
+      level={cur.level} allowed={levelGrades(cur.level).filter(g => !takenGrades(cur, ed.sp_id!).includes(g))}
+      onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); setLogKey(k => k + 1); reloadSchools() }} />
     const vt = view && tracks.find(t => t.code === view.t)
     const vsp = view && spAt(view.g)
     const vs = vt && view && vsp && scopeAt(ctx, vsp.package_id!, vt, view.g, skipSetOf(vsp, skips))
@@ -211,12 +211,13 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
       {(st.byOrg.get(cur.org_id)?.issues.length ?? 0) > 0 && <div className="spneed"><b>Cần hỗ trợ</b>
         <span className="dash-issues">{st.byOrg.get(cur.org_id)!.issues.map(i => <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span></div>}
       {/* Mỗi gói một thanh ngang hết chiều rộng: thông tin bên trái, nút bên phải */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
         {active.map(r => { const from = upgradedFrom(r); const st = spState(r)
           return <section key={r.sp_id} className="panel" style={{ margin: 0, padding: '10px 14px 10px 18px', borderLeft: `5px solid ${pkgColor(r.package_id)}`, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 14px' }}>
             <Pk id={r.package_id} k={kRange(r.grades ?? [])} />
             <span className={'pill ' + (st === 'next' ? 'maintenance' : 'active')}>{st === 'next' ? 'Sắp áp dụng' : r.full_package ? 'Đủ gói' : 'Một phần'}</span>
-            <small className="sub">{r.starts_on ? `Từ ${fmtDay(r.starts_on)}` : 'Từ đầu năm học'}{from ? ` · nâng cấp từ ${pkgName(from.package_id)}` : ''}{r.note ? ` · ${r.note}` : ''}</small>
+            {/* Bỏ chữ "Từ đầu năm học" (trùng Kích hoạt); chỉ ghi khi bắt đầu giữa năm, nâng cấp, ghi chú */}
+            {(r.starts_on || from || r.note) && <small className="sub">{[r.starts_on ? `Từ ${fmtDay(r.starts_on)}` : '', from ? `nâng cấp từ ${pkgName(from.package_id)}` : '', r.note ?? ''].filter(Boolean).join(' · ')}</small>}
             {/* 184: thời hạn, hiệu lực, ngày gán, ngày kích hoạt */}
             {(() => { const ts = termState(r); return <span className="spterm">
               <span className={'pill ' + TERM_LABEL[ts][1]}>{TERM_LABEL[ts][0]}</span>
@@ -225,13 +226,13 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
               <span><small className="sub">Kích hoạt</small> {r.activated_on ? fmtDay(r.activated_on) : 'từ đầu'}</span>
               {r.stop_reason && <span><small className="sub">Ngừng từ</small> {fmtDay(r.ends_on)} · {r.stop_reason}</span>}
             </span> })()}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' }}>
-              {admin && <>
-                {!r.stop_reason && <button type="button" onClick={() => setRenew(r.sp_id)}>Gia hạn</button>}
-                <button type="button" onClick={() => setTermEd(r.sp_id)}>Thời hạn &amp; trạng thái</button>
-                <button type="button" onClick={() => setEdit(r.sp_id)}>Chỉnh sửa</button>
-                {st === 'live' && <button type="button" onClick={() => setUpgrade(r.sp_id)}>Nâng cấp</button>}
-                <button type="button" onClick={() => unassign(r)}>Bỏ gán</button></>}</div>
+            {/* 3 nút Gia hạn / Thời hạn & trạng thái / Chỉnh sửa gộp lại (chốt 04/12): ✎ mở một trang sửa gồm thời hạn, trạng thái, phạm vi; thùng rác = Bỏ gán */}
+            {admin && <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}><ActionBar items={[
+              !r.stop_reason && { key: 'renew', label: 'Gia hạn', onClick: () => setRenew(r.sp_id) },
+              st === 'live' && { key: 'up', label: 'Nâng cấp', onClick: () => setUpgrade(r.sp_id) },
+              { key: 'edit', label: 'Sửa thời hạn, trạng thái, phạm vi', icon: 'pencil', onClick: () => setEdit(r.sp_id) },
+              { key: 'del', label: 'Bỏ gán', icon: 'trash', onClick: () => unassign(r) },
+            ]} /></div>}
             {st !== 'next' && (() => { const gs = (ppct.get(cur.org_id) ?? []).filter(x => x.pkg === r.package_id && (r.grades ?? []).includes(x.grade)).sort((a, b) => a.grade - b.grade)
               if (!gs.length) return null
               const sum = ORDER.map(s => [s, gs.filter(x => x.status === s).map(x => gradeShort(x.grade))] as const).filter(([, l]) => l.length)
@@ -256,12 +257,12 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
         const two = shownT.some(t => nSl(t) > 0)
         const rs = two ? 2 : 1
         // Mỗi loại chương trình rộng bằng nhau; loại có học phần chia đều phần đó cho HP1, HP2…
-        const fixedPct = (live.length > 1 ? 11 : 4) + 14 + 12
+        const fixedPct = (live.length > 1 ? 11 : 5) + 14 + 12
         const gsAt = (g: number) => st.byOrg.get(cur.org_id)?.gs.find(x => x.grade === g)
         const grpPct = (100 - fixedPct) / Math.max(1, shownT.length)
         return <div className="tablewrap">
         <table className="table cmplined" style={{ tableLayout: 'fixed', width: '100%', minWidth: 900 }}>
-          <colgroup><col style={{ width: live.length > 1 ? '4%' : `${fixedPct}%` }} />{live.length > 1 && <col style={{ width: '7%' }} />}
+          <colgroup><col style={{ width: live.length > 1 ? '4%' : '5%' }} />{live.length > 1 && <col style={{ width: '7%' }} />}
             {shownT.flatMap(t => { const n = Math.max(1, nSl(t)); return Array.from({ length: n }, (_, i) => <col key={t.code + i} style={{ width: `${grpPct / n}%` }} />) })}<col style={{ width: '14%' }} /><col style={{ width: '12%' }} /></colgroup>
           <thead><tr><th rowSpan={rs} style={{ width: 70 }}>Khối</th>{live.length > 1 && <th rowSpan={rs} style={{ width: 110 }}>Gói</th>}
             {shownT.map(t => nSl(t) > 0
@@ -311,9 +312,6 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
       </Drawer>}
       {/* 184: nhật ký thay đổi gói */}
       <section className="panel pdcard spcard"><h4>Nhật ký thay đổi gói</h4><PkgLog org={cur.org_id} reloadKey={logKey + rows.length} /></section>
-      {termEd && byId.get(termEd) && <Drawer title={<>Thời hạn &amp; trạng thái · {cur.name} · {pkgName(byId.get(termEd)!.package_id)}</>} closeOnOutside={false} onClose={() => setTermEd(null)}>
-        <TermEdit row={byId.get(termEd)!} onCancel={() => setTermEd(null)} onSaved={() => { setTermEd(null); setLogKey(k => k + 1); reloadSchools() }} />
-      </Drawer>}
       {renew && byId.get(renew) && <Drawer title={<>Gia hạn gói · {cur.name}</>} closeOnOutside={false} onClose={() => setRenew(null)}>
         <RenewForm rows={[{ ...byId.get(renew)!, school: cur.name }]} packages={packages} pkgName={pkgName} onCancel={() => setRenew(null)} onSaved={() => { setRenew(null); setLogKey(k => k + 1); reloadSchools() }} />
       </Drawer>}
@@ -701,7 +699,8 @@ function AssignForm({ ctx, modName, year, schools, preset, packages, pkgColor, p
     return () => { live = false }
   }, [prov, year])
   const picked = preSchool ?? list?.find(x => x.org_id === org)
-  const free = (s: Pick | undefined) => allGrades().filter(g => !(s?.taken ?? []).includes(g))
+  // Chỉ khối thuộc cấp học của trường (chốt 04/12); trường chưa ghi cấp thì mọi khối, kèm nhắc kiểm tra
+  const free = (s: Pick | undefined) => levelGrades(s?.level ?? null).filter(g => !(s?.taken ?? []).includes(g))
   // Gợi ý khối theo cấp học của trường, bỏ khối đã có gói (vẫn chọn thêm / bỏ bớt được)
   const suggest = (s: Pick | undefined) => s?.level ? gradesOfLevel(s.level).filter(g => free(s).includes(g)) : []
   const [lines, setLines] = useState<Line[]>(() => [{ pkg: packages[0]?.id ?? '', grades: suggest(preSchool), full: true, skip: new Set() }])
@@ -710,7 +709,7 @@ function AssignForm({ ctx, modName, year, schools, preset, packages, pkgColor, p
   const shown = useMemo(() => (list ?? []).filter(r => !nq || (r.name + ' ' + (r.code ?? '')).toLowerCase().includes(nq)), [list, nq])
   const has = (pre?.sps ?? []).filter(x => spState(x) !== 'ended').sort(byGrade)
   const pickOrg = (id: string) => { setOrg(id); setQ(list?.find(x => x.org_id === id)?.name ?? ''); setLines([{ pkg: packages[0]?.id ?? '', grades: suggest(list?.find(x => x.org_id === id)), full: true, skip: new Set() }]) }
-  const hint = !picked ? '' : picked.level === 'mamnon' ? ' · trường mầm non, gói chưa có khối mầm non' : picked.level ? ' · đã chọn sẵn theo cấp học của trường' : ' · trường chưa ghi cấp học, hãy chọn khối'
+  const hint = !picked ? '' : picked.level === 'mamnon' ? ' · trường mầm non, gói chưa có khối mầm non' : picked.level ? ' · chỉ chọn được khối thuộc cấp học của trường' : ' · trường chưa ghi cấp học, kiểm tra kỹ khối'
   const setLine = (i: number, v: Partial<Line>) => setLines(ls => ls.map((l, k) => k === i ? { ...l, ...v } : l))
   // Khối chọn được ở một dòng: chưa có gói, chưa chọn ở dòng khác
   const allowedAt = (i: number) => free(picked).filter(g => !lines.some((l, k) => k !== i && l.grades.includes(g)))
@@ -840,9 +839,15 @@ function skipRowsOf(ctx: Ctx, pkg: string, grades: number[], full: boolean, skip
   return rowsOut
 }
 
-function ScopeEdit({ ctx, row, skips, packages, modName, allowed, onCancel, onSaved }: {
-  ctx: Ctx; row: SchoolPkgRow; skips: PkgSkip[]; packages: ProgramPackage[]; modName: (id: string) => string; allowed: number[]; onCancel: () => void; onSaved: () => void
+/** Khối chọn được theo cấp học của trường (chốt 04/12): trường chưa ghi cấp thì mọi khối */
+function levelGrades(level: string | null) { const g = level ? gradesOfLevel(level) : []; return g.length ? g : allGrades() }
+
+/** Trang sửa một bản gán: thời hạn & trạng thái + gói, khối, phạm vi áp dụng; một lần Lưu */
+function PkgEdit({ ctx, row, skips, packages, modName, allowed, level, back, sub, pkgName, onCancel, onSaved }: {
+  ctx: Ctx; row: SchoolPkgRow; skips: PkgSkip[]; packages: ProgramPackage[]; modName: (id: string) => string; allowed: number[]; level: string | null
+  back: string; sub: React.ReactNode; pkgName: (id: string | null) => string; onCancel: () => void; onSaved: () => void
 }) {
+  const term = useTermEditor(row)
   const [pkg, setPkg] = useState(row.package_id!)
   const [grades, setGrades] = useState<number[]>(row.grades ?? [])
   const [full, setFull] = useState(!!row.full_package)
@@ -851,9 +856,11 @@ function ScopeEdit({ ctx, row, skips, packages, modName, allowed, onCancel, onSa
   const [busy, setBusy] = useState(false)
 
   async function save() {
+    if (busy) return
     if (!grades.length) return setErr('Chọn ít nhất một khối.')
+    if (term.check()) return setErr(term.check())
     setBusy(true); setErr('')
-    const { error } = await supabase.from('school_packages').update({ package_id: pkg, grades, full_package: full }).eq('id', row.sp_id!)
+    const { error } = await supabase.from('school_packages').update({ ...term.patch(), package_id: pkg, grades, full_package: full }).eq('id', row.sp_id!)
     if (error) { setBusy(false); return setErr(spErr(error.message + ' ' + (error.code ?? ''))) }
     // Lưu lại danh sách phần không áp dụng: chỉ giữ khoá còn đúng với gói, khối đang chọn
     const rowsOut = skipRowsOf(ctx, pkg, grades, full, skip, row.sp_id!)
@@ -868,19 +875,18 @@ function ScopeEdit({ ctx, row, skips, packages, modName, allowed, onCancel, onSa
     setBusy(false); onSaved()
   }
 
-  return <section className="panel" style={{ padding: 14 }}>
-    <div className="formgrid" style={{ gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)' }}>
-      <label className="field"><span>Gói</span><select value={pkg} onChange={e => setPkg(e.target.value)}>
-        {packages.filter(p => p.active || p.id === row.package_id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <div className="field"><span>Khối áp dụng</span><GradePick value={grades} allowed={allowed} onChange={setGrades} /></div>
-    </div>
-    <ScopePicker ctx={ctx} pkg={pkg} grades={grades} full={full} setFull={setFull} skip={skip} setSkip={setSkip} modName={modName} />
+  return <ElView back={back} onBack={onCancel} title={<>Sửa gói · {back} · {pkgName(row.package_id)}</>} sub={sub} actions={<HeadSave onCancel={onCancel} onSave={save} />}>
     {err && <p className="warnline">{err}</p>}
-    <FormActions>
-      <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-      <button onClick={onCancel} disabled={busy}>Huỷ</button>
-    </FormActions>
-  </section>
+    <section className="panel" style={{ padding: 14, margin: 0 }}>
+      <div className="formgrid g3">
+        {term.fields}
+        <label className="field"><span>Gói</span><select value={pkg} onChange={e => setPkg(e.target.value)}>
+          {packages.filter(p => p.active || p.id === row.package_id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <div className="field s2"><span>Khối áp dụng{!level && <small className="sub"> · trường chưa ghi cấp học, kiểm tra kỹ khối</small>}</span><GradePick value={grades} allowed={allowed} onChange={setGrades} /></div>
+      </div>
+      <ScopePicker ctx={ctx} pkg={pkg} grades={grades} full={full} setFull={setFull} skip={skip} setSkip={setSkip} modName={modName} />
+    </section>
+  </ElView>
 }
 
 /** Phạm vi áp dụng của một gói ở các khối đã chọn: đủ gói, hoặc bỏ tick học phần / chủ đề trường không áp dụng.

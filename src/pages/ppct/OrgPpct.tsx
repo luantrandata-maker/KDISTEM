@@ -697,7 +697,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     : <div className="pp-strip pp-strip5">
       <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
-      <div><span>Tổng tiết</span><b>{total}</b><i> · {ppw.text}/tuần</i>{ppw.tip && <InfoTip label="">{ppw.tip}</InfoTip>}</div>
+      <div><span>Tổng tiết</span><b>{total}</b><i> · {ppw.text}/tuần</i></div>
       <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}

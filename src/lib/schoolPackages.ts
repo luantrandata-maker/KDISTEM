@@ -1,4 +1,5 @@
 import { fetchAll, supabase } from './supabase'
+import { useEffect, useState } from 'react'
 import { activeGrades, gradeRange, gradeShort, levelsNow } from './eduLevels'
 
 // Trường dùng gói STEM nào (156, 158): trường dùng một hoặc nhiều gói trong năm học, mỗi khối một gói. Trường có thể chỉ áp dụng
@@ -8,6 +9,9 @@ export type SchoolPkgRow = {
   org_id: string; name: string; code: string | null; level: string | null; province_id: string | null; province_name: string | null
   sp_id: string | null; package_id: string | null; grades: number[] | null; full_package: boolean | null; note: string | null; updated_at: string | null
   starts_on: string | null; ends_on: string | null; prev_id: string | null
+  /** 184: thời hạn (năm học bắt đầu … năm học cuối), ngày kích hoạt, lý do ngừng, ngày gán, người gán */
+  from_year?: string | null; to_year?: string | null; activated_on?: string | null; stop_reason?: string | null
+  created_at?: string | null; created_by_name?: string | null
 }
 export type PkgSkip = { id?: string; school_package_id: string; track_code: string; grade: number; slot: number | null; topic_id: string | null }
 
@@ -65,8 +69,61 @@ export async function loadSchoolPkgs(year: string) {
   const [r, s] = await Promise.all([
     // Chỉ trường đã có gói trong năm học (159); trường để chọn khi gán gói tải theo tỉnh ở ô Gán gói
     fetchAll<SchoolPkgRow>(() => supabase.rpc('school_package_schools', { p_year: year }) as any),
-    fetchAll<PkgSkip>(() => supabase.from('school_package_skips').select('id, school_package_id, track_code, grade, slot, topic_id, school_packages!inner(school_year)').eq('school_packages.school_year', year).order('id')),
+    // 184: phần không áp dụng của các bản gán còn hiệu lực trong năm học (thời hạn nhiều năm)
+    fetchAll<PkgSkip>(() => supabase.from('school_package_skips').select('id, school_package_id, track_code, grade, slot, topic_id, school_packages!inner(school_year, to_year)')
+      .lte('school_packages.school_year', year).gte('school_packages.to_year', year).order('id')),
   ])
   const error = r.error ?? s.error
   return { rows: (r.data ?? []) as SchoolPkgRow[], skips: (s.data ?? []) as PkgSkip[], error: error ? spErr(error.message + ' ' + ((error as { code?: string }).code ?? '')) : '' }
+}
+
+// ===== 184: thời hạn gói =====
+/** Ngày cuối năm học (ước tính 31/05 của năm sau) để tính "sắp hết hạn" */
+export const yearEnd = (y: string) => `${y.slice(5, 9)}-05-31`
+export const EXPIRE_DAYS = 60
+const daysTo = (d: string, today = todayIso()) => Math.round((new Date(d + 'T00:00:00').getTime() - new Date(today + 'T00:00:00').getTime()) / 86400000)
+/** Hiệu lực của bản gán: Đang dùng / Sắp áp dụng (chưa tới ngày kích hoạt) / Sắp hết hạn (năm cuối, còn ≤ 60 ngày) / Hết hạn / Ngừng */
+export type TermState = 'live' | 'pending' | 'expiring' | 'expired' | 'stopped'
+export const TERM_LABEL: Record<TermState, [string, string]> = {
+  live: ['Đang dùng', 'good'], pending: ['Sắp áp dụng', ''], expiring: ['Sắp hết hạn', 'warn'], expired: ['Hết hạn', 'bad'], stopped: ['Ngừng', 'inactive'],
+}
+export function termState(r: Pick<SchoolPkgRow, 'stop_reason' | 'activated_on' | 'to_year' | 'from_year'>, today = todayIso()): TermState {
+  if (r.stop_reason) return 'stopped'
+  if (r.activated_on && r.activated_on > today) return 'pending'
+  const to = r.to_year ?? r.from_year ?? '', cur = currentYear(new Date(today + 'T00:00:00'))
+  if (to && to < cur) return 'expired'
+  if (to === cur && daysTo(yearEnd(to), today) <= EXPIRE_DAYS) return 'expiring'
+  return 'live'
+}
+/** Số ngày còn tới hết hạn (âm = đã hết) */
+export const daysLeft = (r: Pick<SchoolPkgRow, 'to_year' | 'from_year'>) => daysTo(yearEnd(r.to_year ?? r.from_year ?? currentYear()))
+/** "2026–2027 → 2028–2029" hoặc "2026–2027" */
+export const termText = (r: Pick<SchoolPkgRow, 'to_year' | 'from_year'>) => {
+  const a = r.from_year ?? '', b = r.to_year ?? a
+  return !a ? '—' : a === b ? yearLabel(a) : `${yearLabel(a)} → ${yearLabel(b)}`
+}
+/** Thời hạn ngắn: "2026–2029 · 3 năm" (năm đầu của năm học bắt đầu – năm cuối của năm học cuối), 1 năm: "2026–2027" */
+export const termShort = (r: Pick<SchoolPkgRow, 'to_year' | 'from_year'>) => {
+  const a = r.from_year ?? '', b = r.to_year ?? a
+  if (!a) return '—'
+  const n = Number(b.slice(0, 4)) - Number(a.slice(0, 4)) + 1
+  return `${a.slice(0, 4)}–${b.slice(5, 9)}${n > 1 ? ` · ${n} năm` : ''}`
+}
+/** Số năm học của thời hạn */
+export const termYears = (r: Pick<SchoolPkgRow, 'to_year' | 'from_year'>) => r.from_year && r.to_year ? Number(r.to_year.slice(0, 4)) - Number(r.from_year.slice(0, 4)) + 1 : 1
+
+/** Các năm học có dữ liệu (gói theo thời hạn, phân phối) + năm nay + năm sau, mới nhất trước (184) */
+let yearsCache: Promise<string[]> | null = null
+export function loadYears(): Promise<string[]> {
+  const base = [shiftYear(currentYear(), 1), currentYear(), shiftYear(currentYear(), -1)]
+  yearsCache ??= Promise.resolve(supabase.rpc('ph1_years')).then(({ data, error }) => {
+    const ys = error ? base : [...new Set([...((data ?? []) as string[]), ...base.slice(0, 2)])]
+    return ys.sort((a, b) => b.localeCompare(a))
+  }, () => base)
+  return yearsCache
+}
+export function useYears(extra?: string) {
+  const [ys, setYs] = useState<string[]>(() => [shiftYear(currentYear(), 1), currentYear(), shiftYear(currentYear(), -1)])
+  useEffect(() => { loadYears().then(setYs) }, [])
+  return extra && !ys.includes(extra) ? [...ys, extra].sort((a, b) => b.localeCompare(a)) : ys
 }

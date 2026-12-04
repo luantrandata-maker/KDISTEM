@@ -228,7 +228,6 @@ const PlatformLessonTemplates = lazy(() => import('./pages/lessons/Admin').then(
 // Theo dõi thực hiện và các màn PPCT cũ chuyển sang menu "Theo dõi Chương trình/Môn học".
 // Phân phối chương trình theo tiết + tiến độ (057): cùng một màn cho trường / GV, Sở (soạn mẫu ban hành), KDI (mẫu dùng chung)
 // 172: trường có tab "Bản phân phối của trường" (theo khối, dời tuần), giáo viên có "Lịch dạy STEM của tôi" (Đã dạy) đứng đầu
-const SchoolPpct = lazy(() => import('./pages/ppct/SchoolPpct').then(m => ({ default: m.SchoolPpct })))
 const TeacherPpct = lazy(() => import('./pages/ppct/TeacherPpct').then(m => ({ default: m.TeacherPpct })))
 const ppctTabs = (mode: 'school' | 'authority' | 'platform', extra: [string, ComponentType<any>][] = [], first: [string, ComponentType<any>][] = [], books?: ComponentType<any>) => {
   const tabs: [string, ComponentType<any>][] = [
@@ -365,7 +364,8 @@ const SCHOOL: PageMap = {
   'Kế hoạch GD toàn trường': EduPlan,
   'Phân công GV dạy STEM': StemAssign,
   'Tổng quan chương trình': SchoolPh1Overview,
-  'Phân phối chương trình': ppctTabs('school', [], [['Bản phân phối của trường', SchoolPpct]], OrgPpctSchool),
+  // Mô hình mới (chốt 04/12): chỉ còn phân phối theo khối; 6 tab cũ (Bản phân phối cũ, Kế hoạch năm, Phân bổ tiết, Lịch dự kiến, Lớp × môn, Tiến độ dạy) ẩn khỏi menu trường
+  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo khối', OrgPpctSchool]]} />,
   'Chương trình giáo dục': eduProgramTabs('school'),
   'Hồ sơ Trường học': SchoolProfile,
   'Chương trình đào tạo': TrainingProgramsPage,

@@ -55,7 +55,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   ]
   const preStep = fStep == null ? pre : pre.filter(s => !stepOk[fStep](s))
   // Drill down (chốt 04/12): chọn đúng một tỉnh thì thẻ Phân bố theo tỉnh chuyển sang phường/xã của tỉnh đó; bấm phường/xã để lọc cả màn
-  const NOWARD = 'Chưa ghi phường/xã'
+  const NOWARD = 'Chưa có thông tin'
   const wOf = (w: string | null | undefined) => w || NOWARD
   const drill = fProv.length === 1 ? fProv[0] : null
   const wardOn = drill ? fWard : []

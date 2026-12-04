@@ -35,8 +35,9 @@ export function useLibFrame(orgId: string | null) {
       if (!adm && orgId) {
         const { data: o } = await supabase.from('organizations').select('type').eq('id', orgId).maybeSingle()
         if ((o as { type?: string } | null)?.type === 'school') {
+          // Năm học: năm hiện tại của trường; trường chưa khai báo năm học thì lấy năm học theo ngày (189: gói nhiều năm)
           const { data: y } = await supabase.from('academic_years').select('name').eq('org_id', orgId).eq('is_current', true).maybeSingle()
-          const { data: ts } = y ? await supabase.rpc('school_package_topic_list', { p_org: orgId, p_year: (y as { name: string }).name }) : { data: [] }
+          const { data: ts } = await supabase.rpc('school_package_topic_list', { p_org: orgId, p_year: (y as { name: string } | null)?.name ?? currentYear() })
           setAllowed(new Set(((ts ?? []) as { topic_id: string }[]).map(x => x.topic_id)))
         }
       }
@@ -162,10 +163,12 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'plan', thClass: 'c-fit', label: 'Kế hoạch GD', text: t => has(cnt(t).plan), cell: t => n(cnt(t).plan) },
     { key: 'lecture', thClass: 'c-fit', label: 'Bài giảng', text: t => has(cnt(t).lecture), cell: t => n(cnt(t).lecture) },
     num('worksheet', 'Phiếu học tập'), num('test', 'Kiểm tra'), num('material', 'Vật tư'), num('resource', 'Kho HL'),
-    { key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: t => String(sched.get(t.id)?.size ?? 0),
-      cell: t => { const k = sched.get(t.id)?.size ?? 0; return k ? <span className="cnum">{k}</span> : <span className="sub">—</span> } },
-    { key: 'pkg', label: 'Gói', thClass: 'c-fit', text: t => (pkgOf.get(t.id) ?? []).map(p => p.name).join(', '),
-      cell: t => { const ps = pkgOf.get(t.id) ?? []; return ps.length ? <span className="nw">{ps.map(p => p.name).join(', ')}</span> : <span className="sub">—</span> } },
+    // Số trường đã xếp lịch chủ đề: chỉ KDI cần (trường xem học liệu của mình thì bỏ cột này)
+    ...(admin ? [{ key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: (t: ProgramTopic) => String(sched.get(t.id)?.size ?? 0),
+      cell: (t: ProgramTopic) => { const k = sched.get(t.id)?.size ?? 0; return k ? <span className="cnum">{k}</span> : <span className="sub">—</span> } }] : []),
+    // Cột Gói (mọi gói KDI có chủ đề này): chỉ KDI; trường chỉ thấy chủ đề trong gói của mình
+    ...(admin ? [{ key: 'pkg', label: 'Gói', thClass: 'c-fit', text: (t: ProgramTopic) => (pkgOf.get(t.id) ?? []).map(p => p.name).join(', '),
+      cell: (t: ProgramTopic) => { const ps = pkgOf.get(t.id) ?? []; return ps.length ? <span className="nw">{ps.map(p => p.name).join(', ')}</span> : <span className="sub">—</span> } }] : []),
     { key: 'track', label: 'Loại CT', thClass: 'c-fit', text: t => tracks.find(x => x.code === modOf.get(t.module_id)!.track_code)?.name ?? trackLabel(modOf.get(t.module_id)!.track_code),
       cell: t => { const c = modOf.get(t.module_id)!.track_code; return <span className="nw"><span className="progdot" style={{ background: PROGRAM_COLOR[c] }} />{tracks.find(x => x.code === c)?.name ?? trackLabel(c)}</span> } },
   ]

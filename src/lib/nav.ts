@@ -52,7 +52,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Tổng quan', items: ['Dashboard Trường', 'Hồ sơ Trường học', 'Hộp phê duyệt', 'Trợ lý AI'] },
     { title: 'Nhân sự & lớp học', items: ['Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh', 'Phụ huynh'] },
     { title: 'Đào tạo giáo viên', items: ['Chương trình đào tạo', 'Kế hoạch đào tạo', 'Lịch đào tạo', 'Học liệu đào tạo', 'Đánh giá kết quả đào tạo', 'Chứng chỉ', 'Đánh giá năng lực GV', 'Giám sát đào tạo', 'Báo cáo đào tạo'] },
-    { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Đề xuất mua gói', 'Phân phối chương trình', 'Kho học liệu dùng chung', 'Phát hành học liệu', 'Định mức vật tư', 'Bài giảng', 'E-learning & luyện thi', 'Ngân hàng câu hỏi'] },
+    { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Đề xuất mua gói', 'Phân phối chương trình', 'Học liệu', 'Phát hành học liệu', 'Định mức vật tư', 'Bài giảng', 'E-learning & luyện thi', 'Ngân hàng câu hỏi'] },
     { title: 'Phòng & thiết bị STEM', items: ['Quản lý Phòng STEM', 'Quản lý Thiết bị', 'Vật tư tiêu hao', 'Đề xuất mua vật tư', 'Vận chuyển vật tư', 'Kiểm kê', 'Bảo hành thiết bị'] },
     { title: 'Dự án & cuộc thi', items: ['Dự án STEM', 'Cuộc thi'] },
     { title: 'Giảng dạy', items: ['Kế hoạch GD toàn trường', 'Duyệt đăng ký dạy STEM', 'Thời khóa biểu', 'Phân công GV dạy STEM', 'Buổi dạy & điểm danh', 'Dashboard điểm danh', 'Năng lực học sinh', 'Sự kiện'] },

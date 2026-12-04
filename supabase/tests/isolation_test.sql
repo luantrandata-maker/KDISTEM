@@ -4148,6 +4148,9 @@ select pg_temp.chk('kdi', 'Tiến độ 185: trường khác không có số li�
 update organizations set ward = 'Phố Hiến' where code = 'THCS-PH';
 insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2041-2042', '2041-2042', '{6}', 'ISO-187' from program_packages where code = '1T';
 select pg_temp.chk('kdi', 'ND 187: danh sách trường dùng gói có phường/xã', $q$select ward from school_package_schools('2041-2042') where org_id = (select id from organizations where code = 'THCS-PH') limit 1$q$, 'Phố Hiến');
+insert into school_packages (org_id, package_id, school_year, to_year, grades, full_package, note) select pg_temp.oid_('THCS-PH'), id, '2045-2046', '2047-2048', '{6,7,8,9}', true, 'ISO-189' from program_packages where code = '1T';
+select pg_temp.chk('admin_ph', 'HL 189: gói nhiều năm, năm thứ 2 trường vẫn thấy chủ đề', $q$select (count(*) > 0)::text from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2046-2047')$q$, 'true');
+select pg_temp.chk('admin_ph', 'HL 189: ngoài thời hạn thì không có chủ đề', $q$select count(*) from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2048-2049')$q$, '0');
 select pg_temp.chk('kdi', 'ND 186: gán gói thì trường thành khách hàng đang dùng', $q$select customer_status from organizations where code = 'THCS-PH'$q$, 'active');
 update organizations set level = 'thcs' where code = 'THCS-PH';
 select pg_temp.chk('kdi', 'ND 186: không gán khối ngoài cấp học của trường', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2040-2041', '2040-2041', '{1}', 'ISO-186' from program_packages where code = '1T'$q$, 'ERR*');

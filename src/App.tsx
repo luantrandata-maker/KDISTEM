@@ -383,7 +383,8 @@ const SCHOOL: PageMap = {
   'Hộp phê duyệt': ApprovalInbox,
   'Quy trình phê duyệt': ApprovalWorkflows,
   'Đề xuất mua gói': PackageOrders,
-  'Kho học liệu dùng chung': LibraryBrowse,
+  // Mô hình mới (chốt 04/12): học liệu theo gói của trường (chỉ xem); thay Kho học liệu dùng chung
+  'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Phát hành học liệu': LibraryManage,
   'Định mức vật tư': MaterialNorms,
   'Bài giảng': SchoolLessons,

@@ -15,6 +15,7 @@ import { ColFilter } from '../components/DataTable'
 import { DetailHead } from '../components/DetailHead'
 import { ElView } from '../components/ElView'
 import { RowMenu } from '../components/ProTools'
+import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { Chip } from './dist/Editor'
 import { MultiSelect } from '../components/MultiSelect'
 import { Drawer } from '../components/Drawer'
@@ -41,8 +42,10 @@ const hasCard = (p: ProgramPackage) => !!(p.card_tagline?.trim() || p.card_highl
 
 /** Thẻ gói: đầu thẻ theo màu gói; thân thẻ giống nhau ở mọi gói. KDI đã soạn thẻ (169) thì hiện câu giới thiệu, các dòng nổi bật, dòng cuối;
  *  chưa soạn thì hiện nội dung tự động (`auto`). Dùng ở trang Gói STEM và phần xem trước khi sửa gói. */
-function PkgCard({ p, color, auto, selected, onOpen, menu, schools }: {
+function PkgCard({ p, color, auto, selected, onOpen, menu, schools, onActive }: {
   p: ProgramPackage; color: string; auto: React.ReactNode; selected?: boolean; onOpen?: () => void; menu?: React.ReactNode
+  /** Chuyển Đang dùng ↔ Ngừng dùng một lần bấm (chốt 04/12); không có thì chỉ hiện nhãn */
+  onActive?: (v: boolean) => Promise<string | void>
   /** 183: số trường đang dùng gói trong năm học hiện tại */
   schools?: number
 }) {
@@ -54,7 +57,8 @@ function PkgCard({ p, color, auto, selected, onOpen, menu, schools }: {
     <div className="pkgc-head" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${color} 82%, #000), ${color})` }}>
       <div className="bar" style={{ margin: 0, gap: 6 }}><b className="pkgc-name">{p.name || 'Gói mới'}</b>
         <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginLeft: 'auto' }} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-          <span className={'pill ' + (p.active ? 'active' : 'inactive')}>{p.active ? 'Đang dùng' : 'Ngừng dùng'}</span>{menu}</span></div>
+          {onActive ? <span className="pkgc-sw"><StatusSwitch {...onOffSteps(p.active, `gói ${p.name}`, onActive)} /></span>
+            : <span className={'pill ' + (p.active ? 'active' : 'inactive')}>{p.active ? 'Đang dùng' : 'Ngừng dùng'}</span>}{menu}</span></div>
       <small title={p.description} className="pkgc-desc">{p.description || 'Chưa có mô tả.'}</small>
     </div>
     <div className="pkgc-body">
@@ -197,7 +201,8 @@ export function ProgramPackages() {
       <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {packages.map((p, k) => { const c = pkgColor(p, k)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)} schools={pkgSchools.get(p.id)?.size ?? 0}
-            menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
+            menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined}
+            onActive={admin ? async v => { const { error } = await supabase.from('program_packages').update({ active: v }).eq('id', p.id); if (error) return error.message; reload() } : undefined} />
         })}
       </div>
       </div>

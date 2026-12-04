@@ -605,6 +605,11 @@ export function MaterialGroupsCatalog() {
     if (!data?.length) return setMsg(frameErr('row-level'))
     setEdit(null); load()
   }
+  async function setActive(g: MaterialGroup, v: boolean) {
+    if (!v && !confirm(`Ngừng dùng nhóm vật tư "${g.name}"?`)) return
+    const { error } = await supabase.from('material_groups').update({ active: v }).eq('id', g.id)
+    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? ''))); load()
+  }
   if (edit) return <ElView back="Nhóm vật tư" onBack={() => setEdit(null)} title={edit.id ? 'Sửa nhóm vật tư' : 'Thêm nhóm vật tư'}>
     <GroupForm g={edit} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} onDelete={edit.id ? () => remove(edit) : undefined} />
   </ElView>
@@ -620,7 +625,9 @@ export function MaterialGroupsCatalog() {
       onClick={() => setEdit({ id: '', name: '', description: '', sort: rows.reduce((x, g) => Math.max(x, g.sort), 0) + 1, active: true })}>+ Thêm nhóm vật tư</button></HeadAction>}
     {msg && <p className="msg" role="status">{msg}</p>}
     <DataTable fit id="material-groups" rows={rows} rowKey={g => g.id} cols={cols} noun="nhóm"
-      rowMenu={admin ? g => [{ label: 'Sửa', onClick: () => setEdit(g) }, { label: 'Xoá', danger: true, onClick: () => remove(g) }] : undefined} empty="Chưa có nhóm vật tư." />
+      rowMenu={admin ? g => [{ label: 'Sửa', onClick: () => setEdit(g) },
+        // Chuyển trạng thái một lần bấm (chốt 04/12)
+        { label: g.active ? 'Ngừng dùng' : 'Dùng lại', onClick: () => setActive(g, !g.active) }, { label: 'Xoá', danger: true, onClick: () => remove(g) }] : undefined} empty="Chưa có nhóm vật tư." />
     <p className="tablenote sub">Nhóm vật tư dùng để chia vật tư, thiết bị của mỗi chủ đề (VD: Nhóm 1, Nhóm 2, Nhóm 3 hoặc theo loại). {admin ? 'Bấm tên nhóm để sửa; nút ⋮ cuối dòng để xoá.' : 'Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</p>
   </>
 }

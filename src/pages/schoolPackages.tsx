@@ -17,6 +17,7 @@ import { ApplyTag } from '../components/ApplyTag'
 import { useColResize } from '../components/ColResize'
 import { LevelTicks } from '../components/LevelTicks'
 import { ActionBar } from '../components/ActionBar'
+import { StatusSwitch, type StatusStep } from '../components/StatusSwitch'
 import { Drawer, FormActions } from '../components/Drawer'
 import { MultiSelect } from '../components/MultiSelect'
 import { FitScreen } from '../components/FitScreen'
@@ -178,6 +179,17 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
     <SchoolCompare ctx={ctx} schools={used} skips={skips} packages={packages} preset={cmp} year={year} modName={modName} pkgName={pkgName} pkgColor={pkgColor} liveOf={liveOf} />
   </ElView>
 
+  // Chuyển trạng thái gói của trường một lần bấm (chốt 04/12): Chưa kích hoạt → Kích hoạt; Đang dùng → Ngừng (hỏi lý do); Ngừng → Kích hoạt lại
+  const setSp = async (r: SchoolPkgRow, patch: Record<string, unknown>) => {
+    const { error } = await supabase.from('school_packages').update(patch).eq('id', r.sp_id!)
+    if (error) return error.message + ' ' + (error.code ?? ''); setLogKey(k => k + 1); reloadSchools()
+  }
+  const pkgSteps = (r: SchoolPkgRow): StatusStep[] => r.stop_reason
+    ? [{ label: 'Kích hoạt lại', run: () => setSp(r, { ends_on: null, stop_reason: null }) }]
+    : r.activated_on && r.activated_on > todayIso()
+      ? [{ label: 'Kích hoạt', run: () => setSp(r, { activated_on: todayIso() }) }]
+      : [{ label: 'Ngừng', tone: 'stop', run: async () => { const why = prompt(`Ngừng ${pkgName(r.package_id)} của ${r.name} từ hôm nay. Lý do ngừng:`)?.trim()
+          if (!why) return; return setSp(r, { ends_on: todayIso(), stop_reason: why }) } }]
   if (cur) {
     const live = liveOf(cur), next = nextOf(cur)
     const active = [...live, ...next]
@@ -230,6 +242,7 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
             {admin && <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}><ActionBar items={[
               !r.stop_reason && { key: 'renew', label: 'Gia hạn', onClick: () => setRenew(r.sp_id) },
               st === 'live' && { key: 'up', label: 'Nâng cấp', onClick: () => setUpgrade(r.sp_id) },
+            ]} /><StatusSwitch steps={pkgSteps(r)} onError={m => setMsg(spErr(m))} /><ActionBar items={[
               { key: 'edit', label: 'Sửa thời hạn, trạng thái, phạm vi', icon: 'pencil', onClick: () => setEdit(r.sp_id) },
               { key: 'del', label: 'Bỏ gán', icon: 'trash', onClick: () => unassign(r) },
             ]} /></div>}

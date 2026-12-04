@@ -6,7 +6,8 @@ import { FILE_BUCKET, MAX_FILE_MB, fileUrl, openFile, uploadLearningFile } from 
 import { readKitFile, type KitDraft, type KitStep } from '../lib/kitImport'
 import type { MaterialGroup, ProgramModule, ProgramTopic } from '../lib/programFrame'
 import { useStemTracks } from '../lib/stemTracks'
-import { TOPIC_KINDS, reloadTopicParts } from '../lib/topicParts'
+import { STATUS_LABEL, TOPIC_KINDS, reloadTopicParts, topicStatus } from '../lib/topicParts'
+import { StatusSwitch, type StatusStep } from '../components/StatusSwitch'
 import { TopicForm, TopicOverview } from './topicInfo'
 import { embedUrl } from './elearning/common'
 import { RowMenu } from '../components/ProTools'
@@ -321,12 +322,23 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     </>
   }
 
+  // Chuyển trạng thái một lần bấm (chốt 04/12): Đang xây dựng → Ban hành; Đã ban hành → Ngừng dùng (hỏi); Ngừng dùng → Dùng lại
+  const setStatus = async (patch: Partial<ProgramTopic>) => {
+    const { error } = await supabase.from('program_topics').update(patch).eq('id', topicId)
+    if (error) return error.message
+    setT(x => ({ ...x, ...patch })); onTopicChanged?.()
+  }
+  const ts = topicStatus(t)
+  const stSteps: StatusStep[] = ts === 'building' ? [{ label: 'Ban hành', run: () => setStatus({ released: true }) }]
+    : ts === 'released' ? [{ label: 'Ngừng dùng', tone: 'stop', confirm: `Ngừng dùng "${t.title}"? Chủ đề ẩn khỏi gói và học liệu cho trường; bật lại bằng "Dùng lại".`, run: () => setStatus({ active: false }) }]
+    : [{ label: 'Dùng lại', run: () => setStatus({ active: true, released: true }) }]
+  const stSwitch = <StatusSwitch now={STATUS_LABEL[ts]} tone={{ building: 'warn', released: 'ok', off: 'off' }[ts]} steps={stSteps} />
   const ed = admin && infoEdit
   const stopEdit = () => { setInfoEdit(false); setEdit(null); setAsk(false) }
   const bar = admin ? <span className="tcbar2">{ed ? <>
       <button type="button" onClick={stopEdit}>Huỷ</button>
       <button type="button" className="primary" onClick={() => saveRef.current?.()}>Lưu</button></>
-    : <button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={() => setInfoEdit(true)}><Icon n="pencil" size={17} /></button>}</span> : null
+    : <>{stSwitch}<button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={() => setInfoEdit(true)}><Icon n="pencil" size={17} /></button></>}</span> : null
 
   return <div className="tconewrap" ref={wrapRef}>
     {bar && (slot ? createPortal(bar, slot) : <div className="tcbarin">{bar}</div>)}

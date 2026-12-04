@@ -24,6 +24,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - **Nút thêm mới** "+ Thêm …" (nút xanh `primary ttadd`) luôn bọc trong `HeadAction`: tự nằm ở góc phải hàng tab (hoặc cuối hàng tab con). Không đặt nút thêm trong thanh công cụ bảng hay cuối trang.
 - **Sửa / Xoá**: nút biểu tượng bút chì / thùng rác (`ActionBar` với `icon: 'pencil'`, `icon: 'trash'`), luôn nằm cuối bên phải, bút trước thùng rác. Không dùng chữ "Sửa" / "Xoá" đứng riêng, không nền đỏ đặc. Trong menu ⋮ thì giữ chữ.
 - **Thanh nút đầu trang chi tiết**: dùng `ActionBar`, hiện hết ra ngoài (không gom vào ⋯ trừ khi rất nhiều nút). Nút chính bên trái, biểu tượng bên phải.
+- **Chuyển trạng thái**: một nút bấm một lần cho bước tiếp theo (vd Đang xây dựng → **Ban hành**, Đang dùng → **Ngừng dùng**, Ngừng → **Dùng lại**), đặt ngay trước ✎, dùng `StatusSwitch` (`onOffSteps` cho hai trạng thái). Nút lên trạng thái tốt hơn màu xanh; ngừng / ẩn chữ đỏ, hỏi xác nhận. Không bắt người dùng mở form sửa chỉ để đổi trạng thái. Bảng không có trang chi tiết thì đặt trong menu ⋮ của dòng.
 - **Đang sửa**: chỉ còn `Huỷ · Lưu` trên đầu trang (`HeadSave`), không có nút ở cuối form.
 - Không lặp nút: một thao tác chỉ có một chỗ bấm trên màn.
 - Chính tả: **Xoá, Huỷ** (không viết Xóa, Hủy).

@@ -4645,7 +4645,3 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .stswitch{display:inline-flex;align-items:center;gap:8px}
 .stswitch>.tstatus{white-space:nowrap}
 .main button.stswstop,.drawer button.stswstop,button.stswstop{color:#c0392b}
-/* Thẻ gói (nền màu gói): nút chuyển trạng thái nhỏ, nền trắng */
-.pkgc-sw .stswitch{gap:4px}.pkgc-sw .stswitch>.tstatus{background:rgba(255,255,255,.9)}
-.main .pkgc-sw .stswitch button{height:auto;min-height:0;padding:1px 8px;font-size:calc(12px * var(--fz,1));border-radius:999px;background:#fff;border:1px solid rgba(255,255,255,.7);color:var(--primary)}
-.main .pkgc-sw .stswitch button.stswstop{color:#c0392b}

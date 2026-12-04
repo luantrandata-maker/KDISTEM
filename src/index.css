@@ -4688,3 +4688,6 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .tstemrow>.pp-pill{justify-self:start}
 .tstem>h3>small{font-weight:400;font-size:calc(12px * var(--fz,1));position:static;align-self:center}
 .main .dash-seg>button{height:auto;min-height:0;padding:2px 8px;font-size:calc(12px * var(--fz,1))}
+/* Tổng quan: thông tin chung dạng nhãn + giá trị (xem nhanh trường) */
+.dash-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(150px * var(--fz,1)),1fr));gap:8px 16px;margin:0}
+.dash-kv dt{font-size:calc(12px * var(--fz,1));color:var(--muted)}.dash-kv dd{margin:2px 0 0;font-size:calc(13px * var(--fz,1))}

@@ -8,7 +8,7 @@ import { DataTable, type Col } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
 import { BarRows, DashCard, Progress, StatTiles, StepList, WeekChart, progressTone } from '../../components/Dash'
 import { levelsNow, useEduLevels } from '../../lib/eduLevels'
-import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termState, termText, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
+import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termShort, termState, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { PpctBar } from '../ppct/PpctBar'
 import { CTGD_OPEN } from '../ppct/openTarget'
 import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, teachState, useSchoolStatus, type SchoolStatus } from './status'
@@ -99,18 +99,6 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
       { label: 'Trường cần hỗ trợ', value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
       { label: 'Gói sắp hết hạn', value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: expired.length ? `${new Set(expired.map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },
     ]} />
-    {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info="Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn. Tick chọn rồi bấm Gia hạn.">
-      <DataTable<SchoolPkgRow> id="ph1-kdi-ending" className="ttwrap" fitCols simple noFoot rows={ending} rowKey={r => r.sp_id!} noun="gói"
-        bulk={(sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
-        onRow={r => open(r.org_id)}
-        cols={[
-          { key: 'n', label: 'Trường', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },
-          { key: 'p', label: 'Gói', text: r => pkgName(r.package_id!), cell: r => <span className="pill" style={{ background: pkgColor(r.package_id!) + '22', color: pkgColor(r.package_id!) }}>{pkgName(r.package_id!)}</span> },
-          { key: 'k', label: 'Khối', text: r => kRange(r.grades ?? []), cell: r => kRange(r.grades ?? []) },
-          { key: 't', label: 'Thời hạn', text: r => termText(r), cell: r => termText(r) },
-          { key: 'h', label: 'Hết hạn', text: r => String(daysLeft(r)), cell: r => { const d = daysLeft(r); return <span className={'pill ' + (d < 0 ? 'bad' : 'warn')}>{d < 0 ? 'đã hết hạn' : `còn ${d} ngày`}</span> } },
-        ]} />
-    </DashCard>}
     {renewRows && <Drawer title={`Gia hạn gói · ${new Set(renewRows.map(r => r.org_id)).size} trường`} closeOnOutside={false} onClose={() => setRenewRows(null)}>
       <RenewForm rows={renewRows} packages={packages} pkgName={id => pkgName(id ?? '')} onCancel={() => setRenewRows(null)} onSaved={() => { setRenewRows(null); reload() }} />
     </Drawer>}
@@ -142,5 +130,18 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
       <DataTable id="ph1-kdi-schools" rows={shown} rowKey={s => s.org_id} cols={allCols} noun="trường" onRow={s => open(s.org_id)}
         empty={loaded ? (schools.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'} />
     </DashCard>
+    {/* 184: gói sắp hết hạn (đặt cuối màn, chốt 04/12) */}
+    {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info="Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn. Tick chọn rồi bấm Gia hạn.">
+      <DataTable<SchoolPkgRow> id="ph1-kdi-ending" className="ttwrap" fitCols simple noFoot rows={ending} rowKey={r => r.sp_id!} noun="gói"
+        bulk={(sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
+        onRow={r => open(r.org_id)}
+        cols={[
+          { key: 'n', label: 'Trường', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },
+          { key: 'p', label: 'Gói', text: r => pkgName(r.package_id!), cell: r => <span className="pill" style={{ background: pkgColor(r.package_id!) + '22', color: pkgColor(r.package_id!) }}>{pkgName(r.package_id!)}</span> },
+          { key: 'k', label: 'Khối', text: r => kRange(r.grades ?? []), cell: r => kRange(r.grades ?? []) },
+          { key: 't', label: 'Thời hạn', text: r => termShort(r), cell: r => termShort(r) },
+          { key: 'h', label: 'Hết hạn', text: r => String(daysLeft(r)), cell: r => { const d = daysLeft(r); return <span className={'pill ' + (d < 0 ? 'bad' : 'warn')}>{d < 0 ? 'đã hết hạn' : `còn ${d} ngày`}</span> } },
+        ]} />
+    </DashCard>}
   </div>
 }

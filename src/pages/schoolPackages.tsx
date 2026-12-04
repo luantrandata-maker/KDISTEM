@@ -4,7 +4,7 @@ import { TreeHead } from '../components/TreeHead'
 import { useStemTracks, type StemTrack, trackLabel, TRACK_COLOR } from '../lib/stemTracks'
 import { gradeName, gradeShort, useEduLevels } from '../lib/eduLevels'
 import { loadFrame, loadPackages, slotTopics, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
-import { allGrades, currentYear, fmtDay, gradesOfLevel, kRange, loadSchoolPkgs, spErr, spState, termState, termText, termYears, TERM_LABEL, todayIso, useYears, yearLabel, type PkgSkip, type SchoolPkgRow } from '../lib/schoolPackages'
+import { allGrades, currentYear, fmtDay, gradesOfLevel, kRange, loadSchoolPkgs, spErr, spState, termShort, termState, termText, termYears, TERM_LABEL, todayIso, useYears, yearLabel, type PkgSkip, type SchoolPkgRow } from '../lib/schoolPackages'
 import { PkgLog, RenewForm, TermEdit, TermFields, termDefault, termErr, termRow } from './ph1/term'
 import { ColFilter, DataTable } from '../components/DataTable'
 import { ElView } from '../components/ElView'
@@ -338,7 +338,7 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
 
   return <>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable id="school-packages-v2" className="spfit" tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
+    <DataTable id="school-packages-v3" className="spfit" tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
       empty={loaded ? (used.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'}
       left={<>{yearSel}
         <select aria-label="Gói" value={fPkg} onChange={e => setFPkg(e.target.value)}><option value="">Tất cả gói</option>
@@ -354,12 +354,13 @@ export function SchoolPackages({ go }: { go?: (page: string) => void } = {}) {
               {from && <small className="sub"> · nâng cấp từ {pkgName(from.package_id)}{x.starts_on ? ` · ${fmtDay(x.starts_on)}` : ''}</small>}</span> })}
             {nextOf(r).map(x => <small key={x.sp_id} className="sub" style={{ flexBasis: '100%' }}>→ {pkgName(x.package_id)} cho {kRange(x.grades ?? [])} từ {fmtDay(x.starts_on)}</small>)}</div> } },
         { key: 'grades', label: 'Khối', text: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])), cell: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])) },
-        { key: 'scope', label: 'Phạm vi', off: true, text: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần', cell: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần' },
+        { key: 'scope', label: 'Phạm vi', text: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần', cell: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần' },
         // 184: thời hạn và hiệu lực (bản gán đầu tiên; nhiều gói thì rê chuột xem từng gói)
-        { key: 'term', label: 'Thời hạn', w: '12%', text: r => liveOf(r).map(termText).join(', '), cell: r => { const l = liveOf(r); return l.length ? <span title={l.map(x => `${pkgName(x.package_id)}: ${termText(x)}`).join('\n')}>{termText(l[0])}</span> : '—' } },
+        { key: 'term', label: 'Thời hạn', text: r => liveOf(r).map(termShort).join(', '), cell: r => { const l = liveOf(r); return l.length ? <span title={l.map(x => `${pkgName(x.package_id)}: ${termText(x)}`).join('\n')}>{termShort(l[0])}</span> : '—' } },
         { key: 'eff', label: 'Hiệu lực', w: '8%', text: r => liveOf(r).map(x => TERM_LABEL[termState(x)][0]).join(', '), values: r => [...new Set(liveOf(r).map(x => TERM_LABEL[termState(x)][0]))],
           cell: r => { const l = liveOf(r); if (!l.length) return '—'; const st = termState(l[0]); return <span className={'pill ' + TERM_LABEL[st][1]}>{TERM_LABEL[st][0]}</span> } },
-        ...tracks.map(t => ({ key: 't' + t.code, label: t.name || trackLabel(t.code), cell: (r: School) => <Count {...summary(liveOf(r), t)} /> })),
+        // Số chủ đề / học phần từng loại chương trình: ẩn mặc định (chốt 04/12), bật lại ở nút Cột
+        ...tracks.map(t => ({ key: 't' + t.code, label: t.name || trackLabel(t.code), off: true, cell: (r: School) => <Count {...summary(liveOf(r), t)} /> })),
         { key: 'ppct', label: 'Phân phối CT', w: '13%', text: r => ppctText(ppct.get(r.org_id) ?? []), cell: r => <PpctBar grades={ppct.get(r.org_id) ?? []} /> },
         // 183: tiến độ dạy (vạch = kế hoạch) và tình trạng triển khai (cùng quy tắc với Tổng quan)
         { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = st.byOrg.get(r.org_id); return x?.total ? String(pct(x.taught, x.total)) : '' },

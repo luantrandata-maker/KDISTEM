@@ -102,6 +102,13 @@ export const termText = (r: Pick<SchoolPkgRow, 'to_year' | 'from_year'>) => {
   const a = r.from_year ?? '', b = r.to_year ?? a
   return !a ? '—' : a === b ? yearLabel(a) : `${yearLabel(a)} → ${yearLabel(b)}`
 }
+/** Thời hạn ngắn: "2026–2029 · 3 năm" (năm đầu của năm học bắt đầu – năm cuối của năm học cuối), 1 năm: "2026–2027" */
+export const termShort = (r: Pick<SchoolPkgRow, 'to_year' | 'from_year'>) => {
+  const a = r.from_year ?? '', b = r.to_year ?? a
+  if (!a) return '—'
+  const n = Number(b.slice(0, 4)) - Number(a.slice(0, 4)) + 1
+  return `${a.slice(0, 4)}–${b.slice(5, 9)}${n > 1 ? ` · ${n} năm` : ''}`
+}
 /** Số năm học của thời hạn */
 export const termYears = (r: Pick<SchoolPkgRow, 'to_year' | 'from_year'>) => r.from_year && r.to_year ? Number(r.to_year.slice(0, 4)) - Number(r.from_year.slice(0, 4)) + 1 : 1
 

@@ -4659,3 +4659,23 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-pick{cursor:pointer}.dash-pick:hover{text-decoration:underline}
 .main button.linkpill{height:auto;min-height:0;border:0;cursor:pointer;font:inherit;font-size:calc(12px * var(--fz,1))}
 .dash-flt>.dash-flt-end{margin-left:auto}
+/* Học liệu dạng thẻ (trường, chốt 04/12): hàng chọn kiểu xem · khối · tuần này · tìm; nhóm theo loại CT; thẻ chủ đề có 6 biểu tượng phần học liệu */
+.libbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.libbar>.distpills{margin:0}
+.main .libbar .seg>button.on{background:var(--primary);color:#fff}
+.main .libbar .libweek{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;min-height:0;font-size:calc(13px * var(--fz,1));border-radius:8px}
+.main .libbar .libweek.on{background:#fef3c7;border-color:#f59e0b;color:#92400e}
+.libbar .libq{margin-left:auto;width:calc(220px * var(--fz,1));height:calc(32px * var(--fz,1))}
+.libgrp{border-top:3px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px 12px;margin-bottom:8px}
+.libgrp>h3{margin:0 0 8px;font-size:calc(14px * var(--fz,1));display:flex;align-items:center;gap:8px}
+.libcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(230px * var(--fz,1)),1fr));gap:8px}
+.main button.libcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;height:auto;min-height:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:400;white-space:normal}
+.main button.libcard:hover{border-color:var(--primary);box-shadow:0 1px 4px rgba(15,23,42,.08)}
+.libcard .libct{font-size:calc(13px * var(--fz,1));line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.libcard>.sub{font-size:calc(12px * var(--fz,1))}
+.libparts{display:flex;align-items:center;gap:6px;margin-top:2px}
+.libparts>i{display:inline-flex;color:#cbd5e1}.libparts>i.on{color:var(--primary)}
+.libparts>i svg{width:calc(15px * var(--fz,1));height:calc(15px * var(--fz,1))}
+.libparts>small{margin-left:auto;font-weight:600;font-size:calc(12px * var(--fz,1))}
+.libparts>small.good{color:#15803d}.libparts>small.warn{color:#b45309}
+.libgrp>h3>small{font-weight:400;font-size:calc(12px * var(--fz,1));margin:0;align-self:center;position:static}

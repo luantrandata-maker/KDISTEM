@@ -4565,3 +4565,48 @@ main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!imp
 .main[data-ui="std"] .pp>.pp-head:has(.pp-back){background:var(--surface)}
 /* Khung trang không cắt thanh dính khi đang ở trang chi tiết */
 .main[data-ui="std"]:has(.pdclose,.pp-back)>.pframe{overflow:visible}
+
+/* ===== Tổng quan (components/Dash.tsx): ô số, thanh phân bố, tiến độ, biểu đồ tuần ===== */
+.dash{display:flex;flex-direction:column;gap:8px;padding:8px}
+.dash-row{display:grid;gap:8px;align-items:stretch}
+.dash-row>*{min-width:0}
+.dash-tiles{display:grid;gap:8px}
+.dash-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--surface,#fff);text-align:left;font:inherit;color:inherit;min-width:0}
+button.dash-tile{cursor:pointer}button.dash-tile:hover{border-color:var(--primary)}
+.dash-tile small{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.dash-tile .dash-tv b{font-size:calc(22px * var(--fz,1));color:var(--primary-dark,#13336b);line-height:1.2}
+.dash-tile .dash-tv i{font-style:normal;color:var(--muted);font-size:calc(12px * var(--fz,1));margin-left:4px}
+.dash-tile em{font-style:normal;color:var(--muted);font-size:calc(12px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.dash-tile.bad{border-color:#f5b5b5;background:#fff7f7}.dash-tile.bad .dash-tv b{color:var(--bad-fg,#b91c1c)}
+.dash-tile.warn .dash-tv b{color:var(--warn-fg,#b45309)}
+.dash-card>h4{font-size:calc(14px * var(--fz,1));margin:0 0 8px}
+.dash-card>h4 .infotip{font-weight:400}
+.dash-card>h4 .dash-r{margin-left:auto;font-weight:400;font-size:calc(12px * var(--fz,1));color:var(--muted)}
+.dash-bars{display:flex;flex-direction:column;gap:6px}
+.dash-br{display:grid;grid-template-columns:minmax(70px,max-content) 1fr auto auto;gap:8px;align-items:center;font-size:calc(13px * var(--fz,1));border:0;background:none;padding:0;text-align:left;color:inherit;font-family:inherit}
+button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary);text-decoration:underline}
+.dash-bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-bt{display:flex;height:calc(14px * var(--fz,1));border-radius:4px;overflow:hidden;background:#eef2f7;min-width:60px}
+.dash-bt i{display:block;height:100%}
+.dash-bv{font-weight:600;white-space:nowrap;text-align:right}
+.dash-bn{color:var(--bad-fg,#b91c1c);font-size:calc(12px * var(--fz,1));white-space:nowrap}
+.dash-bn:empty{display:none}
+.dash-legend{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.dash-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.dash-pg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dash-pgt{position:relative;width:calc(80px * var(--fz,1));height:8px;border-radius:4px;background:#eef2f7}
+.dash-pgt i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#22c55e}
+.dash-pgt i.warn{background:#f59e0b}.dash-pgt i.bad{background:#ef4444}
+.dash-pgt u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--primary-dark,#13336b)}
+.dash-chart svg{width:100%;height:auto;display:block}
+.dash-chart text{font-size:9px;fill:var(--muted)}
+.dash-chart .dash-grid{stroke:#eef2f7}
+.dash-lplan{fill:none;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:4 3}
+.dash-ldone{fill:none;stroke:var(--primary);stroke-width:2}
+.dash-kdone{background:var(--primary)}.dash-kplan{background:#94a3b8}
+.dash-issues{display:flex;flex-wrap:wrap;gap:4px}
+.dash-flt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dash-flt .msel{width:calc(200px * var(--fz,1));min-height:calc(32px * var(--fz,1))}
+.dash-flt select{height:calc(32px * var(--fz,1))}
+.main .dash button.dash-br,.main .dash button.dash-br:hover{height:auto;min-height:0;border:0;background:none;padding:0;box-shadow:none;border-radius:0;font-weight:inherit;font-size:calc(13px * var(--fz,1));color:inherit;width:100%}
+.main .dash button.dash-tile{height:auto;min-height:0;font-weight:inherit;padding:8px 12px;justify-content:flex-start}

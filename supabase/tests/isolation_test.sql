@@ -4090,6 +4090,27 @@ select pg_temp.chk('kdi', 'Gói 168: gói khác không bị ảnh hưởng', $q$
 select pg_temp.chk('hs_kb', 'Gói 168: học sinh đọc được chủ đề bỏ', $q$select count(*) from program_package_topic_skips$q$, '2');
 select pg_temp.probe('kdi@iso-test.local', $q$delete from program_package_topic_skips where true returning 1$q$, true);
 
+-- ===== 183: Đã dạy theo phân phối của trường + tiến độ dạy (Tổng quan phân hệ 1) =====
+insert into classes (org_id, name, grade) values (pg_temp.oid_('THCS-PH'), 'ISO 183', 6);
+insert into ppct_org_plans (org_id, package_id, grade, school_year, status, name, live_version)
+  values (pg_temp.oid_('THCS-PH'), (select id from program_packages where code = '2T'), 6, '2026-2027', 'approved', 'ISO 183', 1);
+insert into ppct_org_plan_items (plan_id, seq, track_code, slot, topic_id, periods, week_from, week_to)
+  select p.id, 1, 'CT1', 1, t.id, 4, 1, 2 from ppct_org_plans p, program_topics t join program_modules m on m.id = t.module_id
+   where p.name = 'ISO 183' and m.track_code = 'CT1' and t.grade = 6 order by t.seq limit 1;
+insert into ppct_org_versions (plan_id, version, items)
+  select plan_id, 1, jsonb_agg(to_jsonb(i) - 'plan_id') from ppct_org_plan_items i join ppct_org_plans p on p.id = i.plan_id where p.name = 'ISO 183' group by plan_id;
+select pg_temp.chk('admin_ph', 'Tiến độ 183: nhân sự trường ghi nhận đã dạy', format($q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) values (%L, %L, %s, %L, %s)$q$, (select id from ppct_org_plans where name = 'ISO 183'), (select id from classes where name = 'ISO 183'), 1, (select topic_id from ppct_org_plan_items i join ppct_org_plans p on p.id = i.plan_id where p.name = 'ISO 183'), 4), 'rows:1');
+select pg_temp.probe('admin_ph@iso-test.local', format($q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) values (%L, %L, %s, %L, %s)$q$, (select id from ppct_org_plans where name = 'ISO 183'), (select id from classes where name = 'ISO 183'), 1, (select topic_id from ppct_org_plan_items i join ppct_org_plans p on p.id = i.plan_id where p.name = 'ISO 183'), 4), true);
+select pg_temp.chk('admin_kb', 'Tiến độ 183: trường khác không ghi nhận được', format($q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) values (%L, %L, %s, %L, %s)$q$, (select id from ppct_org_plans where name = 'ISO 183'), (select id from classes where name = 'ISO 183'), 2, (select topic_id from ppct_org_plan_items i join ppct_org_plans p on p.id = i.plan_id where p.name = 'ISO 183'), 1), 'ERR');
+select pg_temp.chk('admin_kb', 'Tiến độ 183: trường khác không xem ghi nhận', $q$select count(*) from ppct_org_taught$q$, '0');
+select pg_temp.chk('hs_iso', 'Tiến độ 183: học sinh không ghi nhận được', format($q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) values (%L, %L, %s, %L, %s)$q$, (select id from ppct_org_plans where name = 'ISO 183'), (select id from classes where name = 'ISO 183'), 3, (select topic_id from ppct_org_plan_items i join ppct_org_plans p on p.id = i.plan_id where p.name = 'ISO 183'), 1), 'ERR');
+select pg_temp.chk('kdi', 'Tiến độ 183: KDI xem tiến độ dạy của trường', $q$select (taught = 4 and classes >= 1 and total = 4 * classes)::text from ph1_progress('2026-2027') where plan_id = (select id from ppct_org_plans where name = 'ISO 183')$q$, 'true');
+select pg_temp.chk('admin_ph', 'Tiến độ 183: trường xem tiến độ của mình', $q$select count(*) from ph1_progress('2026-2027') where plan_id = (select id from ppct_org_plans where name = 'ISO 183')$q$, '1');
+select pg_temp.chk('admin_kb', 'Tiến độ 183: trường khác không xem tiến độ', $q$select count(*) from ph1_progress('2026-2027')$q$, '0');
+select pg_temp.chk('kdi', 'Tiến độ 183: kế hoạch theo tuần đủ tổng tiết', $q$select (sum(planned) >= 4)::text from ph1_progress_weeks('2026-2027')$q$, 'true');
+delete from ppct_org_plans where name = 'ISO 183';
+delete from classes where name = 'ISO 183';
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

@@ -624,3 +624,4 @@
 
 /* Trường chưa có lịch năm học: không tạo được phân phối */
 .pp .pp-verban.pp-nocal{background:#fde8e8;border-color:#f5b5b5;color:#991b1b}
+.pp .pp-pill.pp-none,.pp-pill.pp-none{background:transparent;outline:1px dashed var(--line-strong,#cbd5e1);outline-offset:-1px}

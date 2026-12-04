@@ -34,7 +34,6 @@ import '../../styles/ppct.css'
 type Frame = { topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[]; modules: ProgramModule[] }
 type Data = { slots: OrgSlot[]; skips: Skip[]; plans: OrgPlan[]; names: Map<string, string> }
 /** Các bước của bản phân phối một khối (bị trả lại tính ở bước Đang soạn) */
-const STEPS: [OrgStatus | 'none', string][] = [['none', 'Chưa tạo'], ['draft', 'Đang soạn'], ['pending', 'Chờ duyệt'], ['approved', 'Ban hành']]
 const stOf = (p?: OrgPlan): OrgStatus | 'none' => p?.status ?? 'none'
 const Pill = ({ s, children }: { s: OrgStatus | 'none'; children?: React.ReactNode }) =>
   <span className={'pp-pill ' + ORG_STATUS[s][1]} style={{ marginLeft: 0 }}>{children ?? ORG_STATUS[s][0]}</span>
@@ -111,6 +110,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
     return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? 'Chưa tạo khối nào' : parts.join(' · ')
   }
   type R = typeof orgs[number]
+  const REST: [OrgStatus | 'none'][] = [['pending'], ['rejected'], ['draft'], ['none']]
   const stOrg = (r: R) => r.y === schoolYear() ? cur.byOrg.get(r.o) : undefined
   const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
@@ -125,13 +125,12 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
         { key: 'grades', label: 'Khối', w: '8%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
         { key: 'ban', label: 'Ban hành', w: '12%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
-        { key: 'steps', label: 'Tiến độ', w: '21%', text: r => summary(r),
-          values: r => STEPS.filter(([st]) => r.n(st) || (st === 'draft' && r.n('rejected'))).map(([, l]) => l),
-          cell: r => <span className="pp-steps">{STEPS.map(([st, l], i) => { const sts = st === 'draft' ? ['draft', 'rejected'] : [st]
-            const gs = r.slots.filter((_, k) => sts.includes(stOf(r.plans[k]))), back = r.slots.filter((_, k) => stOf(r.plans[k]) === 'rejected').length
-            return <span key={st} className="pp-stepw">{i > 0 && <span className="pp-step-ar" aria-hidden>›</span>}
-              <span className={'pp-step s-' + st + (gs.length ? ' has' : '')} title={gs.length ? `${l}: ${gs.map(x => 'Khối ' + x.grade).join(', ')}${back && st === 'draft' ? ` (${back} khối bị trả lại)` : ''}` : `${l}: không có khối nào`}>
-                <span className="pp-step-l">{l}{gs.length ? ` (${gs.length})` : ''}</span><small>{gs.map(x => 'K' + x.grade).join(', ')}{back && st === 'draft' ? ' · trả lại' : ''}</small></span></span> })}</span> },
+        // Chưa ban hành (chốt 04/12, thay cột các bước): chỉ hiện khối còn lại theo trạng thái; đủ thì "✓ Đủ"
+        { key: 'rest', label: 'Chưa ban hành', w: '21%', text: r => summary(r),
+          values: r => REST.filter(([st]) => r.n(st)).map(([st]) => ORG_STATUS[st][0]).concat(r.n('approved') === r.slots.length ? ['Đủ'] : []),
+          cell: r => r.n('approved') === r.slots.length ? <span className="pp-ok">✓ Đủ</span>
+            : <span className="dash-issues">{REST.map(([st]) => { const gs = r.slots.filter((_, k) => stOf(r.plans[k]) === st)
+              return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}</span> },
         { key: 'pend', label: 'Chờ duyệt', w: '7%', text: r => String(stOrg(r)?.pendingDays ?? ''),
           cell: r => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
         { key: 'miss', label: 'Thiếu học liệu', w: '7%', text: r => String(stOrg(r)?.missing || ''),

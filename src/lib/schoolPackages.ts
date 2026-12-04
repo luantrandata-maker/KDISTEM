@@ -7,6 +7,8 @@ import { activeGrades, gradeRange, gradeShort, levelsNow } from './eduLevels'
 // Nâng cấp gói: bản gán cũ kết thúc (ends_on), bản mới bắt đầu từ ngày áp dụng (starts_on, prev_id = bản cũ).
 export type SchoolPkgRow = {
   org_id: string; name: string; code: string | null; level: string | null; province_id: string | null; province_name: string | null
+  /** 187: xã/phường của trường */
+  ward?: string | null
   sp_id: string | null; package_id: string | null; grades: number[] | null; full_package: boolean | null; note: string | null; updated_at: string | null
   starts_on: string | null; ends_on: string | null; prev_id: string | null
   /** 184: thời hạn (năm học bắt đầu … năm học cuối), ngày kích hoạt, lý do ngừng, ngày gán, người gán */

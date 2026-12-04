@@ -25,7 +25,7 @@ export type Issue = { tone: 'bad' | 'warn'; text: string }
 export type GradeStatus = { grade: number; package_id: string; topics: number; plan: OrgPlan | null; status: GradeSt['status']; pendingDays: number | null
   total: number; planned: number; taught: number; missing: number }
 export type SchoolStatus = {
-  org_id: string; name: string; level: string | null; province: string | null; pkgs: string[]; grades: number[]
+  org_id: string; name: string; level: string | null; province: string | null; ward: string | null; pkgs: string[]; grades: number[]
   slots: OrgSlot[]; gs: GradeStatus[]; emptySlots: number; hasCal: boolean; week: number | null
   ppct: GradeSt[]; total: number; planned: number; taught: number; pendingDays: number | null; missing: number; issues: Issue[]
 }
@@ -114,7 +114,7 @@ export function useSchoolStatus(year: string) {
       if (total && pct(planned - taught, total) > BEHIND) issues.push({ tone: 'bad', text: `Dạy chậm ${pct(planned - taught, total)}%` })
       if (missing) issues.push({ tone: 'warn', text: `Thiếu học liệu ${missing} chủ đề sắp dạy` })
       return {
-        org_id: org, name: r0.name, level: r0.level, province: r0.province_name, pkgs: [...new Set(sps.map(x => x.package_id!))],
+        org_id: org, name: r0.name, level: r0.level, province: r0.province_name, ward: r0.ward ?? null, pkgs: [...new Set(sps.map(x => x.package_id!))],
         grades: sps.flatMap(x => x.grades ?? []), slots: ss, gs, emptySlots: empty, hasCal: !!w1, week,
         ppct: gs.map(g => ({ grade: g.grade, status: g.status, pkg: g.package_id, at: g.plan?.updated_at })),
         total, planned, taught, pendingDays, missing, issues,

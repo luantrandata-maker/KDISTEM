@@ -126,11 +126,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
           onRow={s => open(s.org_id)} empty={loaded ? 'Không có trường nào cần hỗ trợ.' : 'Đang tải…'} />
       </DashCard>
     </div>
-    <DashCard title="Theo trường" right={`${shown.length} trường`}>
-      <DataTable id="ph1-kdi-schools" rows={shown} rowKey={s => s.org_id} cols={allCols} noun="trường" onRow={s => open(s.org_id)}
-        empty={loaded ? (schools.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'} />
-    </DashCard>
-    {/* 184: gói sắp hết hạn (đặt cuối màn, chốt 04/12) */}
+    {/* 184: gói sắp hết hạn (đặt trên bảng Theo trường, chốt 04/12) */}
     {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info="Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn. Tick chọn rồi bấm Gia hạn.">
       <DataTable<SchoolPkgRow> id="ph1-kdi-ending" className="ttwrap" fitCols simple noFoot rows={ending} rowKey={r => r.sp_id!} noun="gói"
         bulk={(sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
@@ -143,5 +139,9 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
           { key: 'h', label: 'Hết hạn', text: r => String(daysLeft(r)), cell: r => { const d = daysLeft(r); return <span className={'pill ' + (d < 0 ? 'bad' : 'warn')}>{d < 0 ? 'đã hết hạn' : `còn ${d} ngày`}</span> } },
         ]} />
     </DashCard>}
+    <DashCard title="Theo trường" right={`${shown.length} trường`}>
+      <DataTable id="ph1-kdi-schools" rows={shown} rowKey={s => s.org_id} cols={allCols} noun="trường" onRow={s => open(s.org_id)}
+        empty={loaded ? (schools.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'} />
+    </DashCard>
   </div>
 }

@@ -1,0 +1,25 @@
+# Việc để sau
+
+Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
+
+## Phân hệ 1 · Gán gói cho trường và hợp đồng (ghi ngày 04/12/2026)
+
+**Hiện trạng**
+- Gán gói (`school_packages`) theo từng năm học, không chép sang năm sau. Sang năm mới trường không có gói, KDI gán lại từ đầu.
+- Phân phối (`ppct_org_plans`) cũng theo năm học, năm mới trường tạo lại.
+- Gán gói **chưa nối với hợp đồng** (mục "Gói dịch vụ & hợp đồng" ở Vận hành KDI là phần riêng), nên hệ thống không biết gói còn hạn hay hết hạn.
+
+**Đã thống nhất**
+- Gói bán theo hợp đồng 1 năm hoặc nhiều năm.
+- Nối gán gói với hợp đồng: **để sau**.
+
+**Việc cần làm khi nối với hợp đồng**
+- [ ] Mỗi bản gán gói trỏ tới hợp đồng (số hợp đồng, từ năm học, tới năm học).
+- [ ] Thời hạn gán gói lấy theo hợp đồng thay vì nhập tay trên bản gán.
+- [ ] Hợp đồng hết hạn / chưa gia hạn → báo ở Tổng quan KDI ("Sắp hết hạn") và khoá tạo phân phối năm sau cho tới khi gia hạn.
+- [ ] Nâng cấp gói giữa năm (`school_package_upgrade`) ghi kèm phụ lục hợp đồng.
+- [ ] Báo cáo doanh thu theo gói / trường (Nghiệm thu & doanh thu) đọc từ cùng dữ liệu.
+
+**Liên quan (đang bàn, chưa chốt)**
+- Gia hạn sang năm học mới: trong thời hạn hợp đồng thì tự chép gói, khối, phần áp dụng sang năm sau; hết hạn thì KDI xác nhận gia hạn (chọn nhiều trường).
+- "Tạo từ phân phối năm trước" cho trường.

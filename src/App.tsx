@@ -400,8 +400,9 @@ const SCHOOL: PageMap = {
   'Ngày nghỉ & lễ': Holidays,
 }
 const TEACHER: PageMap = {
-  'Phân phối chương trình': ppctTabs('school', [], [['Lịch dạy STEM của tôi', TeacherPpct]]),
-  'Chương trình giáo dục': eduProgramTabs('school'),
+  // Mô hình mới (chốt 05/12): lịch dạy STEM của tôi (ghi nhận đã dạy, mở học liệu); Chương trình giáo dục cũ → Học liệu (dạng thẻ, khối mình dạy, tuần này)
+  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={[['Lịch dạy STEM của tôi', TeacherPpct]]} />,
+  'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
   'E-learning & luyện thi': ElearningManage,

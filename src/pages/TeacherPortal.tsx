@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useStemWeek } from './ppct/TeacherPpct'
+import { PartsCell, useTopicParts } from '../lib/topicParts'
 import { supabase } from '../lib/supabase'
 import { TeacherBorrow } from './teacher/Borrow'
 import type { Year } from '../lib/year'
@@ -26,6 +28,8 @@ function useMySchedule(teacherId: string | null, year?: Year | null) {
 }
 
 export function TeacherHome({ teacherId, orgId, go, year }: Props) {
+  const stem = useStemWeek(orgId)
+  const parts = useTopicParts()
   const { entries, periods } = useMySchedule(teacherId, year)
   const [regs, setRegs] = useState<{ status: string }[]>([])
   const [todo, setTodo] = useState({ grade: 0, soon: 0, borrow: 0, live: 0 })
@@ -79,6 +83,15 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
           <button key={p} className="tile" onClick={() => go?.(p)}><b>{p}</b><small>{d}</small></button>
         ))}
       </div>
+      {/* STEM tuần này (chốt 05/12): bài của lớp mình theo phân phối đã ban hành; bấm để mở Lịch dạy STEM ghi nhận / tải học liệu */}
+      {stem.rows.length > 0 && <div className="panel tstem">
+        <h3>STEM tuần này <small className="sub">tuần {stem.now} · {stem.rows.filter(r => r.week_from <= stem.now && r.week_to >= stem.now).length} bài</small>
+          <button type="button" className="linkbtn" onClick={() => go?.('Phân phối chương trình')}>Mở lịch dạy STEM ›</button></h3>
+        {stem.rows.filter(r => !r.done || r.week_to >= stem.now).map(r => <button key={r.cls + r.topic_id} type="button" className="tstemrow" onClick={() => go?.('Phân phối chương trình')}>
+          <b>{r.cls}</b><span>{r.topic}</span><PartsCell m={parts} topicId={r.topic_id} />
+          <span className={'pp-pill ' + (r.done ? 'ok' : r.week_to < stem.now ? 'warn' : 'info')}>{r.done ? 'Đã dạy' : r.week_to < stem.now ? 'Chưa ghi nhận' : 'Tuần này'}</span>
+        </button>)}
+      </div>}
       <div className="panel">
         <h3>Cần bạn xử lý</h3>
         {[
@@ -88,10 +101,11 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
           { n: review, label: 'Phiếu học tập tự học chờ nhận xét', page: 'Học trước & tự học', hi: false },
           { n: n('pending'), label: 'Đăng ký phòng STEM chờ duyệt', page: 'Đặt phòng STEM', hi: false },
           { n: todo.borrow, label: 'Phiếu mượn thiết bị chờ duyệt', page: 'Đặt phòng STEM', hi: false },
+          { n: stem.rows.filter(r => !r.done && r.week_to < stem.now).length, label: 'Bài STEM đã qua tuần chưa ghi nhận đã dạy', page: 'Phân phối chương trình', hi: true },
         ].filter(x => x.n > 0).map(x => (
           <button key={x.label} className={'todo' + (x.hi ? ' hi' : '')} onClick={() => go?.(x.page)}><span>{x.label}</span><span className="n">{x.n}</span></button>
         ))}
-        {unmarked + todo.grade + todo.soon + review + n('pending') + todo.borrow === 0 && <small>Không có việc tồn đọng.</small>}
+        {unmarked + todo.grade + todo.soon + review + n('pending') + todo.borrow + stem.rows.filter(r => !r.done && r.week_to < stem.now).length === 0 && <small>Không có việc tồn đọng.</small>}
       </div>
       <div className="panel" style={{ marginTop: 16 }}>
         <h3>Lịch dạy hôm nay</h3>

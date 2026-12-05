@@ -31,7 +31,7 @@ import OfflineBar from './components/OfflineBar'
 import HelpWidget from './components/HelpWidget'
 import TerminologyPage from './pages/platform/Terminology'
 import AssistantPage, { PlatformAI } from './pages/ai'
-import ElearningManage from './pages/elearning/Manage'
+import ElearningManage, { ELEARNING_TABS } from './pages/elearning/Manage'
 import QuestionBank from './pages/elearning/Bank'
 import StudentElearning from './pages/elearning/Student'
 import { saveQuizToBank } from './pages/elearning/common'
@@ -400,7 +400,7 @@ const SCHOOL: PageMap = {
   'Hỗ trợ từ KDI': CustomerSupport,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
-  'E-learning & luyện thi': ElearningManage,
+  'E-learning & luyện thi': (p: any) => <FramedTabs {...p} tabs={ELEARNING_TABS} />,
   'Ngân hàng câu hỏi': QuestionBank,
   'Buổi dạy & điểm danh': SchoolSessions,
   'Dashboard điểm danh': AttendanceDashboard,
@@ -414,7 +414,7 @@ const TEACHER: PageMap = {
   'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
-  'E-learning & luyện thi': ElearningManage,
+  'E-learning & luyện thi': (p: any) => <FramedTabs {...p} tabs={ELEARNING_TABS} />,
   'Ngân hàng câu hỏi': QuestionBank,
   'Dự án STEM': ProjectsPage,
   'Cuộc thi': CompetitionsPage,
@@ -466,7 +466,7 @@ const DEPARTMENT: PageMap = {
   'Chương trình giáo dục': (p: any) => <FramedTabs {...p} tabs={[['Trường áp dụng', SchoolPackages], ['Các gói STEM', ProgramPackages]]} />,
   'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
-  'E-learning & luyện thi': ElearningManage,
+  'E-learning & luyện thi': (p: any) => <FramedTabs {...p} tabs={ELEARNING_TABS} />,
   'Ngân hàng câu hỏi': QuestionBank,
   'Dự án STEM': (p: any) => <ProjectsPage {...p} readOnly />,
   'Cuộc thi': CompetitionsPage,

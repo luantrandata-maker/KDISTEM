@@ -4687,3 +4687,4 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .main button.tstemrow:hover{background:var(--soft)}
 .tstemrow>.pp-pill{justify-self:start}
 .tstem>h3>small{font-weight:400;font-size:calc(12px * var(--fz,1));position:static;align-self:center}
+.main .dash-seg>button{height:auto;min-height:0;padding:2px 8px;font-size:calc(12px * var(--fz,1))}

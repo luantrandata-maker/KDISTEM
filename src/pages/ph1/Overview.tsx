@@ -8,7 +8,7 @@ import { RenewForm } from './term'
 import { DataTable, type Col } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
 import { BarRows, DashCard, Progress, StatTiles, StepList, WeekChart, progressTone } from '../../components/Dash'
-import { levelsNow, useEduLevels } from '../../lib/eduLevels'
+import { levelOf, levelsNow, useEduLevels } from '../../lib/eduLevels'
 import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termShort, termState, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { PpctBar } from '../ppct/PpctBar'
 import { CTGD_OPEN } from '../ppct/openTarget'
@@ -18,6 +18,8 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   useEduLevels()
   const [year, setYear] = useState(currentYear)
   const [fLevel, setFLevel] = useState<string[]>([])
+  // 190 (chốt 05/12): trường liên cấp tách theo khối đang dùng gói; có thể xem theo loại trường (liên cấp là một nhóm)
+  const [lvMode, setLvMode] = useState<'cap' | 'loai'>('cap')
   const [fProv, setFProv] = useState<string[]>([])
   const [fOrg, setFOrg] = useState<string[]>([])   // lọc theo trường (chọn nhiều)
   const [fPkg, setFPkg] = useState<string[]>([])   // lọc theo gói (bấm thanh ở Phân bố theo gói)
@@ -37,13 +39,19 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const expired = prev.filter(r => usable(r) && r.to_year === shiftYear(year, -1)
     && !rows.some(c => c.org_id === r.org_id && c.sp_id && (c.grades ?? []).some(g => (r.grades ?? []).includes(g))))
   const endingAll = [...expiring, ...expired]
-  const levelName = (c: string | null) => (c && levelsNow().find(l => l.code === c)?.name) || 'Chưa ghi cấp'
+  const levelName = (c: string | null) => (c && levelOf(c)?.name) || 'Chưa ghi cấp'
+  /** Cấp của một trường theo khối đang dùng gói (trường liên cấp K1–9 dùng gói K6–9 → THCS); chưa có khối thì theo cấp đã ghi */
+  const capOf = (lv: string | null, gs: number[] | null | undefined) => {
+    const base = levelsNow(), g = gs ?? []
+    const hit = base.filter(l => g.some(x => x >= l.grade_from && x <= l.grade_to)).map(l => l.code)
+    return hit.length ? hit : [lv ?? '']
+  }
   type School = SchoolStatus
 
   const provs = [...new Set(schools.map(s => s.province ?? 'Chưa rõ tỉnh'))].sort((a, b) => a.localeCompare(b, 'vi'))
-  const levels = [...new Set(schools.map(s => s.level ?? ''))]
-  const inLP = (lv: string | null, pv: string | null) => (!fLevel.length || fLevel.includes(lv ?? '')) && (!fProv.length || fProv.includes(pv ?? 'Chưa rõ tỉnh'))
-  const orgOpts = schools.filter(s => inLP(s.level, s.province))
+  const levels = lvMode === 'cap' ? [...new Set(schools.flatMap(s => capOf(s.level, s.grades)))] : [...new Set(schools.map(s => s.level ?? ''))]
+  const inLP = (lv: string | null, pv: string | null, gs?: number[] | null) => (!fLevel.length || fLevel.includes(lv ?? '') || capOf(lv, gs).some(c => fLevel.includes(c))) && (!fProv.length || fProv.includes(pv ?? 'Chưa rõ tỉnh'))
+  const orgOpts = schools.filter(s => inLP(s.level, s.province, s.grades))
   const pre = orgOpts.filter(s => (!fOrg.length || fOrg.includes(s.org_id)) && (!fPkg.length || s.pkgs.some(p => fPkg.includes(p))))
   const stepOk: ((s: SchoolStatus) => boolean)[] = [
     () => true,
@@ -60,7 +68,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const drill = fProv.length === 1 ? fProv[0] : null
   const wardOn = drill ? fWard : []
   const shown = wardOn.length ? preStep.filter(s => wardOn.includes(wOf(s.ward))) : preStep
-  const ending = endingAll.filter(r => inLP(r.level, r.province_name) && (!wardOn.length || wardOn.includes(wOf(r.ward))) && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPkg.length || fPkg.includes(r.package_id ?? '')))
+  const ending = endingAll.filter(r => inLP(r.level, r.province_name, r.grades) && (!wardOn.length || wardOn.includes(wOf(r.ward))) && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPkg.length || fPkg.includes(r.package_id ?? '')))
   // Biểu đồ tuần: có lọc thì chỉ tính các trường đang xem (185)
   const filtered = fLevel.length + fProv.length + fOrg.length + fPkg.length + wardOn.length > 0 || fStep != null
   const orgKey = filtered ? shown.map(s => s.org_id).sort().join(',') : ''
@@ -89,7 +97,8 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const helpBad = help.filter(s => s.issues.some(i => i.tone === 'bad')).length
   const pkgsUsed = packages.filter(p => shown.some(s => s.pkgs.includes(p.id)))
   const maxPkg = Math.max(1, ...pkgsUsed.map(p => shown.filter(s => s.pkgs.includes(p.id)).length))
-  const lvRows = levels.map(l => ({ l, list: shown.filter(s => (s.level ?? '') === l) })).filter(x => x.list.length)
+  const lvRows = levels.map(l => ({ l, list: shown.filter(s => lvMode === 'cap' ? capOf(s.level, s.grades).includes(l) : (s.level ?? '') === l) })).filter(x => x.list.length)
+    .sort((a, b) => (levelOf(a.l)?.sort ?? 99) - (levelOf(b.l)?.sort ?? 99))
   const maxLv = Math.max(1, ...lvRows.map(x => x.list.length))
   const steps: [string, number][] = [
     ['Đã gắn gói', n],
@@ -162,7 +171,9 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
           rows={provRows.map(r => ({ key: r.pv, label: r.pv, right: `${r.list.length} trường`, onClick: () => tog(setFProv, r.pv), on: fProv.includes(r.pv),
             parts: pkgsUsed.map(p => ({ v: r.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
       </DashCard>}
-      <DashCard title="Phân bố theo cấp × gói" info="Số trường mỗi cấp học, chia màu theo gói. Bấm một cấp để lọc cả màn, bấm lại để bỏ.">
+      <DashCard title="Phân bố theo cấp × gói" info="Theo cấp: trường liên cấp được tính vào từng cấp theo khối đang dùng gói (một trường có thể nằm ở 2 cấp). Theo loại trường: mỗi trường một dòng theo cấp đã ghi, trường liên cấp là nhóm riêng. Bấm một dòng để lọc cả màn, bấm lại để bỏ."
+        right={<span className="seg dash-seg" role="group" aria-label="Xem theo">{([['cap', 'Theo cấp'], ['loai', 'Theo loại trường']] as const).map(([k, l]) =>
+          <button key={k} type="button" className={lvMode === k ? 'on' : ''} onClick={() => { setLvMode(k); setFLevel([]) }}>{l}</button>)}</span>}>
         <BarRows max={maxLv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
           rows={lvRows.map(x => ({ key: x.l || '-', label: levelName(x.l || null), right: `${x.list.length} trường`, onClick: () => tog(setFLevel, x.l), on: fLevel.includes(x.l),
             parts: pkgsUsed.map(p => ({ v: x.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />

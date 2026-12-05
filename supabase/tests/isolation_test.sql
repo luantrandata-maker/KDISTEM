@@ -4151,6 +4151,11 @@ select pg_temp.chk('kdi', 'ND 187: danh sách trường dùng gói có phường
 insert into school_packages (org_id, package_id, school_year, to_year, grades, full_package, note) select pg_temp.oid_('THCS-PH'), id, '2045-2046', '2047-2048', '{6,7,8,9}', true, 'ISO-189' from program_packages where code = '1T';
 select pg_temp.chk('admin_ph', 'HL 189: gói nhiều năm, năm thứ 2 trường vẫn thấy chủ đề', $q$select (count(*) > 0)::text from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2046-2047')$q$, 'true');
 select pg_temp.chk('admin_ph', 'HL 189: ngoài thời hạn thì không có chủ đề', $q$select count(*) from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2048-2049')$q$, '0');
+update organizations set level = 'th_thcs' where code = 'THCS-PH';
+select pg_temp.chk('kdi', 'LC 190: trường liên cấp TH–THCS gán được K1', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2050-2051', '2050-2051', '{1}', 'ISO-190' from program_packages where code = '1T'$q$, 'rows:1');
+select pg_temp.chk('kdi', 'LC 190: liên cấp TH–THCS không gán được K10', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2051-2052', '2051-2052', '{10}', 'ISO-190' from program_packages where code = '1T'$q$, 'ERR*');
+select pg_temp.chk('kdi', 'LC 190: cấp học ngoài danh mục bị chặn', $q$update organizations set level = 'xyz' where code = 'THCS-PH'$q$, 'ERR*');
+update organizations set level = 'thcs' where code = 'THCS-PH';
 select pg_temp.chk('kdi', 'ND 186: gán gói thì trường thành khách hàng đang dùng', $q$select customer_status from organizations where code = 'THCS-PH'$q$, 'active');
 update organizations set level = 'thcs' where code = 'THCS-PH';
 select pg_temp.chk('kdi', 'ND 186: không gán khối ngoài cấp học của trường', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2040-2041', '2040-2041', '{1}', 'ISO-186' from program_packages where code = '1T'$q$, 'ERR*');

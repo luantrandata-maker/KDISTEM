@@ -268,10 +268,12 @@ const PlatformDistPage = (p: any) => <FramedTabs {...p} tabs={DIST_TABS.filter(t
 const PlatformLibraryPage = framed(LibraryPage)
 // Tổng quan phân hệ 1 (183): mục đầu menu Chương trình & học liệu của KDI
 const Ph1OverviewKdi = lazy(() => import('./pages/ph1/Overview').then(m => ({ default: m.Ph1OverviewKdi })))
+const Ph1OverviewDept = lazy(() => import('./pages/ph1/Overview').then(m => ({ default: m.Ph1OverviewDept })))
 const PlatformPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewKdi]]} />
 // Tổng quan chương trình của trường (188, chốt 04/12): khối, số tiết theo loại CT, việc cần làm, tiến độ theo tuần / lớp, sắp dạy
 const Ph1OverviewSchool = lazy(() => import('./pages/ph1/OverviewSchool').then(m => ({ default: m.Ph1OverviewSchool })))
 const SchoolPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewSchool]]} />
+const DeptPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewDept]]} />
 const SchoolTopics = lazy(() => import('./pages/ph1/SchoolTopics').then(m => ({ default: m.SchoolTopics })))
 const SchoolEduProgram = (p: any) => <FramedTabs {...p} tabs={[['Gói của trường', (q: any) => <SchoolPackages {...q} own />], ['Chủ đề theo khối', SchoolTopics], ['Các gói STEM', ProgramPackages]]} />
 const PlatformElearningPage = framed(PH2_TABS.elearning)
@@ -449,6 +451,8 @@ const STUDENT: PageMap = {
   'Chuyên cần': StudentAttendance,
 }
 const DEPARTMENT: PageMap = {
+  // Tổng quan chương trình của Sở / Phòng (chốt 05/12): như Tổng quan KDI, chỉ trường thuộc đơn vị, không gia hạn; bấm trường xem nhanh
+  'Tổng quan chương trình': DeptPh1Overview,
   'Phân phối chương trình': ppctTabs('authority'),
   'Chương trình giáo dục': eduProgramTabs('authority'),
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,

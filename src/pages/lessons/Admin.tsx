@@ -60,9 +60,10 @@ export function PlanPreview({ plan, orgId, onClose, extra, acts = [], sub }: { p
           !PLAN_MODE && blocks > 0 && { key: 'show', label: 'Trình chiếu', onClick: () => setOverlay({ plan, kind: 'show' }) },
           PLAN_MODE && { key: 'print', label: 'In / lưu PDF', onClick: () => printPlan(plan.title) }]} /></>} />
       <PlanOverlay o={overlay} onClose={() => setOverlay(null)} />
-      {plan.review_note && <p className="sub"><b>Ý kiến duyệt gần nhất:</b> {plan.review_note}</p>}
-      <div className="panel">{PLAN_MODE ? <PlanDocument plan={plan} tpl={templates.find(t => t.id === plan.template_id)} acts={att.acts} libs={att.libs} rubs={att.rubs}
-        norm={att.norms.find(n => n.id === plan.norm_id) ?? null} items={items} teacher={plan.teachers?.full_name} /> : <LectureView plan={plan} teacher={plan.teachers?.full_name} />}</div>
+      {PLAN_MODE ? <>{plan.review_note && <p className="sub"><b>Ý kiến duyệt gần nhất:</b> {plan.review_note}</p>}
+        <div className="panel"><PlanDocument plan={plan} tpl={templates.find(t => t.id === plan.template_id)} acts={att.acts} libs={att.libs} rubs={att.rubs}
+        norm={att.norms.find(n => n.id === plan.norm_id) ?? null} items={items} teacher={plan.teachers?.full_name} /></div></>
+        : <LectureView plan={plan} teacher={plan.teachers?.full_name} />}
     </>
   )
 }

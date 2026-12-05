@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { openFile, fmtSize } from '../../lib/files'
 import { Icon } from '../../components/Icon'
-import { RowMenu, type RowAction } from '../../components/ProTools'
+import { type RowAction } from '../../components/ProTools'
+import { DetailHead } from '../../components/DetailHead'
+import { ActionBar } from '../../components/ActionBar'
+import { useTopicNames } from '../lessons/LessonList'
 import { SlideView, SlideShow } from '../teacher/Lessons'
 import { LessonOutline, LessonPlayer, LessonShow, asLesson, lessonStats, allBlocks } from '../../lib/lessonBlocks'
 import { RightsChip, SCOPE, StatusChip, fmtDate, type Item, type Version } from './common'
@@ -20,6 +23,7 @@ async function loadItem(id: string): Promise<{ item: Item | null; error?: string
 
 export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId: string | null; onBack: () => void; onEdit: (id: string) => void }) {
   const [item, setItem] = useState<Item | null>(null)
+  const topicName = useTopicNames()
   const [err, setErr] = useState('')
   const [targets, setTargets] = useState<string[]>([])
   const [stat, setStat] = useState<Stat | null>(null)
@@ -76,7 +80,7 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
   }
 
   if (!item) return <>
-    <div className="bar"><span className="tools"><button type="button" onClick={onBack}>← Danh sách</button></span></div>
+    <DetailHead back="Danh sách" onBack={onBack} title="Bài giảng" />
     {err ? <p className="err" role="alert">{err}</p> : <p className="sub">Đang mở bài giảng…</p>}
   </>
 
@@ -92,19 +96,17 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
   const pending = !!item.pending && item.status === 'published'
 
   return <div className="lsd">
-    <div className="bar lsdhead">
-      <span className="tools"><button type="button" onClick={onBack}>← Danh sách</button>
-        <b className="lsdtitle">{item.title}</b>
-        <StatusChip s={item.status} />{item.status === 'published' && <span className="gpill">v{item.version}</span>}
-        {pending && <span className="gpill warn">Có bản sửa chưa phát hành</span>}</span>
-      <span className="tools">
-        <button type="button" onClick={() => onEdit(item.id)}>✏️ Sửa</button>
-        {orgId && <button type="button" disabled={busy} onClick={dup}>{busy ? 'Đang nhân bản…' : '⧉ Nhân bản'}</button>}
-        <button type="button" onClick={() => onEdit(item.id)} title="Mở trình soạn để chọn nơi nhận và phát hành">⤴ Phát hành…</button>
-        <button type="button" className="primary" disabled={!canShow} onClick={() => setPlay('show')}>▶ Trình chiếu</button>
-        <RowMenu items={menu} label={item.title} />
-      </span>
-    </div>
+    {/* Đầu trang chuẩn (191, vòng 2): ← tên bài · trạng thái; Trình chiếu là nút chính, ✎ sửa ở cuối; thao tác phụ trong ⋯ */}
+    <DetailHead back="Danh sách" onBack={onBack} title={item.title}
+      extra={<><StatusChip s={item.status} />{item.status === 'published' && <span className="gpill">v{item.version}</span>}{pending && <span className="gpill warn">Có bản sửa chưa phát hành</span>}</>}
+      sub={[item.topic_id ? topicName(item.topic_id) : 'Chưa gắn chủ đề', item.grades && 'Khối ' + item.grades].filter(Boolean).join(' · ')}
+      actions={<ActionBar items={[
+        { key: 'show', label: 'Trình chiếu', kind: 'primary', disabled: !canShow, onClick: () => setPlay('show') },
+        { key: 'pub', label: 'Phát hành…', title: 'Mở trình soạn để chọn nơi nhận và phát hành', onClick: () => onEdit(item.id) },
+        !!orgId && { key: 'dup', label: busy ? 'Đang nhân bản…' : 'Nhân bản', disabled: busy, onClick: dup },
+        ...menu.map((m, k) => ({ key: 'm' + k, label: m.label, rank: 9, onClick: m.onClick })),
+        { key: 'edit', label: 'Sửa', icon: 'pencil', rank: 1, onClick: () => onEdit(item.id) },
+      ]} max={4} />} />
     {err && <p className="err" role="alert">{err}</p>}
 
     <div className={'pdgrid lsdgrid' + (side ? '' : ' pdnoside')}>
@@ -112,7 +114,7 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
         {!side && <div className="pdtoprow"><button type="button" className="pdsidetg" onClick={toggleSide} title="Mở cột thông tin bài giảng">‹ Thông tin</button></div>}
         {il ? <div className="panel">
           <p style={{ marginTop: 0 }}><b>Bài giảng tương tác</b> · {st!.blocks} khối nội dung · {st!.interactive} khối tương tác · khoảng {st!.minutes} phút
-            {nActs > 0 && <> · <span className="lsdact">🧪 {nActs} hoạt động</span></>}</p>
+            {nActs > 0 && <> · <span className="lsdact">{nActs} hoạt động</span></>}</p>
           <LessonOutline lesson={il} ct={item.program} />
         </div>
         : slides.length > 0 ? <>
@@ -121,22 +123,22 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
             <button type="button" disabled={i === 0} onClick={() => go(i - 1)}>‹ Trước</button>
             <small className="sub">Slide {i + 1} / {slides.length} · bấm slide hoặc ← → để chuyển</small>
             {acts.length > 0 && <button type="button" className="lsdact" title="Đến slide hoạt động tiếp theo"
-              onClick={() => go(acts.find(k => k > i) ?? acts[0])}>🧪 {acts.length} hoạt động</button>}
+              onClick={() => go(acts.find(k => k > i) ?? acts[0])}>{acts.length} hoạt động</button>}
             <button type="button" style={{ marginLeft: 'auto' }} disabled={i >= slides.length - 1} onClick={() => go(i + 1)}>Sau ›</button>
           </div>
           <ol className="lsdstrip">{slides.map((s, k) => <li key={s.id}>
             <button type="button" className={(k === i ? 'on' : '') + (s.kind === 'activity' ? ' act' : '')} onClick={() => go(k)} aria-label={`Slide ${k + 1}: ${s.title || 'Chưa có tiêu đề'}`} aria-current={k === i}>
               <div className="slmini" aria-hidden><SlideView slide={s} n={k + 1} total={slides.length} thumb /></div>
-              <small>{k + 1}{s.kind === 'activity' ? ' · 🧪' : ''}</small></button></li>)}</ol>
+              <small>{k + 1}{s.kind === 'activity' ? '' : ''}</small></button></li>)}</ol>
         </>
-        : <div className="panel"><p className="sub" style={{ margin: 0 }}>Bài giảng chưa có slide.{file ? ' Nội dung nằm trong tệp đính kèm (xem ở cột bên phải).' : ' Bấm “✏️ Sửa” để soạn.'}</p></div>}
+        : <div className="panel"><p className="sub" style={{ margin: 0 }}>Bài giảng chưa có slide.{file ? ' Nội dung nằm trong tệp đính kèm (xem ở cột bên phải).' : ' Bấm ✎ để soạn.'}</p></div>}
       </div>
 
       {side && <div className="pdside">
         <div className="panel pdcard"><h4 className="pdcardh">Thông tin chung<button type="button" className="pdsidetg incard" onClick={toggleSide} title="Thu cột thông tin để slide rộng hơn">Thu gọn ›</button></h4>
           <dl className="pddl sm">
             <dt>Môn · khối</dt><dd>{[item.subject, item.grades && 'Khối ' + item.grades].filter(Boolean).join(' · ') || '—'}</dd>
-            <dt>Chương trình</dt><dd>{prog ? <>{prog}{item.edu_program_units?.title ? <> › <b>{item.edu_program_units.title}</b></> : null}</> : '—'}</dd>
+            <dt>Chủ đề</dt><dd>{item.topic_id ? topicName(item.topic_id) : <span className="pill warn">Chưa gắn chủ đề</span>}</dd>
             <dt>Thời lượng</dt><dd>{il ? `khoảng ${st!.minutes} phút · ${st!.blocks} khối` : `${slides.length} slide`}{nActs > 0 ? ` · ${nActs} hoạt động` : ''}</dd>
             <dt>Người soạn</dt><dd>{item.owner_name ?? 'KDI'}</dd>
             <dt>Cập nhật</dt><dd>{new Date(item.updated_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</dd>

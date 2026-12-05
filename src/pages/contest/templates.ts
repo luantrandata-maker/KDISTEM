@@ -47,7 +47,8 @@ export const TEMPLATES: Record<string, Template> = {
   custom: { key: 'custom', label: 'Tự cấu hình', fields: [], max_members: 3, abstract_words: null, grades: [],
     docs: [{ key: 'report', label: 'Báo cáo / thuyết minh', required: true }], criteria: [{ key: 'overall', label: 'Đánh giá chung', max: 100 }] },
 }
-export const LEVEL: Record<string, string> = { mamnon: 'Mầm non', tieuhoc: 'Tiểu học', thcs: 'THCS', thpt: 'THPT' }
+export const LEVEL: Record<string, string> = { mamnon: 'Mầm non', tieuhoc: 'Tiểu học', thcs: 'THCS', thpt: 'THPT',
+  th_thcs: 'TH–THCS', thcs_thpt: 'THCS–THPT', th_thcs_thpt: 'TH–THCS–THPT' }   // 190: trường liên cấp
 export const ORG_LEVEL: Record<string, string> = { school: 'Cấp trường', district: 'Cấp Phòng', department: 'Cấp tỉnh (Sở)', province: 'Cấp tỉnh', ministry: 'Toàn quốc', provider: 'KDI' }
 export const words = (s: string | null | undefined) => (s ?? '').trim().split(/\s+/).filter(Boolean).length
 export const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))

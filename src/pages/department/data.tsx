@@ -11,7 +11,8 @@ export type SchoolStat = {
 }
 export type SubjectStat = { subject: string; total: number; stem: number; classes: number; schools: number; students: number }
 
-export const LEVEL: Record<string, string> = { mamnon: 'Mầm non', tieuhoc: 'Tiểu học', thcs: 'THCS', thpt: 'THPT' }
+export const LEVEL: Record<string, string> = { mamnon: 'Mầm non', tieuhoc: 'Tiểu học', thcs: 'THCS', thpt: 'THPT',
+  th_thcs: 'TH–THCS', thcs_thpt: 'THCS–THPT', th_thcs_thpt: 'TH–THCS–THPT' }   // 190: trường liên cấp
 export const PROGRAMS = ['CT1', 'CT2', 'CT3', 'CT4'] as const
 
 // Một lần tải cho tất cả màn của Sở (cache 60 giây trong phiên)

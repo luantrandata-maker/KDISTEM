@@ -26,7 +26,8 @@ export const ROOT_TYPES = ['ministry', 'provider', 'province', 'department']
 export const TYPE_FULL: Record<string, string> = {
   ministry: 'Bộ GD&ĐT', province: 'Tỉnh / Thành phố', department: 'Sở GD&ĐT', district: 'Phòng GD&ĐT', school: 'Trường học', provider: 'Đơn vị cung cấp',
 }
-export const LEVELS: [string, string][] = [['mamnon', 'Mầm non'], ['tieuhoc', 'Tiểu học'], ['thcs', 'THCS'], ['thpt', 'THPT']]
+export const LEVELS: [string, string][] = [['mamnon', 'Mầm non'], ['tieuhoc', 'Tiểu học'], ['thcs', 'THCS'], ['thpt', 'THPT'],
+  ['th_thcs', 'TH–THCS'], ['thcs_thpt', 'THCS–THPT'], ['th_thcs_thpt', 'TH–THCS–THPT']]   // 190: trường liên cấp
 const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'office_staff', 'student']
 
 // Vai trò gán được tại một đơn vị (khớp role_fits_org)

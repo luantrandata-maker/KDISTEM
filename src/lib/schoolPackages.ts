@@ -1,6 +1,6 @@
 import { fetchAll, supabase } from './supabase'
 import { useEffect, useState } from 'react'
-import { activeGrades, gradeRange, gradeShort, levelsNow } from './eduLevels'
+import { activeGrades, gradeRange, gradeShort, levelOf } from './eduLevels'
 
 // Trường dùng gói STEM nào (156, 158): trường dùng một hoặc nhiều gói trong năm học, mỗi khối một gói. Trường có thể chỉ áp dụng
 // một phần của gói: các phần không áp dụng ghi ở school_package_skips (cả học phần ở một vị trí, hoặc một chủ đề).
@@ -50,7 +50,7 @@ export const LEVEL_GRADES: Record<string, number[]> = {
 export const allGrades = () => activeGrades()
 export const gradesOfLevel = (level: string | null | undefined) => {
   if (!level) return allGrades()
-  const l = levelsNow().find(x => x.code === level)
+  const l = levelOf(level)   // 190: gồm cấp liên cấp (TH–THCS: K1–9…)
   return l ? gradeRange(l.grade_from, l.grade_to) : LEVEL_GRADES[level] ?? []
 }
 

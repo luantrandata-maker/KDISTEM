@@ -3,7 +3,9 @@ import { supabase } from './supabase'
 
 // Danh mục cấp học & khối (migration 065): KDI sửa ở "Chương trình giáo dục → Cấp học & khối".
 // Chưa chạy migration thì dùng 3 cấp mặc định dưới đây.
-export type EduLevel = { code: string; name: string; grade_from: number; grade_to: number; sort?: number; active?: boolean; updated_at?: string }
+export type EduLevel = { code: string; name: string; grade_from: number; grade_to: number; sort?: number; active?: boolean; updated_at?: string
+  /** 190: cấp liên cấp (TH–THCS…) — chỉ để ghi cấp của trường, không dùng cho cây Cấp › Khối / danh sách khối */
+  combined?: boolean }
 
 export const DEFAULT_LEVELS: EduLevel[] = [
   { code: 'tieuhoc', name: 'Tiểu học', grade_from: 1, grade_to: 5, sort: 1, active: true },
@@ -39,7 +41,11 @@ export const gradeName = (g: number) => PRESCHOOL[g]?.[1] ?? `Khối ${g}`
 export const gradeShort = (g: number) => PRESCHOOL[g]?.[0] ?? `K${g}`
 
 /** Các cấp đang dùng theo danh mục đã tải (chưa tải xong: 3 cấp mặc định) — dùng ngoài component */
-export const levelsNow = () => (cache ?? DEFAULT_LEVELS).filter(l => l.active !== false)
+export const levelsNow = () => (cache ?? DEFAULT_LEVELS).filter(l => l.active !== false && !l.combined)
+/** 190: cấp ghi cho trường (gồm liên cấp) — dùng ngoài component */
+export const schoolLevelsNow = () => (cache ?? DEFAULT_LEVELS).filter(l => l.active !== false)
+/** Một cấp theo mã (gồm liên cấp, cả cấp đã ngừng) */
+export const levelOf = (code: string | null | undefined) => code ? (cache ?? DEFAULT_LEVELS).find(l => l.code === code) : undefined
 /** Khối của các cấp đang dùng: bình thường 1–12; bật cấp Mầm non trong Danh mục thì có thêm Mầm, Chồi, Lá */
 export const activeGrades = () => [...new Set(levelsNow().flatMap(l => gradeRange(l.grade_from, l.grade_to)))].sort((a, b) => a - b)
 
@@ -54,10 +60,12 @@ export function useEduLevels() {
   }, [])
   const byCode = Object.fromEntries(all.map(l => [l.code, l])) as Record<string, EduLevel | undefined>
   const name = (code: string | null | undefined) => (code ? byCode[code]?.name ?? code : '')
-  const levels = all.filter(l => l.active !== false)
+  const levels = all.filter(l => l.active !== false && !l.combined)
+  /** 190: cấp ghi cho trường, gồm liên cấp */
+  const schoolLevels = all.filter(l => l.active !== false)
   /** Khối (mầm non -4…-1, phổ thông 1–12) có trong các cấp đang dùng (sắp tăng dần) */
   const grades = [...new Set(levels.flatMap(l => gradeRange(l.grade_from, l.grade_to)))].sort((a, b) => a - b)
-  return { levels, all, byCode, name, grades, reload: () => fetchLevels(true) }
+  return { levels, schoolLevels, all, byCode, name, grades, reload: () => fetchLevels(true) }
 }
 
 /** 091: khối áp dụng của chương trình (danh sách); bản ghi cũ chưa có danh sách thì lấy từ khối – đến khối. */

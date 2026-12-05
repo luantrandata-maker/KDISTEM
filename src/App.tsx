@@ -599,6 +599,8 @@ const PLATFORM: PageMap = {
   'Duyệt đăng ký dạy STEM': SysRegistrations,
   'Bài tập & chấm bài': SysHomework,
   'Phân phối chương trình': PlatformDistPage,
+  // Menu KDI đổi tên thành 'Bài giảng' (05/12) cho khớp các vai trò; giữ tên cũ cho liên kết cũ
+  'Bài giảng': PlatformLessonsPage,
   'Soạn bài giảng & kho hoạt động': PlatformLessonsPage,
   'Học liệu đào tạo': framed(trainingMaterialTabs(PH1_TABS.lessons)),
   'Kiểm tra & luyện tập': (p: any) => <FramedTabs {...p} tabs={[['Đề kiểm tra', TrainingExamList], ['Đề luyện', TrainingPracticeExams], ['Kết quả & câu khó', TrainingExamStats], ['Ngân hàng câu hỏi', QuestionBank]]} />,

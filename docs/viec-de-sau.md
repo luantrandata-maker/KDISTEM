@@ -43,7 +43,6 @@ Phương án B (để xem lại khi làm phần hợp đồng):
 
 ## Bài giảng (ghi ngày 05/12/2026, sau PR gắn bài giảng theo chủ đề)
 
-- [ ] Trang xem bài giảng (`PlanPreview` / `LectureView`, `LessonDetail` của KDI): nội dung còn kiểu cũ (chữ có chân, danh sách slide, nút có emoji) → đưa về `pdgrid` + thẻ.
-- [ ] Trình soạn bài giảng (Studio `Editor`, trình soạn kho học liệu `LibraryManage`): soát theo quy tắc giao diện (Huỷ · Lưu trên đầu, form 3 cột).
-- [ ] Form "Tạo bài giảng mới" của giáo viên: đưa về `ElView` + `HeadSave`.
+- [x] Trang xem bài, đầu trang trình soạn, form tạo bài (vòng 2).
+- [ ] Trình soạn kho học liệu của KDI (`LibraryManage`): soát theo quy tắc giao diện.
 - [ ] Bài cũ "Chưa gắn chủ đề": KDI gắn tay (lọc cột Chủ đề = Chưa gắn chủ đề).

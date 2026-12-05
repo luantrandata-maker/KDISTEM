@@ -4704,3 +4704,9 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 /* E-learning (192): bộ lọc nhiều đề / nhiều lớp cùng hàng công cụ */
 .main .elms{display:inline-flex;flex:0 0 calc(170px * var(--fz,1));width:calc(170px * var(--fz,1))}
 .main .elms>*{width:100%}
+/* Bài giảng vòng 2 (191): trang xem bài, form thông tin */
+.main fieldset.lsinfo{border:0;min-width:0}
+.lvgoals{margin:0;padding-left:18px;display:grid;gap:4px}
+.lvslides{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+.lvslides li{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:calc(13px * var(--fz,1))}
+.lvslides li>span{flex:none;width:calc(22px * var(--fz,1));height:calc(22px * var(--fz,1));border-radius:4px;background:var(--soft);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:calc(11px * var(--fz,1))}

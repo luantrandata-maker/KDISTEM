@@ -46,3 +46,9 @@ Phương án B (để xem lại khi làm phần hợp đồng):
 - [x] Trang xem bài, đầu trang trình soạn, form tạo bài (vòng 2).
 - [ ] Trình soạn kho học liệu của KDI (`LibraryManage`): soát theo quy tắc giao diện.
 - [ ] Bài cũ "Chưa gắn chủ đề": KDI gắn tay (lọc cột Chủ đề = Chưa gắn chủ đề).
+
+## Vật tư (ghi ngày 05/12/2026)
+
+- [ ] Phân hệ 3: **Dự trù vật tư** theo chủ đề sắp dạy (số lớp, sĩ số, nhóm) so với tồn kho → số thiếu, thành tiền; định mức lấy từ Học liệu › Vật tư.
+- [ ] Phân hệ 3: chuyển **danh mục vật tư có mã, đơn giá** (`material_catalog`) sang; nối vật tư của chủ đề với danh mục.
+- [ ] Màn định mức cũ (`materialNorms.tsx`, bảng `material_norms*`) đã bỏ khỏi menu phân hệ 1; xoá hẳn khi phân hệ 3 xong.

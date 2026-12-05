@@ -11,10 +11,18 @@ import { BarRows, DashCard, Progress, StatTiles, StepList, WeekChart, progressTo
 import { levelOf, levelsNow, useEduLevels } from '../../lib/eduLevels'
 import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termShort, termState, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { PpctBar } from '../ppct/PpctBar'
+import { ORG_STATUS } from '../ppct/org'
 import { CTGD_OPEN } from '../ppct/openTarget'
 import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type SchoolStatus } from './status'
 
-export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
+export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) { return <Ph1Overview go={go} scope="kdi" /> }
+/** Tổng quan Sở / Phòng (chốt 04/12): cùng màn với KDI, dữ liệu chỉ trường thuộc đơn vị (RLS my_org_tree);
+ *  không có Gia hạn; một tỉnh thì bỏ ô Tỉnh và thẻ phân bố đi thẳng xuống phường/xã; bấm trường mở xem nhanh. */
+export function Ph1OverviewDept({ go }: { go?: (page: string) => void }) { return <Ph1Overview go={go} scope="dept" /> }
+
+function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' | 'dept' }) {
+  const kdi = scope === 'kdi'
+  const [quick, setQuick] = useState<string | null>(null)   // Sở: trường đang xem nhanh
   useEduLevels()
   const [year, setYear] = useState(currentYear)
   const [fLevel, setFLevel] = useState<string[]>([])
@@ -28,7 +36,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   const [fStep, setFStep] = useState<number | null>(null)   // bấm "N trường chưa" ở Tiến độ triển khai: chỉ xem các trường chưa qua bước đó
   // Biểu đồ tương tác (chốt 04/12): bấm một thanh (tỉnh / gói / cấp) bật / tắt bộ lọc đó, mọi biểu đồ và bảng cùng đổi
   const tog = (set: (f: (v: string[]) => string[]) => void, v: string) => set(a => a.includes(v) ? a.filter(x => x !== v) : [...a, v])
-  const { schools, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
+  const { schools, byOrg, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
   const years = useYears(year)
   // 184: gói sắp hết hạn (năm cuối, còn ≤ 60 ngày) và đã hết hạn năm trước mà chưa gia hạn
   const [prev, setPrev] = useState<SchoolPkgRow[]>([])
@@ -65,7 +73,8 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   // Drill down (chốt 04/12): chọn đúng một tỉnh thì thẻ Phân bố theo tỉnh chuyển sang phường/xã của tỉnh đó; bấm phường/xã để lọc cả màn
   const NOWARD = 'Chưa có thông tin'
   const wOf = (w: string | null | undefined) => w || NOWARD
-  const drill = fProv.length === 1 ? fProv[0] : null
+  const oneProv = provs.length === 1 ? provs[0] : null   // Sở một tỉnh: không cần ô Tỉnh, xem thẳng theo phường/xã
+  const drill = fProv.length === 1 ? fProv[0] : oneProv
   const wardOn = drill ? fWard : []
   const shown = wardOn.length ? preStep.filter(s => wardOn.includes(wOf(s.ward))) : preStep
   const ending = endingAll.filter(r => inLP(r.level, r.province_name, r.grades) && (!wardOn.length || wardOn.includes(wOf(r.ward))) && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPkg.length || fPkg.includes(r.package_id ?? '')))
@@ -79,8 +88,8 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
   }, [year, orgKey])
 
   // Bỏ bảng Theo trường (trùng Trường áp dụng, chốt 04/12): bấm ô "Trường đang dùng gói" mở danh sách Trường áp dụng của năm học
-  const openAll = () => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org: '', year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
-  const open = (org: string) => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
+  const openAll = () => { if (!kdi) return; try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org: '', year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
+  const open = (org: string) => { if (!kdi) return setQuick(org); try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
 
   // Số liệu tổng
   const n = shown.length
@@ -136,14 +145,14 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
       <select aria-label="Năm học" value={year} onChange={e => setYear(e.target.value)}>
         {years.map(y => <option key={y} value={y}>Năm học {yearLabel(y)}</option>)}</select>
       <MultiSelect value={fLevel} onChange={setFLevel} options={levels.map(l => [l, levelName(l || null)] as [string, string])} placeholder="Cấp học" ariaLabel="Cấp học" compact />
-      <MultiSelect value={fProv} onChange={setFProv} options={provs.map(p => [p, p] as [string, string])} placeholder="Tỉnh / Thành phố" ariaLabel="Tỉnh / Thành phố" compact />
+      {!oneProv && <MultiSelect value={fProv} onChange={setFProv} options={provs.map(p => [p, p] as [string, string])} placeholder="Tỉnh / Thành phố" ariaLabel="Tỉnh / Thành phố" compact />}
       <MultiSelect value={fOrg.filter(id => orgOpts.some(s => s.org_id === id))} onChange={setFOrg} options={orgOpts.map(s => [s.org_id, s.name] as [string, string])} placeholder="Trường" ariaLabel="Trường" compact />
       <MultiSelect value={fPkg} onChange={setFPkg} options={packages.filter(p => schools.some(s => s.pkgs.includes(p.id))).map(p => [p.id, pkgName(p.id)] as [string, string])} placeholder="Gói" ariaLabel="Gói" compact />
       {fStep != null && <span className="chip">Chưa: {steps[fStep][0].toLowerCase()}<button type="button" aria-label="Bỏ lọc" onClick={() => setFStep(null)}>×</button></span>}
     </div>
     {msg && <p className="msg err" role="status">{msg}</p>}
     <StatTiles items={[
-      { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: openAll,
+      { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: kdi ? openAll : undefined,
         sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
       { label: 'Đã gắn gói xong', value: `${steps[1][1]}/${n}`, unit: 'trường', sub: 'gói + chủ đề, học phần' },
       { label: 'Phân phối ban hành', value: `${approved}/${slotsAll.length}`, unit: `khối · ${pct(approved, slotsAll.length)}%`, sub: `${steps[4][1]} trường xong cả trường` },
@@ -151,6 +160,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
       { label: 'Trường cần hỗ trợ', value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
       { label: 'Gói sắp hết hạn', value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: ending.some(r => daysLeft(r) < 0) ? `${new Set(ending.filter(r => daysLeft(r) < 0).map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },
     ]} />
+    {quick && byOrg.get(quick) && <Drawer title={byOrg.get(quick)!.name} onClose={() => setQuick(null)}><SchoolQuick s={byOrg.get(quick)!} pkgName={pkgName} pkgColor={pkgColor} levelName={levelName} /></Drawer>}
     {renewRows && <Drawer title={`Gia hạn gói · ${new Set(renewRows.map(r => r.org_id)).size} trường`} closeOnOutside={false} onClose={() => setRenewRows(null)}>
       <RenewForm rows={renewRows} packages={packages} pkgName={id => pkgName(id ?? '')} onCancel={() => setRenewRows(null)} onSaved={() => { setRenewRows(null); reload() }} />
     </Drawer>}
@@ -160,7 +170,7 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
         <BarRows max={maxPkg} rows={pkgsUsed.map(p => { const c = shown.filter(s => s.pkgs.includes(p.id)).length
           return { key: p.id, label: pkgName(p.id), onClick: () => tog(setFPkg, p.id), on: fPkg.includes(p.id), parts: [{ v: c, color: pkgColor(p.id) }], right: `${c} · ${pct(c, n)}%` } })} />
       </DashCard>
-      {drill ? <DashCard title={`Phân bố theo phường/xã · ${drill}`} right={<button type="button" className="linkbtn" onClick={() => setFProv([])}>‹ Tất cả tỉnh</button>}
+      {drill ? <DashCard title={`Phân bố theo phường/xã · ${drill}`} right={oneProv ? `${n} trường` : <button type="button" className="linkbtn" onClick={() => setFProv([])}>‹ Tất cả tỉnh</button>}
         info="Số trường đang dùng gói ở mỗi phường/xã của tỉnh đang xem, chia màu theo gói. Bấm một phường/xã để lọc cả màn, bấm lại để bỏ. Bấm ‹ Tất cả tỉnh để quay lại.">
         <BarRows max={maxProv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
           rows={provRows.map(r => ({ key: r.pv, label: r.pv, right: `${r.list.length} trường`, onClick: () => tog(setFWard, r.pv), on: fWard.includes(r.pv),
@@ -192,9 +202,9 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
         <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"
           onRow={s => open(s.org_id)} empty={loaded ? 'Không có trường nào cần hỗ trợ.' : 'Đang tải…'} />
       </DashCard>
-    {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info="Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn. Tick chọn rồi bấm Gia hạn.">
+    {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info={'Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn.' + (kdi ? ' Tick chọn rồi bấm Gia hạn.' : '')}>
       <DataTable<SchoolPkgRow> id="ph1-kdi-ending" className="ttwrap" fitCols simple noFoot rows={ending} rowKey={r => r.sp_id!} noun="gói"
-        bulk={(sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
+        bulk={!kdi ? undefined : (sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
         onRow={r => open(r.org_id)}
         cols={[
           { key: 'n', label: 'Trường', fixed: true, w: '34%', text: r => r.name, cell: r => <b>{r.name}</b> },
@@ -204,5 +214,25 @@ export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) {
           { key: 'h', label: 'Hết hạn', text: r => String(daysLeft(r)), cell: r => { const d = daysLeft(r); return <span className={'pill ' + (d < 0 ? 'bad' : 'warn')}>{d < 0 ? 'đã hết hạn' : `còn ${d} ngày`}</span> } },
         ]} />
     </DashCard>}
+  </div>
+}
+
+/** Xem nhanh một trường (Sở / Phòng): thông tin chung, việc cần hỗ trợ, từng khối: gói, chủ đề đã gán, phân phối, tiến độ dạy */
+function SchoolQuick({ s, pkgName, pkgColor, levelName }: { s: SchoolStatus; pkgName: (id: string) => string; pkgColor: (id: string) => string; levelName: (c: string | null) => string }) {
+  return <div className="dash" style={{ gap: 8 }}>
+    <dl className="dash-kv">
+      <div><dt>Tỉnh / Thành phố</dt><dd>{s.province ?? '—'}</dd></div><div><dt>Phường/xã</dt><dd>{s.ward ?? '—'}</dd></div>
+      <div><dt>Cấp học</dt><dd>{levelName(s.level)}</dd></div><div><dt>Khối</dt><dd>{kRange(s.grades)}</dd></div>
+      <div><dt>Tiến độ dạy</dt><dd><Progress pct={s.total ? pct(s.taught, s.total) : null} plan={s.total ? pct(s.planned, s.total) : null} /></dd></div>
+    </dl>
+    {s.issues.length > 0 && <div className="spneed"><b>Cần hỗ trợ</b><span className="dash-issues">{s.issues.map(i => <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span></div>}
+    <DataTable id="ph1-quick-grades" className="ttwrap" fitCols simple noFoot noTools rows={s.gs} rowKey={g => String(g.grade)} noun="khối"
+      cols={[
+        { key: 'g', label: 'Khối', fixed: true, w: '10%', text: g => 'K' + g.grade, cell: g => <b>K{g.grade}</b> },
+        { key: 'p', label: 'Gói', w: '16%', text: g => pkgName(g.package_id), cell: g => <span className="pill" style={{ background: pkgColor(g.package_id) + '22', color: pkgColor(g.package_id) }}>{pkgName(g.package_id)}</span> },
+        { key: 't', label: 'Chủ đề đã gán', w: '18%', text: g => String(g.topics), cell: g => g.topics ? `${g.topics} chủ đề` : <span className="pill bad">Chưa gán</span> },
+        { key: 's', label: 'Phân phối', w: '22%', text: g => ORG_STATUS[g.status][0], cell: g => <span className={'pp-pill ' + ORG_STATUS[g.status][1]}>{ORG_STATUS[g.status][0]}</span> },
+        { key: 'd', label: 'Tiến độ dạy', text: g => g.total ? String(pct(g.taught, g.total)) : '', cell: g => <Progress pct={g.total ? pct(g.taught, g.total) : null} plan={g.total ? pct(g.planned, g.total) : null} /> },
+      ]} />
   </div>
 }

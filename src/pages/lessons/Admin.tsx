@@ -1,6 +1,8 @@
 import { NameLink, useRowSel } from '../../components/TableSel'
 import { HeadAction } from '../../components/PageFrame'
 import { DetailHead } from '../../components/DetailHead'
+import { ActionBar, type Act } from '../../components/ActionBar'
+import { LessonList, type LessonRow } from './LessonList'
 // Giáo án & bài giảng cho Trường (duyệt, theo dõi, mẫu giáo án), Sở / Phòng (giáo án đã xuất bản của trường trực thuộc, mẫu dùng chung)
 // và KDI (mẫu giáo án dùng chung toàn hệ thống)
 import { Suspense, lazy, useEffect, useState } from 'react'
@@ -38,7 +40,7 @@ function useRights(orgId: string | null) {
 }
 
 // Xem trước một giáo án (dùng ở các màn quản lý)
-export function PlanPreview({ plan, orgId, onClose, extra }: { plan: LPlan; orgId: string | null; onClose: () => void; extra?: React.ReactNode }) {
+export function PlanPreview({ plan, orgId, onClose, extra, acts = [], sub }: { plan: LPlan; orgId: string | null; onClose: () => void; extra?: React.ReactNode; acts?: Act[]; sub?: React.ReactNode }) {
   const templates = useTemplates()
   const att = useAttachables(orgId)
   const [items, setItems] = useState<NormItem[]>([])
@@ -49,12 +51,14 @@ export function PlanPreview({ plan, orgId, onClose, extra }: { plan: LPlan; orgI
   }, [plan.norm_id])
   return (
     <>
-      <div className="bar">
-        <span className="tools"><DetailHead back="Danh sách" onBack={onClose} /><LStatusPill s={plan.status} />{plan.version_no > 0 && <small>Phiên bản {plan.version_no}</small>}</span>
-        <span className="tools">{extra}
-          {!PLAN_MODE && blocks > 0 && <><button onClick={() => setOverlay({ plan, kind: 'player' })}>Xem như học sinh</button><button onClick={() => setOverlay({ plan, kind: 'show' })}>Trình chiếu</button></>}
-          {PLAN_MODE && <button onClick={() => printPlan(plan.title)}>In / lưu PDF</button>}</span>
-      </div>
+      {/* Đầu trang chuẩn (191): ← tiêu đề · trạng thái, thanh nút cùng hàng (Duyệt / Trả lại của trường, xem như học sinh, trình chiếu) */}
+      <DetailHead back="Danh sách" onBack={onClose} title={plan.title}
+        extra={<><LStatusPill s={plan.status} />{plan.version_no > 0 && <small className="sub"> v{plan.version_no}</small>}</>}
+        sub={sub ?? [plan.teachers?.full_name, plan.subject, plan.grades && `Khối ${plan.grades}`].filter(Boolean).join(' · ')}
+        actions={<>{extra}<ActionBar items={[...acts,
+          !PLAN_MODE && blocks > 0 && { key: 'player', label: 'Xem như học sinh', onClick: () => setOverlay({ plan, kind: 'player' }) },
+          !PLAN_MODE && blocks > 0 && { key: 'show', label: 'Trình chiếu', onClick: () => setOverlay({ plan, kind: 'show' }) },
+          PLAN_MODE && { key: 'print', label: 'In / lưu PDF', onClick: () => printPlan(plan.title) }]} /></>} />
       <PlanOverlay o={overlay} onClose={() => setOverlay(null)} />
       {plan.review_note && <p className="sub"><b>Ý kiến duyệt gần nhất:</b> {plan.review_note}</p>}
       <div className="panel">{PLAN_MODE ? <PlanDocument plan={plan} tpl={templates.find(t => t.id === plan.template_id)} acts={att.acts} libs={att.libs} rubs={att.rubs}
@@ -70,14 +74,47 @@ export function SchoolLessons({ orgId, go }: P) {
   const [tab, setTab] = useState<'plans' | 'tpl' | 'acts'>('plans')
   // Quản trị hệ thống: giáo án của tất cả trường (mẫu giáo án ở tab riêng)
   if (useAllMode()) return <SchoolPlans orgId={orgId} />
+  // Bài giảng (191): hai tab ở hàng tab của khung (App: SchoolLessonList, SchoolActsTab)
+  if (!PLAN_MODE) return <SchoolLessonList orgId={orgId} />
   return (
     <>
-      <Tabs value={tab} onChange={setTab} items={PLAN_MODE ? [['plans', 'Giáo án của giáo viên'], ['tpl', 'Mẫu giáo án'], ['acts', 'Kho hoạt động']]
-        : [['plans', 'Bài giảng của giáo viên'], ['acts', 'Kho hoạt động']]} />
+      <Tabs value={tab} onChange={setTab} items={[['plans', 'Giáo án của giáo viên'], ['tpl', 'Mẫu giáo án'], ['acts', 'Kho hoạt động']]} />
       {tab === 'plans' ? <SchoolPlans orgId={orgId} go={go} /> : tab === 'acts' ? rights.ready && <SchoolActivities orgId={orgId} canWrite={rights.canWrite} />
         : rights.ready && <TemplatesManager orgId={orgId} canWrite={rights.canWrite} isSchool />}
     </>
   )
+}
+export function SchoolActsTab({ orgId }: P) {
+  const rights = useRights(orgId)
+  return rights.ready ? <SchoolActivities orgId={orgId} canWrite={rights.canWrite} /> : null
+}
+/** Mở một bài giảng giáo viên (lesson_plans) từ bảng: nạp đủ cột rồi hiện trang xem */
+function useOpenPlan() {
+  const [open, setOpen] = useState<LPlan | null>(null)
+  const pick = async (r: LessonRow) => {
+    const { data } = await supabase.from('lesson_plans').select(PLAN_COLS).eq('id', r.id).maybeSingle()
+    if (data) setOpen(normPlan(data as LPlan))
+  }
+  return [open, pick, setOpen] as const
+}
+// Trường: bài giảng giáo viên theo chủ đề; bài chờ duyệt: Duyệt / Trả lại ở đầu trang xem bài
+export function SchoolLessonList({ orgId }: P) {
+  const [open, pick, setOpen] = useOpenPlan()
+  const [k, setK] = useState(0)
+  const [msg, setMsg] = useState('')
+  async function decide(p: LPlan, d: 'approve' | 'reject') {
+    const note = prompt(d === 'approve' ? 'Ý kiến khi duyệt (không bắt buộc):' : 'Lý do trả lại / góp ý cho giáo viên:', '')
+    if (note === null) return
+    if (d === 'reject' && !note.trim()) return setMsg('Nhập góp ý khi trả lại bài giảng.')
+    const { error } = await supabase.rpc('approval_decide_ref', { p_table: 'lesson_plans', p_ref: p.id, p_decision: d, p_note: note.trim() || null })
+    if (error) return setMsg(errText(error.message))
+    setMsg(''); setOpen(null); setK(x => x + 1)
+  }
+  if (open) return <>{msg && <p className="msg">{msg}</p>}
+    <PlanPreview plan={open} orgId={orgId} onClose={() => setOpen(null)} acts={open.status === 'pending' ? [
+      { key: 'ok', label: 'Duyệt', kind: 'primary', onClick: () => decide(open, 'approve') },
+      { key: 'no', label: 'Trả lại', kind: 'danger', onClick: () => decide(open, 'reject') }] : []} /></>
+  return <LessonList scope="school" orgId={orgId} reload={k} onOpen={pick} />
 }
 
 function SchoolPlans({ orgId, go }: P) {
@@ -169,7 +206,9 @@ function SchoolPlans({ orgId, go }: P) {
 export function DeptLessons({ orgId }: P) {
   const rights = useRights(orgId)
   const [tab, setTab] = useState<'plans' | 'tpl'>('plans')
-  if (!PLAN_MODE) return <PublishedPlans orgId={orgId} />
+  const [open, pick, setOpen] = useOpenPlan()
+  // Sở / Phòng (191): chỉ xem bài giảng đã xuất bản của trường trực thuộc, theo chủ đề
+  if (!PLAN_MODE) return open ? <PlanPreview plan={open} orgId={orgId} onClose={() => setOpen(null)} /> : <LessonList scope="dept" orgId={orgId} onOpen={pick} />
   return (
     <>
       <Tabs value={tab} onChange={setTab} items={[['plans', 'Giáo án đã xuất bản'], ['tpl', 'Mẫu giáo án dùng chung']]} />

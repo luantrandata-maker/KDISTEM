@@ -32,6 +32,7 @@ import { EMPTY_NORM, loadUnitNorm, saveUnitNorm, UnitNormEditor, type UnitNorm }
 import { LessonEditor, asLesson, lessonStats, type ILesson } from '../../lib/lessonBlocks'
 import { KitImport, type KitApply } from './KitImport'
 import { LessonFlow } from './ByProgram'
+import { TopicPicker } from '../lessons/LessonList'
 
 type Org = { id: string; name: string; type: string; parent_id: string | null }
 type Stat = { item_id: string; schools: number; copies: number; outdated: number }
@@ -40,7 +41,7 @@ type Form = {
   id?: string; kind: Item['kind']; title: string; summary: string; subject: string; grades: string; program: string; tags: string
   scope: Item['scope']; targets: string[]; slides: Slide[]; mtype: string; url: string; units: Unit[]
   src: 'url' | 'file'; file: { path: string; file_name: string; size: number; mime: string } | null
-  program_id: string; unit_id: string; usage_rights: Rights; usage_note: string; custom: Record<string, unknown>
+  program_id: string; unit_id: string; topic_id?: string | null; usage_rights: Rights; usage_note: string; custom: Record<string, unknown>
   /** Quản trị hệ thống: đơn vị sở hữu của mục thêm mới */
   org?: string
   // Bài giảng: tương tác (các khối nội dung theo tiến trình) hoặc slide (slide, tệp, đường dẫn)
@@ -266,7 +267,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       url: i.content.url ?? '', units: i.content.units ?? [],
       src: i.content.path ? 'file' : 'url',
       file: i.content.path ? { path: i.content.path, file_name: i.content.file_name ?? 'tệp', size: i.content.size ?? 0, mime: i.content.mime ?? '' } : null,
-      program_id: i.program_id ?? '', unit_id: i.unit_id ?? '', usage_rights: i.usage_rights ?? 'adapt', usage_note: i.usage_note ?? '', custom: i.custom ?? {},
+      program_id: i.program_id ?? '', unit_id: i.unit_id ?? '', topic_id: i.topic_id ?? null, usage_rights: i.usage_rights ?? 'adapt', usage_note: i.usage_note ?? '', custom: i.custom ?? {},
       plan: planOf(i.content as any), objectives: i.content.objectives ?? '', periods: i.content.periods ? String(i.content.periods) : '',
       plan_ids: i.content.plan_ids ?? [], lesson_ids: i.content.lesson_ids ?? [], norm_ids: i.content.norm_ids ?? [], material_ids: i.content.material_ids ?? [],
       checked: i.content.checked ?? [],
@@ -337,6 +338,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       : { units: form.units }
     const row = {
       program_id: form.program_id || null, unit_id: form.program_id && form.unit_id ? form.unit_id : null,
+      ...(form.kind === 'lesson' ? { topic_id: form.topic_id ?? null } : {}),
       usage_rights: form.usage_rights, usage_note: form.usage_note.trim() || null,
       owner_org_id: wOrg, kind: form.kind, title: form.title.trim(), summary: form.summary.trim() || null, subject: form.subject.trim() || null,
       grades: form.grades.trim() || null, program: form.program || null, tags: form.tags.split(',').map(t => t.trim()).filter(Boolean),
@@ -672,6 +674,11 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
           {every && !form.id && <div className="formgrid"><OrgPick kind="any" value={form.org ?? orgId ?? ''} onChange={v => setForm({ ...form, org: v, targets: [] })} title="Đơn vị sở hữu" /></div>}
           {/* ① Gắn với bài trong chương trình trước: Môn, Khối, Loại chương trình tự lấy theo chương trình */}
           <div className="formgrid libgrid4 libsec">
+            {/* Bài giảng KDI gắn chủ đề (191): hiện ở phần Bài giảng của chủ đề trong Học liệu */}
+            {form.kind === 'lesson' && <label className="field" style={{ gridColumn: '1 / -1' }}><span>Chủ đề</span>
+              <TopicPicker value={form.topic_id ?? null} grades={gradeList(form.grades).map(Number)}
+                onChange={(id, tr, g) => setForm({ ...form, topic_id: id, ...(tr && PROGRAMS.includes(tr) ? { program: tr } : {}), ...(g && !form.grades ? { grades: String(g) } : {}) })} /></label>}
+            {form.kind !== 'lesson' && <>
             <label className="field" style={{ gridColumn: 'span 2' }}><span>Chương trình giáo dục</span>
               <select value={form.program_id} onChange={e => {
                 const p = programs.find(x => x.id === e.target.value)
@@ -684,7 +691,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
             <label className="field" style={{ gridColumn: 'span 2' }}><span>Bài</span>
               <select value={form.unit_id} disabled={!form.program_id} onChange={e => setForm({ ...form, unit_id: e.target.value })} aria-label="Bài">
                 <option value="">{form.program_id ? '— chọn bài —' : 'Chọn chương trình trước'}</option>{unitTree(units, form.program_id, 'lesson', form.unit_id).map(u => <option key={u.id} value={u.id}>{u.label}</option>)}</select></label>
-            {form.program_id && <small className="sub" style={{ gridColumn: '1 / -1', marginTop: -4 }}>Môn, khối, loại chương trình đã lấy theo chương trình; sửa bên dưới nếu cần.</small>}
+            {form.program_id && <small className="sub" style={{ gridColumn: '1 / -1', marginTop: -4 }}>Môn, khối, loại chương trình đã lấy theo chương trình; sửa bên dưới nếu cần.</small>}</>}
             <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tên *</span><input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></label>
             <label className="field" style={{ gridColumn: '1 / -1' }}><span>Mô tả ngắn</span><textarea rows={2} value={form.summary} onChange={e => setForm({ ...form, summary: e.target.value })} /></label>
             <label className="field"><span>Môn</span><SubjectPicker value={form.subject} onChange={v => setForm({ ...form, subject: v })} emptyLabel="— Không chọn —" /></label>

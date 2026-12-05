@@ -4695,3 +4695,8 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 /* Tổng quan: thông tin chung dạng nhãn + giá trị (xem nhanh trường) */
 .dash-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(calc(150px * var(--fz,1)),1fr));gap:8px 16px;margin:0}
 .dash-kv dt{font-size:calc(12px * var(--fz,1));color:var(--muted)}.dash-kv dd{margin:2px 0 0;font-size:calc(13px * var(--fz,1))}
+
+/* Thẻ bài giảng / hoạt động của giáo viên (191): bấm cả thẻ để mở, thao tác phụ trong ⋮ */
+.main .lessoncard.lcpick{cursor:pointer}
+.main .lessoncard.lcpick:hover{border-color:var(--primary);box-shadow:0 1px 4px rgba(15,23,42,.08)}
+.main .lessoncard.lcpick .lessonfoot{margin-top:2px}

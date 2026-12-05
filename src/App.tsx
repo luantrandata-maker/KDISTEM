@@ -223,6 +223,13 @@ const MaterialNorms = lazy(() => import('./pages/materialNorms').then(m => ({ de
 const TeacherLessonStudio = lazy(() => import('./pages/lessons/Studio').then(m => ({ default: m.TeacherLessonStudio })))
 const SchoolLessons = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolLessons })))
 const DeptLessons = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.DeptLessons })))
+const SchoolLessonList = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolLessonList })))
+const SchoolActsTab = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolActsTab })))
+const TeacherLessonShelf = lazy(() => import('./pages/lessons/Studio').then(m => ({ default: m.TeacherLessonShelf })))
+// Bài giảng theo chủ đề (191): trường 2 tab, giáo viên gộp Soạn bài giảng + Kho hoạt động & Bài giảng thành 4 tab
+const SchoolLessonsPage = (p: any) => <FramedTabs {...p} tabs={[['Bài giảng của giáo viên', SchoolLessonList], ['Kho hoạt động', SchoolActsTab]]} />
+const TeacherLessonsPage = (p: any) => <FramedTabs {...p} tabs={[['Bài giảng của tôi', TeacherLessonStudio], ['Kho bài giảng', TeacherLessonShelf],
+  ['Hoạt động của tôi', (q: any) => <TeacherActivities {...q} only="mine" />], ['Kho hoạt động', (q: any) => <TeacherActivities {...q} only="school" />]]} />
 const PlatformLessonTemplates = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.PlatformLessonTemplates })))
 // Theo video demo Phân hệ 2 (23/10): Phân phối chương trình là một trang riêng (hướng dẫn 3 bước, số liệu, 3 tab).
 // Theo dõi thực hiện và các màn PPCT cũ chuyển sang menu "Theo dõi Chương trình/Môn học".
@@ -389,7 +396,7 @@ const SCHOOL: PageMap = {
   'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Phát hành học liệu': LibraryManage,
   'Định mức vật tư': MaterialNorms,
-  'Bài giảng': SchoolLessons,
+  'Bài giảng': SchoolLessonsPage,
   'Hỗ trợ từ KDI': CustomerSupport,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
@@ -424,7 +431,8 @@ const TEACHER: PageMap = {
   'Hồ sơ năng lực': TeacherCompetencyProfile,
   'Khảo sát': MySurveys,
   'Giáo dục STEM': TeacherClassroom,
-  'Soạn bài giảng': TeacherLessonStudio,
+  'Bài giảng': TeacherLessonsPage,
+  'Soạn bài giảng': TeacherLessonsPage,
   'Hộp phê duyệt': ApprovalInbox,
   'Thư viện STEM': (p: any) => <TabbedPages {...p} tabs={[['Theo chương trình', LibraryPrograms], ['Kho học liệu', LibraryBrowse]]} />,
   'Định mức vật tư': MaterialNorms,
@@ -433,7 +441,7 @@ const TEACHER: PageMap = {
   'Chứng chỉ đào tạo': TeacherCertificates,
   'Bài giảng đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Khoá đào tạo của tôi', TeacherTrainingLearn], ['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons]]} />,
   'Hỗ trợ từ KDI': CustomerSupport,
-  'Kho hoạt động & Bài giảng': TeacherActivities,
+  'Kho hoạt động & Bài giảng': TeacherLessonsPage,
   'Học trước & tự học': TeacherSelfStudy,
 }
 const STUDENT: PageMap = {
@@ -497,7 +505,7 @@ const DEPARTMENT: PageMap = {
   'Phát hành học liệu': LibraryManage,
   'Kho học liệu dùng chung': LibraryBrowse,
   'Định mức vật tư': MaterialNorms,
-  'Bài giảng': DeptLessons,
+  'Bài giảng': (p: any) => <FramedTabs {...p} tabs={[['Bài giảng', DeptLessons]]} />,
   'Hỗ trợ từ KDI': CustomerSupport,
 }
 // Cổng Quản trị nền tảng: chỉ nối các trang đọc được dữ liệu toàn hệ thống (trang nền tảng, trang cấp Sở, học liệu, phê duyệt, đào tạo).

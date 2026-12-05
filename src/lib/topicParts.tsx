@@ -27,6 +27,9 @@ async function load(): Promise<TopicParts> {
     }
     if (!data || data.length < 1000) break
   }
+  // Bài giảng tương tác KDI gắn chủ đề (191) cũng tính là có phần Bài giảng
+  const { data: li } = await supabase.from('library_items').select('topic_id').eq('kind', 'lesson').not('topic_id', 'is', null).limit(5000)
+  for (const r of (li ?? []) as { topic_id: string }[]) { const s = m.get(r.topic_id) ?? new Set<string>(); s.add('lecture'); m.set(r.topic_id, s) }
   return m
 }
 export function reloadTopicParts() { cache = load(); cache.then(m => subs.forEach(f => f(m))) }

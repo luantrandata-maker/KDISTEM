@@ -93,7 +93,7 @@ export function QuestionPicker({ value, onChange, subjects = [], grades = [], to
       onAdd={ids => { add(ids); setPick(false); setMsg([`Đã thêm ${ids.length} câu từ ngân hàng.`, false]) }} />}
     {full && <Drawer wide title="Soạn câu hỏi mới" onClose={() => setFull(null)} closeOnOutside={false}>
       <p className="sub" style={{ marginTop: 0 }}>Câu hỏi được lưu vào ngân hàng câu hỏi và đưa vào đề.</p>
-      <QuestionForm form={full} setForm={setFull} onSubmit={saveFull} canShare={false} subjects={subjects} />
+      <QuestionForm form={full} setForm={setFull} onSubmit={saveFull} canShare={false} subjects={subjects} buttons />
     </Drawer>}
   </div>
 }

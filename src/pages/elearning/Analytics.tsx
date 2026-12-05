@@ -5,18 +5,19 @@ import { LEVEL, errText, letter, type Level } from './common'
 import { DataTable, type Col } from '../../components/DataTable'
 import { useGradeTree } from '../../components/GradeTree'
 import { StatCards } from '../../components/StatCards'
+import { MultiSelect, type MsOption } from '../../components/MultiSelect'
 
 // Phân tích kết quả luyện thi (migration 061): câu hỏi khó và nội dung cần ôn tập theo chủ đề / mức độ.
 type Hard = { question_id: string; stem: string; subject: string; grade: number | null; topic: string; level: Level; shown: number; correct: number; rate: number; students: number
   wrong_option: { index: number; label: string | null; times: number } | null }
 type Topic = { subject: string; grade: number | null; topic: string; level: Level; questions: number; answers: number; rate: number; students: number; weak_students: number }
-type F = { exam: string; cls: string; subject: string; grade: string; days: string; min: string }
+type F = { exams: string[]; cls: string[]; days: string; min: string }
 const DAYS: [string, string][] = [['30', '30 ngày qua'], ['90', '3 tháng qua'], ['180', '6 tháng qua'], ['365', '12 tháng qua'], ['', 'Tất cả thời gian']]
 const tone = (r: number) => (r < 40 ? 'var(--bad)' : r < 60 ? '#d98a12' : 'var(--ok)')
 const Rate = ({ r }: { r: number }) => <span className="ibar"><i style={{ width: r + '%', background: tone(r) }} /><b>{r}%</b></span>
 
 export default function Analytics({ orgId, kind }: { orgId: string | null; kind: 'hard' | 'review' }) {
-  const [f, setF] = useState<F>({ exam: '', cls: '', subject: '', grade: '', days: '180', min: '3' })
+  const [f, setF] = useState<F>({ exams: [], cls: [], days: '180', min: '3' })
   const [exams, setExams] = useState<{ id: string; title: string }[]>([])
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
   const [hard, setHard] = useState<Hard[] | null>(null)
@@ -27,10 +28,11 @@ export default function Analytics({ orgId, kind }: { orgId: string | null; kind:
     if (orgId) supabase.from('classes').select('id, name').eq('org_id', orgId).order('grade').order('name').then(({ data }) => setClasses((data as any[]) ?? []))
   }, [orgId])
   useEffect(() => {
-    const p = { p_exam: f.exam || null, p_class: f.cls || null, p_subject: f.subject || null, p_grade: f.grade ? Number(f.grade) : null, p_days: f.days ? Number(f.days) : null }
+    // Lọc nhiều đề, nhiều lớp (192: bản *_m nhận mảng)
+    const p = { p_exams: f.exams.length ? f.exams : null, p_classes: f.cls.length ? f.cls : null, p_days: f.days ? Number(f.days) : null }
     setErr('')
-    if (kind === 'hard') { setHard(null); supabase.rpc('elearning_hard_questions', { ...p, p_min: Number(f.min) }).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setHard((data as Hard[]) ?? []) }) }
-    else { setTopics(null); supabase.rpc('elearning_topic_stats', p).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setTopics((data as Topic[]) ?? []) }) }
+    if (kind === 'hard') { setHard(null); supabase.rpc('elearning_hard_questions_m', { ...p, p_min: Number(f.min) }).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setHard((data as Hard[]) ?? []) }) }
+    else { setTopics(null); supabase.rpc('elearning_topic_stats_m', p).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setTopics((data as Topic[]) ?? []) }) }
   }, [kind, f])
   const wrong = (h: Hard) => (h.wrong_option ? `${letter(h.wrong_option.index)}. ${h.wrong_option.label ?? ''}` : '')
   function exportXlsx() {
@@ -45,8 +47,8 @@ export default function Analytics({ orgId, kind }: { orgId: string | null; kind:
   const gHard = useGradeTree('el-hard', hard ?? [], h => h.grade ? [h.grade] : [], 'câu hỏi')
   const gTopic = useGradeTree('el-review', topics ?? [], t => t.grade ? [t.grade] : [], 'chủ đề')
   const left = <>
-    <select className="elsel" value={f.exam} onChange={e => setF({ ...f, exam: e.target.value })} aria-label="Đề luyện"><option value="">Tất cả đề</option>{exams.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select>
-    {classes.length > 0 && <select className="elsel" value={f.cls} onChange={e => setF({ ...f, cls: e.target.value })} aria-label="Lớp"><option value="">Tất cả lớp</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+    <span className="elms"><MultiSelect compact value={f.exams} onChange={v => setF({ ...f, exams: v })} options={exams.map(x => [x.id, x.title] as MsOption)} placeholder="Tất cả đề" ariaLabel="Đề luyện" /></span>
+    {classes.length > 0 && <span className="elms"><MultiSelect compact value={f.cls} onChange={v => setF({ ...f, cls: v })} options={classes.map(c => [c.id, c.name] as MsOption)} placeholder="Tất cả lớp" ariaLabel="Lớp" /></span>}
     <select className="elsel" value={f.days} onChange={e => setF({ ...f, days: e.target.value })} aria-label="Thời gian">{DAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
     {kind === 'hard' && <select className="elsel" title="Chỉ tính câu có từ số lượt trả lời này" value={f.min} onChange={e => setF({ ...f, min: e.target.value })} aria-label="Số lượt tối thiểu">{['1', '3', '5', '10', '20'].map(v => <option key={v} value={v}>≥ {v} lượt</option>)}</select>}
   </>

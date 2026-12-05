@@ -4175,6 +4175,16 @@ delete from lesson_plans where title like 'ISO-191%';
 delete from library_items where title = 'ISO-191 bài KDI';
 delete from program_topics where title = 'ISO-191 chủ đề';
 
+-- 192: câu hỏi / đề luyện gắn chủ đề; tên chủ đề tự điền vào cột chữ topic
+insert into program_topics (module_id, grade, seq, title, periods) select id, 6, 92, 'ISO-192 chủ đề', 2 from program_modules where track_code = 'CT1' order by sort limit 1;
+insert into question_bank (org_id, subject, level, kind, stem, options, answer, source, status, program_topic_id)
+  select pg_temp.oid_('THCS-PH'), 'STEM', 'thong_hieu', 'single', 'ISO-192 câu', '["A","B"]', '[0]', 'manual', 'ready', id from program_topics where title = 'ISO-192 chủ đề';
+select pg_temp.chk('admin_ph', 'EL 192: câu hỏi gắn chủ đề tự có tên chủ đề', $q$select topic from question_bank where stem = 'ISO-192 câu'$q$, 'ISO-192 chủ đề');
+select pg_temp.chk('admin_ph', 'EL 192: thống kê lọc nhiều đề chạy được', $q$select count(*) from elearning_topic_stats_m(array[gen_random_uuid()], null, 30)$q$, '0');
+select pg_temp.chk('admin_ph', 'EL 192: câu hỏi khó lọc nhiều lớp chạy được', $q$select count(*) from elearning_hard_questions_m(null, array[gen_random_uuid()], 30, 1)$q$, '0');
+delete from question_bank where stem = 'ISO-192 câu';
+delete from program_topics where title = 'ISO-192 chủ đề';
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

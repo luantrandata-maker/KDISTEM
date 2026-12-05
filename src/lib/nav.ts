@@ -52,7 +52,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Tổng quan', items: ['Dashboard Trường', 'Hồ sơ Trường học', 'Hộp phê duyệt', 'Trợ lý AI'] },
     { title: 'Nhân sự & lớp học', items: ['Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh', 'Phụ huynh'] },
     { title: 'Đào tạo giáo viên', items: ['Chương trình đào tạo', 'Kế hoạch đào tạo', 'Lịch đào tạo', 'Học liệu đào tạo', 'Đánh giá kết quả đào tạo', 'Chứng chỉ', 'Đánh giá năng lực GV', 'Giám sát đào tạo', 'Báo cáo đào tạo'] },
-    { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Đề xuất mua gói', 'Phân phối chương trình', 'Học liệu', 'Phát hành học liệu', 'Định mức vật tư', 'Bài giảng', 'E-learning & luyện thi', 'Ngân hàng câu hỏi'] },
+    { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Đề xuất mua gói', 'Phân phối chương trình', 'Học liệu', 'Phát hành học liệu', 'Định mức vật tư', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Phòng & thiết bị STEM', items: ['Quản lý Phòng STEM', 'Quản lý Thiết bị', 'Vật tư tiêu hao', 'Đề xuất mua vật tư', 'Vận chuyển vật tư', 'Kiểm kê', 'Bảo hành thiết bị'] },
     { title: 'Dự án & cuộc thi', items: ['Dự án STEM', 'Cuộc thi'] },
     { title: 'Giảng dạy', items: ['Kế hoạch GD toàn trường', 'Duyệt đăng ký dạy STEM', 'Thời khóa biểu', 'Phân công GV dạy STEM', 'Buổi dạy & điểm danh', 'Dashboard điểm danh', 'Năng lực học sinh', 'Sự kiện'] },
@@ -61,7 +61,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
   teacher: [
     { title: 'Giảng dạy', items: ['Tổng quan', 'Kế hoạch giáo dục', 'Phân phối chương trình', 'Học liệu', 'Định mức vật tư', 'Lớp giảng dạy', 'Điểm danh', 'Bài tập', 'Chấm bài', 'Năng lực học sinh', 'Học trước & tự học', 'E-learning & luyện thi'] },
     { title: 'Hoạt động STEM', items: ['Giáo dục STEM', 'Đặt phòng STEM', 'Dự án STEM', 'Cuộc thi', 'Chấm thi', 'Sự kiện'] },
-    { title: 'Soạn giảng', items: ['Bài giảng', 'Thư viện STEM', 'Ngân hàng câu hỏi', 'Trợ lý AI'] },
+    { title: 'Soạn giảng', items: ['Bài giảng', 'Thư viện STEM', 'Trợ lý AI'] },
     { title: 'Khác', items: ['Hộp phê duyệt', 'Đăng ký đào tạo', 'Lịch đào tạo', 'Bài giảng đào tạo', 'Chứng chỉ đào tạo', 'Hồ sơ năng lực', 'Khảo sát', 'Ứng dụng di động', 'Hỗ trợ từ KDI'] },
   ],
   judge: [
@@ -78,7 +78,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Điều hành & báo cáo', items: ['Chỉ số STEM', 'So sánh trường / địa bàn', 'KPI & Xếp hạng Xã/Phường', 'Cảnh báo & trường cần chú ý', 'Giao chỉ tiêu', 'Bộ chỉ số', 'Sự kiện', 'Khảo sát', 'Báo cáo Bộ GD&ĐT', 'Điều hành & Cấu hình'] },
     { title: 'Dự án & cuộc thi', items: ['Cuộc thi', 'Dự án STEM', 'Chấm thi'] },
     { title: 'Đào tạo giáo viên', items: ['Giám sát Đào tạo GV', 'Báo cáo đào tạo', 'Đánh giá năng lực nhà giáo', 'Chương trình đào tạo', 'Kế hoạch đào tạo', 'Lịch đào tạo', 'Đánh giá kết quả đào tạo', 'Chứng chỉ đào tạo'] },
-    { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Định mức vật tư', 'Bài giảng', 'E-learning & luyện thi', 'Ngân hàng câu hỏi'] },
+    { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Định mức vật tư', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Phòng & thiết bị STEM', items: ['Hiệu quả Phòng STEM', 'Phòng STEM & lịch phòng', 'Thiết bị & kho'] },
     { title: 'Giảng dạy', items: ['Dashboard điểm danh'] },
     { title: 'Quản trị', items: ['Quy trình phê duyệt', 'Ngày nghỉ & lễ', 'Sao lưu & xuất dữ liệu', 'Giao diện & thương hiệu', 'Hỗ trợ từ KDI'] },

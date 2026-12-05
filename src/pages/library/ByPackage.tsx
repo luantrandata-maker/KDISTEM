@@ -41,6 +41,16 @@ export function useLibFrame(orgId: string | null) {
           const { data: y } = await supabase.from('academic_years').select('name').eq('org_id', orgId).eq('is_current', true).maybeSingle()
           const { data: ts } = await supabase.rpc('school_package_topic_list', { p_org: orgId, p_year: (y as { name: string } | null)?.name ?? currentYear() })
           setAllowed(new Set(((ts ?? []) as { topic_id: string }[]).map(x => x.topic_id)))
+        } else {
+          // Sở / Phòng (chốt 05/12): chủ đề trong các gói mà trường thuộc đơn vị đang dùng (đúng khối đang dùng)
+          const { data: rs } = await supabase.rpc('school_package_schools', { p_year: currentYear() })
+          const use = new Map<string, Set<number>>()
+          for (const r of (rs ?? []) as { package_id: string | null; grades: number[] | null; stop_reason?: string | null }[])
+            if (r.package_id && !r.stop_reason) for (const g of r.grades ?? []) use.set(r.package_id, (use.get(r.package_id) ?? new Set()).add(g))
+          const lists = await Promise.all([...use.keys()].map(id => supabase.rpc('package_topic_list', { p_package: id })))
+          const ids = new Set<string>()
+          lists.forEach((l, i) => { const gs = use.get([...use.keys()][i])!; for (const x of (l.data ?? []) as { topic_id: string; grade: number }[]) if (gs.has(x.grade)) ids.add(x.topic_id) })
+          setAllowed(ids)
         }
       }
       setLoaded(true)
@@ -240,7 +250,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
         onClick={() => { setCg(g); setThisWeek(false) }}>{gradeName(g)} <small className="sub">{sorted.filter(t => t.grade === g).length}</small></button>)}</div>
       {nowWeek != null && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
       <input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" /></div>
-    {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Trường chưa được gán Gói STEM cho năm học hiện tại.' : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : 'Không có chủ đề phù hợp.'}</p>}
+    {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : 'Không có chủ đề phù hợp.'}</p>}
     {byTrack.map(({ tr, list }) => <section key={tr.code} className="libgrp" style={{ borderTopColor: PROGRAM_COLOR[tr.code] }}>
       <h3>{chip(tr.code)} {tr.name} <small className="sub">{list.length} chủ đề · {tiet(list)} tiết</small></h3>
       <div className="libcards">{list.map(t => { const w = weeks.get(t.id)
@@ -263,8 +273,8 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     <div className="fwtree ttcompact"><DataTable key={mode + admin} id={mode === 'topic' ? (admin ? 'lib-topics-v2' : 'lib-topics-school') : 'lib-items-' + mode} pro rows={(mode === 'topic' ? (!admin && thisWeek ? sorted.filter(inWeek) : sorted) : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
       cols={(mode === 'topic' ? (admin ? cols : schoolCols) : kcols) as never[]} noun={mode === 'topic' ? 'chủ đề' : 'mục'}
       onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicAll.get(r.topic_id)!) : setView(r)) as never} className="slt"
-      left={<span className="fwcap"><b>{crumb}</b>{allowed ? <span className="sub"> · theo gói trường đang dùng</span> : null}</span>}
-      empty={<span className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Trường chưa được gán Gói STEM cho năm học hiện tại.' : 'Không có chủ đề phù hợp.'}</span>}
+      left={<span className="fwcap"><b>{crumb}</b>{allowed ? <span className="sub"> · theo gói đang dùng</span> : null}</span>}
+      empty={<span className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : 'Không có chủ đề phù hợp.'}</span>}
       tree={((pre: (ProgramTopic | Item)[]) => {
         // Chủ đề khớp bộ lọc của bảng: chế độ chủ đề lấy thẳng các dòng, chế độ học liệu lấy chủ đề của các mục còn lại
         const ids = new Set(pre.map(r => mode === 'topic' ? r.id : (r as Item).topic_id))

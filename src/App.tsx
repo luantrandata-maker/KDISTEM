@@ -453,8 +453,10 @@ const STUDENT: PageMap = {
 const DEPARTMENT: PageMap = {
   // Tổng quan chương trình của Sở / Phòng (chốt 05/12): như Tổng quan KDI, chỉ trường thuộc đơn vị, không gia hạn; bấm trường xem nhanh
   'Tổng quan chương trình': DeptPh1Overview,
-  'Phân phối chương trình': ppctTabs('authority'),
-  'Chương trình giáo dục': eduProgramTabs('authority'),
+  // Mô hình mới (chốt 05/12): Sở xem trường áp dụng, phân phối theo trường, học liệu theo gói đang dùng — chỉ xem
+  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo trường', OrgPpctKdi]]} />,
+  'Chương trình giáo dục': (p: any) => <FramedTabs {...p} tabs={[['Trường áp dụng', SchoolPackages], ['Các gói STEM', ProgramPackages]]} />,
+  'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
   'E-learning & luyện thi': ElearningManage,
   'Ngân hàng câu hỏi': QuestionBank,

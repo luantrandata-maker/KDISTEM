@@ -1,5 +1,7 @@
 import { CoverPicker, coverStyle } from '../../components/Cover'
 import { HeadAction } from '../../components/PageFrame'
+import { ElView, HeadSave } from '../../components/ElView'
+import { ActionBar, type Act } from '../../components/ActionBar'
 import { DetailHead } from '../../components/DetailHead'
 import { useHiddenBtn } from '../../components/PageButtons'
 import { MultiSelect } from '../../components/MultiSelect'
@@ -171,37 +173,26 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated, onTemplates
     if (error || !data) return setErr('Không tạo được bài giảng: ' + errText(error?.message ?? ''))
     onCreated((data as { id: string }).id)
   }
+  // Tạo bài (191, vòng 2): trang riêng, Huỷ · Lưu trên đầu, form 3 cột; lấy bài có sẵn thì sang Kho bài giảng
   return (
-    <form onSubmit={create}>
-      <div className="bar"><b>{teacherId ? 'Tạo bài giảng mới' : 'Thêm mẫu bài giảng của KDI'}</b><span className="tools"><button type="button" onClick={onCancel}>← Danh sách</button></span></div>
-      {!PLAN_MODE && onTemplates && <div className="tplpick">
-        <label className="panel on"><input type="radio" name="from" checked readOnly /><b>Bài trống</b><small className="sub">Đặt tên bài rồi tự soạn slide, bài giảng tương tác, thêm hoạt động từ kho.</small></label>
-        <label className="panel"><input type="radio" name="from" checked={false} onChange={onTemplates} /><b>Từ mẫu bài giảng</b><small className="sub">Chọn bài trong Kho bài giảng (bài KDI, bài đồng nghiệp) để chép thành bản của bạn rồi sửa tiếp.</small></label>
-      </div>}
-      {PLAN_MODE && <><h3>1. Chọn mẫu giáo án</h3>
-      <div className="tplpick">
-        <label className={'panel' + (tpl === '' ? ' on' : '')}><input type="radio" name="tpl" checked={tpl === ''} onChange={() => setTpl('')} />
-          <b>Trang trắng</b><small className="sub">Tự đặt các mục và các bước hoạt động.</small></label>
-        {templates.map(t => (
-          <label key={t.id} className={'panel' + (tpl === t.id ? ' on' : '')}><input type="radio" name="tpl" checked={tpl === t.id} onChange={() => setTpl(t.id)} />
-            <b>{t.name}</b>{t.description && <small className="sub">{t.description}</small>}
-            <small>{t.sections.length} mục · {t.phases.length ? t.phases.map(p => p.title).join(' → ') : 'không chia pha'}</small></label>
-        ))}
-      </div></>}
-      <h3>{PLAN_MODE ? '2. Thông tin bài' : 'Thông tin bài'}</h3>
-      <div className="panel formgrid">
-        <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tên bài *</span><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={200} autoFocus /></label>
-        <label className="field"><span>Môn</span><SubjectPicker value={f.subject} onChange={v => setF({ ...f, subject: v })} emptyLabel="— Không chọn —" /></label>
-        <div className="field" style={{ gridColumn: 'span 2' }}><span>Khối</span><GradeChecks value={gradeList(f.grades)} onChange={g => setF({ ...f, grades: g.join(',') })} /></div>
-        {PLAN_MODE && <label className="field"><span>Số tiết</span><input type="number" min={1} max={20} value={f.periods} onChange={e => setF({ ...f, periods: e.target.value })} /></label>}
-        <label className="field" style={{ gridColumn: '1 / -1' }}><span>Chủ đề</span><TopicPicker value={f.topic_id} grades={gradeList(f.grades).map(Number)}
-          onChange={(id, tr, g) => setF({ ...f, topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !f.grades ? { grades: String(g) } : {}) })} /></label>
-        <label className="field"><span>Chương trình STEM (tiến trình bài giảng)</span><select value={f.program} onChange={e => setF({ ...f, program: e.target.value })}>
-          <option value="">— không theo CT —</option>{PROGRAMS.map(c => <option key={c}>{c}</option>)}</select></label>
-        <div className="formactions"><button className="primary" type="submit">Tạo và bắt đầu soạn</button></div>
-      </div>
-      {err && <p className="msg">{err}</p>}
-    </form>
+    <ElView back="Danh sách" onBack={onCancel} title={teacherId ? 'Tạo bài giảng mới' : 'Thêm mẫu bài giảng của KDI'}
+      actions={<>{onTemplates && <button type="button" onClick={onTemplates}>Chép từ Kho bài giảng</button>}<HeadSave onCancel={onCancel} form="newplan" /></>}>
+      <form id="newplan" onSubmit={create} className="panel">
+        <div className="formgrid g3">
+          <label className="field s2"><span>Tên bài *</span><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={200} autoFocus /></label>
+          <div className="field"><span>Khối</span><GradeChecks value={gradeList(f.grades)} onChange={g => setF({ ...f, grades: g.join(',') })} /></div>
+          <label className="field s2"><span>Chủ đề</span><TopicPicker value={f.topic_id} grades={gradeList(f.grades).map(Number)}
+            onChange={(id, tr, g) => setF({ ...f, topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !f.grades ? { grades: String(g) } : {}) })} /></label>
+          <label className="field"><span>Loại chương trình</span><select value={f.program} onChange={e => setF({ ...f, program: e.target.value })}>
+            <option value="">—</option>{PROGRAMS.map(c => <option key={c}>{c}</option>)}</select></label>
+          <label className="field"><span>Môn</span><SubjectPicker value={f.subject} onChange={v => setF({ ...f, subject: v })} emptyLabel="— Không chọn —" /></label>
+          {PLAN_MODE && <label className="field"><span>Số tiết</span><input type="number" min={1} max={20} value={f.periods} onChange={e => setF({ ...f, periods: e.target.value })} /></label>}
+          {PLAN_MODE && <label className="field"><span>Mẫu giáo án</span><select value={tpl} onChange={e => setTpl(e.target.value)}>
+            <option value="">Trang trắng</option>{templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+        </div>
+        {err && <p className="warnline">{err}</p>}
+      </form>
+    </ElView>
   )
 }
 
@@ -250,6 +241,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   const att = useAttachables(orgId)
   const { programs, units } = useProgramOptions(orgId)
   const classes = useMyClasses(teacherId)
+  const topicName = useTopicNames()
 
   async function load() {
     const { data, error } = await supabase.from('lesson_plans').select(PLAN_COLS).eq('id', id).maybeSingle()
@@ -361,37 +353,33 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
 
   return (
     <>
-      <div className="bar">
-        <span className="tools"><DetailHead back="Danh sách" onBack={close} />
-          <LStatusPill s={p.status} />{p.version_no > 0 && <small>Phiên bản {p.version_no}</small>}
-          {dirty && <small>Chưa lưu</small>}</span>
-        <span className="tools">
-          {PLAN_MODE && <button onClick={() => setPreview(!preview)}>{preview ? 'Quay lại soạn' : 'Xem trước giáo án'}</button>}
-          {blocksOf(p) > 0 && <button onClick={() => setOverlay({ plan: p, kind: 'player' })}><Icon n="eye" /> Xem như học sinh</button>}
-          <button onClick={() => (blocksOf(p) > 0 ? setOverlay({ plan: p, kind: 'show' }) : onPresent(p))} disabled={!p.slides.length && !blocksOf(p)}>Trình chiếu</button>
-          {go && <button onClick={teachTrial} title="Mở lớp học Giáo dục STEM với bài giảng này">Dạy thử</button>}
-          {!ro && <button onClick={() => save()} disabled={busy || !dirty}>Lưu nháp</button>}
-          {canSubmit && reviewRequired && <button className="primary" onClick={submit} disabled={busy}>Gửi duyệt</button>}
-          {canPublish && !hid('publish') && <button className={reviewRequired && p.status !== 'approved' ? '' : 'primary'} onClick={publish} disabled={busy}>{p.draft_of ? 'Xuất bản thay bản cũ' : 'Xuất bản'}</button>}
-          {canSubmit && !reviewRequired && <button onClick={submit} disabled={busy}>Gửi duyệt</button>}
-        </span>
-      </div>
+      {/* Đầu trang chuẩn (191, vòng 2): ← tên bài · trạng thái; một nút cho bước tiếp theo (Gửi duyệt / Xuất bản / Rút lại / Tạo bản nháp để sửa),
+          Lưu khi có thay đổi; Bỏ bản nháp là thùng rác. Các dải thông báo cũ gộp vào dòng phụ dưới tên bài. */}
+      <DetailHead back="Danh sách" onBack={close} title={p.title || 'Bài giảng chưa đặt tên'}
+        extra={<><LStatusPill s={p.status} />{p.version_no > 0 && <small className="sub"> v{p.version_no}</small>}{dirty && <small className="sub"> · Chưa lưu</small>}</>}
+        sub={[p.topic_id ? topicName(p.topic_id) : 'Chưa gắn chủ đề', p.grades && `Khối ${p.grades}`,
+          p.draft_of ? `Bản nháp sửa${link ? ` của “${link.title}”` : ''}: học sinh vẫn dùng bản đã xuất bản` : '',
+          p.status === 'pending' ? 'Đang chờ duyệt, rút lại để sửa tiếp' : '',
+          p.status === 'published' && link ? 'Đang có bản nháp sửa' : ''].filter(Boolean).join(' · ')}
+        actions={<ActionBar items={[
+          canSubmit && reviewRequired && { key: 'submit', label: 'Gửi duyệt', kind: 'primary', disabled: busy, onClick: submit },
+          canPublish && !hid('publish') && { key: 'pub', label: p.draft_of ? 'Xuất bản thay bản cũ' : 'Xuất bản', kind: reviewRequired && p.status !== 'approved' ? undefined : 'primary', disabled: busy, onClick: publish },
+          canSubmit && !reviewRequired && { key: 'submit2', label: 'Gửi duyệt', disabled: busy, onClick: submit },
+          p.status === 'pending' && { key: 'wd', label: 'Rút lại', kind: 'danger', disabled: busy, onClick: () => run('lesson_plan_withdraw', { p_plan: p.id }, 'Đã rút lại — bài giảng trở về bản nháp.') },
+          p.status === 'published' && (link ? { key: 'od', label: 'Mở bản nháp', kind: 'primary', onClick: () => onOpen(link.id) }
+            : { key: 'md', label: 'Tạo bản nháp để sửa', kind: 'primary', disabled: busy, onClick: makeDraft }),
+          ['approved', 'archived'].includes(p.status) && { key: 'nv', label: 'Tạo phiên bản mới', disabled: busy, onClick: () => run('lesson_plan_new_version', { p_plan: p.id }, 'Đã tạo phiên bản mới để soạn.') },
+          !!p.draft_of && !!link && { key: 'live', label: 'Xem bản đang dùng', onClick: () => onOpen(link.id) },
+          blocksOf(p) > 0 && { key: 'player', label: 'Xem như học sinh', onClick: () => setOverlay({ plan: p, kind: 'player' }) },
+          (p.slides.length > 0 || blocksOf(p) > 0) && { key: 'show', label: 'Trình chiếu', onClick: () => (blocksOf(p) > 0 ? setOverlay({ plan: p, kind: 'show' }) : onPresent(p)) },
+          go && { key: 'trial', label: 'Dạy thử', title: 'Mở lớp học Giáo dục STEM với bài giảng này', onClick: teachTrial },
+          PLAN_MODE && { key: 'pv', label: preview ? 'Quay lại soạn' : 'Xem trước giáo án', onClick: () => setPreview(!preview) },
+          !ro && { key: 'save', label: 'Lưu', disabled: busy || !dirty, onClick: () => save() },
+          !!p.draft_of && { key: 'drop', label: 'Bỏ bản nháp', icon: 'trash', disabled: busy, onClick: dropDraft },
+        ]} />} />
       <PlanOverlay o={overlay} onClose={() => setOverlay(null)} />
       {msg && <p className={msg[1] ? 'msg' : 'sub'}><b>{msg[0]}</b></p>}
-      {p.draft_of && <div className="panel bar" style={{ borderLeft: '4px solid var(--primary)', alignItems: 'center' }}>
-        <span><Icon n="pencil" /> Đây là <b>bản nháp để sửa</b>{link ? <> của “{link.title}”</> : null}. Học sinh và đồng nghiệp vẫn dùng bản đã xuất bản cho tới khi bạn bấm “Xuất bản thay bản cũ”.</span>
-        <span className="tools">{link && <button onClick={() => onOpen(link.id)} disabled={busy}>Xem bản đang dùng</button>}
-          <button className="danger" onClick={dropDraft} disabled={busy}>Bỏ bản nháp</button></span>
-      </div>}
-      {ro && <ReadOnlyBanner p={p} busy={busy} draftId={link && !p.draft_of ? link.id : null}
-        onWithdraw={() => run('lesson_plan_withdraw', { p_plan: p.id }, 'Đã rút lại — bài giảng trở về bản nháp.')}
-        onDraft={makeDraft} onOpenDraft={() => link && onOpen(link.id)}
-        onNewVersion={() => {
-          if (p.status === 'published' && !confirm('Gỡ xuất bản để sửa thẳng? Đồng nghiệp không còn thấy bài trong kho, lớp đang dùng sẽ thấy nội dung đang sửa. Muốn giữ bản đang dùng, chọn "Tạo bản nháp để sửa".')) return
-          run('lesson_plan_new_version', { p_plan: p.id }, p.status === 'published' ? 'Đã gỡ xuất bản — bài trở về đang soạn. Bản cũ vẫn lưu trong lịch sử.' : 'Đã tạo phiên bản mới để soạn. Bản cũ vẫn lưu trong lịch sử.')
-        }} />}
-      {p.status === 'rejected' && <div className="panel" style={{ borderLeft: '4px solid var(--bad, #dc2626)' }}>
-        <b>Bài giảng bị trả lại.</b> {p.review_note ? <>Góp ý: <i>{p.review_note}</i></> : 'Sửa theo góp ý rồi gửi duyệt lại.'}</div>}
+      {p.status === 'rejected' && <p className="msg">Bị trả lại{p.review_note ? <>: {p.review_note}</> : '. Sửa theo góp ý rồi gửi duyệt lại.'}</p>}
 
       {PLAN_MODE && preview ? (
         <>
@@ -427,27 +415,6 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   )
 }
 
-function ReadOnlyBanner({ p, busy, draftId, onWithdraw, onNewVersion, onDraft, onOpenDraft }: {
-  p: LPlan; busy: boolean; draftId: string | null; onWithdraw: () => void; onNewVersion: () => void; onDraft: () => void; onOpenDraft: () => void
-}) {
-  const text = p.status === 'pending' ? 'Bài giảng đang chờ duyệt nên không sửa được. Rút lại nếu cần sửa tiếp.'
-    : p.status === 'approved' ? 'Bài giảng đã được duyệt. Bấm “Xuất bản” để phát hành, hoặc tạo phiên bản mới nếu cần sửa.'
-    : p.status === 'published' ? (draftId ? `Đã xuất bản (phiên bản ${p.version_no}, ${fmtD(p.published_at)}) và đang có một bản nháp sửa. Học sinh vẫn xem bản này.`
-      : `Đã xuất bản (phiên bản ${p.version_no}, ${fmtD(p.published_at)}) nên đang ở chế độ xem. Muốn sửa, tạo bản nháp — học sinh vẫn xem bản này cho tới khi bạn xuất bản thay.`)
-    : 'Bài giảng đang lưu trữ. Tạo phiên bản mới để soạn tiếp.'
-  return (
-    <div className="panel bar" style={{ borderLeft: '4px solid var(--warn, #d97706)', alignItems: 'center' }}>
-      <span><Icon n="lock" /> {text}</span>
-      <span className="tools">
-        {p.status === 'pending' && <button onClick={onWithdraw} disabled={busy}>Rút lại</button>}
-        {p.status === 'published' && (draftId ? <button className="primary" onClick={onOpenDraft} disabled={busy}>Mở bản nháp</button>
-          : <button className="primary" onClick={onDraft} disabled={busy}>Tạo bản nháp để sửa</button>)}
-        {p.status === 'published' && !draftId && <button onClick={onNewVersion} disabled={busy}>Gỡ xuất bản</button>}
-        {['approved', 'archived'].includes(p.status) && <button onClick={onNewVersion} disabled={busy}>Tạo phiên bản mới</button>}
-      </span>
-    </div>
-  )
-}
 
 type TabP = { p: LPlan; upd: (x: Partial<LPlan>) => void; ro: boolean }
 
@@ -459,23 +426,23 @@ function InfoTab({ p, upd, ro, templates, programs, units }: TabP & { templates:
     upd({ template_id: tid || null, doc })
   }
   return (
-    <fieldset disabled={ro} className="panel formgrid" style={{ border: 0 }}>
-      <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tên bài *</span><input value={p.title} onChange={e => upd({ title: e.target.value })} maxLength={200} /></label>
-      <label className="field"><span>Môn</span><SubjectPicker value={p.subject} onChange={v => upd({ subject: v })} emptyLabel="— Không chọn —" /></label>
-      <div className="field" style={{ gridColumn: 'span 2' }}><span>Khối</span><GradeChecks value={gradeList(p.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
-      {PLAN_MODE && <label className="field"><span>Số tiết</span><input type="number" min={1} max={20} value={p.periods ?? ''} onChange={e => upd({ periods: e.target.value ? Number(e.target.value) : null })} /></label>}
-      <label className="field"><span>Nhóm chương trình</span>
+    <fieldset disabled={ro} className="panel formgrid g3 lsinfo">
+      {/* Form 3 cột (191, vòng 2): tên + khối, chủ đề + loại CT, môn + gói, tóm tắt */}
+      <label className="field s2"><span>Tên bài *</span><input value={p.title} onChange={e => upd({ title: e.target.value })} maxLength={200} /></label>
+      <div className="field"><span>Khối</span><GradeChecks value={gradeList(p.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
+      <label className="field s2"><span>Chủ đề</span>
+        <TopicPicker value={p.topic_id ?? null} disabled={ro} grades={gradeList(p.grades ?? '').map(Number)}
+          onChange={(id, tr, g) => upd({ topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !p.grades ? { grades: String(g) } : {}) })} /></label>
+      <label className="field"><span>Loại chương trình</span>
         <select value={p.program ?? ''} onChange={e => upd({ program: e.target.value || null })}><option value="">—</option>{PROGRAMS.map(c => <option key={c}>{c}</option>)}</select></label>
+      <label className="field"><span>Môn</span><SubjectPicker value={p.subject} onChange={v => upd({ subject: v })} emptyLabel="— Không chọn —" /></label>
+      <label className="field"><span>Nội dung Gói STEM</span>
+        <span><input type="checkbox" checked={p.from_package} onChange={e => upd({ from_package: e.target.checked })} /> Thuộc gói STEM của trường</span></label>
+      {PLAN_MODE && <label className="field"><span>Số tiết</span><input type="number" min={1} max={20} value={p.periods ?? ''} onChange={e => upd({ periods: e.target.value ? Number(e.target.value) : null })} /></label>}
       {PLAN_MODE && <label className="field"><span>Mẫu giáo án</span>
         <select value={p.template_id ?? ''} onChange={e => pickTemplate(e.target.value)} aria-label="Mẫu giáo án">
           <option value="">Trang trắng (không theo mẫu)</option>{templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
-      {/* Bài giảng gắn chủ đề (191) thay cho "Chương trình giáo dục · Bài" của khung cũ; chọn chủ đề thì tự lấy loại CT */}
-      <label className="field" style={{ gridColumn: 'span 2' }}><span>Chủ đề</span>
-        <TopicPicker value={p.topic_id ?? null} disabled={ro} grades={gradeList(p.grades ?? '').map(Number)}
-          onChange={(id, tr, g) => upd({ topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !p.grades ? { grades: String(g) } : {}) })} /></label>
-      <label className="field"><span>Nội dung Gói STEM</span>
-        <span><input type="checkbox" checked={p.from_package} onChange={e => upd({ from_package: e.target.checked })} /> Thuộc gói STEM của trường</span></label>
-      <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tóm tắt</span><textarea rows={2} value={p.summary ?? ''} onChange={e => upd({ summary: e.target.value })} /></label>
+      <label className="field wide"><span>Tóm tắt</span><textarea rows={2} value={p.summary ?? ''} onChange={e => upd({ summary: e.target.value })} /></label>
     </fieldset>
   )
 }
@@ -863,24 +830,39 @@ function PlanDetail({ id, orgId, templates, onClose, onEdit, onPresent }: {
 }
 
 // Nội dung một bài giảng để xem (chế độ chỉ bài giảng): thông tin, mục tiêu, tiến trình các khối, danh sách slide
+// Trang xem bài giảng (191, vòng 2): cột chính là nội dung (mục tiêu, khối tương tác, slide), cột phụ là thông tin chung
 export function LectureView({ plan, teacher, school }: { plan: LPlan; teacher?: string | null; school?: string | null }) {
   const l = asLesson(plan.lesson)
-  const blocks = lessonStats(l).blocks
+  const st = lessonStats(l)
+  const topicName = useTopicNames()
+  const { byCode } = useStemTracks()
   return (
-    <article className="plandoc">
-      <header>
-        {school && <small>{school}</small>}
-        <h1>{plan.title}</h1>
-        <p>{[plan.subject && `Môn ${plan.subject}`, plan.grades && `Khối ${plan.grades}`, plan.program, teacher && `Giáo viên: ${teacher}`,
-          plan.version_no > 0 && `Phiên bản ${plan.version_no}`].filter(Boolean).join(' · ')}</p>
-        {plan.summary && <p><i>{plan.summary}</i></p>}
-      </header>
-      {(l?.goals ?? []).length > 0 && <section><h2>Mục tiêu bài học</h2><ul>{l!.goals!.map((g, i) => <li key={i}>{g}</li>)}</ul></section>}
-      {l && blocks > 0 && <section><h2>Bài giảng tương tác</h2><LessonOutline lesson={l} ct={plan.program} /></section>}
-      {plan.slides.length > 0 && <section><h2>Slide trình chiếu ({plan.slides.length})</h2>
-        <ol>{plan.slides.map((x, i) => <li key={x.id ?? i}>{x.title || `Slide ${i + 1}`}</li>)}</ol></section>}
-      {!blocks && !plan.slides.length && <p className="sub">Bài chưa có nội dung.</p>}
-    </article>
+    <div className="pdsub pdgrid">
+      <div className="pdmain">
+        {(l?.goals ?? []).length > 0 && <div className="panel pdcard"><h4>Mục tiêu bài học</h4><ul className="lvgoals">{l!.goals!.map((g, i) => <li key={i}>{g}</li>)}</ul></div>}
+        {l && st.blocks > 0 && <div className="panel pdcard"><h4>Bài giảng tương tác <small className="sub">{st.blocks} khối · {st.interactive} tương tác · khoảng {st.minutes} phút</small></h4>
+          <LessonOutline lesson={l} ct={plan.program} /></div>}
+        {plan.slides.length > 0 && <div className="panel pdcard"><h4>Slide trình chiếu <small className="sub">{plan.slides.length} slide</small></h4>
+          <ol className="lvslides">{plan.slides.map((x, i) => <li key={x.id ?? i}><span>{i + 1}</span>{x.title || `Slide ${i + 1}`}</li>)}</ol></div>}
+        {!st.blocks && !plan.slides.length && <div className="panel pdcard"><small className="sub">Bài chưa có nội dung.</small></div>}
+      </div>
+      <div className="pdside">
+        <div className="panel pdcard"><h4>Thông tin chung</h4>
+          <dl className="pddl sm">
+            <dt>Chủ đề</dt><dd>{plan.topic_id ? topicName(plan.topic_id) : <span className="pill warn">Chưa gắn chủ đề</span>}</dd>
+            <dt>Khối</dt><dd>{plan.grades ? `Khối ${plan.grades}` : '—'}</dd>
+            <dt>Loại CT</dt><dd>{plan.program ? byCode[plan.program]?.name ?? trackLabel(plan.program) : '—'}</dd>
+            <dt>Giáo viên</dt><dd>{teacher ?? '—'}</dd>
+            {school && <><dt>Trường</dt><dd>{school}</dd></>}
+            <dt>Phiên bản</dt><dd>{plan.version_no > 0 ? `v${plan.version_no}${plan.published_at ? ' · ' + fmtD(plan.published_at) : ''}` : '—'}</dd>
+            <dt>Cập nhật</dt><dd>{fmtD(plan.updated_at)}</dd>
+            {plan.library_item_id && <><dt>Nguồn</dt><dd>Chép từ bài giảng KDI</dd></>}
+          </dl>
+        </div>
+        {plan.summary && <div className="panel pdcard"><h4>Tóm tắt</h4><p>{plan.summary}</p></div>}
+        {plan.review_note && <div className="panel pdcard"><h4>Ý kiến duyệt gần nhất</h4><p>{plan.review_note}</p></div>}
+      </div>
+    </div>
   )
 }
 

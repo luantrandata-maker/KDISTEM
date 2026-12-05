@@ -5,6 +5,9 @@ import { useHiddenBtn } from '../../components/PageButtons'
 import { MultiSelect } from '../../components/MultiSelect'
 import { NameLink, SelBar, SelTd, SelTh, useRowSel } from '../../components/TableSel'
 import { Icon } from '../../components/Icon'
+import { RowMenu } from '../../components/ProTools'
+import { useTopicNames, LessonList, TopicPicker, type LessonRow } from './LessonList'
+import { PlanPreview } from './Admin'
 // Soạn bài giảng (060): giáo án theo mẫu, tiến trình dạy học theo bước, gắn hoạt động / học liệu / rubric / định mức vật tư,
 // xem trước – in, trình chiếu, dạy thử; lưu nháp → gửi duyệt → xuất bản; nhân bản, phiên bản, dạy thử & góp ý
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
@@ -48,7 +51,7 @@ const IN_TAB: Record<LTab, LStatus[]> = {
   all: [], draft: ['draft', 'editing'], pending: ['pending', 'approved'], rejected: ['rejected'], published: ['published', 'archived'],
 }
 
-export function TeacherLessonStudio({ teacherId, orgId, go }: TProps) {
+export function TeacherLessonStudio({ teacherId, orgId, go, goTab }: TProps & { goTab?: (label: string) => void }) {
   const hid = useHiddenBtn()
   const { codes: PROGRAMS } = useStemTracks()
   const [plans, setPlans] = useState<LPlan[]>([])
@@ -61,6 +64,7 @@ export function TeacherLessonStudio({ teacherId, orgId, go }: TProps) {
   const [reviewRequired, setReviewRequired] = useState(false)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const templates = useTemplates()
+  const topicName = useTopicNames()
   // Trang khác (Kho bài giảng, Thư viện STEM) mở thẳng một giáo án
   useEffect(() => {
     let id: string | null = null
@@ -99,7 +103,7 @@ export function TeacherLessonStudio({ teacherId, orgId, go }: TProps) {
   }
 
   if (!teacherId) return <NoTeacher />
-  if (view.mode === 'new') return <NewPlan teacherId={teacherId} orgId={orgId} templates={templates} onTemplates={() => { setView({ mode: 'list' }); setLibrary(true) }}
+  if (view.mode === 'new') return <NewPlan teacherId={teacherId} orgId={orgId} templates={templates} onTemplates={goTab ? () => goTab('Kho bài giảng') : undefined}
     onCancel={() => setView({ mode: 'list' })} onCreated={id => { load(); setView({ mode: 'edit', id }) }} />
   if (view.mode === 'edit') return <Editor id={view.id} teacherId={teacherId} orgId={orgId} go={go} templates={templates} reviewRequired={reviewRequired}
     onClose={() => { setView({ mode: 'list' }); load() }} onOpen={id => setView({ mode: 'edit', id })} onPresent={p => setView({ mode: 'present', plan: p, i: 0, back: p.id })} />
@@ -109,62 +113,37 @@ export function TeacherLessonStudio({ teacherId, orgId, go }: TProps) {
   return (
     <>
       <PlanOverlay o={overlay} onClose={() => setOverlay(null)} />
-      <div className="bar">
-        {library
-          ? <p className="sub" style={{ margin: 0 }}><button onClick={() => setLibrary(false)} style={{ marginRight: 10 }}>← Bài giảng của tôi</button><b>Mẫu bài giảng</b> · bài mẫu của KDI, của trường và bài đồng nghiệp đã xuất bản. Bấm “Dùng mẫu này” để có bản của bạn rồi sửa tiếp.</p>
-          : <Tabs<LTab> value={tab} onChange={setTab} items={[['all', 'Tất cả', count('all')], ['draft', 'Đang soạn', count('draft')],
-              ['pending', 'Chờ duyệt / đã duyệt', count('pending')], ['rejected', 'Bị trả lại', count('rejected')], ['published', 'Đã xuất bản', count('published')]]} />}
-        <span className="tools">
-          {!library && <button onClick={() => setLibrary(true)}>Mẫu bài giảng</button>}
-          {go && <button onClick={() => go('Thư viện STEM')} title="Học liệu do Sở, Phòng, KDI Education phát hành">Thư viện STEM</button>}
-          {!hid('new') && <HeadAction><button className="primary ttadd" onClick={() => setView({ mode: 'new' })}>+ Tạo bài giảng</button></HeadAction>}
-        </span>
-      </div>
-      {!library && <p className="sub" style={{ marginTop: 0 }}>{reviewRequired
-        ? 'Trường đang bật quy trình duyệt bài giảng: soạn xong bấm “Gửi duyệt”, được duyệt rồi mới xuất bản.'
-        : 'Trường chưa bật quy trình duyệt bài giảng: soạn xong bạn tự xuất bản. Có thể gửi duyệt nếu muốn tổ chuyên môn góp ý.'}</p>}
-      <div className="tools" style={{ marginBottom: 12 }}>
-        <input className="search" style={{ margin: 0 }} placeholder="Tìm theo tên bài…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm bài giảng" />
-        <select value={program} onChange={e => setProgram(e.target.value)} aria-label="Lọc chương trình">
-          <option value="">Tất cả chương trình</option>{PROGRAMS.map(c => <option key={c}>{c}</option>)}</select>
+      {/* Bài giảng của tôi (191): ô tìm + lọc trạng thái một hàng; thẻ bấm để mở, thao tác phụ trong ⋮; kho bài giảng ở tab riêng */}
+      {!hid('new') && <HeadAction><button className="primary ttadd" onClick={() => setView({ mode: 'new' })}>+ Tạo bài giảng</button></HeadAction>}
+      <div className="libbar">
+        <div className="seg" role="tablist" aria-label="Trạng thái">{([['all', 'Tất cả'], ['draft', 'Đang soạn'], ['pending', 'Chờ duyệt'], ['rejected', 'Bị trả lại'], ['published', 'Đã xuất bản']] as [LTab, string][])
+          .map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} <small className="sub">{count(k)}</small></button>)}</div>
+        <span className="libend"><input className="libq" placeholder="Tìm bài giảng…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm bài giảng" /></span>
       </div>
       {err && <p className="msg">{err}</p>}
       <div className="lessongrid">
         {shown.map(p => {
-          const tpl = templates.find(t => t.id === p.template_id)
+          const openIt = () => setView({ mode: 'edit', id: draftOf.get(p.id)?.id ?? p.id })
           return (
-            <div className="panel lessoncard" key={p.id}>
+            <div className="panel lessoncard lcpick" key={p.id} role="button" tabIndex={0} onClick={openIt} onKeyDown={e => { if (e.key === 'Enter') openIt() }}>
               <div className="lessoncover" style={coverStyle(p, true)}>
                 {p.program && <span className="progchip" style={{ background: PROGRAM_COLOR[p.program], color: '#fff' }}>{trackLabel(p.program)}</span>}
-                {p.from_package && <span className="progchip pkgchip">Gói STEM</span>}
-                {p.is_template && <span className="progchip pkgchip">Mẫu</span>}
-                {p.library_item_id && <span className="progchip pkgchip" title={`Từ kho học liệu dùng chung, phiên bản ${p.library_version ?? '?'}`}>Từ kho v{p.library_version}</span>}
-                <span className="slidecount">{blocksOf(p) > 0 ? `${blocksOf(p)} khối · ${lessonStats(asLesson(p.lesson)).interactive} tương tác` : PLAN_MODE ? `${p.steps.length} bước · ${p.slides.length} slide` : `${p.slides.length} slide`}</span>
+                {p.library_item_id && <span className="progchip pkgchip" title={`Chép từ bài giảng KDI, phiên bản ${p.library_version ?? '?'}`}>Từ bài KDI</span>}
+                <span className="slidecount">{blocksOf(p) > 0 ? `${blocksOf(p)} khối · ${lessonStats(asLesson(p.lesson)).interactive} tương tác` : `${p.slides.length} slide`}</span>
               </div>
               <b>{p.title}</b>
-              <small>{[p.subject, p.grades && `Khối ${p.grades}`, PLAN_MODE && p.periods && `${p.periods} tiết`, PLAN_MODE && tpl?.name].filter(Boolean).join(' · ')}{library && p.teachers ? ` · ${p.teachers.full_name}` : ''}</small>
-              <div className="lessonfoot">
-                <LStatusPill s={p.status} />{p.version_no > 0 && <small>v{p.version_no}</small>}
-                <small>{ago(p.updated_at)}</small>
-              </div>
+              <small className="sub">{[(p as LPlan & { topic_id?: string | null }).topic_id ? topicName((p as LPlan & { topic_id?: string | null }).topic_id!) : 'Chưa gắn chủ đề', p.grades && `Khối ${p.grades}`].filter(Boolean).join(' · ')}</small>
               {p.status === 'rejected' && p.review_note && <small className="msg" style={{ margin: 0 }}>Góp ý: {p.review_note}</small>}
-              {!library && draftOf.has(p.id) && <small className="sub" style={{ margin: 0 }}><Icon n="pencil" /> Đang có bản nháp sửa · {ago(draftOf.get(p.id)!.updated_at)}</small>}
-              <div className="tools">
-                {library ? <>
-                  <button className="primary" onClick={() => clone(p)}>Dùng mẫu này</button>
-                  <button onClick={() => present(p)}>Trình chiếu</button>
-                  {blocksOf(p) > 0 && <button onClick={() => setOverlay({ plan: p, kind: 'player' })}>Xem như học sinh</button>}
-                </> : <>
-                  <button className="primary" onClick={() => setView({ mode: 'edit', id: draftOf.get(p.id)?.id ?? p.id })}>{editable(p.status) || draftOf.has(p.id) ? 'Soạn' : 'Mở'}</button>
-                  <button onClick={() => present(p)}>Trình chiếu</button>
-                  <button onClick={() => clone(p)}>Nhân bản</button>
-                  {p.status !== 'pending' && <button className="x" onClick={() => remove(p)} aria-label={`Xoá ${p.title}`}>×</button>}
-                </>}
+              {draftOf.has(p.id) && <small className="sub"><Icon n="pencil" /> Đang có bản nháp sửa · {ago(draftOf.get(p.id)!.updated_at)}</small>}
+              <div className="lessonfoot" onClick={e => e.stopPropagation()}>
+                <span><LStatusPill s={p.status} /> <small className="sub">{ago(p.updated_at)}</small></span>
+                <RowMenu label={p.title} items={[{ label: 'Trình chiếu', onClick: () => present(p) }, { label: 'Nhân bản', onClick: () => clone(p) },
+                  ...(p.status !== 'pending' ? [{ label: 'Xoá', danger: true, onClick: () => remove(p) }] : [])]} />
               </div>
             </div>
           )
         })}
-        {shown.length === 0 && <p className="sub">{library ? 'Kho chưa có bài nào.' : 'Chưa có bài giảng nào ở mục này. Bấm “Tạo bài giảng” để soạn từ bài trống, hoặc vào “Mẫu bài giảng” để dùng mẫu.'}</p>}
+        {shown.length === 0 && <p className="sub">Chưa có bài giảng nào ở mục này.</p>}
       </div>
     </>
   )
@@ -177,7 +156,7 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated, onTemplates
 }) {
   const { codes: PROGRAMS } = useStemTracks()
   const [tpl, setTpl] = useState<string>('')
-  const [f, setF] = useState({ title: '', subject: '', grades: '', periods: '2', program: '' })
+  const [f, setF] = useState({ title: '', subject: '', grades: '', periods: '2', program: '', topic_id: null as string | null })
   const [err, setErr] = useState('')
   async function create(e: React.FormEvent) {
     e.preventDefault()
@@ -187,7 +166,7 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated, onTemplates
     const { data, error } = await supabase.from('lesson_plans').insert({
       org_id: orgId, teacher_id: teacherId, is_template: !teacherId, status: 'draft', title: f.title.trim(), subject: f.subject || null, grades: f.grades || null,
       periods: PLAN_MODE ? Number(f.periods) || null : null, template_id: PLAN_MODE ? t?.id ?? null : null, doc: Object.fromEntries((t?.sections ?? []).map(s => [s.key, ''])),
-      steps: [], slides: [{ ...newSlide('title'), title: f.title.trim() }], program: f.program || null, lesson: emptyLesson(f.program || null),
+      steps: [], slides: [{ ...newSlide('title'), title: f.title.trim() }], program: f.program || null, topic_id: f.topic_id, lesson: emptyLesson(f.program || null),
     }).select('id').single()
     if (error || !data) return setErr('Không tạo được bài giảng: ' + errText(error?.message ?? ''))
     onCreated((data as { id: string }).id)
@@ -197,7 +176,7 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated, onTemplates
       <div className="bar"><b>{teacherId ? 'Tạo bài giảng mới' : 'Thêm mẫu bài giảng của KDI'}</b><span className="tools"><button type="button" onClick={onCancel}>← Danh sách</button></span></div>
       {!PLAN_MODE && onTemplates && <div className="tplpick">
         <label className="panel on"><input type="radio" name="from" checked readOnly /><b>Bài trống</b><small className="sub">Đặt tên bài rồi tự soạn slide, bài giảng tương tác, thêm hoạt động từ kho.</small></label>
-        <label className="panel"><input type="radio" name="from" checked={false} onChange={onTemplates} /><b>Từ mẫu bài giảng</b><small className="sub">Chọn một mẫu của KDI / trường, bấm “Dùng mẫu này” để có bản của bạn rồi sửa tiếp.</small></label>
+        <label className="panel"><input type="radio" name="from" checked={false} onChange={onTemplates} /><b>Từ mẫu bài giảng</b><small className="sub">Chọn bài trong Kho bài giảng (bài KDI, bài đồng nghiệp) để chép thành bản của bạn rồi sửa tiếp.</small></label>
       </div>}
       {PLAN_MODE && <><h3>1. Chọn mẫu giáo án</h3>
       <div className="tplpick">
@@ -215,6 +194,8 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated, onTemplates
         <label className="field"><span>Môn</span><SubjectPicker value={f.subject} onChange={v => setF({ ...f, subject: v })} emptyLabel="— Không chọn —" /></label>
         <div className="field" style={{ gridColumn: 'span 2' }}><span>Khối</span><GradeChecks value={gradeList(f.grades)} onChange={g => setF({ ...f, grades: g.join(',') })} /></div>
         {PLAN_MODE && <label className="field"><span>Số tiết</span><input type="number" min={1} max={20} value={f.periods} onChange={e => setF({ ...f, periods: e.target.value })} /></label>}
+        <label className="field" style={{ gridColumn: '1 / -1' }}><span>Chủ đề</span><TopicPicker value={f.topic_id} grades={gradeList(f.grades).map(Number)}
+          onChange={(id, tr, g) => setF({ ...f, topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !f.grades ? { grades: String(g) } : {}) })} /></label>
         <label className="field"><span>Chương trình STEM (tiến trình bài giảng)</span><select value={f.program} onChange={e => setF({ ...f, program: e.target.value })}>
           <option value="">— không theo CT —</option>{PROGRAMS.map(c => <option key={c}>{c}</option>)}</select></label>
         <div className="formactions"><button className="primary" type="submit">Tạo và bắt đầu soạn</button></div>
@@ -317,7 +298,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
     const body = {
       title: p!.title.trim() || 'Bài giảng chưa đặt tên', subject: p!.subject || null, grades: p!.grades || null, program: p!.program || null,
       from_package: p!.from_package, summary: p!.summary || null, slides: p!.slides, template_id: p!.template_id, doc: p!.doc, steps: p!.steps,
-      program_id: p!.program_id, unit_id: p!.unit_id, library_ids: p!.library_ids, rubric_ids: p!.rubric_ids, norm_id: p!.norm_id,
+      program_id: p!.program_id, unit_id: p!.unit_id, topic_id: p!.topic_id ?? null, library_ids: p!.library_ids, rubric_ids: p!.rubric_ids, norm_id: p!.norm_id,
       norm_adjust: p!.norm_adjust, periods: p!.periods, lesson: p!.lesson?.goals ? { ...p!.lesson, goals: p!.lesson.goals.map((g: string) => g.trim()).filter(Boolean) } : (p!.lesson ?? {}), cover_url: p!.cover_url?.trim() || null,
       ...(p!.status === 'draft' ? { status: 'editing' } : {}),
     }
@@ -472,7 +453,6 @@ type TabP = { p: LPlan; upd: (x: Partial<LPlan>) => void; ro: boolean }
 
 function InfoTab({ p, upd, ro, templates, programs, units }: TabP & { templates: Template[]; programs: ReturnType<typeof useProgramOptions>['programs']; units: ReturnType<typeof useProgramOptions>['units'] }) {
   const { codes: PROGRAMS } = useStemTracks()
-  const tree = unitTree(units, p.program_id, 'lesson', p.unit_id)
   function pickTemplate(tid: string) {
     const t = templates.find(x => x.id === tid)
     const doc = { ...p.doc }; (t?.sections ?? []).forEach(s => { if (!(s.key in doc)) doc[s.key] = '' })
@@ -489,12 +469,10 @@ function InfoTab({ p, upd, ro, templates, programs, units }: TabP & { templates:
       {PLAN_MODE && <label className="field"><span>Mẫu giáo án</span>
         <select value={p.template_id ?? ''} onChange={e => pickTemplate(e.target.value)} aria-label="Mẫu giáo án">
           <option value="">Trang trắng (không theo mẫu)</option>{templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
-      <label className="field"><span>Chương trình giáo dục</span>
-        <select value={p.program_id ?? ''} onChange={e => upd({ program_id: e.target.value || null, unit_id: null })} aria-label="Chương trình giáo dục">
-          <option value="">— không gắn —</option>{programs.map(x => <option key={x.id} value={x.id}>{progLabel(x)}{x.status === 'draft' ? ' · nháp' : ''}</option>)}</select></label>
-      <label className="field"><span>Bài trong chương trình</span>
-        <select value={p.unit_id ?? ''} onChange={e => upd({ unit_id: e.target.value || null })} disabled={ro || !p.program_id} aria-label="Bài trong chương trình">
-          <option value="">— chọn bài —</option>{tree.map(u => <option key={u.id} value={u.id}>{u.label}</option>)}</select></label>
+      {/* Bài giảng gắn chủ đề (191) thay cho "Chương trình giáo dục · Bài" của khung cũ; chọn chủ đề thì tự lấy loại CT */}
+      <label className="field" style={{ gridColumn: 'span 2' }}><span>Chủ đề</span>
+        <TopicPicker value={p.topic_id ?? null} disabled={ro} grades={gradeList(p.grades ?? '').map(Number)}
+          onChange={(id, tr, g) => upd({ topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !p.grades ? { grades: String(g) } : {}) })} /></label>
       <label className="field"><span>Nội dung Gói STEM</span>
         <span><input type="checkbox" checked={p.from_package} onChange={e => upd({ from_package: e.target.checked })} /> Thuộc gói STEM của trường</span></label>
       <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tóm tắt</span><textarea rows={2} value={p.summary ?? ''} onChange={e => upd({ summary: e.target.value })} /></label>
@@ -904,4 +882,31 @@ export function LectureView({ plan, teacher, school }: { plan: LPlan; teacher?: 
       {!blocks && !plan.slides.length && <p className="sub">Bài chưa có nội dung.</p>}
     </article>
   )
+}
+
+// ===== Kho bài giảng của giáo viên (191): bài giảng KDI + bài đồng nghiệp / mẫu của trường, theo chủ đề =====
+// Bấm dòng: bài của trường mở trang xem (nút "Dùng bài này"); bài KDI hỏi rồi chép thành bài của mình. Chép xong mở trình soạn ở tab Bài giảng của tôi.
+export function TeacherLessonShelf({ teacherId, orgId, goTab }: TProps & { goTab?: (label: string) => void }) {
+  const [open, setOpen] = useState<LPlan | null>(null)
+  const [err, setErr] = useState('')
+  if (!teacherId) return <NoTeacher />
+  const toMine = (id: string) => { try { sessionStorage.setItem('kdi.openPlan', id) } catch { /* bỏ qua */ } goTab?.('Bài giảng của tôi') }
+  async function useLib(r: LessonRow) {
+    if (!confirm(`Chép bài giảng KDI “${r.title}” thành bài của bạn để sửa và dạy?`)) return
+    const { data, err } = await rpcErr('library_adopt', { p_item: r.id, p_template: false })
+    if (err) return setErr('Không chép được: ' + err)
+    toMine((data as { lesson_plan_id: string }).lesson_plan_id)
+  }
+  async function usePlan(p: LPlan) {
+    const { data, err } = await rpcErr('lesson_plan_clone', { p_plan: p.id, p_title: null })
+    if (err) return setErr('Không chép được: ' + err)
+    toMine(data as string)
+  }
+  async function pick(r: LessonRow) {
+    if (r.src === 'lib') return useLib(r)
+    const { data } = await supabase.from('lesson_plans').select(PLAN_COLS).eq('id', r.id).maybeSingle()
+    if (data) setOpen(normPlan(data as LPlan))
+  }
+  if (open) return <PlanPreview plan={open} orgId={orgId} onClose={() => setOpen(null)} acts={[{ key: 'use', label: 'Dùng bài này', kind: 'primary', onClick: () => usePlan(open) }]} />
+  return <>{err && <p className="msg">{err}</p>}<LessonList scope="shelf" orgId={orgId} teacherId={teacherId} onOpen={pick} /></>
 }

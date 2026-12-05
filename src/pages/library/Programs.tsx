@@ -63,7 +63,7 @@ export function LibraryPrograms({ teacherId, go }: Props) {
   const subjects = [...new Set(progs.flatMap(p => [p.main_subject, ...(p.integrated_subjects ?? [])]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))
   const shown = progs.filter(p => (!q || (p.title + ' ' + (p.code ?? '') + ' ' + p.main_subject).toLowerCase().includes(q.toLowerCase()))
     && (!g || grades(p).includes(Number(g))) && (!subj || p.main_subject === subj || p.integrated_subjects?.includes(subj)))
-  const openPlan = (id: string) => { try { sessionStorage.setItem('kdi.openPlan', id) } catch { /* bỏ qua */ } go?.('Soạn bài giảng') }
+  const openPlan = (id: string) => { try { sessionStorage.setItem('kdi.openPlan', id) } catch { /* bỏ qua */ } go?.('Bài giảng') }
 
   const prog = progs.find(p => p.id === pid)
   if (prog && tid) {
@@ -109,7 +109,7 @@ export function LibraryPrograms({ teacherId, go }: Props) {
       {teacherId && (
         <div className="mylessons">
           <div className="bar" style={{ margin: 0 }}><b>Bài giảng tương tác của tôi <span className="pill">{mine.filter(m => m.status === 'published').length} đã xuất bản</span></b>
-            {go && <button type="button" className="linkbtn" onClick={() => go('Soạn bài giảng')}>Mở trình soạn bài ›</button>}</div>
+            {go && <button type="button" className="linkbtn" onClick={() => go('Bài giảng')}>Mở trình soạn bài ›</button>}</div>
           {mine.length ? <div className="row">{mine.map(m => (
             <button type="button" key={m.id} onClick={() => openPlan(m.id)}><b className="ellipsis">{m.title}</b>
               <small className="sub">{[m.subject, m.grades && `Khối ${m.grades}`, `${lessonStats(asLesson(m.lesson)).blocks} khối`].filter(Boolean).join(' · ')}</small></button>

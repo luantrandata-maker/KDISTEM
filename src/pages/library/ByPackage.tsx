@@ -184,7 +184,8 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
         <span className="gtlbl">{label}{sub && <small className="gtsubl">{sub}</small>}</span><span className="gtcnt">{count}</span></button></div>
 
   const has = (v: number) => (v ? 'Đã có' : 'Chưa có')
-  const nParts = (t: ProgramTopic) => { const c = cnt(t); return (['plan', 'lecture', 'worksheet', 'test', 'material', 'resource'] as const).filter(k => c[k]).length }
+  // Số phần đã có: theo useTopicParts (tính cả bài giảng tương tác KDI gắn chủ đề, 191)
+  const nParts = (t: ProgramTopic) => tparts?.get(t.id)?.size ?? 0
   const num = (k: keyof Count, label: string): Col<ProgramTopic> => ({ key: k, label, thClass: 'c-fit', text: t => has(cnt(t)[k]), cell: t => n(cnt(t)[k]) })
   const cols: Col<ProgramTopic>[] = [
     { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, text: t => `${t.title} ${t.code ?? ''}`, cell: t => <b title={t.code ?? undefined}>{t.title}</b> },
@@ -194,7 +195,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'state', thClass: 'c-fit', label: 'Trạng thái', text: t => statusText(t), cell: t => <StatusPill t={t} /> },
     // 6 phần học liệu gộp một cột chấm (chốt 05/12); lọc theo cột chọn được phần còn thiếu
     { key: 'parts', label: 'Học liệu', thClass: 'c-fit', text: t => nParts(t) === 6 ? 'Đủ 6 phần' : 'Còn thiếu',
-      values: t => { const c = cnt(t), miss = TOPIC_KINDS.filter(k => !c[k.key as keyof Count]).map(k => 'Thiếu ' + k.label); return miss.length ? miss : ['Đủ 6 phần'] },
+      values: t => { const h = tparts?.get(t.id), miss = TOPIC_KINDS.filter(k => !h?.has(k.key)).map(k => 'Thiếu ' + k.label); return miss.length ? miss : ['Đủ 6 phần'] },
       cell: t => <PartsCell m={tparts} topicId={t.id} /> },
     // Số trường đã xếp lịch chủ đề: chỉ KDI cần (trường xem học liệu của mình thì bỏ cột này)
     ...(admin ? [{ key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: (t: ProgramTopic) => String(sched.get(t.id)?.size ?? 0),

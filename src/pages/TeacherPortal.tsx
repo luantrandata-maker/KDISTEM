@@ -77,8 +77,8 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
         <div className="card"><strong>{todo.grade}</strong><span>Bài chờ chấm</span></div>
       </div>
       <div className="tiles">
-        {[['Giáo dục STEM', todo.live ? 'Đang có tiết mở — vào lại' : 'Mở lớp bằng mã PIN'], ['Soạn bài giảng', 'Slide, câu hỏi, nhiệm vụ'],
-          ['Kho hoạt động & Bài giảng', '8 mẫu trò chơi, phiếu học tập'], ['Học trước & tự học', 'Giao bài trước tiết, theo dõi từng HS'],
+        {[['Giáo dục STEM', todo.live ? 'Đang có tiết mở — vào lại' : 'Mở lớp bằng mã PIN'], ['Bài giảng', 'Bài giảng theo chủ đề, kho hoạt động'],
+          ['Học trước & tự học', 'Giao bài trước tiết, theo dõi từng HS'],
           ['Bài tập', 'Giao bài, chia nhóm'], ['Đặt phòng STEM', 'Mượn phòng, mượn thiết bị']].map(([p, d]) => (
           <button key={p} className="tile" onClick={() => go?.(p)}><b>{p}</b><small>{d}</small></button>
         ))}

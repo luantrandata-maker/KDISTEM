@@ -6,6 +6,8 @@ import { Tabs } from '../teacher/common'
 import { StatCards, type Stat as CardStat } from '../../components/StatCards'
 import { DataTable, type Col as DCol } from '../../components/DataTable'
 import { PageCorner } from '../../components/PageCorner'
+import { HeadAction } from '../../components/PageFrame'
+import { LessonList } from '../lessons/LessonList'
 import type { RowAction } from '../../components/ProTools'
 import { useGradeTree } from '../../components/GradeTree'
 import { gradeList } from '../../components/Pickers'
@@ -695,19 +697,21 @@ const ALL_LESSONS: Spec = {
   file: 'bai-giang', empty: 'Chưa có bài giảng.',
 }
 export function SysLessons({ orgId }: { orgId?: string | null }) {
-  // Bài KDI: bấm dòng mở trang chi tiết (xem slide, thông tin, phiên bản), nút Sửa mở trình soạn của kho học liệu; bài giáo viên mở trình soạn bài giảng
+  // Một bảng bài giảng theo chủ đề (191): bài KDI mở trang chi tiết (slide, thông tin, phiên bản), ✎ mở trình soạn của kho học liệu;
+  // bài giáo viên mở trang xem bài giảng
   const [lib, setLib] = useState<null | { editId?: string }>(null)
   const [view, setView] = useState<string | null>(null)
+  const [desk, setDesk] = useState<string | null>(null)
   const [k, setK] = useState(0)
   const done = () => { setLib(null); setK(x => x + 1) }
   return <>
     {lib && <Suspense fallback={null}><LibraryManage orgId={orgId ?? null} only="lesson" start={lib.editId ? { editId: lib.editId } : { newKind: 'lesson' }} onDone={done} onChanged={() => setK(x => x + 1)} /></Suspense>}
     {view && <Suspense fallback={<p className="sub">Đang mở bài giảng…</p>}>
       <LessonDetail key={view + k} id={view} orgId={orgId ?? null} onBack={() => setView(null)} onEdit={id => { setView(id); setLib({ editId: id }) }} /></Suspense>}
-    <div hidden={!!view}><BankList key={k} spec={ALL_LESSONS} orgId={view ? null : orgId} add="+ Thêm bài giảng" onPick={r => (r.lib ? (setView(r.id), true) : false)} onAdd={() => setLib({})}
-      menu={(r, open) => r.lib ? [{ label: 'Xem', onClick: () => setView(r.id) }, { label: 'Sửa', onClick: () => setLib({ editId: r.id }) }]
-        : [{ label: 'Xem', onClick: () => open({ mode: 'open', id: r.id }) }, { label: 'Sửa', onClick: () => open({ mode: 'edit', id: r.id }) }]}
-      desk={({ start, onClose }) => <LessonDesk orgId={orgId ?? null} start={start.mode === 'open' ? { mode: 'view', id: start.id } : start} onClose={onClose} />} /></div>
+    {desk && <Suspense fallback={<p className="sub">Đang mở bài giảng…</p>}>
+      <LessonDesk orgId={orgId ?? null} start={{ mode: 'view', id: desk }} onClose={() => { setDesk(null); setK(x => x + 1) }} /></Suspense>}
+    {orgId && !view && !desk && !lib && <HeadAction><button type="button" className="primary ttadd" onClick={() => setLib({})}>+ Thêm bài giảng</button></HeadAction>}
+    <div hidden={!!view || !!desk}><LessonList scope="kdi" orgId={orgId ?? null} reload={k} onOpen={r => r.src === 'lib' ? setView(r.id) : setDesk(r.id)} /></div>
   </>
 }
 // Mẫu bài giảng: bài giảng soạn sẵn (is_template) — giáo viên bấm "Dùng mẫu này" để có bản của mình rồi sửa tiếp

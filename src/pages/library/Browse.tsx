@@ -110,7 +110,7 @@ export function LibraryBrowse({ orgId, teacherId, go }: Props) {
       </div>
       {!isSchool && me && <p className="sub">Đây là học liệu cấp trên và KDI Education phát hành tới đơn vị của bạn. Trường học mới “dùng” được học liệu vào bài giảng.</p>}
       {msg && <p className="msg">{msg}</p>}
-      {info && <p className="sub"><b>{info.text}</b> {info.lesson && go && <button type="button" className="linkbtn" onClick={() => go('Soạn bài giảng')}>Mở Soạn bài giảng →</button>}</p>}
+      {info && <p className="sub"><b>{info.text}</b> {info.lesson && go && <button type="button" className="linkbtn" onClick={() => go('Bài giảng')}>Mở Soạn bài giảng →</button>}</p>}
 
       <div className="libgrid">
         {shown.map(i => {

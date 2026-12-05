@@ -221,6 +221,10 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   const reload = () => supabase.from('program_topic_items').select('*').eq('topic_id', topicId).order('seq')
     .then(({ data, error }) => { setItems((data ?? []) as TopicItem[]); setMsg(error ? errText(error.message) : '') })
   useEffect(() => { setEdit(null); setAsk(false); setImporting(false); setOpenId(null); reload() }, [topicId])
+  // Bài giảng tương tác KDI gắn chủ đề này (191): hiện chung mục Bài giảng, cạnh file PowerPoint
+  const [ilessons, setIlessons] = useState<{ id: string; title: string; status: string }[]>([])
+  useEffect(() => { supabase.from('library_items').select('id, title, status').eq('kind', 'lesson').eq('topic_id', topicId)
+    .then(({ data }) => setIlessons(((data ?? []) as { id: string; title: string; status: string }[]).filter(x => admin || x.status === 'published'))) }, [topicId, admin])
   useEffect(() => { supabase.from('material_groups').select('*').eq('active', true).order('sort').then(({ data }) => setGroups((data ?? []) as MaterialGroup[])) }, [])
 
   const gName = (id: string | null) => groups.find(g => g.id === id)?.name ?? ''
@@ -271,6 +275,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   const summary = (k: Kind): string => {
     const l = ofKind(k)
     if (k === 'material' && busy) return 'Đang đọc giáo án…'
+    if (k === 'lecture' && ilessons.length) return [l.length && `${l.length} tệp`, `${ilessons.length} bài tương tác`].filter(Boolean).join(' · ')
     if (!l.length) return 'Chưa có'
     if (k === 'material') return `${l.length} loại · cả lớp tính theo lớp ${CLASS_N} học sinh, nhóm ${GROUP_N} em`
     if (k === 'plan' && l.length === 1) { const st = l[0].content?.steps ?? []; const m = st.reduce((x, y) => x + (Number(y.minutes) || 0), 0)
@@ -346,7 +351,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
       <nav className="tctoc" aria-label="Mục lục chủ đề"><div className="tctocin">
         <p className="tctoch">Mục lục</p>
         <button type="button" className={cur === 'ov' ? 'on' : ''} onClick={() => goto('ov')}><span className="tcst ov" aria-hidden>i</span>Thông tin chung</button>
-        {TOPIC_KINDS.map(k => { const n = ofKind(k.key).length
+        {TOPIC_KINDS.map(k => { const n = ofKind(k.key).length + (k.key === 'lecture' ? ilessons.length : 0)
           return <button key={k.key} type="button" className={cur === k.key ? 'on' : ''} onClick={() => goto(k.key)}>
             <span className={'tcst ' + (n ? 'y' : 'n')} aria-hidden>{n ? '✓' : '!'}</span>{k.label}<i>{n || '–'}</i></button> })}
       </div></nav>
@@ -362,7 +367,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
           <p className="tcsixh">Nội dung dạy học</p>
           {TOPIC_KINDS.map((k, n) => { const l = ofKind(k.key), here = kind === k.key, x = extra(k.key)
             return <section key={k.key} className="tcsec" data-sec={k.key} ref={el => { secRefs.current[k.key] = el }}>
-              <div className="tcsech"><span className="tcno">{n + 1}</span><h3>{k.label}</h3><small className={l.length ? 'sub' : 'tcnone'} title={summary(k.key)}>{summary(k.key)}</small>
+              <div className="tcsech"><span className="tcno">{n + 1}</span><h3>{k.label}</h3><small className={l.length || (k.key === 'lecture' && ilessons.length) ? 'sub' : 'tcnone'} title={summary(k.key)}>{summary(k.key)}</small>
                 {ed && <button type="button" className="tcib pl" title={'Thêm ' + k.label.toLowerCase()} aria-label={'Thêm ' + k.label.toLowerCase()} onClick={() => addTo(k.key)}>＋</button>}
                 {ed && x.length > 0 && <span className="tcsm"><RowMenu label={k.label} items={x} /></span>}</div>
               {here && ask && !edit && <div className="tcask" role="alertdialog" aria-label="Đã có nội dung">
@@ -376,6 +381,9 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                 {l.length > 1 && <div className="tcaskpick">{l.map(i => <button key={i.id} type="button" onClick={() => editItem(i, 'manual')}>✎ Sửa “{i.title}”</button>)}</div>}
               </div>}
               {here && edit ? <ItemForm d={edit} startMode={editMode} groups={groups} topic={t} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); reloadTopicParts() }} />
+                : k.key === 'lecture' && ilessons.length ? <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}{ilessons.map(x => <div key={x.id} className="tcitem">
+                    <div className="tccard"><span className="tcic" aria-hidden><Icon n="monitor" /></span>
+                      <span className="tcmain"><b>{x.title}<i className="tcft">TƯƠNG TÁC</i></b><small className="sub">Bài giảng tương tác KDI{x.status !== 'published' ? ' · chưa phát hành' : ''}</small></span></div></div>)}</div>
                 : !l.length ? <p className="tcempty">Chưa có {k.label.toLowerCase()}.{ed ? ' Bấm ＋ để thêm.' : ''}{k.key === 'plan' && ed ? ' Có sẵn giáo án Word thì bấm ⋮ → Tách từ giáo án Word để tự lấy hoạt động, vật tư, link học liệu.' : ''}{k.key === 'material' && ed && !planFile ? ' Hoặc tách giáo án Word ở mục Kế hoạch giảng dạy để lấy vật tư tự động.' : ''}</p>
                 : k.key === 'material' ? materialTable(l)
                 : <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}</div>}

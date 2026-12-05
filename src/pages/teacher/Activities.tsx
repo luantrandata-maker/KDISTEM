@@ -1,3 +1,5 @@
+import { RowMenu } from '../../components/ProTools'
+import { HeadAction } from '../../components/PageFrame'
 import { coverStyle } from '../../components/Cover'
 import { NameLink } from '../../components/TableSel'
 import { ViewToggle, useViewMode } from '../../components/ViewToggle'
@@ -24,11 +26,11 @@ type LessonLite = { id: string; title: string; subject: string | null; grades: s
 
 const COLS = 'id, org_id, teacher_id, kind, title, instructions, subject, grades, program, content, is_template, status, source_id, updated_at, teachers(full_name)'
 
-export function TeacherActivities({ teacherId, orgId, go }: TProps) {
+export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { only?: T }) {
   const [rows, setRows] = useState<Activity[]>([])
   const [lessons, setLessons] = useState<LessonLite[]>([])
   const [view, setView] = useState<View>({ mode: 'list' })
-  const [tab, setTab] = useState<T>('mine')
+  const [tab, setTab] = useState<T>(only ?? 'mine')
   const [kind, setKind] = useState<ActKind | ''>('')
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
@@ -75,41 +77,39 @@ export function TeacherActivities({ teacherId, orgId, go }: TProps) {
 
   return (
     <>
-      <div className="bar">
+      {/* Menu Bài giảng (191): mỗi phần một tab của khung (only); nút tạo ở góc hàng tab */}
+      {only ? tab === 'mine' && <HeadAction><button className="primary ttadd" onClick={() => setView({ mode: 'new' })}>+ Tạo hoạt động</button></HeadAction> : <div className="bar">
         <Tabs<T> value={tab} onChange={setTab} items={[['mine', 'Hoạt động của tôi', mine.length], ['school', 'Kho hoạt động tương tác', school.length], ['lessons', 'Kho bài giảng', lessons.length]]} />
         <span className="tools">
           {go && <button onClick={() => go('Học trước & tự học')}>Học trước & tự học</button>}
-          {go && <button onClick={() => go('Soạn bài giảng')}>Soạn bài giảng</button>}
+          {go && <button onClick={() => go('Bài giảng')}>Soạn bài giảng</button>}
           <button className="primary" onClick={() => setView({ mode: 'new' })}>+ Tạo hoạt động</button>
         </span>
-      </div>
+      </div>}
       {err && <p className="msg">{err}</p>}
       {tab === 'school' && <ActivityBank rows={school} teacherId={teacherId} orgId={orgId} go={go}
         onUse={a => create(a.kind, a)} onAssign={a => assign('activity:' + a.id)} />}
       {tab === 'lessons' && <LessonBank rows={lessons} teacherId={teacherId} go={go} onAssign={l => assign('lesson:' + l.id)} />}
       {tab === 'mine' && <>
-      <div className="tools" style={{ marginBottom: 12 }}>
-        <input className="search" style={{ margin: 0 }} placeholder="Tìm theo tên…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
-        <select value={kind} onChange={e => setKind(e.target.value as ActKind | '')} aria-label="Lọc theo mẫu">
-          <option value="">Tất cả mẫu</option>{ACT_KINDS.map(k => <option key={k} value={k}>{ACT[k].label}</option>)}</select>
+      <div className="libbar">
+        <div className="seg" role="tablist" aria-label="Mẫu hoạt động"><button type="button" className={!kind ? 'on' : ''} onClick={() => setKind('')}>Tất cả <small className="sub">{mine.length}</small></button>
+          {ACT_KINDS.filter(k => mine.some(a => a.kind === k)).map(k => <button key={k} type="button" className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{ACT[k].label} <small className="sub">{mine.filter(a => a.kind === k).length}</small></button>)}</div>
+        <span className="libend"><input className="libq" placeholder="Tìm hoạt động…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" /></span>
       </div>
         <div className="lessongrid">
           {src.map(a => (
-            <div className="panel lessoncard" key={a.id}>
+            <div className="panel lessoncard lcpick" key={a.id} role="button" tabIndex={0} onClick={() => setView({ mode: 'edit', a })} onKeyDown={e => { if (e.key === 'Enter') setView({ mode: 'edit', a }) }}>
               <div className="lessoncover actcover">
                 <span className="progchip pkgchip"><span aria-hidden="true"><Icon n={ACT[a.kind].icon} /></span> {ACT[a.kind].label}</span>
                 {a.program && <span className="progchip" style={{ background: PROGRAM_COLOR[a.program], color: '#fff' }}>{trackLabel(a.program)}</span>}
                 <span className="slidecount">{countItems(a.kind, a.content)} {unitOf(a.kind)}</span>
               </div>
               <b>{a.title}</b>
-              <small>{[a.subject, a.grades && `Khối ${a.grades}`].filter(Boolean).join(' · ')}</small>
-              <div className="lessonfoot"><span className={'pill ' + (a.status === 'published' ? 'active' : '')}>{a.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span></div>
-              <div className="tools">
-                <button className="primary" onClick={() => setView({ mode: 'edit', a })}>Soạn</button>
-                <button onClick={() => setView({ mode: 'play', a, big: false })}>Chơi thử</button>
-                <button onClick={() => assign('activity:' + a.id)}>Giao cho lớp</button>
-                <button onClick={() => create(a.kind, a)}>Nhân bản</button>
-                <button className="x" onClick={() => remove(a)} aria-label={`Xoá ${a.title}`}>×</button>
+              <small className="sub">{[a.subject, a.grades && `Khối ${a.grades}`].filter(Boolean).join(' · ')}</small>
+              <div className="lessonfoot" onClick={e => e.stopPropagation()}>
+                <span className={'pill ' + (a.status === 'published' ? 'good' : '')}>{a.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span>
+                <RowMenu label={a.title} items={[{ label: 'Chơi thử', onClick: () => setView({ mode: 'play', a, big: false }) }, { label: 'Giao cho lớp', onClick: () => assign('activity:' + a.id) },
+                  { label: 'Nhân bản', onClick: () => create(a.kind, a) }, { label: 'Xoá', danger: true, onClick: () => remove(a) }]} />
               </div>
             </div>
           ))}
@@ -403,7 +403,7 @@ function ActivityModal({ a, teacherId, orgId, go, onClose, onUse, onAssign }: {
     setBusy(false)
     if (error || !data) return setMsg(['Không tạo được bài giảng: ' + (error?.message ?? ''), true])
     try { sessionStorage.setItem('kdi.openPlan', data.id) } catch { /* bỏ qua */ }
-    if (go) go('Soạn bài giảng'); else setMsg(['Đã tạo bài giảng nháp trong Soạn bài giảng.', false])
+    if (go) go('Bài giảng'); else setMsg(['Đã tạo bài giảng nháp trong Soạn bài giảng.', false])
   }
   const tags = [ACT_GROUP[g].tag, kindLabel(a), ...gradesOf(a.grades).map(x => 'Khối ' + x), a.subject, a.program].filter(Boolean) as string[]
   return (
@@ -536,7 +536,7 @@ function LessonModal({ l, teacherId, go, onClose, onAssign }: { l: LessonLite; t
     setBusy(false)
     if (error || !data) return setMsg('Không dùng được mẫu: ' + (error?.message ?? ''))
     try { sessionStorage.setItem('kdi.openPlan', data as string) } catch { /* bỏ qua */ }
-    if (go) go('Soạn bài giảng'); else setMsg('Đã tạo bản của thầy/cô trong Soạn bài giảng.')
+    if (go) go('Bài giảng'); else setMsg('Đã tạo bản của thầy/cô trong Soạn bài giảng.')
   }
   return (
     <div className="modalbg" onClick={onClose}>

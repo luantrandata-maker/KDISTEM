@@ -20,6 +20,7 @@ export type Unit = { title: string; periods?: number; objectives?: string; lesso
 export type Item = {
   id: string; owner_org_id: string; kind: 'program' | 'unit' | 'lesson' | 'material'; title: string; summary: string | null
   subject: string | null; grades: string | null; program: string | null; tags: string[]
+  topic_id?: string | null  // chủ đề của bài giảng KDI (191)
   content: {
     // Bài giảng (070): tương tác (lesson = các khối) hoặc slide
     mode?: 'interactive' | 'slides'; lesson?: unknown

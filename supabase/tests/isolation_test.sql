@@ -4163,6 +4163,18 @@ select pg_temp.chk('kdi', 'ND 186: khối đúng cấp gán được', $q$insert
 delete from ppct_org_plans where name = 'ISO 183';
 delete from classes where name = 'ISO 183';
 
+-- 191: bài giảng gắn chủ đề; bài chép từ bài KDI / nhân bản mang theo chủ đề của bài gốc
+insert into program_topics (module_id, grade, seq, title, periods) select id, 6, 91, 'ISO-191 chủ đề', 2 from program_modules where track_code = 'CT1' order by sort limit 1;
+insert into library_items (owner_org_id, kind, title, topic_id, status) select pg_temp.oid_('THCS-PH'), 'lesson', 'ISO-191 bài KDI', (select id from program_topics where title = 'ISO-191 chủ đề'), 'published';
+insert into lesson_plans (org_id, title, library_item_id) select pg_temp.oid_('THCS-PH'), 'ISO-191 chép', id from library_items where title = 'ISO-191 bài KDI';
+insert into lesson_plans (org_id, title, source_id) select pg_temp.oid_('THCS-PH'), 'ISO-191 nhân bản', id from lesson_plans where title = 'ISO-191 chép';
+select pg_temp.chk('kdi', 'BG 191: bài chép từ bài giảng KDI mang chủ đề', $q$select (p.topic_id is not null and p.topic_id = t.id)::text from lesson_plans p, program_topics t where p.title = 'ISO-191 chép' and t.title = 'ISO-191 chủ đề'$q$, 'true');
+select pg_temp.chk('kdi', 'BG 191: nhân bản bài mang chủ đề', $q$select (p.topic_id = t.id)::text from lesson_plans p, program_topics t where p.title = 'ISO-191 nhân bản' and t.title = 'ISO-191 chủ đề'$q$, 'true');
+select pg_temp.chk('admin_ph', 'BG 191: trường đọc được chủ đề bài giảng của mình', $q$select count(*) from lesson_plans where title like 'ISO-191%' and topic_id is not null$q$, '2');
+delete from lesson_plans where title like 'ISO-191%';
+delete from library_items where title = 'ISO-191 bài KDI';
+delete from program_topics where title = 'ISO-191 chủ đề';
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

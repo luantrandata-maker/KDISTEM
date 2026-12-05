@@ -40,3 +40,10 @@ Phương án B (để xem lại khi làm phần hợp đồng):
 - Không đặt ở Tổng quan phân hệ 1. Khi làm màn Khách hàng: Trường trong hệ thống → Trường mục tiêu → Đàm phán → Đang dùng gói, lọc theo tỉnh / cấp.
 - Trường mục tiêu = có trạng thái khách hàng (của trường, không có thì theo Sở), trừ Tạm dừng / Đã kết thúc; tổng tính trên số trường đã nhập.
 - Đã có sẵn (186): gán gói thì trường tự thành "Đang dùng".
+
+## Bài giảng (ghi ngày 05/12/2026, sau PR gắn bài giảng theo chủ đề)
+
+- [ ] Trang xem bài giảng (`PlanPreview` / `LectureView`, `LessonDetail` của KDI): nội dung còn kiểu cũ (chữ có chân, danh sách slide, nút có emoji) → đưa về `pdgrid` + thẻ.
+- [ ] Trình soạn bài giảng (Studio `Editor`, trình soạn kho học liệu `LibraryManage`): soát theo quy tắc giao diện (Huỷ · Lưu trên đầu, form 3 cột).
+- [ ] Form "Tạo bài giảng mới" của giáo viên: đưa về `ElView` + `HeadSave`.
+- [ ] Bài cũ "Chưa gắn chủ đề": KDI gắn tay (lọc cột Chủ đề = Chưa gắn chủ đề).

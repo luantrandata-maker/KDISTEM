@@ -38,7 +38,6 @@ export function itemCols(kind: Kind, tp: (i: Row) => ProgramTopic, modOf: Map<st
   if (kind === 'material') cols.push({ key: 'qty', label: 'Định mức', text: norm, cell: i => norm(i) || <span className="sub">—</span> })
   else cols.push({ key: 'form', label: 'Dạng', text: i => form(i), cell: i => form(i) })
   cols.push({ key: 'upd', label: 'Cập nhật', text: i => dmy(i.updated_at), cell: i => fmtDate(i.updated_at) })
-  if (kind !== 'material') cols.push({ key: 'view', label: 'Xem', fixed: true, cell: () => <span className="linkbtn">Xem ›</span> })
   return cols
 }
 

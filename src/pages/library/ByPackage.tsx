@@ -12,6 +12,7 @@ import { TreeHead } from '../../components/TreeHead'
 import { PartsCell, StatusPill, statusText, useTopicParts } from '../../lib/topicParts'
 import { currentYear } from '../../lib/schoolPackages'
 import { Icon } from '../../components/Icon'
+import { Tabs } from '../teacher/common'
 import { orgWeek1 } from '../ppct/org'
 
 // Học liệu theo chương trình (khung mới, thay tab cũ theo Chương trình giáo dục): Loại CT › Khối › Học phần → chủ đề,
@@ -88,6 +89,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   const [cards, setCards] = useState<boolean | null>(null)   // null = mặc định: trường xem dạng thẻ, KDI dạng bảng
   const [cg, setCg] = useState<number | null>(null)          // khối đang xem ở dạng thẻ
   const [thisWeek, setThisWeek] = useState(false)
+  const [miss, setMiss] = useState(false)   // KDI, dạng thẻ: chỉ chủ đề chưa đủ 6 phần
   const [q, setQ] = useState('')
   // Giáo viên (chốt 05/12): mở sẵn khối mình dạy và bật Tuần này
   useEffect(() => {
@@ -190,11 +192,10 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'mod', thClass: 'c-fit', label: 'Học phần', text: t => modOf.get(t.module_id)!.name, cell: t => <span className="nw">{modOf.get(t.module_id)!.name}</span> },
     { key: 'periods', thClass: 'c-fit', label: 'Tiết', text: t => String(t.periods), cell: t => <span className="cnum">{t.periods}</span> },
     { key: 'state', thClass: 'c-fit', label: 'Trạng thái', text: t => statusText(t), cell: t => <StatusPill t={t} /> },
-    { key: 'full', label: 'Đủ 6 phần', thClass: 'c-fit', text: t => nParts(t) === 6 ? 'Đủ 6 phần' : 'Còn thiếu',
-      cell: t => <span className={'pill ' + (nParts(t) === 6 ? 'good' : 'warn')}>{nParts(t)}/6</span> },
-    { key: 'plan', thClass: 'c-fit', label: 'Kế hoạch GD', text: t => has(cnt(t).plan), cell: t => n(cnt(t).plan) },
-    { key: 'lecture', thClass: 'c-fit', label: 'Bài giảng', text: t => has(cnt(t).lecture), cell: t => n(cnt(t).lecture) },
-    num('worksheet', 'Phiếu học tập'), num('test', 'Kiểm tra'), num('material', 'Vật tư'), num('resource', 'Kho HL'),
+    // 6 phần học liệu gộp một cột chấm (chốt 05/12); lọc theo cột chọn được phần còn thiếu
+    { key: 'parts', label: 'Học liệu', thClass: 'c-fit', text: t => nParts(t) === 6 ? 'Đủ 6 phần' : 'Còn thiếu',
+      values: t => { const c = cnt(t), miss = TOPIC_KINDS.filter(k => !c[k.key as keyof Count]).map(k => 'Thiếu ' + k.label); return miss.length ? miss : ['Đủ 6 phần'] },
+      cell: t => <PartsCell m={tparts} topicId={t.id} /> },
     // Số trường đã xếp lịch chủ đề: chỉ KDI cần (trường xem học liệu của mình thì bỏ cột này)
     ...(admin ? [{ key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: (t: ProgramTopic) => String(sched.get(t.id)?.size ?? 0),
       cell: (t: ProgramTopic) => { const k = sched.get(t.id)?.size ?? 0; return k ? <span className="cnum">{k}</span> : <span className="sub">—</span> } }] : []),
@@ -226,12 +227,9 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   const topicLink = (t: ProgramTopic) => <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); setOpen(t) }}>{t.title}</button>
   const kcols = mode === 'topic' ? [] : itemCols(mode, i => topicAll.get(i.topic_id)!, modOf, flat, topicLink)
   const nOf = (k: Kind) => items.filter(i => i.kind === k && topicOf.has(i.topic_id)).length
-  const pills = <div className="distpills libmode" role="tablist" aria-label="Xem theo">
-    <button type="button" role="tab" aria-selected={mode === 'topic'} className={mode === 'topic' ? 'on' : ''} onClick={() => setMode('topic')}>Theo chủ đề <small className="sub">{shown.length}</small></button>
-    <span className="libmodesep" aria-hidden />
-    {TOPIC_KINDS.map(k => <button key={k.key} type="button" role="tab" aria-selected={mode === k.key} className={mode === k.key ? 'on' : ''} onClick={() => setMode(k.key)}>
-      {k.label} <small className="sub">{nOf(k.key)}</small></button>)}
-  </div>
+  // Tab con chuẩn (chốt 05/12) thay hàng nút bo tròn
+  const pills = <Tabs<string> value={mode} onChange={v => setMode(v as never)}
+    items={[['topic', 'Theo chủ đề', shown.length], ...TOPIC_KINDS.map(k => [k.key, k.label, nOf(k.key)] as [string, string, number])]} />
 
   const asCards = mode === 'topic' && (cards ?? !admin)
   const viewBtn = <div className="seg libview" role="group" aria-label="Kiểu xem">
@@ -240,22 +238,23 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   const grades = [...new Set(sorted.map(t => t.grade))].sort((a, b) => a - b)
   const g0 = cg != null && grades.includes(cg) ? cg : grades[0]
   const inWeek = (t: ProgramTopic) => { const w = weeks.get(t.id); return !!w && nowWeek != null && w[0] <= nowWeek + 1 && w[1] >= nowWeek }
-  const cardList = sorted.filter(t => (thisWeek ? inWeek(t) : t.grade === g0) && (!q || t.title.toLowerCase().includes(q.toLowerCase())))
+  const cardList = sorted.filter(t => (thisWeek ? inWeek(t) : t.grade === g0) && (!miss || nParts(t) < 6) && (!q || t.title.toLowerCase().includes(q.toLowerCase())))
   const byTrack = tracksSorted.map(tr => ({ tr, list: cardList.filter(t => modOf.get(t.module_id)?.track_code === tr.code) })).filter(x => x.list.length)
 
   if (asCards) return <>
     {msg && <p className="msg">{msg}</p>}
-    <div className="libbar">{viewBtn}<span className="libmodesep" aria-hidden />
+    <div className="libbar">
       <div className="seg" role="tablist" aria-label="Khối">{grades.map(g => <button key={g} type="button" role="tab" aria-selected={!thisWeek && g === g0} className={!thisWeek && g === g0 ? 'on' : ''}
         onClick={() => { setCg(g); setThisWeek(false) }}>{gradeName(g)} <small className="sub">{sorted.filter(t => t.grade === g).length}</small></button>)}</div>
-      {nowWeek != null && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
-      <input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" /></div>
-    {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : 'Không có chủ đề phù hợp.'}</p>}
+      {!admin && nowWeek != null && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
+      {admin && <button type="button" className={'libweek' + (miss ? ' on' : '')} onClick={() => setMiss(!miss)}><Icon n="alert" /> Còn thiếu <span className="count">{sorted.filter(t => t.grade === g0 && nParts(t) < 6).length}</span></button>}
+      <span className="libend"><input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />{viewBtn}</span></div>
+    {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : miss ? 'Các chủ đề của khối này đã đủ 6 phần.' : 'Không có chủ đề phù hợp.'}</p>}
     {byTrack.map(({ tr, list }) => <section key={tr.code} className="libgrp" style={{ borderTopColor: PROGRAM_COLOR[tr.code] }}>
       <h3>{chip(tr.code)} {tr.name} <small className="sub">{list.length} chủ đề · {tiet(list)} tiết</small></h3>
       <div className="libcards">{list.map(t => { const w = weeks.get(t.id)
         return <button key={t.id + t.grade} type="button" className="libcard" onClick={() => setOpen(t)}>
-          <b className="libct">{t.title}</b>
+          <span className="libtop"><b className="libct">{t.title}</b>{admin && t.active && !t.released && <StatusPill t={t} />}</span>
           <span className="sub">{thisWeek ? gradeName(t.grade) + ' · ' : ''}{modOf.get(t.module_id)?.name} · {t.periods} tiết{w ? ` · tuần ${w[0] === w[1] ? w[0] : `${w[0]}–${w[1]}`}` : ''}</span>
           {partIcons(t)}
         </button> })}</div>
@@ -268,12 +267,12 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
 
   return <>
     {msg && <p className="msg">{msg}</p>}
-    <div className="libbar">{viewBtn}{pills}
-      {!admin && mode === 'topic' && nowWeek != null && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này (T{nowWeek}–{nowWeek + 1})</button>}</div>
+    <div className="subtabsrow libtabs">{pills}<div className="subact">
+      {!admin && mode === 'topic' && nowWeek != null && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này (T{nowWeek}–{nowWeek + 1})</button>}{mode === 'topic' && viewBtn}</div></div>
     <div className="fwtree ttcompact"><DataTable key={mode + admin} id={mode === 'topic' ? (admin ? 'lib-topics-v2' : 'lib-topics-school') : 'lib-items-' + mode} pro rows={(mode === 'topic' ? (!admin && thisWeek ? sorted.filter(inWeek) : sorted) : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
       cols={(mode === 'topic' ? (admin ? cols : schoolCols) : kcols) as never[]} noun={mode === 'topic' ? 'chủ đề' : 'mục'}
       onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicAll.get(r.topic_id)!) : setView(r)) as never} className="slt"
-      left={<span className="fwcap"><b>{crumb}</b>{allowed ? <span className="sub"> · theo gói đang dùng</span> : null}</span>}
+      left={sel || allowed ? <span className="fwcap">{sel && <b>{crumb}</b>}{allowed ? <span className="sub">{sel ? ' · ' : ''}theo gói đang dùng</span> : null}</span> : undefined}
       empty={<span className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : 'Không có chủ đề phù hợp.'}</span>}
       tree={((pre: (ProgramTopic | Item)[]) => {
         // Chủ đề khớp bộ lọc của bảng: chế độ chủ đề lấy thẳng các dòng, chế độ học liệu lấy chủ đề của các mục còn lại
@@ -284,7 +283,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
         {node('', 'Tất cả', src.length, 'leaf', `${tiet(src)} tiết`)}
         {treeOf(src).map(({ tr, n: tn, gs, ti, nMod }) => { const tk = 't:' + tr.code, to = isOpen(tk, selTr === tr.code && sel !== tk), withMod = tr.use_modules !== false
           return <div key={tr.code} className="gtlv">
-            {node(tk, <>{chip(tr.code)} {tr.name}</>, tn, to ? 'open' : 'shut', withMod ? `${nMod} học phần · ${ti} tiết` : `chỉ có chủ đề · ${ti} tiết`)}
+            {node(tk, <>{chip(tr.code)} {tr.name}</>, tn, to ? 'open' : 'shut', withMod ? `${nMod} học phần · ${ti} tiết` : `${ti} tiết`)}
             {to && <div className="gtsub">{gs.map(({ g, n: gn, mods, ti: gt }) => {
               const gk = `k:${tr.code}:${g}`
               if (!withMod) return node(gk, gradeName(g), gn, 'leaf', `${gt} tiết`)

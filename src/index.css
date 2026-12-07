@@ -4480,6 +4480,9 @@ main.main[data-ui="std"] table.ttable>thead>tr>th:not(:last-child),main.main[dat
 /* Phân hệ 1: hàng tab con thẳng hàng với tab cha; nút Thêm có khoảng thở trên dưới (như nút Thêm gói) */
 main.main[data-ui="std"] .pfbody>.subtabsrow{margin-left:0!important;margin-right:0!important;padding:0 8px}
 main.main[data-ui="std"] .subtabsrow>.subact{padding:5px 0}
+/* Hàng tab con cao cố định bằng hàng có nút (32px + 5px trên dưới): đổi tab có / không có nút bên phải thì bảng không nhảy */
+main.main[data-ui="std"] .pfbody>.subtabsrow{min-height:42px;align-items:stretch}
+main.main[data-ui="std"] .pfbody>.subtabsrow>.segmented[role=tablist]{align-items:flex-end}
 main.main[data-ui="std"] .subact button{height:32px}
 
 /* Giao diện chuẩn: tiêu đề cây bên trái ngang hàng, cao bằng hàng tiêu đề cột; nền trắng, kẻ mảnh bên dưới */

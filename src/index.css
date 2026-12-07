@@ -4615,6 +4615,10 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-lplan{fill:none;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:4 3}
 .dash-ldone{fill:none;stroke:var(--primary);stroke-width:2}
 .dash-kdone{background:var(--primary)}.dash-kplan{background:#94a3b8}
+/* Biểu đồ theo tuần hiện đủ năm học: tuần chưa tới tô nhạt, vạch tuần này */
+.dash-future{fill:#f8fafc}.dash-lplan.fut{stroke:#cbd5e1}.dash-kfut{background:#cbd5e1}
+.dash-now{stroke:var(--primary);stroke-width:1;stroke-dasharray:2 2;opacity:.6}.dash-dot{fill:var(--primary)}
+.dash-chart text.dash-nowt{fill:var(--primary);font-weight:600}
 .dash-issues{display:flex;flex-wrap:wrap;gap:4px}
 .dash-steps{list-style:none;margin:0;padding:0}
 .dash-steps li{display:grid;grid-template-columns:calc(20px * var(--fz,1)) 1fr max-content calc(92px * var(--fz,1));gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--soft);font-size:calc(13px * var(--fz,1))}

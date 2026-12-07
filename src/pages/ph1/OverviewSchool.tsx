@@ -85,7 +85,9 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
   const dim = (g: number) => !filtered ? '' : gradeOn(g) ? 'dash-on' : 'dash-dim'
   const nowWeek = Math.max(1, s?.week ?? 1)
   const W = wks ?? weeks
-  const cum = (k: 'planned' | 'taught') => { let a = 0; return Array.from({ length: nowWeek }, (_, i) => { a += W.find(w => w.week === i + 1)?.[k] ?? 0; return pct(a, T) }) }
+  // Số tuần của năm học: tuần cuối có tiết trong phân phối đã ban hành (chưa có thì 35)
+  const totalWeeks = Math.max(nowWeek, ...W.filter(w => w.planned > 0).map(w => w.week), W.some(w => w.planned > 0) ? 0 : 35)
+  const cum = (k: 'planned' | 'taught') => { let a = 0; return Array.from({ length: k === 'planned' ? totalWeeks : nowWeek }, (_, i) => { a += W.find(w => w.week === i + 1)?.[k] ?? 0; return pct(a, T) }) }
   const next = gs.flatMap(g => g.next.map(n => ({ ...n, grade: g.grade, key: g.grade + ':' + n.topic_id })))
 
   const C_DONE = 'var(--primary)', C_DUE = '#f59e0b', C_LEFT = '#e2e8f0'
@@ -145,7 +147,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
 
     <div className="dash-row" style={{ gridTemplateColumns: '1.2fr 1fr' }}>
       <DashCard title="Tiến độ dạy theo tuần" info="% tiết đã dạy so với tổng tiết cả năm của các khối đang xem, cộng dồn theo tuần học. Nét đứt: kế hoạch theo phân phối đã ban hành.">
-        {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
+        {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} total={totalWeeks} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
       </DashCard>
       <DashCard title="Tiến độ theo lớp" right={clGrade.length ? `${clGrade.length} lớp` : undefined}
         info="Mỗi lớp: xanh là tiết đã ghi nhận đã dạy, cam là tiết theo kế hoạch tới tuần này mà chưa dạy, xám là phần còn lại của năm. Lớp chậm nhất lên đầu. Bấm một lớp để lọc cả màn, bấm lại để bỏ.">

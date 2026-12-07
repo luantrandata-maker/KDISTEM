@@ -121,7 +121,9 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   // Biểu đồ tuần: cộng dồn theo tuần học, so với tổng tiết cả năm của các trường đang xem (cộng chung mọi trường)
   const nowWeek = Math.max(1, ...shown.map(s => s.week ?? 0))
   const scoped = !T ? [] : orgKey ? (wkSel?.key === orgKey ? wkSel.rows : []) : weeks
-  const cum = (k: 'planned' | 'taught') => { let a = 0; return Array.from({ length: nowWeek }, (_, i) => { a += scoped.find(w => w.week === i + 1)?.[k] ?? 0; return pct(a, T) }) }
+  // Số tuần của năm học: tuần cuối có tiết trong phân phối đã ban hành (chưa có thì 35)
+  const totalWeeks = Math.max(nowWeek, ...scoped.filter(w => w.planned > 0).map(w => w.week), scoped.some(w => w.planned > 0) ? 0 : 35)
+  const cum = (k: 'planned' | 'taught') => { let a = 0; return Array.from({ length: k === 'planned' ? totalWeeks : nowWeek }, (_, i) => { a += scoped.find(w => w.week === i + 1)?.[k] ?? 0; return pct(a, T) }) }
 
   const pkgCell = (s: School) => <span className="dash-issues">{s.pkgs.map(id => <span key={id} className="pill" style={{ background: pkgColor(id) + '22', color: pkgColor(id) }}>{pkgName(id)}</span>)}</span>
   const progCell = (s: School) => <Progress pct={s.total ? pct(s.taught, s.total) : null} plan={s.total ? pct(s.planned, s.total) : null} />
@@ -194,7 +196,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
         <StepList total={pre.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} />
       </DashCard>
       <DashCard title="Tiến độ dạy theo tuần" info={`% tiết đã dạy so với tổng tiết cả năm, cộng dồn theo tuần học. Nét đứt: kế hoạch theo phân phối đã ban hành.${filtered ? ' Chỉ tính các trường đang lọc.' : ''}`}>
-        {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
+        {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} total={totalWeeks} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
       </DashCard>
     </div>
     <DashCard title="Trường cần hỗ trợ" right={`${help.length} trường`}

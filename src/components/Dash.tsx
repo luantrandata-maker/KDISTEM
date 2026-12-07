@@ -70,8 +70,9 @@ export function Progress({ pct, plan }: { pct: number | null; plan?: number | nu
   </span>
 }
 
-/** Biểu đồ đường theo tuần: đã làm (liền) so với kế hoạch (nét đứt), % cộng dồn; dừng ở tuần hiện tại */
-export function WeekChart({ plan, done, upto, labels = ['Đã dạy', 'Kế hoạch'], big }: { plan: number[]; done: number[]; upto: number; labels?: [string, string]; big?: boolean }) {
+/** Biểu đồ đường theo tuần: đã làm (liền) so với kế hoạch (nét đứt), % cộng dồn.
+ *  Có `total`: hiện đủ các tuần của năm học — đã dạy dừng ở tuần hiện tại (`upto`), kế hoạch đi tiếp nét nhạt, tuần chưa tới tô nền nhạt. */
+export function WeekChart({ plan, done, upto, total, labels = ['Đã dạy', 'Kế hoạch'], big }: { plan: number[]; done: number[]; upto: number; total?: number; labels?: [string, string]; big?: boolean }) {
   // Vẽ theo đúng bề rộng khung (không phóng to cả hình khi thẻ rộng): đo bề rộng, chiều cao cố định
   const box = useRef<HTMLDivElement>(null)
   const [bw, setBw] = useState(0)
@@ -80,20 +81,34 @@ export function WeekChart({ plan, done, upto, labels = ['Đã dạy', 'Kế ho�
     const ro = new ResizeObserver(() => setBw(el.clientWidth)); ro.observe(el); setBw(el.clientWidth)
     return () => ro.disconnect()
   }, [])
-  const n = Math.max(2, upto)
-  const top = Math.max(10, Math.ceil(Math.max(...plan.slice(0, n), ...done.slice(0, n), 0) / 10) * 10)
-  const W = Math.max(240, bw || (big ? 520 : 320)), H = big ? 200 : 150, L = 34, B = 18, T = 8
-  const x = (i: number) => L + (i / (n - 1)) * (W - L - 6)
+  const now = Math.max(1, upto)
+  const n = Math.max(2, now, total ?? 0), full = n > now
+  const top = Math.max(10, Math.ceil(Math.max(...plan.slice(0, n), ...done.slice(0, now), 0) / 10) * 10)
+  const W = Math.max(240, bw || (big ? 520 : 320)), H = big ? 200 : 150, L = 34, B = 18, T = 8, R = 6
+  const x = (i: number) => L + (i / (n - 1)) * (W - L - R)
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
-  const path = (a: number[]) => a.slice(0, n).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
-  const ticks = [0, top / 2, top]
+  const path = (a: number[], from = 0) => a.map((v, i) => `${i ? 'L' : 'M'}${x(i + from).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+  const ticks = top >= 40 && top % 4 === 0 ? [0, top / 4, top / 2, top * 3 / 4, top] : [0, top / 2, top]
+  // Nhãn tuần: đủ năm thì T1, T5, T10, … và tuần cuối (bỏ nhãn quá sát tuần cuối); không thì đầu, giữa, cuối
+  const wk = full ? [1, ...Array.from({ length: Math.floor(n / 5) }, (_, i) => (i + 1) * 5).filter(w => w > 1 && n - w >= 3), n] : [...new Set([1, Math.ceil(n / 2), n])]
+  const xn = x(now - 1), d = done.slice(0, now)
   return <div ref={box} className={'dash-chart' + (big ? ' big' : '')}>
     <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${labels[0]} so với ${labels[1]} theo tuần`}>
+      {full && <rect x={xn} y={T} width={x(n - 1) - xn} height={H - T - B} className="dash-future" />}
       {ticks.map(t => <g key={t}><line x1={L} x2={W - 4} y1={y(t)} y2={y(t)} className="dash-grid" /><text x={L - 4} y={y(t) + 3} textAnchor="end">{t}%</text></g>)}
-      {[1, Math.ceil(n / 2), n].map(w => <text key={w} x={x(w - 1)} y={H - 4} textAnchor="middle">T{w}</text>)}
-      <path d={path(plan)} className="dash-lplan" />
-      <path d={path(done)} className="dash-ldone" />
+      {/* Nhãn tuần cuối canh theo mép phải để không bị cắt (điểm cuối sát mép khung) */}
+      {wk.map(w => <text key={w} x={x(w - 1)} y={H - 4} textAnchor={w === n ? 'end' : 'middle'}>T{w}</text>)}
+      <path d={path(plan.slice(0, now))} className="dash-lplan" />
+      {full && <path d={path(plan.slice(now - 1, n), now - 1)} className="dash-lplan fut" />}
+      <path d={path(d)} className="dash-ldone" />
+      {full && <>
+        <line x1={xn} x2={xn} y1={T} y2={H - B} className="dash-now" />
+        <circle cx={xn} cy={y(d[now - 1] ?? 0)} r={3.5} className="dash-dot" />
+        <text x={xn > W - 110 ? xn - 5 : xn + 5} y={T + 11} textAnchor={xn > W - 110 ? 'end' : 'start'} className="dash-nowt">Tuần này · T{now}</text>
+      </>}
     </svg>
-    <div className="dash-legend"><span><i className="dash-kdone" />{labels[0]} {done[n - 1] ?? 0}%</span><span><i className="dash-kplan" />{labels[1]} {plan[n - 1] ?? 0}%</span></div>
+    <div className="dash-legend"><span><i className="dash-kdone" />{labels[0]} {d[now - 1] ?? 0}%</span>
+      <span><i className="dash-kplan" />{labels[1]}{full ? ` tới T${now}` : ''} {plan[now - 1] ?? 0}%</span>
+      {full && <span><i className="dash-kfut" />Cả năm học {n} tuần</span>}</div>
   </div>
 }

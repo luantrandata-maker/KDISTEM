@@ -90,7 +90,8 @@ export function WeekChart({ plan, done, upto, labels = ['Đã dạy', 'Kế ho�
   return <div ref={box} className={'dash-chart' + (big ? ' big' : '')}>
     <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={`${labels[0]} so với ${labels[1]} theo tuần`}>
       {ticks.map(t => <g key={t}><line x1={L} x2={W - 4} y1={y(t)} y2={y(t)} className="dash-grid" /><text x={L - 4} y={y(t) + 3} textAnchor="end">{t}%</text></g>)}
-      {[1, Math.ceil(n / 2), n].map(w => <text key={w} x={x(w - 1)} y={H - 4} textAnchor="middle">T{w}</text>)}
+      {/* Nhãn tuần cuối canh theo mép phải để không bị cắt (điểm cuối sát mép khung) */}
+      {[...new Set([1, Math.ceil(n / 2), n])].map(w => <text key={w} x={x(w - 1)} y={H - 4} textAnchor={w === n ? 'end' : 'middle'}>T{w}</text>)}
       <path d={path(plan)} className="dash-lplan" />
       <path d={path(done)} className="dash-ldone" />
     </svg>

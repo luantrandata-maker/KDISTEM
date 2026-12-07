@@ -73,6 +73,9 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const [org, setOrg] = useState<string | null>(pre?.org ?? null)
   const [open, setOpen] = useState<string | null>(null)
   const [tsel, setTsel] = useGroupSel('ppct-org-kdi')
+  // Màn dùng chung cho KDI và Sở / Phòng: chỉ KDI soạn, duyệt; Sở / Phòng chỉ xem (database cũng chặn)
+  const [kdi, setKdi] = useState(false)
+  useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setKdi(!!data)) }, [])
   const cur = useSchoolStatus(schoolYear())   // 183: chờ duyệt, thiếu học liệu, tiến độ dạy (năm học hiện tại)
   const loadYear = (y: string) => loadData(y, null).then(r => { setAll(a => ({ ...a, [y]: r })); if (r.error) setMsg([r.error, true]) })
   const reload = () => loadYear(year)
@@ -86,10 +89,10 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
     })
   }, [years.join(',')])
 
-  if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin approver canEdit onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
+  if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin approver={kdi} canEdit={kdi} onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
   // Mở từ thẻ gói (Chương trình giáo dục › Trường áp dụng): quay lại thì về đúng màn trường đó
   const fromPkg = !!go && !!pre && pre.org === org && pre.year === year
-  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver canEdit backLabel={fromPkg ? 'Chương trình giáo dục' : undefined}
+  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver={kdi} canEdit={kdi} backLabel={fromPkg ? 'Chương trình giáo dục' : undefined}
     onBack={fromPkg ? () => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go!('Chương trình giáo dục') } : () => { setOrg(null); setMsg(null) }}
     onOpen={setOpen} reload={reload} />
 

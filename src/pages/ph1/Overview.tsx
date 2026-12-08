@@ -12,7 +12,8 @@ import { levelOf, levelsNow, useEduLevels } from '../../lib/eduLevels'
 import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termShort, termState, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { PpctBar } from '../ppct/PpctBar'
 import { ORG_STATUS } from '../ppct/org'
-import { CTGD_OPEN } from '../ppct/openTarget'
+import { CTGD_OPEN, PPCT_OPEN } from '../ppct/openTarget'
+import { IssuePills, NeedDrawer, type NeedAct, type NeedView } from './SchoolNeeds'
 import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type SchoolStatus } from './status'
 
 export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) { return <Ph1Overview go={go} scope="kdi" /> }
@@ -23,6 +24,8 @@ export function Ph1OverviewDept({ go }: { go?: (page: string) => void }) { retur
 function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' | 'dept' }) {
   const kdi = scope === 'kdi'
   const [quick, setQuick] = useState<string | null>(null)   // Sở: trường đang xem nhanh
+  const [need, setNeed] = useState<{ org: string; view: NeedView } | null>(null)   // bấm nhãn cần hỗ trợ: lớp dạy chậm / chủ đề thiếu học liệu
+  const [todo, setTodo] = useState<1 | 4 | null>(null)   // bấm ô số: trường chưa gắn gói xong (bước 1) / chưa ban hành đủ (bước 4)
   useEduLevels()
   const [year, setYear] = useState(currentYear)
   const [fLevel, setFLevel] = useState<string[]>([])
@@ -36,7 +39,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   const [fStep, setFStep] = useState<number | null>(null)   // bấm "N trường chưa" ở Tiến độ triển khai: chỉ xem các trường chưa qua bước đó
   // Biểu đồ tương tác (chốt 04/12): bấm một thanh (tỉnh / gói / cấp) bật / tắt bộ lọc đó, mọi biểu đồ và bảng cùng đổi
   const tog = (set: (f: (v: string[]) => string[]) => void, v: string) => set(a => a.includes(v) ? a.filter(x => x !== v) : [...a, v])
-  const { schools, byOrg, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
+  const { topics, schools, byOrg, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
   const years = useYears(year)
   // 184: gói sắp hết hạn (năm cuối, còn ≤ 60 ngày) và đã hết hạn năm trước mà chưa gia hạn
   const [prev, setPrev] = useState<SchoolPkgRow[]>([])
@@ -90,6 +93,12 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   // Bỏ bảng Theo trường (trùng Trường áp dụng, chốt 04/12): bấm ô "Trường đang dùng gói" mở danh sách Trường áp dụng của năm học
   const openAll = () => { if (!kdi) return; try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org: '', year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
   const open = (org: string) => { if (!kdi) return setQuick(org); try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
+  // Nhãn cần hỗ trợ (chốt 08/12): dạy chậm, thiếu học liệu mở ngăn chi tiết; KDI bấm phân phối / lịch thì tới Phân phối của trường. Sở chỉ xem
+  const actOf = (org: string): NeedAct => {
+    const ppct = () => { try { sessionStorage.setItem(PPCT_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go?.('Phân phối chương trình') }
+    return { slow: () => setNeed({ org, view: 'slow' }), ...(kdi ? { missing: () => setNeed({ org, view: 'missing' }), empty: () => open(org), cal: ppct, plan: ppct, pending: ppct } : {}) }
+  }
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   // Số liệu tổng
   const n = shown.length
@@ -146,7 +155,8 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   ]
   const helpCols: Col<School>[] = [...base.filter(c => c.key !== 'gr'),
     { key: 'iss', label: 'Cần hỗ trợ', text: s => s.issues.map(i => i.text).join(', '), values: s => s.issues.map(i => i.text.replace(/\d+/g, 'N')),
-      cell: s => <span className="dash-issues">{s.issues.map(i => <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span> }]
+      cell: s => <IssuePills s={s} act={actOf(s.org_id)} /> }]
+  const todoRows = todo == null ? [] : shown.filter(s => !stepOk[todo](s))
 
   return <div className="dash">
     <div className="dash-flt">
@@ -162,15 +172,21 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
     <StatTiles items={[
       { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: kdi ? openAll : undefined,
         sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
-      { label: 'Đã gắn gói xong', value: `${steps[1][1]}/${n}`, unit: 'trường', sub: 'gói + chủ đề, học phần' },
+      { label: 'Đã gắn gói xong', onClick: steps[1][1] < n ? () => setTodo(1) : undefined, value: `${steps[1][1]}/${n}`, unit: 'trường', sub: 'gói + chủ đề, học phần' },
       // Đếm theo trường như các ô khác (chốt 08/12); dòng phụ là các trường còn lại: đang soạn / chưa soạn
-      { label: 'Phân phối hoàn thành', value: `${steps[4][1]}/${n}`, unit: 'trường',
+      { label: 'Phân phối hoàn thành', onClick: steps[4][1] < n ? () => setTodo(4) : undefined, value: `${steps[4][1]}/${n}`, unit: 'trường',
         sub: ppSub },
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
-      { label: 'Trường cần hỗ trợ', value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
-      { label: 'Gói sắp hết hạn', value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: ending.some(r => daysLeft(r) < 0) ? `${new Set(ending.filter(r => daysLeft(r) < 0).map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },
+      { label: 'Trường cần hỗ trợ', onClick: help.length ? () => jump('ph1-help') : undefined, value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
+      { label: 'Gói sắp hết hạn', onClick: ending.length ? () => jump('ph1-ending') : undefined, value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: ending.some(r => daysLeft(r) < 0) ? `${new Set(ending.filter(r => daysLeft(r) < 0).map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },
     ]} />
-    {quick && byOrg.get(quick) && <Drawer title={byOrg.get(quick)!.name} onClose={() => setQuick(null)}><SchoolQuick s={byOrg.get(quick)!} pkgName={pkgName} pkgColor={pkgColor} levelName={levelName} /></Drawer>}
+    {todo != null && <Drawer closeOnOutside title={`${todo === 1 ? 'Chưa gắn gói xong' : 'Chưa ban hành đủ phân phối'} · ${todoRows.length} trường`} onClose={() => setTodo(null)}>
+      <DataTable id={'ph1-todo-' + todo} className="ttwrap" fitCols simple noFoot noTools rows={todoRows} rowKey={s => s.org_id} noun="trường" empty="Không còn trường nào."
+        cols={base.filter(c => ['name', 'pkg', todo === 1 ? 'asg' : 'pp'].includes(c.key))} onRow={s => { setTodo(null); open(s.org_id) }} />
+    </Drawer>}
+    {need && byOrg.get(need.org) && <NeedDrawer s={byOrg.get(need.org)!} view={need.view} year={year} topics={topics} admin={kdi}
+      onBack={quick ? () => setNeed(null) : undefined} onClose={() => { setNeed(null); setQuick(null) }} />}
+    {quick && !need && byOrg.get(quick) && <Drawer title={byOrg.get(quick)!.name} onClose={() => setQuick(null)}><SchoolQuick s={byOrg.get(quick)!} act={actOf(quick)} pkgName={pkgName} pkgColor={pkgColor} levelName={levelName} /></Drawer>}
     {renewRows && <Drawer title={`Gia hạn gói · ${new Set(renewRows.map(r => r.org_id)).size} trường`} closeOnOutside={false} onClose={() => setRenewRows(null)}>
       <RenewForm rows={renewRows} packages={packages} pkgName={id => pkgName(id ?? '')} onCancel={() => setRenewRows(null)} onSaved={() => { setRenewRows(null); reload() }} />
     </Drawer>}
@@ -207,12 +223,12 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
         {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} total={totalWeeks} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
       </DashCard>
     </div>
-    <DashCard title="Trường cần hỗ trợ" right={`${help.length} trường`}
+    <DashCard id="ph1-help" title="Trường cần hỗ trợ" right={`${help.length} trường`}
         info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, ${kdi ? 'chưa tạo' : 'chưa ban hành'} phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, ${kdi ? `chờ duyệt quá ${PENDING_DAYS} ngày, ` : ''}dạy chậm hơn kế hoạch trên ${BEHIND}%${kdi ? `, chủ đề ${SOON_WEEKS} tuần tới thiếu học liệu` : ''}.`}>
         <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"
           onRow={s => open(s.org_id)} empty={loaded ? 'Không có trường nào cần hỗ trợ.' : 'Đang tải…'} />
       </DashCard>
-    {ending.length > 0 && <DashCard title="Gói sắp hết hạn" right={`${ending.length} gói`} info={'Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn.' + (kdi ? ' Tick chọn rồi bấm Gia hạn.' : '')}>
+    {ending.length > 0 && <DashCard id="ph1-ending" title="Gói sắp hết hạn" right={`${ending.length} gói`} info={'Gói ở năm học cuối của thời hạn, còn 60 ngày trở xuống, và gói đã hết hạn năm trước mà chưa gia hạn.' + (kdi ? ' Tick chọn rồi bấm Gia hạn.' : '')}>
       <DataTable<SchoolPkgRow> id="ph1-kdi-ending" className="ttwrap" fitCols simple noFoot rows={ending} rowKey={r => r.sp_id!} noun="gói"
         bulk={!kdi ? undefined : (sel, clear) => <button type="button" className="primary" onClick={() => { setRenewRows(sel); clear() }}>Gia hạn ({sel.length})</button>}
         onRow={r => open(r.org_id)}
@@ -228,14 +244,14 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
 }
 
 /** Xem nhanh một trường (Sở / Phòng): thông tin chung, việc cần hỗ trợ, từng khối: gói, chủ đề đã gán, phân phối, tiến độ dạy */
-function SchoolQuick({ s, pkgName, pkgColor, levelName }: { s: SchoolStatus; pkgName: (id: string) => string; pkgColor: (id: string) => string; levelName: (c: string | null) => string }) {
+function SchoolQuick({ s, act, pkgName, pkgColor, levelName }: { s: SchoolStatus; act: NeedAct; pkgName: (id: string) => string; pkgColor: (id: string) => string; levelName: (c: string | null) => string }) {
   return <div className="dash" style={{ gap: 8 }}>
     <dl className="dash-kv">
       <div><dt>Tỉnh / Thành phố</dt><dd>{s.province ?? '—'}</dd></div><div><dt>Phường/xã</dt><dd>{s.ward ?? '—'}</dd></div>
       <div><dt>Cấp học</dt><dd>{levelName(s.level)}</dd></div><div><dt>Khối</dt><dd>{kRange(s.grades)}</dd></div>
       <div><dt>Tiến độ dạy</dt><dd><Progress pct={s.total ? pct(s.taught, s.total) : null} plan={s.total ? pct(s.planned, s.total) : null} /></dd></div>
     </dl>
-    {s.issues.length > 0 && <div className="spneed"><b>Cần hỗ trợ</b><span className="dash-issues">{s.issues.map(i => <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span></div>}
+    {s.issues.length > 0 && <div className="spneed"><b>Cần hỗ trợ</b><IssuePills s={s} act={act} /></div>}
     <DataTable id="ph1-quick-grades" className="ttwrap" fitCols simple noFoot noTools rows={s.gs} rowKey={g => String(g.grade)} noun="khối"
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '10%', text: g => 'K' + g.grade, cell: g => <b>K{g.grade}</b> },

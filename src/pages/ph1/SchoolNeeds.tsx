@@ -9,23 +9,35 @@ import { SOON_WEEKS, pct, type Issue, type SchoolStatus } from './status'
 
 type Cls = { plan_id: string; grade: number; class_id: string; class_name: string; total: number; planned: number; taught: number; last_at: string | null; last_by: string | null }
 
+export type NeedView = 'slow' | 'missing'
+export type NeedAct = Partial<Record<Issue['kind'], () => void>>
+
+/** Các nhãn cần hỗ trợ của một trường: mục có trong act thì bấm được (không mở dòng của bảng chứa nó) */
+export function IssuePills({ s, act }: { s: SchoolStatus; act: NeedAct }) {
+  return <span className="dash-issues">{s.issues.map(i => { const f = act[i.kind]
+    return f ? <button key={i.text} type="button" className={'pill linkpill ' + i.tone} onClick={e => { e.stopPropagation(); f() }}>{i.text} ›</button>
+      : <span key={i.text} className={'pill ' + i.tone}>{i.text}</span> })}</span>
+}
+
+/** Ngăn chi tiết của một mục: tiến độ dạy từng lớp hoặc chủ đề sắp dạy thiếu học liệu */
+export function NeedDrawer({ s, view, year, topics, admin, onClose, onBack }: { s: SchoolStatus; view: NeedView; year: string; topics: ProgramTopic[]; admin: boolean; onClose: () => void; onBack?: () => void }) {
+  return view === 'slow' ? <SlowClasses s={s} year={year} onClose={onClose} onBack={onBack} />
+    : <GradeTopics title={`${s.name} · thiếu học liệu ${SOON_WEEKS} tuần tới`} showGrade missing admin={admin} rows={s.gs.flatMap(g => missRows(g, topics, s.week ?? 1)).sort(byWeek)} onClose={onClose} />
+}
+
 /** Dải "Cần hỗ trợ" ở trang một trường (chốt 08/12): bấm từng mục để xem chi tiết hoặc tới đúng màn xử lý.
  *  Phân phối, lịch năm học → Phân phối của trường; chưa gán chủ đề → sửa gói; dạy chậm → tiến độ từng lớp; thiếu học liệu → chủ đề còn thiếu */
 export function SchoolNeeds({ s, year, topics, admin, openPpct, onAssign }: { s: SchoolStatus; year: string; topics: ProgramTopic[]; admin: boolean; openPpct?: () => void; onAssign?: () => void }) {
-  const [view, setView] = useState<'slow' | 'missing' | null>(null)
+  const [view, setView] = useState<NeedView | null>(null)
   if (!s.issues.length) return null
-  const act: Record<Issue['kind'], (() => void) | undefined> = { empty: onAssign, cal: openPpct, plan: openPpct, pending: openPpct, slow: () => setView('slow'), missing: () => setView('missing') }
   return <div className="spneed"><b>Cần hỗ trợ</b>
-    <span className="dash-issues">{s.issues.map(i => act[i.kind]
-      ? <button key={i.text} type="button" className={'pill linkpill ' + i.tone} onClick={act[i.kind]}>{i.text} ›</button>
-      : <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span>
-    {view === 'slow' && <SlowClasses s={s} year={year} onClose={() => setView(null)} />}
-    {view === 'missing' && <GradeTopics title={`${s.name} · thiếu học liệu ${SOON_WEEKS} tuần tới`} showGrade missing admin={admin} rows={s.gs.flatMap(g => missRows(g, topics, s.week ?? 1)).sort(byWeek)} onClose={() => setView(null)} />}
+    <IssuePills s={s} act={{ empty: onAssign, cal: openPpct, plan: openPpct, pending: openPpct, slow: () => setView('slow'), missing: () => setView('missing') }} />
+    {view && <NeedDrawer s={s} view={view} year={year} topics={topics} admin={admin} onClose={() => setView(null)} />}
   </div>
 }
 
 /** Tiến độ dạy từng lớp của các khối đã ban hành, lớp chậm nhất lên đầu */
-function SlowClasses({ s, year, onClose }: { s: SchoolStatus; year: string; onClose: () => void }) {
+function SlowClasses({ s, year, onClose, onBack }: { s: SchoolStatus; year: string; onClose: () => void; onBack?: () => void }) {
   const [rows, setRows] = useState<Cls[] | null>(null)
   const [err, setErr] = useState('')
   useEffect(() => {
@@ -35,7 +47,7 @@ function SlowClasses({ s, year, onClose }: { s: SchoolStatus; year: string; onCl
   }, [s.org_id, year])   // eslint-disable-line react-hooks/exhaustive-deps
   const late = (c: Cls) => Math.max(0, c.planned - c.taught)
   const gs = s.gs.filter(g => g.total).map(g => 'K' + g.grade).join(', ')
-  return <Drawer closeOnOutside title={`${s.name} · tiến độ dạy${s.week ? ` tới tuần ${s.week}` : ''}`} onClose={onClose}>
+  return <Drawer closeOnOutside title={`${s.name} · tiến độ dạy${s.week ? ` tới tuần ${s.week}` : ''}`} onClose={onClose} onBack={onBack}>
     {err && <p className="warnline" role="alert">{err}</p>}
     <DataTable id="ph1-slow-classes" className="ttwrap" fitCols simple noFoot noTools rows={rows ?? []} rowKey={c => c.plan_id + c.class_id} noun="lớp"
       empty={rows ? `Chưa có lớp nào ở khối đã ban hành (${gs}) nên chưa ghi nhận được tiết dạy.` : 'Đang tải…'}

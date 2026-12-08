@@ -4721,6 +4721,8 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-bad{color:#dc2626;font-weight:600}
 .dash-dim{opacity:.4}.dash-on{color:var(--primary)}
 .dash-pick{cursor:pointer}.dash-pick:hover{text-decoration:underline}
+.dash-card[id]{scroll-margin-top:calc(104px * var(--fz,1))}
+.main button.linkprog,.main[data-ui="std"] button.linkprog{display:inline-flex;align-items:center;gap:4px;height:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;font:inherit;color:inherit}.main button.linkprog:hover{color:var(--primary)}
 .main button.linkpill{height:auto;min-height:0;border:0;cursor:pointer;font:inherit;font-size:calc(12px * var(--fz,1))}
 .dash-flt>.dash-flt-end{margin-left:auto}
 /* Học liệu dạng thẻ (trường, chốt 04/12): hàng chọn kiểu xem · khối · tuần này · tìm; nhóm theo loại CT; thẻ chủ đề có 6 biểu tượng phần học liệu */

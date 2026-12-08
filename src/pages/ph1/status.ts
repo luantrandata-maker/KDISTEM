@@ -10,7 +10,7 @@ import { loadSchoolPkgs, spState, type SchoolPkgRow } from '../../lib/schoolPack
 import { partsOf, PART_N, useTopicParts } from '../../lib/topicParts'
 import { loadOrgPlans, loadSlots, orgTopics, orgWeek1, slotBlock, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
 import type { GradeSt } from '../ppct/PpctBar'
-import type { PlanItem } from '../ppct/lib'
+import type { PkgTopic, PlanItem } from '../ppct/lib'
 import { progressTone, type Tone } from '../../components/Dash'
 
 // Ngưỡng "cần hỗ trợ" (chốt 04/12): chờ duyệt quá 5 ngày, dạy chậm hơn kế hoạch trên 8%, chủ đề sắp dạy (4 tuần tới) thiếu học liệu,
@@ -25,7 +25,9 @@ export type Issue = { tone: 'bad' | 'warn'; text: string }
 export type GradeStatus = { grade: number; package_id: string; topics: number; plan: OrgPlan | null; status: GradeSt['status']; pendingDays: number | null
   total: number; planned: number; taught: number; missing: number
   /** Chủ đề dạy tuần này và tuần sau (theo bản đã ban hành): tổng quan của trường */
-  next: { topic_id: string; name: string; week_from: number; week_to: number; parts: number }[] }
+  next: { topic_id: string; name: string; week_from: number; week_to: number; parts: number }[]
+  /** Chủ đề của khối (theo nội dung gói của trường), chủ đề theo tuần của bản đã ban hành, chủ đề SOON_WEEKS tuần tới thiếu học liệu: ngăn xem nhanh ở tổng quan của trường */
+  list: PkgTopic[]; items: PlanItem[]; soon: Set<string> }
 export type SchoolStatus = {
   org_id: string; name: string; level: string | null; province: string | null; ward: string | null; pkgs: string[]; grades: number[]
   slots: OrgSlot[]; gs: GradeStatus[]; emptySlots: number; hasCal: boolean; week: number | null
@@ -102,7 +104,8 @@ export function useSchoolStatus(year: string) {
         if (p && week != null) for (const it of live.get(p.id) ?? [])
           if (it.week_to >= week && it.week_from <= week + 1) next.push({ topic_id: it.topic_id, name: topics.find(t => t.id === it.topic_id)?.title ?? '—',
             week_from: it.week_from, week_to: it.week_to, parts: parts ? partsOf(parts, it.topic_id) : 0 })
-        return { grade: s.grade, package_id: s.package_id, topics: orgTopics(topics, pk.items, s, slots.skips, tracks).length, plan: p, status, pendingDays,
+        const list = orgTopics(topics, pk.items, s, slots.skips, tracks)
+        return { grade: s.grade, package_id: s.package_id, topics: list.length, list, items: (p && live.get(p.id)) || [], soon, plan: p, status, pendingDays,
           total: pr?.total ?? 0, planned: pr?.planned ?? 0, taught: pr?.taught ?? 0, missing: soon.size, next }
       })
       const sum = (k: 'total' | 'planned' | 'taught' | 'missing') => gs.reduce((a, g) => a + g[k], 0)
@@ -132,7 +135,7 @@ export function useSchoolStatus(year: string) {
   const pkgIdx = (id: string) => Math.max(0, pk.packages.findIndex(p => p.id === id))
   const pkgColor = (id: string) => pk.packages[pkgIdx(id)]?.color || PKG_C[pkgIdx(id) % PKG_C.length]
   const pkgName = (id: string) => pk.packages.find(p => p.id === id)?.name ?? '—'
-  return { schools, byOrg, loaded, msg, weeks, packages: pk.packages, pkgColor, pkgName, rows, reload: () => setRk(k => k + 1) }
+  return { topics, schools, byOrg, loaded, msg, weeks, packages: pk.packages, pkgColor, pkgName, rows, reload: () => setRk(k => k + 1) }
 }
 
 /** Trường đang dùng từng gói trong năm học (gói → các trường), cho số "N trường đang dùng" ở Gói STEM / Loại chương trình */

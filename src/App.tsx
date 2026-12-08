@@ -15,7 +15,6 @@ import FontSize from './components/FontSize'
 import Bell from './components/Bell'
 import { navigatePage, onHistoryPage } from './lib/history'
 import MfaGate from './components/MfaGate'
-import Years from './pages/Years'
 import logo from './assets/kdi-logo.png'
 import logoWhite from './assets/kdi-logo-white.png'
 import { NavIcon } from './components/NavIcon'
@@ -341,6 +340,7 @@ const StocktakePage = lazy(() => import('./pages/inventory').then(m => ({ defaul
 const EquipmentOverview = lazy(() => import('./pages/platform/Resources').then(m => ({ default: m.EquipmentOverview })))
 const CustomerSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.CustomerSupport })))
 
+const SchoolYears = lazy(() => import('./pages/settings/SchoolYears').then(m => ({ default: m.SchoolYears })))
 const GeneralSettings = lazy(() => import('./pages/settings/General').then(m => ({ default: m.GeneralSettings })))
 type PageMap = Record<string, ComponentType<any>>
 const SCHOOL: PageMap = {
@@ -387,7 +387,7 @@ const SCHOOL: PageMap = {
   'Học liệu đào tạo': trainingMaterialTabs(TrainingLessons),
   'Chứng chỉ': TrainingCertificatesPage,
   'Đánh giá kết quả đào tạo': TrainingResultsPage,
-  'Năm học & học kỳ': Years,
+  'Năm học & học kỳ': SchoolYears,   // chốt 08/12: gồm cả Ngày nghỉ & lễ của trường
   'Thiết lập chung': GeneralSettings,
   'Hộp phê duyệt': ApprovalInbox,
   'Quy trình phê duyệt': ApprovalWorkflows,
@@ -406,7 +406,6 @@ const SCHOOL: PageMap = {
   'Dashboard điểm danh': AttendanceDashboard,
   'Sao lưu & xuất dữ liệu': DataExportPage,
   'Giao diện & thương hiệu': BrandingPage,
-  'Ngày nghỉ & lễ': Holidays,
 }
 const TEACHER: PageMap = {
   // Mô hình mới (chốt 05/12): lịch dạy STEM của tôi (ghi nhận đã dạy, mở học liệu); Chương trình giáo dục cũ → Học liệu (dạng thẻ, khối mình dạy, tuần này)
@@ -709,7 +708,7 @@ function Shell({ session }: { session: Session }) {
     // Học sinh: hồ sơ của chính mình; quản trị: danh sách để xem thử giao diện học sinh
     if (access.profile?.org_id && access.portals.includes('student'))
       supabase.from('students').select('id, full_name, profile_id, classes(name)').order('student_code').then(({ data }) => setStudents((data as any) ?? []))
-  }, [access.profile?.org_id, access.portals.length])
+  }, [access.profile?.org_id, access.portals.length, role])   // role: đổi sang Giáo viên / Học sinh thì lấy lại danh sách vừa thêm
 
   // Tự đăng xuất khi không thao tác (cài đặt ở Bảo mật tài khoản)
   useEffect(() => {

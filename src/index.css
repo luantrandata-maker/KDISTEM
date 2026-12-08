@@ -4074,6 +4074,9 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcpubwarn{margin:0}
 /* 197: nhật ký thay đổi gói; dải báo gói đã đổi ở thẻ gói của trường */
 .spnewer{flex-basis:100%;margin:0}
+/* Chọn năm học ở hàng tab (Năm học & ngày nghỉ của trường): cao bằng nút + Thêm */
+.pfact .segmented.yearseg{display:inline-flex;align-items:center;height:34px;margin:0;padding:3px;box-sizing:border-box}
+main.main .pfhead>.pfact .yearseg button{height:28px;padding:0 10px}
 .pkghist .tcvacts{white-space:nowrap;align-items:center}.pkghist .tcvacts .sub{margin:0}
 /* Dải báo nằm dưới thông tin thời hạn của gói */
 .spnewer{order:1}

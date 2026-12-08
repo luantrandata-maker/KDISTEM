@@ -4493,6 +4493,9 @@ main.main[data-ui="std"] table.ttable td{padding:3px 8px}
 main.main[data-ui="std"] .ttfoot{padding:4px 10px}
 main.main[data-ui="std"] .gtree{padding:6px 6px}
 main.main[data-ui="std"] .trowmenu{height:22px!important;width:24px!important;min-height:0!important}
+/* Nút ⋮ ở hàng tab, cạnh nút "+ Thêm …": cùng chiều cao, cùng góc bo với nút đó (không thu nhỏ như ⋮ trong bảng) */
+main.main[data-ui="std"] .headmore{display:inline-flex}
+main.main[data-ui="std"] .headmore>.trowmenu{height:34px!important;width:34px!important}
 main.main[data-ui="std"] table.ttable td{line-height:18px}
 main.main[data-ui="std"] table.ttable td .tdc{line-height:18px;max-height:36px}
 main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}

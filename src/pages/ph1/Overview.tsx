@@ -102,12 +102,11 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   const slotsAll = shown.flatMap(s => s.ppct)
   const approved = slotsAll.filter(g => g.status === 'approved').length
   const T = shown.reduce((a, s) => a + s.total, 0), P = shown.reduce((a, s) => a + s.planned, 0), D = shown.reduce((a, s) => a + s.taught, 0)
-  // Trạng thái phân phối của từng trường (chốt 08/12): đủ khối (số chính) · một phần · đang soạn / chờ duyệt · chưa có
-  const ppSt = (s: SchoolStatus) => !s.ppct.length || s.ppct.every(g => g.status === 'none') ? 'none' : s.ppct.every(g => g.status === 'approved') ? 'full'
-    : s.ppct.some(g => g.status === 'approved') ? 'part' : 'work'
+  // Trạng thái phân phối của từng trường (chốt 08/12): hoàn thành (ban hành đủ khối, là số chính) · đang soạn (đã có bản, chưa đủ) · chưa soạn
+  const ppSt = (s: SchoolStatus) => !s.ppct.length || s.ppct.every(g => g.status === 'none') ? 'none' : s.ppct.every(g => g.status === 'approved') ? 'full' : 'work'
   const ppCnt = (k: string) => shown.filter(s => ppSt(s) === k).length
-  const ppSub = !n ? undefined : ppCnt('full') === n ? 'tất cả đã ban hành đủ khối'
-    : ([['part', 'một phần'], ['work', 'đang soạn'], ['none', 'chưa có']] as const).map(([k, l]) => [ppCnt(k), l] as const)
+  const ppSub = !n ? undefined : ppCnt('full') === n ? 'tất cả đã hoàn thành'
+    : ([['work', 'đang soạn'], ['none', 'chưa soạn']] as const).map(([k, l]) => [ppCnt(k), l] as const)
       .filter(([c]) => c).map(([c, l]) => `${c} ${l}`).join(' · ')
   const help = shown.filter(s => s.issues.length)
   const helpBad = help.filter(s => s.issues.some(i => i.tone === 'bad')).length
@@ -164,8 +163,8 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: kdi ? openAll : undefined,
         sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
       { label: 'Đã gắn gói xong', value: `${steps[1][1]}/${n}`, unit: 'trường', sub: 'gói + chủ đề, học phần' },
-      // Đếm theo trường như các ô khác (chốt 08/12); dòng phụ là trạng thái phân phối của các trường còn lại
-      { label: 'Trường ban hành đủ khối', value: `${steps[4][1]}/${n}`, unit: 'trường',
+      // Đếm theo trường như các ô khác (chốt 08/12); dòng phụ là các trường còn lại: đang soạn / chưa soạn
+      { label: 'Phân phối hoàn thành', value: `${steps[4][1]}/${n}`, unit: 'trường',
         sub: ppSub },
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
       { label: 'Trường cần hỗ trợ', value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },

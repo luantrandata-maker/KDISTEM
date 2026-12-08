@@ -287,6 +287,15 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [items, setItems] = useState<PlanItem[]>([])
   const [log, setLog] = useState<OrgLog[]>([])
   const [vers, setVers] = useState<OrgVersion[]>([])
+  // 194–195: tên chủ đề đúng lúc phiên bản phân phối được ban hành (ảnh chụp lưu topic_version, topic_minor)
+  const [hist, setHist] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    const ids = [...new Set(vers.flatMap(v => (v.items as (PlanItem & { topic_version?: number })[]).filter(i => i.topic_version != null).map(i => i.topic_id)))]
+    if (!ids.length) { setHist(new Map()); return }
+    supabase.from('program_topic_versions').select('topic_id, version, minor, meta').in('topic_id', ids).then(({ data }) =>
+      setHist(new Map(((data ?? []) as { topic_id: string; version: number; minor: number; meta: { title?: string } }[])
+        .filter(x => x.meta?.title).map(x => [`${x.topic_id}|${x.version}|${x.minor}`, x.meta.title!]))))
+  }, [vers])
   const [sub, setSub] = useState<null | { k: 'view'; v: number } | { k: 'cmp'; a: number; b: number }>(null)
   const [teachers, setTeachers] = useState(0)
   const [dirty, setDirty] = useState(false)
@@ -458,6 +467,9 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const restOf = new Map(plan.rest_weeks.map(r => [r.week, r.label]))
   const usedTracks = fr.tracks.filter(t => items.some(i => i.track_code === t.code))
   const title = (i: PlanItem) => topicById.get(i.topic_id)?.title ?? '(chủ đề đã xoá)'
+  /** Xem lại phiên bản phân phối cũ: tên chủ đề theo phiên bản chủ đề lúc ban hành, không có thì tên hiện tại */
+  const histTitle = (i: PlanItem) => { const x = i as PlanItem & { topic_version?: number; topic_minor?: number }
+    return (x.topic_version != null && hist.get(`${x.topic_id}|${x.topic_version}|${x.topic_minor ?? 0}`)) || title(i) }
   // 179: phiên bản. live = phiên bản giáo viên đang dạy; drafting = đang soạn phiên bản mới sau bản đã ban hành
   const live = plan.live_version ?? null
   const ver = plan.version ?? 1
@@ -644,7 +656,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
 
 
   if (sub?.k === 'view') { const v = vers.find(x => x.version === sub.v)
-    if (v) return <VersionView grade={plan.grade} src={verOf(v)} live={v.version === live} approvedAt={v.approved_at} by={v.approved_by_name} tracks={fr.tracks} title={title} start={week1}
+    if (v) return <VersionView grade={plan.grade} src={verOf(v)} live={v.version === live} approvedAt={v.approved_at} by={v.approved_by_name} tracks={fr.tracks} title={histTitle} start={week1}
       onBack={() => setSub(null)} onCompare={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v })}
       busy={busy} onRestore={mayEdit && v.version !== live ? () => restore(v.version) : undefined} /> }
   if (sub?.k === 'cmp' && verList.length) return <VersionCompare grade={plan.grade} list={verList} a0={sub.a} b0={sub.b} tracks={fr.tracks} title={title} onBack={() => setSub(null)} />

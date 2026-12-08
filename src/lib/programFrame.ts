@@ -13,6 +13,8 @@ export type ProgramTopic = {
   released?: boolean
   /** 194: phiên bản đang soạn / đang dùng. version > live_version = đang soạn phiên bản mới (nháp ở program_topic_drafts) */
   version?: number; live_version?: number | null
+  /** 195: số sửa nhỏ của bản đang dùng (1.2 = live_version 1, live_minor 2); phiên bản mới chờ áp dụng từ năm học next_year */
+  live_minor?: number; next_version?: number | null; next_year?: string | null
 }
 export type MaterialGroup = { id: string; name: string; description: string; sort: number; active: boolean; updated_at?: string }
 

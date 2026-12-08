@@ -4064,6 +4064,22 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcvrow.on{background:#f5f9ff}
 .tcvrow .sub{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tcvacts{display:inline-flex;gap:12px}
+/* 195: bảng thay đổi, khung Ban hành (sửa nhỏ / phiên bản mới, áp dụng ngay / từ năm học sau), dải báo phiên bản chờ áp dụng */
+.tcchg{width:100%}.tcchg td{white-space:normal}
+.tcadd{color:#15803d}.tcdel{color:#b91c1c}.tcmod{color:#b45309}
+.tcvchg{padding:2px 0 8px}
+.tcverban.tcnext{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
+.tcnextchg{flex-basis:100%}
+.tcpub{display:grid;gap:12px;margin-bottom:8px}
+.tcpub h3{margin:0;font-size:calc(15px * var(--fz,1))}
+.tcpubl{font-size:calc(12px * var(--fz,1));color:var(--muted,#64748b);font-weight:600;margin-bottom:6px}
+.tcopt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line,#e2e8f0);border-radius:10px;padding:8px 12px;margin-bottom:6px;cursor:pointer;color:var(--text,#1e293b)}
+.tcopt input{margin-top:3px}
+.tcopt.on{border-color:var(--primary,#1f5bb5);background:#f5f9ff}
+.tcopt.dis{opacity:.55;cursor:not-allowed}
+.tcopt b{display:block;font-size:calc(13.5px * var(--fz,1))}.tcopt small{color:var(--muted,#64748b);font-size:calc(12.5px * var(--fz,1))}
+.tcpub textarea{width:100%}
+.tcpubact{display:flex;justify-content:flex-end;gap:8px}
 .drawerslot button{padding:6px 12px;font-size:calc(13px * var(--fz,1))}
 /* Nút biểu tượng (✎, thùng rác) trên đầu ngăn: cùng cỡ, cùng góc bo với nút ⤢ / × */
 .drawerslot button.iconbtn{width:36px;height:36px;min-width:36px;padding:0;border-radius:5px}
@@ -4549,6 +4565,8 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .tstatus.warn{background:var(--warn-bg,#fef3c7);color:var(--warn-fg,#b45309)}
 .tstatus.ok{background:var(--ok-bg,#dcfce7);color:var(--ok-fg,#15803d)}
 .tstatus.off{background:#e5e7eb;color:#5b6472}
+.tstatus.info{background:#dbeafe;color:#1d4ed8}
+.tstatus.muted{background:#f1f5f9;color:#475569}
 
 /* Thông tin chung của loại chương trình (trang chi tiết loại): cùng kiểu Thông tin chung của chủ đề, khoảng cách gọn với bảng bên dưới */
 .main[data-ui="std"] .trkov{margin-bottom:8px;padding:10px 44px 10px 14px;position:relative}

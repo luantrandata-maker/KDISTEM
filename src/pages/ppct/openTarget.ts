@@ -18,3 +18,8 @@ const readCtgd = (): { org: string; year: string } | null => {
 export const peekCtgdOpen = readCtgd
 /** Đọc một lần rồi xoá: màn Trường áp dụng dùng để mở lại trường */
 export function takeCtgdOpen() { const v = readCtgd(); try { sessionStorage.removeItem(CTGD_OPEN) } catch { /* bỏ qua */ } return v }
+
+// Bấm thông báo duyệt học liệu ở chuông (KDI) → màn Học liệu mở thẳng chủ đề; đang đứng sẵn ở màn đó thì nhận qua sự kiện cùng tên
+export const LIB_OPEN = 'lib.open'
+export function askLibOpen(topic: string) { try { sessionStorage.setItem(LIB_OPEN, topic) } catch { /* bỏ qua */ } window.dispatchEvent(new Event(LIB_OPEN)) }
+export function takeLibOpen() { try { const v = sessionStorage.getItem(LIB_OPEN); sessionStorage.removeItem(LIB_OPEN); return v } catch { return null } }

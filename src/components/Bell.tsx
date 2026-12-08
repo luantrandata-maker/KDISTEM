@@ -2,6 +2,7 @@ import { Icon } from './Icon'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { RoleKey } from '../lib/nav'
+import { askLibOpen } from '../pages/ppct/openTarget'
 
 type Note = { id: string; kind: string; ref_id?: string | null; title: string; body: string | null; page: string | null; portal: RoleKey | null; count: number; created_at: string; read_at: string | null }
 type Counts = { stem_registrations: number; borrow_requests: number; warranty_tickets: number; to_grade: number; approvals?: number; unread: number }
@@ -71,6 +72,7 @@ export default function Bell({ open: openPage, portals, orgId }: { open: (portal
     if (n.kind === 'support' && n.page === 'Hỗ trợ từ KDI') {
       window.dispatchEvent(new CustomEvent('help-open', { detail: { ticket: n.ref_id ?? null } })); setShow(false); return
     }
+    if (n.portal === 'platform' && n.page === 'Học liệu' && n.ref_id) askLibOpen(n.ref_id)
     if (n.page) { openPage(n.portal, n.page); setShow(false) }
   }
   async function readAll() {

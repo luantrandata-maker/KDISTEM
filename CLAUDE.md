@@ -26,6 +26,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - **Thanh nút đầu trang chi tiết**: dùng `ActionBar`, hiện hết ra ngoài (không gom vào ⋯ trừ khi rất nhiều nút). Nút chính bên trái, biểu tượng bên phải.
 - **Chuyển trạng thái**: một nút bấm một lần cho bước tiếp theo (vd Đang xây dựng → **Ban hành**, Đang dùng → **Ngừng dùng**, Ngừng → **Dùng lại**), đặt ngay trước ✎, dùng `StatusSwitch` (`onOffSteps` cho hai trạng thái). Nút lên trạng thái tốt hơn màu xanh; ngừng / ẩn chữ đỏ, hỏi xác nhận. Không bắt người dùng mở form sửa chỉ để đổi trạng thái. Bảng không có trang chi tiết thì đặt trong menu ⋮ của dòng.
 - **Đang sửa**: chỉ còn `Huỷ · Lưu` trên đầu trang (`HeadSave`), không có nút ở cuối form.
+- **Phiên bản**: chỉ hiện số nguyên (Phiên bản 1, 2, 3), không hiện 1.1. Sửa nhỏ = "Cập nhật Phiên bản n" (số không đổi, nằm trong Lịch sử sửa); đổi nội dung = "Tạo Phiên bản n+1". Không có thay đổi thì khoá nút ban hành.
 - Không lặp nút: một thao tác chỉ có một chỗ bấm trên màn.
 - Menu ⋮ có nhiều nhóm mục: đặt `group` cho mục (`RowAction`), menu tự kẻ vạch + tiêu đề nhóm nhỏ; không lặp tiền tố kiểu "Danh mục › …" ở từng mục.
 - Chính tả: **Xoá, Huỷ** (không viết Xóa, Hủy).

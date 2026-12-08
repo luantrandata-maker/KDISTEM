@@ -5,12 +5,13 @@ import type { ProgramTopic } from '../lib/programFrame'
 import { TOPIC_KINDS } from '../lib/topicParts'
 import { currentYear, shiftYear, yearLabel } from '../lib/schoolPackages'
 
-// Phiên bản chủ đề (194, 195): sửa nhỏ 1.1, 1.2 (áp dụng ngay, không báo) và phiên bản mới 2, 3 (áp dụng ngay hoặc từ năm học sau).
+// Phiên bản chủ đề (194–196): số phiên bản chỉ là 1, 2, 3. Sửa nhỏ = cập nhật phiên bản đang dùng (áp dụng ngay, không báo, số không đổi,
+// lưu ở Lịch sử sửa; cột minor chỉ dùng trong hệ thống). Đổi nội dung dạy = phiên bản mới (áp dụng ngay hoặc từ năm học sau).
 // File này: nhãn phiên bản, liệt kê thay đổi giữa bản đang dùng và bản nháp, khung Ban hành của KDI, dải báo phiên bản chờ áp dụng.
 
 type Item = {
   id: string; kind: string; title: string; detail: string; url: string | null; file_path: string | null; qty: number | null; unit: string | null
-  per: string | null; exam_id: string | null; content: { steps?: unknown[]; parts?: unknown[]; slides?: unknown[] } | null
+  per: string | null; seq?: number; material_group_id?: string | null; exam_id: string | null; content: { steps?: unknown[]; parts?: unknown[]; slides?: unknown[] } | null
 }
 export type TopicVer = {
   version: number; minor: number; kind: 'major' | 'minor'; apply_mode: 'now' | 'next_year'; effective_year: string | null; applied_at: string | null
@@ -19,8 +20,24 @@ export type TopicVer = {
 export type Change = { part: string; before: string; after: string }
 export const VER_COLS = 'version, minor, kind, apply_mode, effective_year, applied_at, meta, items, note, published_at, published_by_name, changes'
 
-/** "2" hoặc "1.2" */
-export const verLabel = (v: number | null | undefined, m?: number | null) => v == null ? '' : m ? `${v}.${m}` : String(v)
+const p2 = (n: number) => String(n).padStart(2, '0')
+/** Ngày giờ ban hành theo giờ máy: một ngày có thể sửa nhiều lần */
+export const fmtAt = (s: string) => { const d = new Date(s); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}` }
+/** Gộp ảnh chụp theo số phiên bản: snaps mới → cũ; last = nội dung mới nhất, first = lúc ban hành phiên bản */
+export type VerGroup = { version: number; last: TopicVer; first: TopicVer; snaps: TopicVer[] }
+export function groupVers(vers: TopicVer[]): VerGroup[] {
+  const by = new Map<number, TopicVer[]>()
+  for (const v of vers) by.set(v.version, [...(by.get(v.version) ?? []), v])
+  return [...by].sort((a, b) => b[0] - a[0]).map(([version, l]) => {
+    const snaps = [...l].sort((a, b) => b.minor - a.minor)
+    return { version, snaps, last: snaps[0], first: snaps[snaps.length - 1] }
+  })
+}
+/** "Phiên bản 2"; xem lại một bản trước lần sửa gần nhất thì kèm ngày giờ: "Phiên bản 2 (bản 10/01/2027 09:30)" */
+export const snapLabel = (v: TopicVer, vers: TopicVer[]) =>
+  `Phiên bản ${v.version}${vers.some(x => x.version === v.version && x.minor > v.minor) ? ` (bản ${fmtAt(v.published_at)})` : ''}`
+/** Tên một lần sửa nhỏ: ghi chú, không có thì các phần đã sửa */
+export const fixText = (v: TopicVer) => v.note || [...new Set((v.changes ?? []).map(c => c.part))].join(', ') || 'Sửa nhỏ'
 
 const kindLabel = (k: string) => TOPIC_KINDS.find(x => x.key === k)?.label ?? k
 const PER: Record<string, string> = { product: 'sản phẩm', student: 'học sinh', group: 'nhóm', class: 'lớp' }
@@ -28,10 +45,13 @@ const qtyText = (i: Item) => i.qty == null ? '—' : `${Number(i.qty)} ${i.unit 
 const nSteps = (i: Item) => Array.isArray(i.content?.steps) ? i.content!.steps!.length : 0
 const short = (s: string | null | undefined, n = 60) => { const x = (s ?? '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x }
 
-/** Thay đổi của bản nháp so với bản đang dùng, và có được tính là sửa nhỏ không (cùng quy tắc với topic_draft_is_minor ở CSDL) */
-export function diffTopic(a: Partial<ProgramTopic>, ai: Item[], b: Partial<ProgramTopic>, bi: Item[]): { changes: Change[]; minor: boolean } {
+type Diff = { changes: Change[]; minor: boolean; big: boolean }
+/** Thay đổi của bản nháp so với bản đang dùng, minor = được cập nhật vào phiên bản đang dùng (cùng quy tắc với topic_draft_is_minor ở CSDL),
+ *  big = được nhưng nên là phiên bản mới (thay tệp, sửa Yêu cầu cần đạt): chọn sẵn Tạo phiên bản mới */
+export function diffTopic(a: Partial<ProgramTopic>, ai: Item[], b: Partial<ProgramTopic>, bi: Item[]): Diff {
   const out: Change[] = []
   let minor = true
+  let big = (a.objectives ?? '').trim() !== (b.objectives ?? '').trim()
   const f = (part: string, x: unknown, y: unknown, long?: boolean) => {
     const sx = Array.isArray(x) ? x.join(', ') : String(x ?? ''), sy = Array.isArray(y) ? y.join(', ') : String(y ?? '')
     if (sx.trim() !== sy.trim()) out.push(long ? { part, before: '', after: 'đã sửa' } : { part, before: short(sx) || '—', after: short(sy) || '—' })
@@ -45,18 +65,22 @@ export function diffTopic(a: Partial<ProgramTopic>, ai: Item[], b: Partial<Progr
     for (const y of bi.filter(i => i.kind === k)) {
       const x = byId.get(y.id)
       if (!x) { minor = false; out.push({ part: kindLabel(k), before: '', after: '+ ' + short(y.title) }); continue }
+      if (x.file_path !== y.file_path) big = true
       if (k === 'material' && qtyText(x) !== qtyText(y)) { minor = false; out.push({ part: 'Vật tư: ' + short(y.title, 40), before: qtyText(x), after: qtyText(y) }) }
       if (nSteps(x) !== nSteps(y)) { minor = false; out.push({ part: kindLabel(k), before: `${nSteps(x)} hoạt động`, after: `${nSteps(y)} hoạt động` }) }
+      const n0 = out.length
       if (x.title.trim() !== y.title.trim()) out.push({ part: kindLabel(k), before: short(x.title), after: short(y.title) })
       else if (x.detail !== y.detail || x.url !== y.url || x.file_path !== y.file_path || x.exam_id !== y.exam_id
         || JSON.stringify({ ...x.content, steps: undefined }) !== JSON.stringify({ ...y.content, steps: undefined })
         || (nSteps(x) === nSteps(y) && JSON.stringify(x.content?.steps ?? []) !== JSON.stringify(y.content?.steps ?? [])))
         out.push({ part: kindLabel(k) + ': ' + short(y.title, 40), before: '', after: 'đã sửa nội dung' })
+      if (out.length === n0 && (x.seq !== y.seq || x.material_group_id !== y.material_group_id))
+        out.push({ part: kindLabel(k) + ': ' + short(y.title, 40), before: '', after: x.seq !== y.seq ? 'đổi thứ tự' : 'đổi nhóm vật tư' })
     }
     const keep = new Set(bi.map(i => i.id))
     for (const x of ai.filter(i => i.kind === k && !keep.has(i.id))) { minor = false; out.push({ part: kindLabel(k), before: short(x.title), after: '(bỏ)' }) }
   }
-  return { changes: out, minor }
+  return { changes: out, minor, big }
 }
 
 export function ChangesTable({ changes }: { changes: Change[] }) {
@@ -68,10 +92,10 @@ export function ChangesTable({ changes }: { changes: Change[] }) {
   </table></div>
 }
 
-/** Khung Ban hành (KDI, khi đang soạn thay đổi): tự liệt kê thay đổi, chọn sửa nhỏ / phiên bản mới, áp dụng ngay / từ năm học sau, ghi chú */
+/** Khung Ban hành (KDI, khi đang soạn thay đổi): tự liệt kê thay đổi, chọn cập nhật phiên bản đang dùng / tạo phiên bản mới, áp dụng ngay / từ năm học sau, ghi chú */
 /** bar: chỗ đặt Huỷ · Ban hành trên đầu trang (thanh nút của ngăn chi tiết); không có thì đặt cuối khung */
 export function PublishPanel({ t, bar, onDone, onCancel }: { t: ProgramTopic; bar?: HTMLElement | null; onDone: () => void; onCancel: () => void }) {
-  const [d, setD] = useState<{ changes: Change[]; minor: boolean } | null>(null)
+  const [d, setD] = useState<Diff | null>(null)
   const [kind, setKind] = useState<'minor' | 'major'>('major')
   const [mode, setMode] = useState<'now' | 'next_year'>('now')
   const [note, setNote] = useState('')
@@ -84,37 +108,40 @@ export function PublishPanel({ t, bar, onDone, onCancel }: { t: ProgramTopic; ba
       supabase.from('program_topic_draft_items').select('*').eq('topic_id', t.id),
     ]).then(([li, dm, di]) => {
       const r = diffTopic(t, (li.data ?? []) as Item[], { ...t, ...(dm.data ?? {}) } as Partial<ProgramTopic>, (di.data ?? []) as Item[])
-      setD(r); setKind(r.minor ? 'minor' : 'major')
+      setD(r); setKind(r.minor && !r.big ? 'minor' : 'major')
     })
   }, [t])
   const live = t.live_version ?? 1, next = (t.next_version ?? null)
-  const nv = Math.max(live, next ?? 0) + 1, nm = (t.live_minor ?? 0) + 1
+  const nv = Math.max(live, next ?? 0) + 1, none = !!d && !d.changes.length
   const year = yearLabel(shiftYear(currentYear(), 1))
   async function go() {
     setBusy(true); setErr('')
     const { error } = await supabase.rpc('topic_publish', { p_topic: t.id, p_note: note, p_kind: kind, p_mode: kind === 'minor' ? 'now' : mode, p_changes: d?.changes ?? [] })
     setBusy(false)
-    if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Hãy chạy migration 195 trên Supabase.' : error.message)
+    if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Hãy chạy migration 195–196 trên Supabase.' : error.message)
     onDone()
   }
   const opt = (on: boolean, dis: boolean, title: string, sub: string, pick: () => void) =>
     <label className={'tcopt' + (on ? ' on' : '') + (dis ? ' dis' : '')}><input type="radio" checked={on} disabled={dis} onChange={pick} /><span><b>{title}</b><small>{sub}</small></span></label>
   const acts = <span className="tcbar2"><button type="button" onClick={onCancel} disabled={busy}>Huỷ</button>
-    <button type="button" className="primary" disabled={busy || !d || (kind === 'major' && next != null)} onClick={go}>
-      {busy ? 'Đang ban hành…' : kind === 'minor' ? `Ban hành Phiên bản ${verLabel(live, nm)}` : `Ban hành Phiên bản ${nv}`}</button></span>
+    <button type="button" className="primary" disabled={busy || !d || none || (kind === 'major' && next != null)} onClick={go}>
+      {busy ? 'Đang ban hành…' : !d || none ? 'Ban hành' : kind === 'minor' ? `Cập nhật Phiên bản ${live}` : `Ban hành Phiên bản ${nv}`}</button></span>
   return <div className="panel tcpub">
     <h3>Ban hành thay đổi của "{t.title}"</h3>
-    <div className="tcpubsec"><div className="tcpubl">Thay đổi so với Phiên bản {verLabel(live, t.live_minor)}</div>
-      {d ? <ChangesTable changes={d.changes} /> : <p className="sub">Đang so sánh…</p>}</div>
-    <div className="tcpubsec"><div className="tcpubl">Loại thay đổi</div>
-      {opt(kind === 'minor', !!d && !d.minor, `Sửa nhỏ (Phiên bản ${verLabel(live, nm)})`,
-        d && !d.minor ? 'Không dùng được: có đổi số tiết, thêm / bỏ mục, hoạt động hoặc vật tư.' : 'Áp dụng ngay cho mọi trường, không gửi thông báo.', () => setKind('minor'))}
-      {opt(kind === 'major', false, `Phiên bản mới (Phiên bản ${nv})`, next != null ? `Đang có Phiên bản ${next} chờ áp dụng: huỷ lịch phiên bản đó trước.` : 'Chọn thời điểm áp dụng bên dưới.', () => setKind('major'))}</div>
+    <div className="tcpubsec"><div className="tcpubl">Thay đổi so với Phiên bản {live}</div>
+      {none ? <p className="sub">Chưa có thay đổi nào để ban hành.</p> : d ? <ChangesTable changes={d.changes} /> : <p className="sub">Đang so sánh…</p>}</div>
+    {d && !none && <>
+    {kind === 'minor' && next != null && <div className="tcverban tcpubwarn"><span>ⓘ <b>Phiên bản {next}</b> đang chờ áp dụng từ năm học {yearLabel(t.next_year ?? '')}. Phần sửa này không tự có ở Phiên bản {next}: sau khi cập nhật, bấm Huỷ lịch để sửa Phiên bản {next} rồi ban hành lại.</span></div>}
+    <div className="tcpubsec"><div className="tcpubl">Cách ban hành</div>
+      {opt(kind === 'minor', !d.minor, `Cập nhật Phiên bản ${live}`,
+        !d.minor ? 'Không dùng được: có đổi số tiết, thêm / bỏ mục, hoạt động hoặc vật tư.' : d.big ? 'Có thay tệp hoặc sửa Yêu cầu cần đạt: chỉ chọn khi là sửa lỗi nhỏ. Áp dụng ngay, không gửi thông báo cho trường.'
+          : 'Sửa chính tả, link, mô tả. Áp dụng ngay, không gửi thông báo cho trường.', () => setKind('minor'))}
+      {opt(kind === 'major', false, `Tạo Phiên bản ${nv}`, next != null ? `Đang có Phiên bản ${next} chờ áp dụng: huỷ lịch phiên bản đó trước.` : 'Đổi nội dung dạy. Chọn thời điểm áp dụng bên dưới.', () => setKind('major'))}</div>
     {kind === 'major' && <div className="tcpubsec"><div className="tcpubl">Áp dụng cho trường</div>
       {opt(mode === 'now', false, 'Áp dụng ngay', 'Mọi trường dùng bản mới từ hôm nay. Báo ban giám hiệu và giáo viên dạy khối này.', () => setMode('now'))}
       {opt(mode === 'next_year', false, `Từ năm học ${year}`, 'Năm nay các trường vẫn dạy bản đang dùng. Đầu năm học mới tự chuyển, mỗi trường nhận một thông báo gộp.', () => setMode('next_year'))}</div>}
     <div className="tcpubsec"><div className="tcpubl">Ghi chú (không bắt buộc)</div>
-      <textarea rows={2} value={note} maxLength={500} onChange={e => setNote(e.target.value)} placeholder="VD: Bổ sung phiếu quan sát, tăng lên 2 tiết" /></div>
+      <textarea rows={2} value={note} maxLength={500} onChange={e => setNote(e.target.value)} placeholder="VD: Bổ sung phiếu quan sát, tăng lên 2 tiết" /></div></>}
     {err && <p className="warnline">{err}</p>}
     {bar ? createPortal(acts, bar) : <div className="tcpubact">{acts}</div>}
   </div>

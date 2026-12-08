@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { openFile } from '../../lib/files'
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
+import { trackName } from '../../lib/stemTracks'
+import { TrackName } from '../../components/TrackName'
 import { gradeName } from '../../lib/eduLevels'
 import type { ProgramTopic } from '../../lib/programFrame'
 import { PROGRAM_COLOR } from '../teacher/common'
@@ -30,7 +32,7 @@ export function itemCols(kind: Kind, tp: (i: Row) => ProgramTopic, modOf: Map<st
   const cols: Col<Row>[] = [
     { key: 'title', label: kind === 'material' ? 'Vật tư' : 'Tên', fixed: true, text: i => i.title, cell: i => <b>{i.title}</b> },
     { key: 'topic', label: 'Chủ đề/ Dự án', text: i => tp(i).title, cell: i => topicLink(tp(i)) },
-    { key: 'track', label: 'Loại CT', text: i => trackLabel(trOf(tp(i))), cell: i => chip(trOf(tp(i))) },
+    { key: 'track', label: 'Loại CT', text: i => trackName(trOf(tp(i))), cell: i => <TrackName code={trOf(tp(i))} /> },
     { key: 'mod', label: 'Học phần', text: i => flat(tp(i)) ? '' : modOf.get(tp(i).module_id)!.name, cell: i => flat(tp(i)) ? <span className="sub">—</span> : <small>{modOf.get(tp(i).module_id)!.name}</small> },
     { key: 'grade', label: 'Khối', text: i => gradeName(tp(i).grade), cell: i => gradeName(tp(i).grade) },
   ]
@@ -79,7 +81,7 @@ export function LibraryCatalog({ orgId }: { orgId: string | null }) {
   const cols: Col<Row>[] = [
     { key: 'title', label: 'Tên', fixed: true, text: i => i.title, cell: i => <b>{i.title}</b> },
     { key: 'topic', label: 'Chủ đề/ Dự án', text: i => tp(i).title, cell: i => topicLink(tp(i)) },
-    { key: 'track', label: 'Loại CT', text: i => trackLabel(trOf(tp(i))), cell: i => chip(trOf(tp(i))) },
+    { key: 'track', label: 'Loại CT', text: i => trackName(trOf(tp(i))), cell: i => <TrackName code={trOf(tp(i))} /> },
     { key: 'mod', label: 'Học phần', text: i => flat(tp(i)) ? '' : modOf.get(tp(i).module_id)!.name, cell: i => flat(tp(i)) ? <span className="sub">—</span> : <small>{modOf.get(tp(i).module_id)!.name}</small> },
     { key: 'grade', label: 'Khối', text: i => gradeName(tp(i).grade), cell: i => gradeName(tp(i).grade) },
     { key: 'form', label: 'Dạng', text: i => form(i), cell: i => form(i) },

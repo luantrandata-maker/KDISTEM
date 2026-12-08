@@ -12,6 +12,8 @@ import { PPCT_OPEN } from '../ppct/openTarget'
 import { BEHIND, pct, useSchoolStatus, type GradeStatus } from './status'
 import { PART_N } from '../../lib/topicParts'
 import { TRACK_COLOR, trackLabel, useStemTracks } from '../../lib/stemTracks'
+import { trackName } from '../../lib/stemTracks'
+import { TrackName } from '../../components/TrackName'
 
 type Cls = { plan_id: string; grade: number; class_id: string; class_name: string; week_now: number | null; total: number; planned: number; taught: number; last_at: string | null; last_by: string | null }
 const DAY = 86400000
@@ -129,7 +131,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
         info="Số tiết của từng loại chương trình theo phân phối đã ban hành, cộng mọi lớp của các khối đang xem: cả năm, theo kế hoạch tới tuần này, đã ghi nhận đã dạy (đỏ kèm số tiết chậm khi dạy chậm hơn kế hoạch).">
         {trk.length ? <DataTable id="ph1-school-tracks" className="ttwrap" fitCols simple noFoot noTools rows={trk} rowKey={t => t.track_code} noun="loại"
           cols={[
-            { key: 'c', label: 'Loại CT', fixed: true, text: t => trackLabel(t.track_code), cell: t => <b style={{ color: TRACK_COLOR[t.track_code] }}>{trackLabel(t.track_code)}</b> },
+            { key: 'c', label: 'Loại CT', fixed: true, text: t => trackName(t.track_code), cell: t => <TrackName code={t.track_code} /> },
             { key: 'y', label: 'Cả năm', w: '18%', text: t => String(t.total), cell: t => t.total },
             { key: 'p', label: `Tới T${nowWeek}`, w: '20%', text: t => String(t.planned), cell: t => t.planned },
             { key: 'd', label: 'Đã dạy', w: '24%', text: t => String(t.taught),

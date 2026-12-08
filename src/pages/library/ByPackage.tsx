@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
 import { loadFrame, type ProgramModule, type ProgramTopic, type ProgramPackage, type PackageItem, type PackageSkip } from '../../lib/programFrame'
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
+import { trackName } from '../../lib/stemTracks'
+import { TrackName } from '../../components/TrackName'
 import { gradeName } from '../../lib/eduLevels'
 import { PROGRAM_COLOR } from '../teacher/common'
 import { Drawer } from '../../components/Drawer'
@@ -210,12 +212,13 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   // 6 chấm như các màn khác (PartsCell): chấm xanh = phần đã có; rê chuột xem từng phần
   const partIcons = (t: ProgramTopic) => <PartsCell m={tparts} topicId={t.id} />
   const wkText = (t: ProgramTopic) => { const w = weeks.get(t.id); return w ? (w[0] === w[1] ? `Tuần ${w[0]}` : `Tuần ${w[0]}–${w[1]}`) : '' }
+  // Ít cột nên chia theo tỉ lệ (chốt 08/12): cột Chủ đề không ăn hết phần dư
   const schoolCols: Col<ProgramTopic>[] = [
-    cols[0], cols[1],
-    { key: 'track', label: 'Loại CT', thClass: 'c-fit', text: t => trackLabel(modOf.get(t.module_id)!.track_code), cell: t => chip(modOf.get(t.module_id)!.track_code) },
-    cols[2], cols[3],
-    { key: 'week', label: 'Tuần dạy', thClass: 'c-fit', text: t => wkText(t), cell: t => wkText(t) || <span className="sub">—</span> },
-    { key: 'parts', label: 'Học liệu', text: t => nParts(t) >= 6 ? 'Đủ 6 phần' : 'Còn thiếu', cell: partIcons },
+    { ...cols[0], w: '30%' }, { ...cols[1], w: '8%' },
+    { key: 'track', label: 'Loại CT', w: '17%', thClass: 'c-fit', text: t => trackName(modOf.get(t.module_id)!.track_code), cell: t => <TrackName code={modOf.get(t.module_id)!.track_code} /> },
+    { ...cols[2], w: '13%' }, { ...cols[3], w: '6%' },
+    { key: 'week', label: 'Tuần dạy', w: '11%', thClass: 'c-fit', text: t => wkText(t), cell: t => wkText(t) || <span className="sub">—</span> },
+    { key: 'parts', label: 'Học liệu', w: '15%', text: t => nParts(t) >= 6 ? 'Đủ 6 phần' : 'Còn thiếu', cell: partIcons },
   ]
   const crumb = !sel ? 'Tất cả' : [`${trackLabel(selTr!)} · ${tracks.find(x => x.code === selTr)?.name ?? ''}`,
     selGrade != null && gradeName(selGrade), selMod && modOf.get(selMod)?.name].filter(Boolean).join(' › ')

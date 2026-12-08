@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { trackLabel, TRACK_COLOR } from '../../lib/stemTracks'
+import { trackName } from '../../lib/stemTracks'
+import { TrackName } from '../../components/TrackName'
 import { loadFrame, type ProgramTopic } from '../../lib/programFrame'
 import { schoolYear } from '../department/Governance'
 import { itemKey, weekDates } from './school'
@@ -104,7 +106,7 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
       cols={[
         { key: 'w', label: 'Tuần', w: '9%', text: wk, cell: r => <b>{wk(r)}</b> },
         { key: 't', label: 'Chủ đề / Dự án', fixed: true, w: '28%', text: r => topics.get(r.it.topic_id)?.title ?? '', cell: r => <b>{topics.get(r.it.topic_id)?.title ?? '(chủ đề)'}</b> },
-        { key: 'k', label: 'Loại CT', w: '8%', text: r => trackLabel(r.it.track_code), cell: r => <span className="progchip" style={{ background: TRACK_COLOR[r.it.track_code], color: '#fff' }}>{trackLabel(r.it.track_code)}</span> },
+        { key: 'k', label: 'Loại CT', w: '12%', text: r => trackName(r.it.track_code), cell: r => <TrackName code={r.it.track_code} /> },
         { key: 'c', label: 'Lớp', w: '7%', text: r => r.c.name, cell: r => r.c.name },
         { key: 'p', label: 'Tiết', w: '5%', text: r => String(r.it.periods), cell: r => r.it.periods },
         { key: 'h', label: 'Học liệu', w: '11%', text: r => String(parts?.get(r.it.topic_id)?.size ?? 0), cell: r => <PartsCell m={parts} topicId={r.it.topic_id} /> },

@@ -4322,7 +4322,7 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 /* Phân hệ 1: mỗi cột rộng vừa nội dung (tiêu đề hoặc ô dài nhất), phần dư dồn cho cột đầu (tên); cột đã kéo tay giữ độ rộng đã kéo */
 .main[data-ui="std"] .ttable:not(.ttfit):not(.ttfixed):not(.spfit):not(.frcelltbl):not(.colfixed):not(.colfit)>thead>tr:first-child>th:not(.c-lead):not(.c-sel):not(.c-no):not(.c-menu):not([style*="width"]){width:1%;min-width:0;white-space:nowrap}
 .ttcompact .nw{white-space:nowrap}
-.ttcompact .progdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.progdot,.ttcompact .progdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .ttcompact .cnum{display:inline-block;width:100%;text-align:center}.ttcompact .cnone{color:var(--muted,#98a2b3)}
 .ttcompact .cyes{color:var(--good,#1c7a43);font-weight:700}
 /* Thanh kéo độ rộng cây nằm trên khung bảng (ngoài vùng cuộn của cây) */

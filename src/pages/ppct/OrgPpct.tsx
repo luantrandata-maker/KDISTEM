@@ -20,7 +20,7 @@ import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
 import { TOPIC_KINDS, useTopicParts } from '../../lib/topicParts'
-import { GradeTopics, byWeek, missRows } from '../ph1/GradeTopics'
+import { NeedDrawer, type NeedView } from '../ph1/SchoolNeeds'
 import { PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type Prog } from '../ph1/status'
 import { useYears } from '../../lib/schoolPackages'
 import { Progress } from '../../components/Dash'
@@ -76,7 +76,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const [tsel, setTsel] = useGroupSel('ppct-org-kdi')
   // Màn dùng chung cho KDI và Sở / Phòng: chỉ KDI soạn, duyệt; Sở / Phòng chỉ xem (database cũng chặn)
   const [kdi, setKdi] = useState(false)
-  const [miss, setMiss] = useState<string | null>(null)   // KDI: trường đang xem chủ đề thiếu học liệu
+  const [need, setNeed] = useState<{ org: string; view: NeedView } | null>(null)   // đang xem: chủ đề thiếu học liệu (KDI) / lớp dạy chậm
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setKdi(!!data)) }, [])
   const cur = useSchoolStatus(schoolYear())   // 183: chờ duyệt, thiếu học liệu, tiến độ dạy (năm học hiện tại)
   const loadYear = (y: string) => loadData(y, null).then(r => { setAll(a => ({ ...a, [y]: r })); if (r.error) setMsg([r.error, true]) })
@@ -120,7 +120,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const REST: [OrgStatus | 'none'][] = [['pending'], ['rejected'], ['draft'], ['none']]
   const stOrg = (r: R) => r.y === schoolYear() ? cur.byOrg.get(r.o) : undefined
   const missText = (r: R) => { const x = stOrg(r); return !x || x.week == null ? '' : !x.gs.some(g => g.status === 'approved') ? 'Chưa ban hành' : x.missing ? `${x.missing} chủ đề` : 'Đủ' }
-  const ms = miss ? cur.byOrg.get(miss) : undefined
+  const ns = need ? cur.byOrg.get(need.org) : undefined
   const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
@@ -146,12 +146,13 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
         // Việc của KDI: bấm số xem chủ đề nào, phần nào còn thiếu. Trường chưa ban hành khối nào thì chưa biết sắp dạy gì
         { key: 'miss', label: `Thiếu học liệu (${SOON_WEEKS} tuần tới)`, w: '13%', text: (r: R) => missText(r),
           cell: (r: R) => { const t = missText(r), m = stOrg(r)?.missing
-            return m ? <button type="button" className="pill warn linkpill" title="Xem chủ đề còn thiếu" onClick={e => { e.stopPropagation(); setMiss(r.o) }}>{t} ›</button> : t === 'Đủ' ? <span className="pill good">Đủ</span> : <span className="sub">{t || '—'}</span> } }] as Col<R>[]),
+            return m ? <button type="button" className="pill warn linkpill" title="Xem chủ đề còn thiếu" onClick={e => { e.stopPropagation(); setNeed({ org: r.o, view: 'missing' }) }}>{t} ›</button> : t === 'Đủ' ? <span className="pill good">Đủ</span> : <span className="sub">{t || '—'}</span> } }] as Col<R>[]),
         { key: 'prog', label: 'Tiến độ dạy', w: kdi ? '13%' : '26%', text: r => { const x = stOrg(r); return x?.total ? String(pct(x.taught, x.total)) : '' },
-          cell: r => { const x = stOrg(r); return <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} /> } },
+          cell: r => { const x = stOrg(r), bar = <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} />
+            return x?.issues.some(i => i.kind === 'slow') ? <button type="button" className="linkprog" aria-label="Xem tiến độ từng lớp" onClick={e => { e.stopPropagation(); setNeed({ org: r.o, view: 'slow' }) }}>{bar} ›</button> : bar } },
         { key: 'at', label: 'Cập nhật', off: true, w: '8%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
-    {ms && <GradeTopics title={`${ms.name} · thiếu học liệu ${SOON_WEEKS} tuần tới`} showGrade missing admin rows={ms.gs.flatMap(g => missRows(g, cur.topics, ms.week ?? 1)).sort(byWeek)} onClose={() => setMiss(null)} />}
+    {need && ns && <NeedDrawer s={ns} view={need.view} year={schoolYear()} topics={cur.topics} admin={kdi} onClose={() => setNeed(null)} />}
   </>
 }
 

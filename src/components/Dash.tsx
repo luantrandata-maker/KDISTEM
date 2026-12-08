@@ -19,8 +19,8 @@ export function StatTiles({ items }: { items: Tile[] }) {
 }
 
 /** Thẻ của màn Tổng quan: tiêu đề, chú thích trong nút ⓘ, phần bên phải tiêu đề (vd "Xem tất cả") */
-export function DashCard({ title, info, right, children, className }: { title: string; info?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={'panel pdcard dash-card ' + (className ?? '')}>
+export function DashCard({ id, title, info, right, children, className }: { id?: string; title: string; info?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
+  return <section id={id} className={'panel pdcard dash-card ' + (className ?? '')}>
     <h4>{title}{info && <InfoTip label="">{info}</InfoTip>}{right && <span className="dash-r">{right}</span>}</h4>
     {children}
   </section>

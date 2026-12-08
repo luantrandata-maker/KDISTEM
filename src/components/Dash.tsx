@@ -83,12 +83,13 @@ export function WeekChart({ plan, done, upto, total, labels = ['Đã dạy', 'K�
   }, [])
   const now = Math.max(1, upto)
   const n = Math.max(2, now, total ?? 0), full = n > now
-  const top = Math.max(10, Math.ceil(Math.max(...plan.slice(0, n), ...done.slice(0, now), 0) / 10) * 10)
+  // Trục y cố định 0–100% chia mỗi 25% (chốt 08/12); vượt 100% thì nới thêm từng nấc 25%
+  const top = Math.max(100, Math.ceil(Math.max(...plan.slice(0, n), ...done.slice(0, now), 0) / 25) * 25)
   const W = Math.max(240, bw || (big ? 520 : 320)), H = big ? 200 : 150, L = 34, B = 18, T = 8, R = 6
   const x = (i: number) => L + (i / (n - 1)) * (W - L - R)
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
   const path = (a: number[], from = 0) => a.map((v, i) => `${i ? 'L' : 'M'}${x(i + from).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
-  const ticks = top >= 40 && top % 4 === 0 ? [0, top / 4, top / 2, top * 3 / 4, top] : [0, top / 2, top]
+  const ticks = Array.from({ length: top / 25 + 1 }, (_, i) => i * 25)
   // Nhãn tuần: đủ năm thì T1, T5, T10, … và tuần cuối (bỏ nhãn quá sát tuần cuối); không thì đầu, giữa, cuối
   const wk = full ? [1, ...Array.from({ length: Math.floor(n / 5) }, (_, i) => (i + 1) * 5).filter(w => w > 1 && n - w >= 3), n] : [...new Set([1, Math.ceil(n / 2), n])]
   const xn = x(now - 1), d = done.slice(0, now)

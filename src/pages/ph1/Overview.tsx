@@ -157,7 +157,9 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       { label: 'Trường đang dùng gói', value: loaded ? n : '…', unit: 'trường', onClick: kdi ? openAll : undefined,
         sub: pkgsUsed.map(p => `${pkgName(p.id)}: ${shown.filter(s => s.pkgs.includes(p.id)).length}`).join(' · ') },
       { label: 'Đã gắn gói xong', value: `${steps[1][1]}/${n}`, unit: 'trường', sub: 'gói + chủ đề, học phần' },
-      { label: 'Phân phối ban hành', value: `${approved}/${slotsAll.length}`, unit: `khối · ${pct(approved, slotsAll.length)}%`, sub: `${steps[4][1]} trường xong cả trường` },
+      // Đếm theo trường như các ô khác (chốt 08/12); dòng phụ nói rõ số khối tính trên tổng khối của các trường đang xem
+      { label: 'Trường ban hành đủ khối', value: `${steps[4][1]}/${n}`, unit: 'trường',
+        sub: !slotsAll.length ? 'chưa có khối nào cần phân phối' : approved >= slotsAll.length ? `Đã ban hành đủ ${slotsAll.length} khối` : `Ban hành ${approved} trong ${slotsAll.length} khối của ${n} trường` },
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
       { label: 'Trường cần hỗ trợ', value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
       { label: 'Gói sắp hết hạn', value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: ending.some(r => daysLeft(r) < 0) ? `${new Set(ending.filter(r => daysLeft(r) < 0).map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },

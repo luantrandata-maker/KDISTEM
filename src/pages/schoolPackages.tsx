@@ -25,6 +25,7 @@ import { MultiSelect } from '../components/MultiSelect'
 import { FitScreen } from '../components/FitScreen'
 import { TopicContents } from './topicContents'
 import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
+import { SchoolNeeds } from './ph1/SchoolNeeds'
 import { pct, teachState, useSchoolStatus } from './ph1/status'
 import { Progress, type Tone } from '../components/Dash'
 
@@ -231,8 +232,8 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
     const body = <>
       {msg && <p className="msg" role="status">{msg}</p>}
       {/* 183: việc cần hỗ trợ của trường (cùng quy tắc với Tổng quan) */}
-      {(st.byOrg.get(cur.org_id)?.issues.length ?? 0) > 0 && <div className="spneed"><b>Cần hỗ trợ</b>
-        <span className="dash-issues">{st.byOrg.get(cur.org_id)!.issues.map(i => <span key={i.text} className={'pill ' + i.tone}>{i.text}</span>)}</span></div>}
+      {st.byOrg.get(cur.org_id) && <SchoolNeeds s={st.byOrg.get(cur.org_id)!} year={year} topics={st.topics} admin={admin} openPpct={go && openPpct}
+        onAssign={admin && live[0]?.sp_id ? () => setEdit(live[0].sp_id) : undefined} />}
       {/* Mỗi gói một thanh ngang hết chiều rộng: thông tin bên trái, nút bên phải */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
         {active.map(r => { const from = upgradedFrom(r); const st = spState(r)

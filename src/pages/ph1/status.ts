@@ -20,7 +20,7 @@ const PKG_C = ['#2563eb', '#9333ea', '#ea580c', '#e11d48']
 const DAY = 86400000
 
 export type Prog = { plan_id: string; org_id: string; package_id: string; grade: number; classes: number; week_now: number; total: number; planned: number; taught: number }
-export type Issue = { tone: 'bad' | 'warn'; text: string }
+export type Issue = { kind: 'empty' | 'cal' | 'plan' | 'pending' | 'slow' | 'missing'; tone: 'bad' | 'warn'; text: string }
 /** Một khối của trường: gói, số chủ đề đã gán, bản phân phối, tiến độ dạy, chủ đề sắp dạy thiếu học liệu */
 export type GradeStatus = { grade: number; package_id: string; topics: number; plan: OrgPlan | null; status: GradeSt['status']; pendingDays: number | null
   total: number; planned: number; taught: number; missing: number
@@ -117,14 +117,14 @@ export function useSchoolStatus(year: string) {
       const pendingDays = pd.length ? Math.max(...pd) : null
       const issues: Issue[] = []
       const empty = gs.filter(g => !g.topics).length
-      if (empty) issues.push({ tone: 'bad', text: `Chưa gán chủ đề ${empty} khối` })
-      if (loaded && !w1) issues.push({ tone: 'bad', text: 'Chưa có lịch năm học' })
+      if (empty) issues.push({ kind: 'empty', tone: 'bad', text: `Chưa gán chủ đề ${empty} khối` })
+      if (loaded && !w1) issues.push({ kind: 'cal', tone: 'bad', text: 'Chưa có lịch năm học' })
       const none = gs.filter((g, i) => g.status === 'none' && !slotBlock(ss[i])).length   // 184: gói chưa kích hoạt chưa tính
-      if (none && w1 && today >= w1.getTime() - CREATE_BEFORE * 7 * DAY) issues.push({ tone: today >= w1.getTime() ? 'bad' : 'warn', text: `${dept ? 'Chưa ban hành' : 'Chưa tạo'} phân phối ${none} khối` })
+      if (none && w1 && today >= w1.getTime() - CREATE_BEFORE * 7 * DAY) issues.push({ kind: 'plan', tone: today >= w1.getTime() ? 'bad' : 'warn', text: `${dept ? 'Chưa ban hành' : 'Chưa tạo'} phân phối ${none} khối` })
       const late = pd.filter(d => d > PENDING_DAYS)
-      if (late.length) issues.push({ tone: 'warn', text: `${late.length} khối chờ duyệt ${Math.max(...late)} ngày` })
-      if (total && pct(planned - taught, total) > BEHIND) issues.push({ tone: 'bad', text: `Dạy chậm ${pct(planned - taught, total)}%` })
-      if (missing) issues.push({ tone: 'warn', text: `Thiếu học liệu ${missing} chủ đề sắp dạy` })
+      if (late.length) issues.push({ kind: 'pending', tone: 'warn', text: `${late.length} khối chờ duyệt ${Math.max(...late)} ngày` })
+      if (total && pct(planned - taught, total) > BEHIND) issues.push({ kind: 'slow', tone: 'bad', text: `Dạy chậm ${pct(planned - taught, total)}%` })
+      if (missing) issues.push({ kind: 'missing', tone: 'warn', text: `Thiếu học liệu ${missing} chủ đề sắp dạy` })
       return {
         org_id: org, name: r0.name, level: r0.level, province: r0.province_name, ward: r0.ward ?? null, pkgs: [...new Set(sps.map(x => x.package_id!))],
         grades: sps.flatMap(x => x.grades ?? []), slots: ss, gs, emptySlots: empty, hasCal: !!w1, week,

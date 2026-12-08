@@ -12,7 +12,8 @@ import { itemCols, ItemDrawer, type Kind, type Row as Item } from './Catalog'
 import { DataTable, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
 import { PartsCell, StatusPill, statusText, useTopicParts } from '../../lib/topicParts'
-import { currentYear } from '../../lib/schoolPackages'
+import { currentYear, loadSchoolPkgs } from '../../lib/schoolPackages'
+import { contentItems } from '../../lib/packageContent'
 import { Icon } from '../../components/Icon'
 import { Tabs } from '../teacher/common'
 import { orgWeek1 } from '../ppct/org'
@@ -46,13 +47,10 @@ export function useLibFrame(orgId: string | null) {
           setAllowed(new Set(((ts ?? []) as { topic_id: string }[]).map(x => x.topic_id)))
         } else {
           // Sở / Phòng (chốt 05/12): chủ đề trong các gói mà trường thuộc đơn vị đang dùng (đúng khối đang dùng)
-          const { data: rs } = await supabase.rpc('school_package_schools', { p_year: currentYear() })
-          const use = new Map<string, Set<number>>()
-          for (const r of (rs ?? []) as { package_id: string | null; grades: number[] | null; stop_reason?: string | null }[])
-            if (r.package_id && !r.stop_reason) for (const g of r.grades ?? []) use.set(r.package_id, (use.get(r.package_id) ?? new Set()).add(g))
-          const lists = await Promise.all([...use.keys()].map(id => supabase.rpc('package_topic_list', { p_package: id })))
+          // 197: theo nội dung chốt lúc gán cho từng trường
+          const { rows } = await loadSchoolPkgs(currentYear())
           const ids = new Set<string>()
-          lists.forEach((l, i) => { const gs = use.get([...use.keys()][i])!; for (const x of (l.data ?? []) as { topic_id: string; grade: number }[]) if (gs.has(x.grade)) ids.add(x.topic_id) })
+          for (const r of rows) if (!r.stop_reason) for (const i of contentItems(r.content_id) ?? []) if (r.grades?.includes(i.grade)) i.topics?.forEach(t => ids.add(t))
           setAllowed(ids)
         }
       }

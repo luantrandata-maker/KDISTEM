@@ -4119,6 +4119,34 @@ select pg_temp.chk('kdi', 'Gói 168: gói khác không bị ảnh hưởng', $q$
 select pg_temp.chk('hs_kb', 'Gói 168: học sinh đọc được chủ đề bỏ', $q$select count(*) from program_package_topic_skips$q$, '2');
 select pg_temp.probe('kdi@iso-test.local', $q$delete from program_package_topic_skips where true returning 1$q$, true);
 
+-- ===== 197: Chốt nội dung gói của trường khi gán + lịch sử sửa gói =====
+insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2060-2061', '2061-2062', '{6}', 'ISO197' from program_packages where code = '2T';
+create temp table iso197 as select count(*) n from package_topic_list((select id from program_packages where code = '2T')) where grade = 6;
+grant select on iso197 to public;
+select pg_temp.chk('kdi', 'Gói 197: nội dung trường lúc gán bằng nội dung gói', $q$select (count(*) = (select n from iso197))::text from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2060-2061')$q$, 'true');
+insert into program_topics (module_id, grade, seq, title, periods) select id, 6, 990, 'ISO197 mới', 1 from program_modules where track_code = 'CT1' order by sort limit 1;
+select pg_temp.chk('kdi', 'Gói 197: thêm chủ đề ở khung thì gói có thêm', $q$select (count(*) - (select n from iso197))::text from package_topic_list((select id from program_packages where code = '2T')) where grade = 6$q$, '1');
+select pg_temp.chk('kdi', 'Gói 197: trường đã gán không đổi', $q$select (count(*) - (select n from iso197))::text from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2060-2061')$q$, '0');
+select pg_temp.chk('admin_ph', 'Gói 197: trường không tự cập nhật được', $q$select school_package_refresh((select id from school_packages where note = 'ISO197'))::text$q$, 'ERR');
+select pg_temp.chk('admin_ph', 'Gói 197: trường không sửa được nội dung gói', $q$select package_content_save((select id from program_packages where code = '2T'), '[]')$q$, 'ERR');
+select pg_temp.chk('admin_ph', 'Gói 197: trường không xem lịch sử gói', $q$select count(*) from program_package_history$q$, '0');
+select pg_temp.chk('admin_ph', 'Gói 197: trường đọc được nội dung của mình', $q$select (count(*) > 0)::text from package_contents c join school_packages sp on sp.content_id = c.id where sp.note = 'ISO197'$q$, 'true');
+select pg_temp.chk('admin_kb', 'Gói 197: trường khác không đọc bản gán này', $q$select count(*) from school_packages where note = 'ISO197'$q$, '0');
+update school_packages set grades = '{6,7}' where note = 'ISO197';
+select pg_temp.chk('kdi', 'Gói 197: thêm khối thì khối cũ giữ nội dung cũ, khối mới theo gói', $q$select (count(*) filter (where grade = 6) - (select n from iso197)) || ',' || (count(*) filter (where grade = 7) = (select count(*) from package_topic_list((select id from program_packages where code = '2T')) where grade = 7)) from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2060-2061')$q$, '0,true');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_package_renew(array[(select id from school_packages where note = 'ISO197')], 1)::text$q$, true);
+select pg_temp.chk('kdi', 'Gói 197: gia hạn giữ nội dung', $q$select (count(*) filter (where grade = 6) - (select n from iso197))::text from school_package_topic_list(pg_temp.oid_('THCS-PH'), '2062-2063')$q$, '0');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_package_upgrade((select id from school_packages where note = 'ISO197'), (select id from program_packages where code = '1T'), '{7}', '2061-01-05', 'ISO197-UP')::text$q$, true);
+select pg_temp.chk('kdi', 'Gói 197: nâng cấp một khối, khối còn lại giữ nội dung cũ', $q$select (sum(jsonb_array_length(i->'topics')) - (select n from iso197))::text from school_packages sp join package_contents c on c.id = sp.content_id, jsonb_array_elements(c.items) i where sp.note = 'ISO197' and sp.prev_id is not null$q$, '0');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_package_refresh(id)::text from school_packages where note = 'ISO197' and prev_id is not null$q$, true);
+select pg_temp.chk('kdi', 'Gói 197: cập nhật theo gói mới nhất', $q$select (sum(jsonb_array_length(i->'topics')) - (select n from iso197))::text from school_packages sp join package_contents c on c.id = sp.content_id, jsonb_array_elements(c.items) i where sp.note = 'ISO197' and sp.prev_id is not null$q$, '1');
+select pg_temp.probe('kdi@iso-test.local', $q$select package_content_save((select id from program_packages where code = '2T'), (select jsonb_agg(to_jsonb(i)) from program_package_items i where package_id = (select id from program_packages where code = '2T')), array(select id from program_topics where title = 'ISO197 mới'))::text$q$, true);
+select pg_temp.chk('kdi', 'Gói 197: lịch sử ghi nội dung ban đầu, khung đổi, KDI sửa', $q$select string_agg(source, ',' order by at) from program_package_history where package_id = (select id from program_packages where code = '2T')$q$, 'first,frame,edit');
+delete from school_packages where note in ('ISO197', 'ISO197-UP');
+delete from school_package_log where org_id = pg_temp.oid_('THCS-PH') and detail like '%206%';
+delete from program_topics where title = 'ISO197 mới';
+drop table iso197;
+
 -- ===== 183: Đã dạy theo phân phối của trường + tiến độ dạy (Tổng quan phân hệ 1) =====
 insert into classes (org_id, name, grade) values (pg_temp.oid_('THCS-PH'), 'ISO 183', 6);
 insert into ppct_org_plans (org_id, package_id, grade, school_year, status, name, live_version)

@@ -27,6 +27,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - **Chuyển trạng thái**: một nút bấm một lần cho bước tiếp theo (vd Đang xây dựng → **Ban hành**, Đang dùng → **Ngừng dùng**, Ngừng → **Dùng lại**), đặt ngay trước ✎, dùng `StatusSwitch` (`onOffSteps` cho hai trạng thái). Nút lên trạng thái tốt hơn màu xanh; ngừng / ẩn chữ đỏ, hỏi xác nhận. Không bắt người dùng mở form sửa chỉ để đổi trạng thái. Bảng không có trang chi tiết thì đặt trong menu ⋮ của dòng.
 - **Đang sửa**: chỉ còn `Huỷ · Lưu` trên đầu trang (`HeadSave`), không có nút ở cuối form.
 - **Phiên bản**: chỉ hiện số nguyên (Phiên bản 1, 2, 3), không hiện 1.1. Sửa nhỏ = "Cập nhật Phiên bản n" (số không đổi, nằm trong Lịch sử sửa); đổi nội dung = "Tạo Phiên bản n+1". Không có thay đổi thì khoá nút ban hành.
+- **Gói STEM** không có phiên bản: sửa gói là Lưu, hệ thống tự ghi Nhật ký thay đổi (⋮, dưới Ngừng dùng). Trường dùng nội dung chốt lúc gán (`school_packages.content_id`); đọc chủ đề của trường qua `orgTopics` / `school_package_topic_list`, không đọc thẳng gói.
 - Không lặp nút: một thao tác chỉ có một chỗ bấm trên màn.
 - Menu ⋮ có nhiều nhóm mục: đặt `group` cho mục (`RowAction`), menu tự kẻ vạch + tiêu đề nhóm nhỏ; không lặp tiền tố kiểu "Danh mục › …" ở từng mục.
 - Chính tả: **Xoá, Huỷ** (không viết Xóa, Hủy).

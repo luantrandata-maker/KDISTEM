@@ -1,5 +1,6 @@
 import { fetchAll, supabase } from './supabase'
 import { useEffect, useState } from 'react'
+import { contentIds, loadContents } from './packageContent'
 import { activeGrades, gradeRange, gradeShort, levelOf } from './eduLevels'
 
 // Trường dùng gói STEM nào (156, 158): trường dùng một hoặc nhiều gói trong năm học, mỗi khối một gói. Trường có thể chỉ áp dụng
@@ -14,6 +15,8 @@ export type SchoolPkgRow = {
   /** 184: thời hạn (năm học bắt đầu … năm học cuối), ngày kích hoạt, lý do ngừng, ngày gán, người gán */
   from_year?: string | null; to_year?: string | null; activated_on?: string | null; stop_reason?: string | null
   created_at?: string | null; created_by_name?: string | null
+  /** 197: nội dung gói chốt lúc gán */
+  content_id?: string | null
 }
 export type PkgSkip = { id?: string; school_package_id: string; track_code: string; grade: number; slot: number | null; topic_id: string | null }
 
@@ -76,7 +79,10 @@ export async function loadSchoolPkgs(year: string) {
       .lte('school_packages.school_year', year).gte('school_packages.to_year', year).order('id')),
   ])
   const error = r.error ?? s.error
-  return { rows: (r.data ?? []) as SchoolPkgRow[], skips: (s.data ?? []) as PkgSkip[], error: error ? spErr(error.message + ' ' + ((error as { code?: string }).code ?? '')) : '' }
+  const rows = (r.data ?? []) as SchoolPkgRow[]
+  const cid = await contentIds(rows.map(x => x.sp_id).filter((x): x is string => !!x)); await loadContents([...cid.values()])
+  for (const x of rows) x.content_id = cid.get(x.sp_id ?? '') ?? null
+  return { rows, skips: (s.data ?? []) as PkgSkip[], error: error ? spErr(error.message + ' ' + ((error as { code?: string }).code ?? '')) : '' }
 }
 
 // ===== 184: thời hạn gói =====

@@ -5,6 +5,8 @@ import { useStemTracks, type StemTrack, trackLabel, TRACK_COLOR } from '../lib/s
 import { gradeName, gradeShort, useEduLevels } from '../lib/eduLevels'
 import { loadFrame, loadPackages, slotTopics, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { allGrades, currentYear, fmtDay, gradesOfLevel, kRange, loadSchoolPkgs, spErr, spState, termShort, termState, termText, termYears, TERM_LABEL, todayIso, useYears, yearLabel, type PkgSkip, type SchoolPkgRow } from '../lib/schoolPackages'
+import { changeText, contentItems, diffItems } from '../lib/packageContent'
+import { PkgChanges } from '../components/PkgChanges'
 import { PkgLog, RenewForm, useTermEditor, TermFields, termDefault, termErr, termRow } from './ph1/term'
 import { ColFilter, DataTable } from '../components/DataTable'
 import { ElView, HeadSave } from '../components/ElView'
@@ -39,13 +41,15 @@ const GAP = {}
 const keyM = (t: string, g: number, s: number) => `m|${t}|${g}|${s}`
 const keyT = (topic: string) => `t|${topic}`
 
-type Ctx = { tracks: StemTrack[]; items: PackageItem[]; modules: ProgramModule[]; topics: ProgramTopic[] }
+type Ctx = { tracks: StemTrack[]; items: PackageItem[]; modules: ProgramModule[]; topics: ProgramTopic[]; row?: SchoolPkgRow }
+/** 197: với bản gán c.row, khối đã gán đọc theo nội dung chốt lúc gán; gói khác hoặc khối mới thêm đọc theo gói hiện tại */
+const itemsAt = (c: Ctx, pkg: string, g: number) => (c.row?.package_id === pkg && c.row.grades?.includes(g) && contentItems(c.row.content_id)) || c.items.filter(i => i.package_id === pkg)
 type SlotState = { slot: number; module_id: string; on: boolean }
 type TopicState = { topic: ProgramTopic; on: boolean }
 
 /** Phần trường áp dụng ở loại t, khối g, theo gói và danh sách phần không áp dụng (skip: tập khoá keyM / keyT) */
 function scopeAt(c: Ctx, pkg: string, t: StemTrack, g: number, skip: Set<string>) {
-  const slots = c.items.filter(i => i.package_id === pkg && i.track_code === t.code && i.grade === g).sort((a, b) => a.slot - b.slot)
+  const slots = itemsAt(c, pkg, g).filter(i => i.track_code === t.code && i.grade === g).sort((a, b) => a.slot - b.slot)
   const ss: SlotState[] = slots.map(i => ({ slot: i.slot, module_id: i.module_id, on: !skip.has(keyM(t.code, g, i.slot)) }))
   const ts: TopicState[] = slots.flatMap(i => slotTopics(c.topics, c.items, i)
     .map(x => ({ topic: x, on: !skip.has(keyM(t.code, g, i.slot)) && !skip.has(keyT(x.id)) })))
@@ -101,6 +105,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const [assign, setAssign] = useState<string | boolean>(false) // true = gán mới; org_id = thêm gói cho khối khác của trường đó
   const [upgrade, setUpgrade] = useState<string | null>(null)  // bản gán đang nâng cấp
   const [renew, setRenew] = useState<string | null>(null)      // 184: bản gán đang gia hạn
+  const [fresh, setFresh] = useState<string | null>(null)      // 197: bản gán đang xem để cập nhật theo gói mới nhất
   const [logKey, setLogKey] = useState(0)
   const [view, setView] = useState<{ t: string; g: number; sl?: number } | null>(null)
   const [openTopic, setOpenTopic] = useState<ProgramTopic | null>(null)
@@ -138,6 +143,12 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const ctx: Ctx = { tracks, items, modules, topics }
   const modName = (id: string) => modules.find(m => m.id === id)?.name ?? '?'
   const pkgName = (id: string | null) => packages.find(p => p.id === id)?.name ?? '—'
+  // 197: gói đã đổi gì so với nội dung chốt lúc gán cho trường (chỉ các khối trường dùng)
+  const newer = (r: SchoolPkgRow) => { const own = contentItems(r.content_id)
+    if (!own || !topics.length || !items.length) return []
+    const gs = r.grades ?? []
+    return diffItems(own.filter(i => gs.includes(i.grade)), items.filter(i => i.package_id === r.package_id && gs.includes(i.grade)),
+      (i, all) => slotTopics(topics, all, i), modName, c => tracks.find(t => t.code === c)?.use_modules === false) }
   // Màu gói: màu KDI đã chọn cho gói (trang Gói STEM); chưa chọn thì màu tự động theo thứ tự gói, giống trang Gói STEM
   const pkgColor = (id: string | null) => { const k = Math.max(0, packages.findIndex(p => p.id === id)); return packages[k]?.color || PKG_C[k % PKG_C.length] }
   const Pk = ({ id, k }: { id: string | null; k?: string }) => <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap' }}>
@@ -156,7 +167,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
     for (const r of sps) {
       const skip = skipSetOf(r, skips)
       for (const g of r.grades ?? []) {
-        const s = scopeAt(ctx, r.package_id!, t, g, skip)
+        const s = scopeAt({ ...ctx, row: r }, r.package_id!, t, g, skip)
         if (s.slots.length) { gAll++; if (s.slots.some(x => x.on)) gOn++ }
         if (s.mods) { all += s.slots.length; on += s.slots.filter(x => x.on).length } else { all += s.topics.length; on += s.topics.filter(x => x.on).length }
       }
@@ -177,7 +188,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   </Drawer>
 
   if (cmp) return <ElView back={cur ? cur.name : 'Danh sách trường'} onBack={() => setCmp(null)} title={<>So sánh trường với gói <small className="sub" style={{ fontWeight: 400, fontSize: '0.6em', marginLeft: 6 }}>Năm học {yearLabel(year)}</small></>}>
-    <SchoolCompare ctx={ctx} schools={used} skips={skips} packages={packages} preset={cmp} year={year} modName={modName} pkgName={pkgName} pkgColor={pkgColor} liveOf={liveOf} />
+    <SchoolCompare admin={admin} ctx={ctx} schools={used} skips={skips} packages={packages} preset={cmp} year={year} modName={modName} pkgName={pkgName} pkgColor={pkgColor} liveOf={liveOf} />
   </ElView>
 
   // Chuyển trạng thái gói của trường một lần bấm (chốt 04/12): Chưa kích hoạt → Kích hoạt; Đang dùng → Ngừng (hỏi lý do); Ngừng → Kích hoạt lại
@@ -199,12 +210,12 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
     const sub = <>{cur.province_name ?? 'Chưa rõ tỉnh'} · Năm học {yearLabel(year)} · {kRange(grades)} · {live.length > 1 ? `${live.length} gói` : live.length ? (live[0].full_package ? 'Áp dụng đủ gói' : 'Áp dụng một phần') : 'Chưa có gói đang dùng'}</>
     const ed = edit ? byId.get(edit) : undefined
     // ✎ (chốt 04/12): một trang sửa gồm thời hạn, trạng thái, gói, khối, phạm vi; Huỷ · Lưu trên đầu trang
-    if (ed) return <PkgEdit key={ed.sp_id} ctx={ctx} row={ed} skips={skips} packages={packages} modName={modName} back={cur.name} sub={sub} pkgName={pkgName}
+    if (ed) return <PkgEdit key={ed.sp_id} ctx={{ ...ctx, row: ed }} row={ed} skips={skips} packages={packages} modName={modName} back={cur.name} sub={sub} pkgName={pkgName}
       level={cur.level} allowed={levelGrades(cur.level).filter(g => !takenGrades(cur, ed.sp_id!).includes(g))}
       onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); setLogKey(k => k + 1); reloadSchools() }} />
     const vt = view && tracks.find(t => t.code === view.t)
     const vsp = view && spAt(view.g)
-    const vs = vt && view && vsp && scopeAt(ctx, vsp.package_id!, vt, view.g, skipSetOf(vsp, skips))
+    const vs = vt && view && vsp && scopeAt({ ...ctx, row: vsp }, vsp.package_id!, vt, view.g, skipSetOf(vsp, skips))
     async function unassign(r: SchoolPkgRow) {
       if (!cur || !confirm(`Bỏ gán ${pkgName(r.package_id)} (${kRange(r.grades ?? [])}) của ${cur.name} trong năm học ${yearLabel(year)}?`)) return
       const { data, error } = await supabase.from('school_packages').delete().eq('id', r.sp_id!).select('id')
@@ -258,12 +269,15 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
                 {at && <span className="sub">· Cập nhật {fmtDM(at)}</span>}
                 {go && <button type="button" className="spppct-go" onClick={openPpct}>Xem chi tiết ›</button>}
               </div> })()}
+            {admin && !r.stop_reason && (() => { const c = newer(r)
+              return c.length > 0 && <div className="tcverban spnewer"><span>ⓘ {pkgName(r.package_id)} đã thay đổi sau khi gán: {changeText(c)}. Trường vẫn dùng nội dung lúc gán.</span>
+                <button type="button" className="linkbtn" onClick={() => setFresh(r.sp_id)}>Cập nhật theo gói mới nhất</button></div> })()}
           </section> })}
       </div>
       {grades.length > 0 && (() => {
         // Mỗi loại CT có học phần tách thành cột con HP1, HP2…; ẩn loại CT không có trong gói của trường
         const scopes = new Map(grades.flatMap(g => { const r = spAt(g)!; const skip = skipSetOf(r, skips)
-          return tracks.map(t => [t.code + '|' + g, scopeAt(ctx, r.package_id!, t, g, skip)] as const) }))
+          return tracks.map(t => [t.code + '|' + g, scopeAt({ ...ctx, row: r }, r.package_id!, t, g, skip)] as const) }))
         const sc = (t: StemTrack, g: number) => scopes.get(t.code + '|' + g)!
         const shownT = tracks.filter(t => grades.some(g => sc(t, g).slots.length))
         const nSl = (t: StemTrack) => t.use_modules === false ? 0 : Math.max(0, ...grades.flatMap(g => sc(t, g).slots.map(x => x.slot)))
@@ -328,8 +342,10 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
       {renew && byId.get(renew) && <Drawer title={<>Gia hạn gói · {cur.name}</>} closeOnOutside={false} onClose={() => setRenew(null)}>
         <RenewForm rows={[{ ...byId.get(renew)!, school: cur.name }]} packages={packages} pkgName={pkgName} onCancel={() => setRenew(null)} onSaved={() => { setRenew(null); setLogKey(k => k + 1); reloadSchools() }} />
       </Drawer>}
+      {fresh && byId.get(fresh) && <RefreshDrawer row={byId.get(fresh)!} school={cur.name} pkg={pkgName(byId.get(fresh)!.package_id)} changes={newer(byId.get(fresh)!)}
+        onClose={() => setFresh(null)} onSaved={() => { setFresh(null); setLogKey(k => k + 1); reloadSchools() }} />}
       {upSp && <Drawer title={<>Nâng cấp gói · {cur.name}</>} closeOnOutside={false} onClose={() => setUpgrade(null)}>
-        <UpgradeForm row={upSp} ctx={ctx} packages={packages.filter(p => p.active && p.id !== upSp.package_id)} pkgName={pkgName} modName={modName}
+        <UpgradeForm row={upSp} ctx={{ ...ctx, row: upSp }} packages={packages.filter(p => p.active && p.id !== upSp.package_id)} pkgName={pkgName} modName={modName}
           onCancel={() => setUpgrade(null)} onSaved={() => { setUpgrade(null); reloadSchools() }} />
       </Drawer>}
       {assignDrawer}
@@ -444,8 +460,8 @@ function ColMenu({ order, hidden, label, onChange }: { order: string[]; hidden: 
   </div>
 }
 
-function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName, pkgColor, liveOf, year }: {
-  ctx: Ctx; schools: School[]; skips: PkgSkip[]; packages: ProgramPackage[]; preset: string[]; year: string
+function SchoolCompare({ admin, ctx, schools, skips, packages, preset, modName, pkgName, pkgColor, liveOf, year }: {
+  admin: boolean; ctx: Ctx; schools: School[]; skips: PkgSkip[]; packages: ProgramPackage[]; preset: string[]; year: string
   modName: (id: string) => string; pkgName: (id: string | null) => string; pkgColor: (id: string | null) => string; liveOf: (s: School) => SchoolPkgRow[]
 }) {
   const rs = useColResize('schoolcmp', true)   // kéo mép tiêu đề đổi độ rộng cột (không có nút Thu gọn)
@@ -476,8 +492,9 @@ function SchoolCompare({ ctx, schools, skips, packages, preset, modName, pkgName
   type Row = { key: string; g: number; t: StemTrack; slot: number; p: CmpVal | null; ss: (CmpVal | null)[]; pSc: ReturnType<typeof scopeAt> | null; sSc: (ReturnType<typeof scopeAt> | null)[] }
   const rows: Row[] = []
   for (const g of grades) for (const t of tracks) {
-    const pSc = pkg ? scopeAt(ctx, pkg, t, g, new Set()) : null
-    const sSc = sel.map(s => { const r = spAt(s, g); return r ? scopeAt(ctx, r.package_id!, t, g, skipSetOf(r, skips)) : null })
+    // 197: trường xem thì gói của mình hiện theo nội dung lúc gán; KDI so với gói hiện tại
+    const pSc = pkg ? scopeAt(admin ? ctx : { ...ctx, row: sel.map(s => spAt(s, g)).find(r => r?.package_id === pkg) }, pkg, t, g, new Set()) : null
+    const sSc = sel.map(s => { const r = spAt(s, g); return r ? scopeAt({ ...ctx, row: r }, r.package_id!, t, g, skipSetOf(r, skips)) : null })
     const all = [pSc, ...sSc]
     const slots = t.use_modules === false ? [0] : [...new Set(all.flatMap(x => x?.slots.map(y => y.slot) ?? []))].sort((a, b) => a - b)
     for (const slot of slots) {
@@ -806,7 +823,7 @@ function UpgradeForm({ row, ctx, packages, pkgName, modName, onCancel, onSaved }
   const [busy, setBusy] = useState(false)
   // Học phần / chủ đề thay đổi giữa gói cũ và gói mới ở các khối nâng cấp
   const diff = ctx.tracks.map(t => {
-    const at = (p: string) => ctx.items.filter(i => i.package_id === p && i.track_code === t.code && grades.includes(i.grade))
+    const at = (p: string) => grades.flatMap(g => itemsAt(ctx, p, g).filter(i => i.track_code === t.code && i.grade === g))
     if (t.use_modules === false) {
       const n = (p: string) => at(p).reduce((x, i) => x + slotTopics(ctx.topics, ctx.items, i).length, 0)
       const a = n(row.package_id!), b = n(pkg)
@@ -848,6 +865,25 @@ function UpgradeForm({ row, ctx, packages, pkgName, modName, onCancel, onSaved }
     {err && <p className="warnline">{err}</p>}
     <FormActions><button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Nâng cấp'}</button><button onClick={onCancel} disabled={busy}>Huỷ</button></FormActions>
   </div>
+}
+
+/** 197: cập nhật nội dung gói của trường theo gói hiện tại, xem phần thay đổi rồi mới lưu */
+function RefreshDrawer({ row, school, pkg, changes, onClose, onSaved }: { row: SchoolPkgRow; school: string; pkg: string; changes: ReturnType<typeof diffItems>; onClose: () => void; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  async function save() {
+    setBusy(true); setErr('')
+    const { error } = await supabase.rpc('school_package_refresh', { p_sp: row.sp_id })
+    setBusy(false)
+    if (error) return setErr(spErr(error.message + ' ' + (error.code ?? '')))
+    onSaved()
+  }
+  return <Drawer title={`Cập nhật ${pkg} · ${school}`} closeOnOutside={false} onClose={onClose}
+    actions={<><button type="button" onClick={onClose} disabled={busy}>Huỷ</button><button type="button" className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Cập nhật'}</button></>}>
+    {err && <p className="warnline" role="alert">{err}</p>}
+    <PkgChanges rows={changes} before="Trường đang có" after="Gói mới nhất" />
+    <p className="sub">Phân phối chương trình đã ban hành của trường giữ nguyên cho tới khi trường sửa.</p>
+  </Drawer>
 }
 
 /** Dòng "phần không áp dụng" cần lưu cho một gói ở các khối đã chọn (đủ gói thì không có dòng nào) */

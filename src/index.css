@@ -4452,6 +4452,9 @@ main.main[data-ui="std"] .pfhead .segmented>button{padding:9px 2px 8px}
 main.main[data-ui="std"] .pfhead .pfact{padding:4px 0}
 main.main[data-ui="std"] .ttprotools{padding:6px 10px;gap:6px}
 main.main[data-ui="std"] .ttprotools .tdd,main.main[data-ui="std"] .ttprotools .tsq,main.main[data-ui="std"] .tsrch input,main.main[data-ui="std"] .tsrch .tby{height:32px}
+/* Ô lọc chọn nhiều (Tỉnh / Sở, Trường…) trên thanh công cụ: cao 32px như ô tìm; ô gõ bên trong không nhận chiều cao 36px của input thanh công cụ */
+main.main[data-ui="std"] .ttprotools .msel.sm{height:32px;min-height:32px;padding-top:0;padding-bottom:0;align-items:center;border-radius:8px}
+main.main[data-ui="std"] .ttprotools .msel.sm input.mselq.mselq{height:auto!important;min-width:16px;padding:0 2px}
 main.main[data-ui="std"] .tchips{padding:0 10px 6px}
 /* Kẻ ô bằng viền phải + dưới (không dùng border-collapse: collapse) để tiêu đề dính không bị lộ dòng phía sau khi cuộn */
 main.main[data-ui="std"] table.ttable{border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
@@ -4725,3 +4728,8 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .lvslides{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
 .lvslides li{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:calc(13px * var(--fz,1))}
 .lvslides li>span{flex:none;width:calc(22px * var(--fz,1));height:calc(22px * var(--fz,1));border-radius:4px;background:var(--soft);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:calc(11px * var(--fz,1))}
+/* Ô chọn loại chương trình (TrackSelect): chấm màu nằm trong ô, bên trái tên */
+.trackselect{position:relative;display:block}
+.trackselect>.progdot{position:absolute;left:11px;top:50%;transform:translateY(-50%);margin:0;pointer-events:none}
+.trackselect>.progdot+select{padding-left:26px}
+.hdsel{width:auto;max-width:280px}

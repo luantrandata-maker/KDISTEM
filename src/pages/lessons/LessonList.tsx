@@ -105,19 +105,21 @@ export function useTopicNames() {
 }
 
 /** Chọn chủ đề cho bài giảng (191): nhóm theo Loại CT, mỗi dòng "Khối N · tên chủ đề"; có khối thì chỉ hiện chủ đề các khối đó */
-export function TopicPicker({ value, onChange, grades, disabled }: { value: string | null; onChange: (id: string | null, track: string | null, grade: number | null) => void; grades?: number[]; disabled?: boolean }) {
-  const [list, setList] = useState<{ id: string; title: string; grade: number; track: string }[]>([])
+/** Chọn chủ đề; onChange trả kèm loại chương trình, khối và các môn của chủ đề (môn chính đứng đầu) để form tự điền */
+export function TopicPicker({ value, onChange, grades, disabled }: { value: string | null; onChange: (id: string | null, track: string | null, grade: number | null, subjects?: string[]) => void; grades?: number[]; disabled?: boolean }) {
+  const [list, setList] = useState<{ id: string; title: string; grade: number; track: string; subjects: string[] }[]>([])
   const { tracks } = useStemTracks()
   useEffect(() => {
-    Promise.all([supabase.from('program_topics').select('id, title, grade, module_id, seq').eq('active', true), supabase.from('program_modules').select('id, track_code')]).then(([t, m]) => {
+    Promise.all([supabase.from('program_topics').select('id, title, grade, module_id, seq, main_subject, subjects').eq('active', true), supabase.from('program_modules').select('id, track_code')]).then(([t, m]) => {
       const tr = new Map(((m.data ?? []) as { id: string; track_code: string }[]).map(x => [x.id, x.track_code]))
-      setList(((t.data ?? []) as (Topic & { seq: number })[]).map(x => ({ id: x.id, title: x.title, grade: x.grade, track: tr.get(x.module_id) ?? '', seq: x.seq }))
+      setList(((t.data ?? []) as (Topic & { seq: number; main_subject?: string | null; subjects?: string[] | null })[]).map(x => ({ id: x.id, title: x.title, grade: x.grade, track: tr.get(x.module_id) ?? '', seq: x.seq,
+        subjects: [...new Set([x.main_subject, ...(x.subjects ?? [])].filter((v): v is string => !!v))] }))
         .sort((a, b) => a.track.localeCompare(b.track) || a.grade - b.grade || (a as any).seq - (b as any).seq))
     })
   }, [])
   const shown = list.filter(x => !grades?.length || grades.includes(x.grade) || x.id === value)
   const groups = [...new Set(shown.map(x => x.track))]
-  return <select value={value ?? ''} disabled={disabled} aria-label="Chủ đề" onChange={e => { const x = list.find(y => y.id === e.target.value); onChange(x?.id ?? null, x?.track || null, x?.grade ?? null) }}>
+  return <select value={value ?? ''} disabled={disabled} aria-label="Chủ đề" onChange={e => { const x = list.find(y => y.id === e.target.value); onChange(x?.id ?? null, x?.track || null, x?.grade ?? null, x?.subjects) }}>
     <option value="">— Chưa gắn chủ đề —</option>
     {groups.map(g => <optgroup key={g} label={tracks.find(t => t.code === g)?.name ?? trackLabel(g)}>
       {shown.filter(x => x.track === g).map(x => <option key={x.id} value={x.id}>{gradeName(x.grade)} · {x.title}</option>)}</optgroup>)}

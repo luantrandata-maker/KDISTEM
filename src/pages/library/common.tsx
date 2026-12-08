@@ -429,3 +429,23 @@ export function SlidesEditor({ slides, onChange, orgId, title, lesson, grades }:
     </div>
   )
 }
+
+/** Phát hành một mục kho học liệu từ trang chi tiết (08/12): bản nháp → phát hành; đã phát hành mà có bản sửa (145) → áp bản sửa rồi
+ *  phát hành phiên bản mới. Trả lỗi (chuỗi) hoặc undefined; '' = người dùng huỷ ở ô ghi chú. */
+export async function publishLibItem(item: Item): Promise<string | undefined> {
+  const note = item.version > 0 ? prompt('Ghi chú cho bản cập nhật (trường đã dùng sẽ thấy):', '') : null
+  if (note === null && item.version > 0) return ''
+  if (item.status === 'published' && item.pending) {
+    const { targets, saved_at: _s, ...rest } = item.pending
+    const u = await supabase.from('library_items').update({ ...rest, pending: null }).eq('id', item.id).select('id')
+    if (u.error) return u.error.message
+    if (!u.data?.length) return 'Chưa phát hành được: tài khoản không có quyền sửa bài này.'
+    await supabase.from('library_targets').delete().eq('item_id', item.id)
+    if ((rest.scope ?? item.scope) === 'selected' && targets?.length) {
+      const t = await supabase.from('library_targets').insert(targets.map(org_id => ({ item_id: item.id, org_id })))
+      if (t.error) return t.error.message
+    }
+  }
+  const p = await supabase.rpc('library_publish', { p_item: item.id, p_note: note })
+  return p.error?.message
+}

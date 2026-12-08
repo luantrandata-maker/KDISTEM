@@ -15,7 +15,7 @@ export const ROLE_LABEL: Record<RoleKey, string> = {
 //     ô Tìm chức năng, Sơ đồ hệ thống đều đọc qua labelOf().
 export const LABEL: Partial<Record<RoleKey | '*', Record<string, string>>> = {
   // ví dụ: department: { 'Dashboard toàn Sở': 'Tổng quan toàn Sở' },
-  '*': { 'Chương trình CT1–CT5': 'Chương trình CT1–CT4' },   // 147: còn 4 loại chương trình
+  '*': { 'Chương trình CT1–CT5': 'Chương trình CT1–CT4', 'Bài giảng': 'Bài giảng & kho hoạt động' },   // 147: còn 4 loại chương trình. 08/12: mục Bài giảng gồm cả Kho hoạt động
   school_admin: { 'Quản lý Phòng STEM': 'Quản lý phòng' },   // 056: phòng STEM, phòng học, kho
   platform: { 'Theo dõi chương trình CT1–CT5 (Môn học)': 'Theo dõi Chương trình/Môn học', 'Tổng quan chương trình': 'Tổng quan' },   // 183: mục Tổng quan đầu phân hệ 1. Theo dõi…: theo video demo Phân hệ 2 (23/10). Tạm thời mở từ nút góc phải trang Chương trình giáo dục (không có trong menu)
 }

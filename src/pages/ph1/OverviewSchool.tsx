@@ -15,7 +15,7 @@ import { TRACK_COLOR, trackLabel, useStemTracks } from '../../lib/stemTracks'
 import { trackName } from '../../lib/stemTracks'
 import { TrackName } from '../../components/TrackName'
 
-import { GradeTopics, weekText, type TopicRow } from './GradeTopics'
+import { GradeTopics, byWeek, missRows, weekText, type TopicRow } from './GradeTopics'
 
 type Cls = { plan_id: string; grade: number; class_id: string; class_name: string; week_now: number | null; total: number; planned: number; taught: number; last_at: string | null; last_by: string | null }
 const DAY = 86400000
@@ -98,15 +98,13 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
   // Ngăn xem chi tiết: chủ đề của một khối, chủ đề sắp dạy thiếu học liệu, hoặc một chủ đề
   const rowsOf = (g: GradeStatus): TopicRow[] => g.list.map(t => { const it = g.items.find(i => i.topic_id === t.topic.id && i.slot === t.slot)
     return { key: `${g.grade}:${t.track_code}:${t.slot}:${t.topic.id}`, grade: g.grade, topic: t.topic, track_code: t.track_code, week_from: it?.week_from ?? null, week_to: it?.week_to ?? null } })
-  const missRows = (g: GradeStatus): TopicRow[] => [...g.soon].flatMap(id => { const it = g.items.find(i => i.topic_id === id && i.week_to >= nowWeek), topic = topics.find(t => t.id === id)
-    return it && topic ? [{ key: g.grade + ':' + id, grade: g.grade, topic, track_code: it.track_code, week_from: it.week_from, week_to: it.week_to }] : [] })
   const vg = view && typeof view === 'object' && 'grade' in view ? gsAll.find(g => g.grade === view.grade) : undefined
   const vt = view && typeof view === 'object' && 'topic' in view ? topics.find(t => t.id === view.topic) : undefined
   const drawer = vg ? <GradeTopics title={`Khối ${vg.grade} · ${pkgName(vg.package_id)} · ${vg.topics} chủ đề`} rows={rowsOf(vg)} onClose={() => setView(null)}
       actions={<button type="button" onClick={openPpct}>{vg.status === 'none' ? 'Tạo phân phối' : 'Mở phân phối'}</button>} />
     : vt ? <GradeTopics title={vt.title} rows={[]} one={vt} onClose={() => setView(null)} />
     : view === 'missing' ? <GradeTopics title={`Chủ đề ${SOON_WEEKS} tuần tới chưa đủ học liệu`} showGrade missing onClose={() => setView(null)}
-        rows={gs.flatMap(missRows).sort((a, b) => (a.week_from ?? 0) - (b.week_from ?? 0) || a.grade - b.grade)} /> : null
+        rows={gs.flatMap(g => missRows(g, topics, nowWeek)).sort(byWeek)} /> : null
 
   const C_DONE = 'var(--primary)', C_DUE = '#f59e0b', C_LEFT = '#e2e8f0'
   const ends = mine.map(r => daysLeft(r)).filter(d => d <= EXPIRE_DAYS)   // chỉ nhắc khi sắp hết hạn

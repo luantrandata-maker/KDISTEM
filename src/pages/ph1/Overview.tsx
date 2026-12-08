@@ -106,7 +106,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   const ppSt = (s: SchoolStatus) => !s.ppct.length || s.ppct.every(g => g.status === 'none') ? 'none' : s.ppct.every(g => g.status === 'approved') ? 'full' : 'work'
   const ppCnt = (k: string) => shown.filter(s => ppSt(s) === k).length
   const ppSub = !n ? undefined : ppCnt('full') === n ? 'tất cả đã hoàn thành'
-    : ([['work', 'đang soạn'], ['none', 'chưa soạn']] as const).map(([k, l]) => [ppCnt(k), l] as const)
+    : ([['work', kdi ? 'đang soạn' : 'ban hành một phần'], ['none', kdi ? 'chưa soạn' : 'chưa ban hành']] as const).map(([k, l]) => [ppCnt(k), l] as const)
       .filter(([c]) => c).map(([c, l]) => `${c} ${l}`).join(' · ')
   const help = shown.filter(s => s.issues.length)
   const helpBad = help.filter(s => s.issues.some(i => i.tone === 'bad')).length
@@ -119,7 +119,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
     ['Đã gắn gói', n],
     ['Gán chủ đề, học phần', shown.filter(s => !s.emptySlots).length],
     ['Có lịch năm học', shown.filter(s => s.hasCal).length],
-    ['Có phân phối', shown.filter(s => s.ppct.some(g => g.status !== 'none')).length],
+    [kdi ? 'Có phân phối' : 'Có khối ban hành', shown.filter(s => s.ppct.some(g => g.status !== 'none')).length],
     ['Ban hành đủ khối', shown.filter(s => s.ppct.length && s.ppct.every(g => g.status === 'approved')).length],
     ['Đang dạy', shown.filter(s => s.taught > 0).length],
   ]
@@ -208,7 +208,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       </DashCard>
     </div>
     <DashCard title="Trường cần hỗ trợ" right={`${help.length} trường`}
-        info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, chưa tạo phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, chờ duyệt quá ${PENDING_DAYS} ngày, dạy chậm hơn kế hoạch trên ${BEHIND}%, chủ đề ${SOON_WEEKS} tuần tới thiếu học liệu.`}>
+        info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, ${kdi ? 'chưa tạo' : 'chưa ban hành'} phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, ${kdi ? `chờ duyệt quá ${PENDING_DAYS} ngày, ` : ''}dạy chậm hơn kế hoạch trên ${BEHIND}%${kdi ? `, chủ đề ${SOON_WEEKS} tuần tới thiếu học liệu` : ''}.`}>
         <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"
           onRow={s => open(s.org_id)} empty={loaded ? 'Không có trường nào cần hỗ trợ.' : 'Đang tải…'} />
       </DashCard>

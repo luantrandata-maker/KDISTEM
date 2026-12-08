@@ -12,7 +12,7 @@ type Period = { id: string; name: string; starts_at: string; ends_at: string; se
 type Props = { teacherId: string | null; orgId: string | null; go?: (page: string) => void; year?: Year | null }
 const hm = (t: string) => t.slice(0, 5)
 const todayWeekday = () => { const d = new Date().getDay(); return d === 0 ? 0 : d + 1 } // Thứ 2 = 2 … Thứ 7 = 7, Chủ nhật = 0
-const NoTeacher = () => <p className="sub">Tài khoản này chưa được liên kết với hồ sơ giáo viên. Quản trị trường liên kết trong mục Tài khoản.</p>
+const NoTeacher = () => <p className="sub">Chưa có hồ sơ giáo viên để xem. Quản trị trường thêm giáo viên ở mục Giáo viên, rồi liên kết với tài khoản ở mục Tài khoản.</p>
 
 function useMySchedule(teacherId: string | null, year?: Year | null) {
   const [entries, setEntries] = useState<Ent[]>([])

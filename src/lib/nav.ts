@@ -16,7 +16,7 @@ export const ROLE_LABEL: Record<RoleKey, string> = {
 export const LABEL: Partial<Record<RoleKey | '*', Record<string, string>>> = {
   // ví dụ: department: { 'Dashboard toàn Sở': 'Tổng quan toàn Sở' },
   '*': { 'Chương trình CT1–CT5': 'Chương trình CT1–CT4', 'Bài giảng': 'Bài giảng & kho hoạt động' },   // 147: còn 4 loại chương trình. 08/12: mục Bài giảng gồm cả Kho hoạt động
-  school_admin: { 'Quản lý Phòng STEM': 'Quản lý phòng' },   // 056: phòng STEM, phòng học, kho
+  school_admin: { 'Quản lý Phòng STEM': 'Quản lý phòng', 'Năm học & học kỳ': 'Năm học & ngày nghỉ' },   // 056: phòng STEM, phòng học, kho
   platform: { 'Theo dõi chương trình CT1–CT5 (Môn học)': 'Theo dõi Chương trình/Môn học', 'Tổng quan chương trình': 'Tổng quan' },   // 183: mục Tổng quan đầu phân hệ 1. Theo dõi…: theo video demo Phân hệ 2 (23/10). Tạm thời mở từ nút góc phải trang Chương trình giáo dục (không có trong menu)
 }
 export const labelOf = (role: RoleKey, id: string) => LABEL[role]?.[id] ?? LABEL['*']?.[id] ?? id
@@ -56,7 +56,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Phòng & thiết bị STEM', items: ['Quản lý Phòng STEM', 'Quản lý Thiết bị', 'Vật tư tiêu hao', 'Đề xuất mua vật tư', 'Vận chuyển vật tư', 'Kiểm kê', 'Bảo hành thiết bị'] },
     { title: 'Dự án & cuộc thi', items: ['Dự án STEM', 'Cuộc thi'] },
     { title: 'Giảng dạy', items: ['Kế hoạch GD toàn trường', 'Duyệt đăng ký dạy STEM', 'Thời khóa biểu', 'Phân công GV dạy STEM', 'Buổi dạy & điểm danh', 'Dashboard điểm danh', 'Năng lực học sinh', 'Sự kiện'] },
-    { title: 'Quản trị', items: ['Thiết lập chung', 'Năm học & học kỳ', 'Ngày nghỉ & lễ', 'Tòa nhà & Tầng', 'Cấu hình tiết học', 'Tài khoản', 'Vai trò và phân quyền', 'Quy trình phê duyệt', 'Khảo sát', 'Sao lưu & xuất dữ liệu', 'Giao diện & thương hiệu', 'Ứng dụng di động', 'Hỗ trợ từ KDI'] },
+    { title: 'Quản trị', items: ['Thiết lập chung', 'Năm học & học kỳ', 'Tòa nhà & Tầng', 'Cấu hình tiết học', 'Tài khoản', 'Vai trò và phân quyền', 'Quy trình phê duyệt', 'Khảo sát', 'Sao lưu & xuất dữ liệu', 'Giao diện & thương hiệu', 'Ứng dụng di động', 'Hỗ trợ từ KDI'] },
   ],
   teacher: [
     { title: 'Giảng dạy', items: ['Tổng quan', 'Kế hoạch giáo dục', 'Phân phối chương trình', 'Học liệu', 'Lớp giảng dạy', 'Điểm danh', 'Bài tập', 'Chấm bài', 'Năng lực học sinh', 'Học trước & tự học', 'E-learning & luyện thi'] },

@@ -20,7 +20,7 @@ export const LEGACY_PAGES = new Set<string>([
   "Hồ sơ Trường học", "Hỗ trợ từ KDI", "Hộp phê duyệt", "Kế hoạch & lịch đào tạo", "Kế hoạch đào tạo", "Kế hoạch GD toàn trường", "Kế hoạch giáo dục",
   "Kế hoạch giáo dục toàn trường", "Khảo sát", "Kho & tồn kho", "Kho hoạt động & Bài giảng", "Kiểm kê", "Kiểm tra & luyện tập", "KPI & xếp hạng",
   "KPI & Xếp hạng Xã/Phường", "Lịch đào tạo", "Lịch học", "Lộ trình triển khai", "Lời mời", "Lớp giảng dạy", "Lớp học", "Mua hàng & đề xuất vật tư",
-  "Năm học & học kỳ", "Năng lực của con", "Năng lực của em", "Năng lực học sinh", "Ngày nghỉ & lễ", "Ngân hàng câu hỏi", "Nghiệm thu & doanh thu",
+  "Năng lực của con", "Năng lực của em", "Năng lực học sinh", "Ngày nghỉ & lễ", "Ngân hàng câu hỏi", "Nghiệm thu & doanh thu",
   "Người dùng & vai trò", "Người học", "Nhà giáo & trợ giảng", "Nhật ký hệ thống", "Nhật ký hoạt động", "Phân công giảng dạy", "Phân công GV dạy STEM",
   "Phân hệ & mức sử dụng", "Phân phối chương trình", "Phòng STEM & lịch phòng", "Phụ huynh", "Quản lý Phòng STEM", "Quản lý Thiết bị", "Quy trình phê duyệt",
   "Sao lưu & xuất dữ liệu", "So sánh trường / địa bàn", "Soạn bài giảng", "Sơ đồ hệ thống", "Sự kiện", "Tài khoản", "Thiết bị & kho", "Thiết bị & vật tư",

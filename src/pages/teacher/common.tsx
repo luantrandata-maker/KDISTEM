@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 export type TProps = { teacherId: string | null; orgId: string | null; go?: (page: string) => void }
 export type MyClass = { id: string; name: string; grade: number; subjects: string[] }
 
-export const NoTeacher = () => <p className="sub">Tài khoản này chưa được liên kết với hồ sơ giáo viên. Quản trị trường liên kết trong mục Tài khoản.</p>
+export const NoTeacher = () => <p className="sub">Chưa có hồ sơ giáo viên để xem. Quản trị trường thêm giáo viên ở mục Giáo viên, rồi liên kết với tài khoản ở mục Tài khoản.</p>
 
 export const KIND_LABEL: Record<string, string> = {
   worksheet: 'Phiếu HT', product: 'Sản phẩm', quiz: 'Kiểm tra', report: 'Báo cáo', homework: 'Bài về nhà', self_review: 'Tự đánh giá',

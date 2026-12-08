@@ -355,9 +355,12 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
 
   // Chuyển trạng thái một lần bấm (chốt 04/12): Đang xây dựng → Ban hành; Đã ban hành → Ngừng dùng (hỏi); Ngừng dùng → Dùng lại
   const setStatus = async (patch: Partial<ProgramTopic>) => {
-    const { error } = await supabase.from('program_topics').update(patch).eq('id', topicId)
+    // .select(): RLS chặn thì không báo lỗi mà chỉ không sửa dòng nào → báo rõ thay vì giả như đã đổi
+    const { data, error } = await supabase.from('program_topics').update(patch).eq('id', topicId).select('id')
     if (error) return error.message
-    setT(x => ({ ...x, ...patch })); onTopicChanged?.()
+    if (!data?.length) return 'Chưa đổi được trạng thái: tài khoản không có quyền sửa chủ đề này.'
+    // Tải lại chủ đề (194: Dùng lại chủ đề chưa ban hành lần nào thì trigger lưu Phiên bản 1); màn ngoài cập nhật dòng trong bảng
+    setT(x => ({ ...x, ...patch })); await refetch()
   }
   // Ban hành (194): lần đầu → Phiên bản 1; đang soạn phiên bản mới → bản nháp thay bản đang dùng, bản cũ lưu vào lịch sử
   const rpc = async (fn: string, args: Record<string, unknown>, after?: () => void) => {

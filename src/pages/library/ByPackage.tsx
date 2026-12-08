@@ -61,12 +61,14 @@ export function useLibFrame(orgId: string | null) {
   }, [orgId])
   const modOf = useMemo(() => new Map(modules.map(m => [m.id, m])), [modules])
   const usable = useMemo(() => topics.filter(t => modOf.has(t.module_id) && (!allowed || allowed.has(t.id))), [topics, modOf, allowed])
-  return { admin, modules, modOf, usable, allowed, msg, loaded }
+  // Sửa một chủ đề tại chỗ (vd đổi trạng thái trong ngăn chi tiết) để bảng cập nhật mà không tải lại
+  const patchTopic = (nt: ProgramTopic) => setTopics(ts => ts.map(x => x.id === nt.id ? { ...x, ...nt } : x))
+  return { admin, modules, modOf, usable, allowed, msg, loaded, patchTopic }
 }
 
 export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   const { tracks } = useStemTracks()
-  const { admin, modules, modOf, usable, allowed, msg, loaded } = useLibFrame(orgId)
+  const { admin, modules, modOf, usable, allowed, msg, loaded, patchTopic } = useLibFrame(orgId)
   const [counts, setCounts] = useState<Map<string, Count>>(new Map())
   // 183: số trường đã xếp chủ đề vào phân phối đang dùng (năm học hiện tại) — ưu tiên soạn học liệu cho chủ đề sắp dạy
   const [sched, setSched] = useState<Map<string, Set<string>>>(new Map())
@@ -107,6 +109,9 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   }, [admin, orgId])
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
   const [open, setOpen] = useState<ProgramTopic | null>(null)
+  // Đổi trạng thái chủ đề trong ngăn chi tiết (Ban hành, Ngừng dùng, Dùng lại): sửa luôn dòng trong bảng và chủ đề đang mở
+  const topicChanged = (nt?: ProgramTopic) => { if (!nt) return
+    patchTopic(nt); setOpen(o => o && o.id === nt.id ? { ...o, ...nt } : o) }
   const [fold, setFold] = useState<Record<string, boolean>>({})   // nhánh cây đang mở
   const [pkgs, setPkgs] = useState<{ list: ProgramPackage[]; items: PackageItem[]; skips: Set<string> }>({ list: [], items: [], skips: new Set() })
   useEffect(() => {
@@ -265,7 +270,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     </section>)}
     {open && (() => { const m = modOf.get(open.module_id)
       return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<>{m && chip(m.track_code)} {open.title}</>}>
-        <TopicContents topic={open} admin={admin} module={m} />
+        <TopicContents topic={open} admin={admin} module={m} onTopicChanged={topicChanged} />
       </Drawer> })()}
   </>
 
@@ -299,7 +304,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
       </nav> } }) as never} /></div>
     {open && (() => { const m = modOf.get(open.module_id)
       return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<>{m && chip(m.track_code)} {open.title}</>}>
-        <TopicContents topic={open} admin={admin} module={m} />
+        <TopicContents topic={open} admin={admin} module={m} onTopicChanged={topicChanged} />
       </Drawer> })()}
     {view && <ItemDrawer item={view} topicTitle={topicAll.get(view.topic_id)?.title} onClose={() => setView(null)} />}
   </>

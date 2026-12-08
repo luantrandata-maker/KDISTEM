@@ -4,6 +4,9 @@ import { coverStyle } from '../../components/Cover'
 import { NameLink } from '../../components/TableSel'
 import { ViewToggle, useViewMode } from '../../components/ViewToggle'
 import { Icon } from '../../components/Icon'
+import { DetailHead } from '../../components/DetailHead'
+import { HeadSave } from '../../components/ElView'
+import { TrackSelect } from '../../components/TrackName'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 // Giáo viên → Kho hoạt động & Bài giảng (migration 030)
 // Hoạt động của tôi · Kho của trường (mẫu + đồng nghiệp đã xuất bản) · Bài giảng có thể giao học trước.
@@ -194,30 +197,28 @@ function Editor({ a, onClose, onPlay }: { a: Activity; onClose: () => void; onPl
 
   return (
     <>
-      <div className="bar">
-        <span className="tools"><button onClick={close}>← Danh sách</button>
-          <span className="progchip pkgchip"><Icon n={ACT[x.kind].icon} /> {ACT[x.kind].label}</span>
-          <span className={'pill ' + (x.status === 'published' ? 'active' : '')}>{x.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span>
-          {dirty ? <small>Chưa lưu</small> : msg && <small>{msg}</small>}</span>
-        <span className="tools">
-          <button onClick={() => onPlay(x)}>Chơi thử</button>
-          <button onClick={() => save()} disabled={busy}>{x.status === 'published' ? 'Lưu thay đổi' : 'Lưu nháp'}</button>
+      {/* Đầu trang chuẩn (08/12): ← nhỏ cạnh tên, loại + trạng thái; Chơi thử · Xuất bản / Thu hồi · Huỷ · Lưu */}
+      <DetailHead back="Kho hoạt động" onBack={close} title={x.title || ACT[x.kind].label}
+        extra={<><span className="progchip pkgchip"><Icon n={ACT[x.kind].icon} /> {ACT[x.kind].label}</span>
+          <span className={'pill ' + (x.status === 'published' ? 'good' : 'inactive')}>{x.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span></>}
+        sub={dirty ? 'Chưa lưu' : msg || undefined}
+        actions={<div className="tools">
+          <button type="button" onClick={() => onPlay(x)}>Chơi thử</button>
           {x.status === 'published'
-            ? <button onClick={() => save('draft')} disabled={busy}>Thu hồi xuất bản</button>
-            : <button className="primary" onClick={() => save('published')} disabled={busy}>Xuất bản</button>}
-        </span>
-      </div>
+            ? <button type="button" className="abtn stswstop" onClick={() => confirm(`Thu hồi xuất bản “${x.title}”? Hoạt động trở về bản nháp.`) && save('draft')} disabled={busy}>Thu hồi</button>
+            : <button type="button" className="primary" onClick={() => save('published')} disabled={busy}>Xuất bản</button>}
+          <HeadSave onCancel={close} onSave={() => { if (!busy) save() }} />
+        </div>} />
       {err && <p className="msg panel warnbox">{err}</p>}
-      <div className="panel formgrid">
-        <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tên hoạt động *</span>
+      <div className="panel pdcard"><div className="formgrid g3">
+        <label className="field s2"><span>Tên hoạt động *</span>
           <input value={x.title} onChange={e => upd({ title: e.target.value })} maxLength={200} /></label>
-        <label className="field" style={{ gridColumn: '1 / -1' }}><span>Hướng dẫn cho học sinh</span>
-          <textarea rows={Math.min(6, Math.max(2, (x.instructions ?? '').split('\n').length))} value={x.instructions ?? ''} onChange={e => upd({ instructions: e.target.value })} /></label>
+        <label className="field"><span>Loại chương trình</span><TrackSelect value={x.program} onChange={v => upd({ program: v || null })} /></label>
         <label className="field"><span>Môn</span><SubjectPicker value={x.subject ?? ''} onChange={v => upd({ subject: v })} emptyLabel="— Không chọn —" /></label>
-        <div className="field"><span>Khối</span><GradeChecks value={gradeList(x.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
-        <label className="field"><span>Chương trình</span>
-          <select value={x.program ?? ''} onChange={e => upd({ program: e.target.value || null })}><option value="">—</option>{CTS.map(c => <option key={c}>{c}</option>)}</select></label>
-      </div>
+        <div className="field s2"><span>Khối</span><GradeChecks value={gradeList(x.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
+        <label className="field wide"><span>Hướng dẫn cho học sinh</span>
+          <textarea rows={Math.min(6, Math.max(2, (x.instructions ?? '').split('\n').length))} value={x.instructions ?? ''} onChange={e => upd({ instructions: e.target.value })} /></label>
+      </div></div>
       <ContentEditor kind={x.kind} value={x.content} onChange={content => upd({ content })} />
     </>
   )

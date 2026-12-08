@@ -609,8 +609,8 @@ export function MaterialGroupsCatalog() {
   }
   async function setActive(g: MaterialGroup, v: boolean) {
     if (!v && !confirm(`Ngừng dùng nhóm vật tư "${g.name}"?`)) return
-    const { error } = await supabase.from('material_groups').update({ active: v }).eq('id', g.id)
-    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? ''))); load()
+    const { data, error } = await supabase.from('material_groups').update({ active: v }).eq('id', g.id).select('id')
+    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? ''))); if (!data?.length) return setMsg('Chưa đổi được trạng thái: tài khoản không có quyền.'); load()
   }
   if (edit) return <ElView back="Nhóm vật tư" onBack={() => setEdit(null)} title={edit.id ? 'Sửa nhóm vật tư' : 'Thêm nhóm vật tư'}>
     <GroupForm g={edit} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} onDelete={edit.id ? () => remove(edit) : undefined} />

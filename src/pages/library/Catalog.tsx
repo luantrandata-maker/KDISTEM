@@ -58,7 +58,7 @@ export function ItemDrawer({ item, topicTitle, onClose }: { item: Row; topicTitl
 
 export function LibraryCatalog({ orgId }: { orgId: string | null }) {
   const { tracks } = useStemTracks()
-  const { admin, modOf, usable, allowed, msg, loaded } = useLibFrame(orgId)
+  const { admin, modOf, usable, allowed, msg, loaded, patchTopic } = useLibFrame(orgId)
   const [items, setItems] = useState<Row[]>([])
   const [rk, setRk] = useState(0)
   const [kind, setKind] = useState<Kind>('plan')
@@ -112,7 +112,7 @@ export function LibraryCatalog({ orgId }: { orgId: string | null }) {
       {view.exam_id ? <ExamView id={view.exam_id} /> : (view.file_path || view.url) ? <Viewer item={view} /> : null}
     </Drawer>}
     {topic && <Drawer onClose={() => { setTopic(null); setRk(k => k + 1) }} title={<>{modOf.get(topic.module_id) && chip(modOf.get(topic.module_id)!.track_code)} {topic.title}</>}>
-      <TopicContents topic={topic} admin={admin} module={modOf.get(topic.module_id)} />
+      <TopicContents topic={topic} admin={admin} module={modOf.get(topic.module_id)} onTopicChanged={nt => { if (nt) { patchTopic(nt); setTopic(nt) } }} />
     </Drawer>}
   </>
 }

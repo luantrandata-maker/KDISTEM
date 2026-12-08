@@ -1,6 +1,7 @@
 import { CoverPicker, coverStyle } from '../../components/Cover'
 import { HeadAction } from '../../components/PageFrame'
 import { ElView, HeadSave } from '../../components/ElView'
+import { TrackSelect } from '../../components/TrackName'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { DetailHead } from '../../components/DetailHead'
 import { useHiddenBtn } from '../../components/PageButtons'
@@ -182,9 +183,8 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated, onTemplates
           <label className="field s2"><span>Tên bài *</span><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={200} autoFocus /></label>
           <div className="field"><span>Khối</span><GradeChecks value={gradeList(f.grades)} onChange={g => setF({ ...f, grades: g.join(',') })} /></div>
           <label className="field s2"><span>Chủ đề</span><TopicPicker value={f.topic_id} grades={gradeList(f.grades).map(Number)}
-            onChange={(id, tr, g) => setF({ ...f, topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !f.grades ? { grades: String(g) } : {}) })} /></label>
-          <label className="field"><span>Loại chương trình</span><select value={f.program} onChange={e => setF({ ...f, program: e.target.value })}>
-            <option value="">—</option>{PROGRAMS.map(c => <option key={c}>{c}</option>)}</select></label>
+            onChange={(id, tr, g, subs) => setF({ ...f, topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !f.grades ? { grades: String(g) } : {}), ...(subs?.length ? { subject: subs[0] } : {}) })} /></label>
+          <label className="field"><span>Loại chương trình</span><TrackSelect value={f.program} onChange={v => setF({ ...f, program: v })} /></label>
           <label className="field"><span>Môn</span><SubjectPicker value={f.subject} onChange={v => setF({ ...f, subject: v })} emptyLabel="— Không chọn —" /></label>
           {PLAN_MODE && <label className="field"><span>Số tiết</span><input type="number" min={1} max={20} value={f.periods} onChange={e => setF({ ...f, periods: e.target.value })} /></label>}
           {PLAN_MODE && <label className="field"><span>Mẫu giáo án</span><select value={tpl} onChange={e => setTpl(e.target.value)}>

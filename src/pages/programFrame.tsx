@@ -33,8 +33,8 @@ const sum = (ts: ProgramTopic[]) => ts.reduce((s, t) => s + (t.periods || 0), 0)
 
 
 /** trackCode: chỉ một loại CT (trang chi tiết loại ở tab Loại chương trình), cây Khối › Học phần; nút thêm chủ đề nằm ngay trên bảng (cạnh nút đổi kiểu xem).
- *  noAdd: không có nút thêm chủ đề (màn Tất cả chủ đề). startMode: kiểu xem lúc mở (mặc định theo lần chọn trước). */
-export function ProgramFrame({ trackCode, noAdd, startMode }: { trackCode?: string; noAdd?: boolean; startMode?: 'list' | 'grid' } = {}) {
+ *  noAdd: không có nút thêm chủ đề trong khung; addRef: trang ngoài tự đặt nút "+ Thêm chủ đề/ dự án" (vd đầu trang Tất cả chủ đề) và gọi addRef.current(). startMode: kiểu xem lúc mở (mặc định theo lần chọn trước). */
+export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCode?: string; noAdd?: boolean; addRef?: React.MutableRefObject<(() => void) | null>; startMode?: 'list' | 'grid' } = {}) {
   const { tracks } = useStemTracks()
   const active = tracks.filter(t => trackCode ? t.code === trackCode : t.active !== false)
   const [admin, setAdmin] = useState(false)
@@ -191,6 +191,7 @@ export function ProgramFrame({ trackCode, noAdd, startMode }: { trackCode?: stri
     const ts = topicsOf(m.id), g = selGrade ?? ts[ts.length - 1]?.grade ?? 1
     setEditTopic({ module_id: m.id, grade: g, seq: nextSeqOf(m.id, g), code: '', title: '', periods: 1, objectives: '', product: '', main_subject: null, subjects: [], textbook_ref: '', active: true, part: null }) }
   const canAdd = admin && !!track && !noAdd
+  if (addRef) addRef.current = admin && track ? addTopic : null
   const acts = canAdd ? <>
     <button type="button" className="primary" onClick={addTopic}>+ Thêm chủ đề/ dự án</button>
   </> : undefined

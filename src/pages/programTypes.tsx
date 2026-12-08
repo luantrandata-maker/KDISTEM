@@ -38,6 +38,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   const [edit, setEdit] = useState<string | null>(null)   // '' = thêm loại mới
   const [msg, setMsg] = useState('')
   const trackSave = useRef<(() => void) | null>(null)
+  const topicAdd = useRef<(() => void) | null>(null)   // nút "+ Thêm chủ đề/ dự án" ở đầu trang Tất cả chủ đề
   const reload = () => {
     loadFrame().then(r => { setModules(r.modules); setTopics(r.topics) })
     loadPackages().then(r => { setPackages(r.packages); setItems(r.items) })
@@ -76,8 +77,9 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   // ----- Tất cả chủ đề (mọi loại) · Danh mục: mở từ nút ⋯ -----
   const back = () => { setView(null); setMsg('') }
   if (view?.k === 'all') return <>
-    <DetailHead back="Loại chương trình" onBack={back} title="Tất cả chủ đề" />
-    <ProgramFrame noAdd startMode="list" />
+    <DetailHead back="Loại chương trình" onBack={back} title="Tất cả chủ đề"
+      actions={admin ? <button type="button" className="primary ttadd" onClick={() => topicAdd.current?.()}>+ Thêm chủ đề/ dự án</button> : undefined} />
+    <ProgramFrame noAdd addRef={topicAdd} startMode="list" />
   </>
   if (view?.k === 'cat') return <>
     <DetailHead back="Loại chương trình" onBack={back} title="Danh mục" />
@@ -124,7 +126,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
     { key: 'st', label: 'Trạng thái', text: r => r.t.active === false ? 'Ngừng dùng' : 'Đang dùng', values: r => [r.t.active === false ? 'Ngừng dùng' : 'Đang dùng'], cell: r => onPill(r.t) },
   ]
   const menu = [{ label: 'Tất cả chủ đề', onClick: () => setView({ k: 'all' }) },
-    ...catalogs.map(([l]) => ({ label: 'Danh mục › ' + l, onClick: () => setView({ k: 'cat', tab: l }) }))]
+    ...catalogs.map(([l]) => ({ label: l, group: 'Danh mục', onClick: () => setView({ k: 'cat', tab: l }) }))]
   return <>
     <HeadAction>
       {admin && <button type="button" className="primary ttadd" onClick={() => { setMsg(''); setEdit('') }}>+ Thêm loại chương trình</button>}

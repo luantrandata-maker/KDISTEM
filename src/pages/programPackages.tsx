@@ -772,63 +772,32 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
   const moveHl = (from: number, to: number) => { if (from === to) return; const v = [...hl]; const [x] = v.splice(from, 1); v.splice(to, 0, x); setHl(v) }
   return <>
     {err && <p className="warnline" role="alert">{err}</p>}
-    {/* Thông tin gói và Thẻ giới thiệu bên trái; màu hiển thị và xem trước thẻ ở cột phải, ngang cả hai khung */}
-    <section className="panel pkfpanel pkftop"><div className="pkfleft">
-    <div>
-      <h4 style={{ margin: '0 0 10px' }}>Thông tin gói</h4>
-      <div className="formgrid">
+    {/* Chốt 08/12 (phương án A): cột chính = Thông tin gói + Nội dung gói; thẻ phụ bên phải gom mọi thứ của thẻ giới thiệu (màu, xem trước, nội dung thẻ) */}
+    <div className="pdgrid pkfgrid"><div className="pkfmain">
+    <section className="panel pkfpanel">
+      <h4 className="pkfh">Thông tin gói</h4>
+      <div className="formgrid g3">
+        <label className="field s2"><span>Tên gói *</span><input value={f.name} maxLength={120} placeholder="VD: STEM Tiêu chuẩn" onChange={e => setF({ ...f, name: e.target.value })} /></label>
         <label className="field"><span>Mã gói *</span><input value={f.code} maxLength={20} placeholder="VD: 5T" onChange={e => setF({ ...f, code: e.target.value })} /></label>
-        <label className="field"><span>Tên gói *</span><input value={f.name} maxLength={120} onChange={e => setF({ ...f, name: e.target.value })} /></label>
-        <label className="field"><span>Thứ tự</span><input type="number" min={0} value={f.sort} onChange={e => setF({ ...f, sort: Number(e.target.value) })} /></label>
         <label className="field"><span>Trạng thái</span><select value={f.active ? 'on' : 'off'} onChange={e => setF({ ...f, active: e.target.value === 'on' })}>
           <option value="on">Đang dùng</option><option value="off">Ngừng dùng</option></select></label>
+        <label className="field"><span>Thứ tự</span><input type="number" min={0} value={f.sort} onChange={e => setF({ ...f, sort: Number(e.target.value) })} /></label>
         <label className="field wide"><span>Mô tả (gói khác các gói khác ở đâu)</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
       </div>
-    </div>
-    <div className="pkfsep">
-      <h4 style={{ margin: '0 0 8px' }}>Thẻ giới thiệu</h4>
-      <div className="pkfcard">
-          {showTg ? <div className="field"><span>Câu giới thiệu ngắn</span><div className="pkfhl"><input value={f.card_tagline} maxLength={300} placeholder="VD: Đa dạng học phần trải nghiệm" autoFocus={!p.card_tagline}
-            onChange={e => setF({ ...f, card_tagline: e.target.value })} />
-            <button type="button" className="linkbtn" aria-label="Xoá câu giới thiệu" onClick={() => { setF({ ...f, card_tagline: '' }); setShowTg(false) }}>×</button></div></div>
-          : <button type="button" className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => setShowTg(true)}>+ Thêm nội dung</button>}
-          <div className="field" style={{ marginTop: 10 }}><span>Các dòng nổi bật <small className="sub" style={{ fontWeight: 400 }}>(mỗi dòng một ý, kéo ⠿ để đổi thứ tự, tối đa 8 dòng)</small></span>
-            {hl.map((h, k) => <div key={k} className={'pkfhl' + (drag === k ? ' drag' : '')} onDragOver={e => { if (drag !== null) { e.preventDefault(); if (drag !== k) { moveHl(drag, k); setDrag(k) } } }}>
-              <span className="pkfgrip" draggable onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; setDrag(k) }} onDragEnd={() => setDrag(null)} title="Kéo để đổi thứ tự" aria-hidden="true">⠿</span>
-              <input value={h} maxLength={160} aria-label={`Dòng nổi bật ${k + 1}`} onChange={e => setHl(hl.map((x, i) => i === k ? e.target.value : x))} />
-              <button type="button" className="linkbtn" aria-label={`Xoá dòng ${k + 1}`} onClick={() => setHl(hl.filter((_, i) => i !== k))}>×</button></div>)}
-            {hl.length < 8 && <div className="pkfadd">
-              <button type="button" className="linkbtn" onClick={() => setHl([...hl, ''])}>+ Thêm dòng</button>
-            </div>}
-          </div>
-          <label className="field" style={{ marginTop: 10 }}><span>Dòng cuối thẻ <small className="sub" style={{ fontWeight: 400 }}>(giá, ghi chú…; để trống thì ẩn)</small></span>
-            <input value={f.card_footer} maxLength={200} placeholder="VD: Từ 180.000đ/HS/năm" onChange={e => setF({ ...f, card_footer: e.target.value })} /></label>
-      </div>
-    </div>
-    </div>
-    <aside className="pkfaside">
-          <div className="pkfpvl">Màu hiển thị</div>
-          <div className="pkfsws" role="radiogroup" aria-label="Màu hiển thị" title="Màu đầu thẻ, cột gói khi so sánh, viền chi tiết">
-            {SWATCH.map(c => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} className={'pkfsw' + (color === c ? ' on' : '')} style={{ background: c }} onClick={() => setF({ ...f, color: c })} />)}
-            <label className={'pkfswc' + (!SWATCH.includes(color) ? ' on' : '')}>{!SWATCH.includes(color) && <i style={{ background: color }} />}Màu khác…
-              <input type="color" value={color} onChange={e => setF({ ...f, color: e.target.value })} /></label>
-            {f.color && <button type="button" className="linkbtn" onClick={() => setF({ ...f, color: null })}>Màu mặc định</button>}
-          </div>
-          <div className="pkfpvl" style={{ marginTop: 12 }}>Xem trước thẻ</div>
-          <PkgCard p={f} color={color} auto={auto(f, color)} />
-    </aside>
     </section>
     <section className="panel pkfpanel">
-      <h4 style={{ margin: 0 }}>Nội dung gói <small className="sub" style={{ fontWeight: 400 }}>· chủ đề, học phần soạn ở tab Khung chương trình{f.copyFrom ? ' · đã lấy sẵn từ gói gốc' : ''}</small></h4>
-      <div className="pkfgrades pkfshared"><b>Khối áp dụng:</b>
+      <h4 className="pkfh">Nội dung gói <small className="sub" style={{ fontWeight: 400 }}>· chủ đề, học phần soạn ở tab Khung chương trình{f.copyFrom ? ' · đã lấy sẵn từ gói gốc' : ''}</small></h4>
+      {/* Khối chia nhóm theo cấp; khối không có chủ đề ở loại nào (vd Mầm non chưa soạn) thì ẩn */}
+      <div className="pkfgrades pkfshared"><b>Khối áp dụng</b>
+        <InfoTip label="" left>Chọn khối một lần, dùng chung cho cả 4 loại chương trình. Loại nào chưa có chủ đề của khối trong Khung chương trình thì để trống. Muốn bỏ một khối cho riêng một loại: bấm ✕ bỏ khối trong tab của loại đó. Khối chưa có chủ đề ở loại nào thì không hiện.</InfoTip>
         <button type="button" onClick={pickAll}>Chọn tất cả</button><button type="button" className="linkbtn" onClick={clearAll} disabled={!Object.keys(draft).length}>Bỏ chọn</button>
-        {activeGrades().map(g => { const on = sharedOn(g), none = sharedNone(g)
-          return <label key={g} className={'pkfchk' + (on ? ' on' : '') + (none && !on ? ' off' : '')} title={none ? 'Khung chương trình chưa có chủ đề của khối này' : undefined}>
-            <input type="checkbox" checked={on} disabled={none && !on} onChange={() => flipShared(g)} /> {gradeShort(g)}</label> })}
-        <InfoTip label="Khối áp dụng">Chọn khối một lần, dùng chung cho cả 4 loại chương trình. Loại nào chưa có chủ đề của khối trong Khung chương trình thì để trống. Muốn bỏ một khối cho riêng một loại: bấm ✕ bỏ khối trong tab của loại đó.</InfoTip>
+        {(() => { const gs = activeGrades().filter(g => sharedOn(g) || !sharedNone(g))
+          const lv = [{ k: 'mn', name: 'Mầm non', gs: gs.filter(g => g < 1) }, ...GRADE_LEVELS.map(l => ({ k: l.k, name: l.name, gs: gs.filter(g => (l.grades as readonly number[]).includes(g)) }))].filter(l => l.gs.length)
+          return lv.map(l => <span key={l.k} className="pkflv"><em>{l.name}</em>{l.gs.map(g => { const on = sharedOn(g)
+            return <label key={g} className={'pkfchk' + (on ? ' on' : '')}><input type="checkbox" checked={on} onChange={() => flipShared(g)} /> {gradeShort(g)}</label> })}</span>) })()}
       </div>
       <div className="distfilter" role="tablist" style={{ margin: '12px 0' }}>{tracks.map(t => <button key={t.code} type="button" role="tab" aria-selected={tab === t.code}
-        className={'distfchip' + (tab === t.code ? ' on' : '')} onClick={() => setTab(t.code)} title={`${trackLabel(t.code)} · ${t.name}`}>{t.name} <small style={{ opacity: .75 }}>· {gradesOf(t.code).length} khối</small></button>)}</div>
+        className={'distfchip' + (tab === t.code ? ' on' : '')} onClick={() => setTab(t.code)} title={t.name}><span className="progdot" style={{ background: PROGRAM_COLOR[t.code] }} aria-hidden="true" />{t.name} <small style={{ opacity: .75 }}>· {gradesOf(t.code).length} khối</small></button>)}</div>
       {tr && <div className="pkfsec">
         <div className="pkfhead">{chip(tr.code)} <b>{tr.name}</b><span className="sub" style={{ marginLeft: 'auto' }}>{flat(tr) ? 'Chủ đề lấy theo Khung chương trình · bấm Chọn chủ đề để bớt chủ đề' : 'Chọn học phần HP1, HP2 cho từng khối'}</span></div>
         {(() => { const miss = activeGrades().filter(g => sharedOn(g) && !keysOf(tr.code, g).length && canG(tr, g))
@@ -855,6 +824,39 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
                 <td><button type="button" className="linkbtn" onClick={() => flipGrade(tr, g)}>✕ bỏ khối</button></td></tr> })}</tbody></table>}
       </div>}
     </section>
+    </div>
+    <aside className="panel pkfpanel pdcard pkfside">
+      <h4 className="pkfh">Thẻ giới thiệu</h4>
+      <div className="pkfpvl">Màu hiển thị</div>
+          <div className="pkfsws" role="radiogroup" aria-label="Màu hiển thị" title="Màu đầu thẻ, cột gói khi so sánh, viền chi tiết">
+            {SWATCH.map(c => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} className={'pkfsw' + (color === c ? ' on' : '')} style={{ background: c }} onClick={() => setF({ ...f, color: c })} />)}
+            <label className={'pkfswc' + (!SWATCH.includes(color) ? ' on' : '')}>{!SWATCH.includes(color) && <i style={{ background: color }} />}Màu khác…
+              <input type="color" value={color} onChange={e => setF({ ...f, color: e.target.value })} /></label>
+            {f.color && <button type="button" className="linkbtn" onClick={() => setF({ ...f, color: null })}>Màu mặc định</button>}
+          </div>
+      <div className="pkfpvl pkfpvl2">Xem trước thẻ</div>
+      <PkgCard p={f} color={color} auto={auto(f, color)} />
+      <div className="pkfsep">
+      <div className="pkfcard">
+          {showTg ? <div className="field"><span>Câu giới thiệu ngắn</span><div className="pkfhl"><input value={f.card_tagline} maxLength={300} placeholder="VD: Đa dạng học phần trải nghiệm" autoFocus={!p.card_tagline}
+            onChange={e => setF({ ...f, card_tagline: e.target.value })} />
+            <button type="button" className="linkbtn" aria-label="Xoá câu giới thiệu" onClick={() => { setF({ ...f, card_tagline: '' }); setShowTg(false) }}>×</button></div></div>
+          : <button type="button" className="linkbtn" style={{ alignSelf: 'flex-start' }} onClick={() => setShowTg(true)}>+ Thêm nội dung</button>}
+          <div className="field" style={{ marginTop: 10 }}><span>Các dòng nổi bật <small className="sub" style={{ fontWeight: 400 }}>(mỗi dòng một ý, kéo ⠿ để đổi thứ tự, tối đa 8 dòng)</small></span>
+            {hl.map((h, k) => <div key={k} className={'pkfhl' + (drag === k ? ' drag' : '')} onDragOver={e => { if (drag !== null) { e.preventDefault(); if (drag !== k) { moveHl(drag, k); setDrag(k) } } }}>
+              <span className="pkfgrip" draggable onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; setDrag(k) }} onDragEnd={() => setDrag(null)} title="Kéo để đổi thứ tự" aria-hidden="true">⠿</span>
+              <input value={h} maxLength={160} aria-label={`Dòng nổi bật ${k + 1}`} onChange={e => setHl(hl.map((x, i) => i === k ? e.target.value : x))} />
+              <button type="button" className="linkbtn" aria-label={`Xoá dòng ${k + 1}`} onClick={() => setHl(hl.filter((_, i) => i !== k))}>×</button></div>)}
+            {hl.length < 8 && <div className="pkfadd">
+              <button type="button" className="linkbtn" onClick={() => setHl([...hl, ''])}>+ Thêm dòng</button>
+            </div>}
+          </div>
+          <label className="field" style={{ marginTop: 10 }}><span>Dòng cuối thẻ <small className="sub" style={{ fontWeight: 400 }}>(giá, ghi chú…; để trống thì ẩn)</small></span>
+            <input value={f.card_footer} maxLength={200} placeholder="VD: Từ 180.000đ/HS/năm" onChange={e => setF({ ...f, card_footer: e.target.value })} /></label>
+      </div>
+      </div>
+    </aside>
+    </div>
     {pick && (() => { const all = flatTopics(pick.t, pick.g), on = flatOn(pick.t, pick.g)
       return <Drawer onClose={() => setPick(null)} title={<>{chip(pick.t.code)} Chủ đề {gradeName(pick.g)}</>}
         actions={<button className="primary" onClick={() => setPick(null)}>Xong</button>}>
@@ -866,8 +868,8 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
         <p className="sub">Chủ đề bỏ tick sẽ không có trong gói. Bấm Lưu ở form để lưu.</p>
       </Drawer> })()}
     {(() => { const btns = <>
-      <button type="button" className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-      <button type="button" onClick={onCancel} disabled={busy}>Huỷ</button></>
+      <button type="button" onClick={onCancel} disabled={busy}>Huỷ</button>
+      <button type="button" className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button></>
       return slot ? createPortal(btns, slot) : <div className="actions" style={{ marginTop: 12 }}>{btns}</div> })()}
   </>
 }

@@ -161,7 +161,7 @@ function StepList({ steps }: { steps: KitStep[] }) {
   </div>
 }
 
-export function TopicContents({ topic, admin, onTopicChanged, module }: { topic: ProgramTopic; admin: boolean; onTopicChanged?: () => void
+export function TopicContents({ topic, admin, onTopicChanged, module }: { topic: ProgramTopic; admin: boolean; onTopicChanged?: (t?: ProgramTopic) => void
   /** Học phần của chủ đề (trang gọi đã có thì truyền vào, không thì tự tải) */
   module?: ProgramModule }) {
   const topicId = topic.id
@@ -329,9 +329,12 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
 
   // Chuyển trạng thái một lần bấm (chốt 04/12): Đang xây dựng → Ban hành; Đã ban hành → Ngừng dùng (hỏi); Ngừng dùng → Dùng lại
   const setStatus = async (patch: Partial<ProgramTopic>) => {
-    const { error } = await supabase.from('program_topics').update(patch).eq('id', topicId)
+    // .select(): RLS chặn thì không báo lỗi mà chỉ không sửa dòng nào → báo rõ thay vì giả như đã đổi
+    const { data, error } = await supabase.from('program_topics').update(patch).eq('id', topicId).select('id')
     if (error) return error.message
-    setT(x => ({ ...x, ...patch })); onTopicChanged?.()
+    if (!data?.length) return 'Chưa đổi được trạng thái: tài khoản không có quyền sửa chủ đề này.'
+    const nt = { ...t, ...patch }
+    setT(nt); onTopicChanged?.(nt)   // màn ngoài cập nhật dòng trong bảng (cột Trạng thái) và lần mở sau
   }
   const ts = topicStatus(t)
   const stSteps: StatusStep[] = ts === 'building' ? [{ label: 'Ban hành', run: () => setStatus({ released: true }) }]

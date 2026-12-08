@@ -1225,6 +1225,8 @@ a.btnlink.primary{background:var(--primary);color:#fff}
 .statcard i{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:6px;background:var(--soft);font-style:normal}.statcard small{display:block;color:var(--muted);font-size:calc(11px * var(--fz,1))}.statcard b{font-size:calc(20px * var(--fz,1))}
 .tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .main button.tile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;border-radius:8px;min-height:100%}
+/* Ô lối tắt chỉ có chữ (Tổng quan giáo viên, Quản lý phòng): thẻ học liệu ở trên bỏ lề vì có ảnh bìa, ô này thì cần lề */
+.main .tiles>button.tile{padding:12px 14px;gap:2px}
 .tileart{height:110px;display:grid;place-items:center;font-size:calc(44px * var(--fz,1));position:relative;background-size:cover;background-position:center}
 .tileart .progchip{position:absolute;top:8px;left:8px}
 .tilebody{padding:10px 12px;display:grid;gap:4px;flex:1;align-content:start}.tilebody b{line-height:1.3}.tilebody small{color:var(--muted)}

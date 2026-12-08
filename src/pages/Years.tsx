@@ -26,7 +26,8 @@ export default function Years({ orgId, years, year, reloadYears, selectYear }: P
   function suggest() {
     const last = years[0]
     if (!last) return { name: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`, term: 'HK I', starts_on: '', ends_on: '' }
-    if (last.term === 'HK I') return { name: last.name, term: 'HK II', starts_on: '', ends_on: '' }
+    // years xếp HK I trước HK II: chỉ gợi ý HK II khi năm đó chưa có, đủ hai học kỳ thì sang năm sau
+    if (!years.some(y => y.name === last.name && y.term === 'HK II')) return { name: last.name, term: 'HK II', starts_on: '', ends_on: '' }
     const [a] = last.name.split('-').map(Number)
     return { name: `${a + 1}-${a + 2}`, term: 'HK I', starts_on: '', ends_on: '' }
   }

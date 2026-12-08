@@ -38,7 +38,8 @@ export function Holidays({ orgId }: { orgId: string | null }) {
     if (!orgId) return
     const [o, h] = await Promise.all([
       supabase.from('organizations').select('id, name, type').eq('id', orgId).maybeSingle(),
-      supabase.from('school_holidays').select('id, org_id, name, starts_on, ends_on, note, organizations(name, type)').order('starts_on'),
+      // organizations!org_id: bảng holiday_skips (095) cũng nối hai bảng này nên phải chỉ rõ khoá
+      supabase.from('school_holidays').select('id, org_id, name, starts_on, ends_on, note, organizations!org_id(name, type)').order('starts_on'),
     ])
     if (h.error) setErr(/does not exist|schema cache/i.test(h.error.message) ? 'Hãy chạy migration 030_activities_self_study_holidays.sql trên Supabase.' : h.error.message)
     setOrg(o.data as Org | null); setRows((h.data as unknown as Holiday[]) ?? [])

@@ -118,9 +118,6 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   const names = (l: string[]) => l.length <= 3 ? l.join(', ') : `${l.slice(0, 2).join(', ')} và ${l.length - 2} trường khác`
   const teachLines = (t: ProgramTopic) => { const e = teach?.get(t.id); return e ? [e.now.length && `Tuần này: ${names(e.now)}`, e.next.length && `Tuần sau: ${names(e.next)}`].filter((x): x is string => !!x) : [] }
   const teachText = (t: ProgramTopic) => teachLines(t).join(' · ')
-  // Khoảng ngày thứ Hai tuần này → Chủ nhật tuần sau (các trường có thể khác số tuần học nên ghi ngày)
-  const twoWeeks = (() => { const a = new Date(); a.setDate(a.getDate() - (a.getDay() + 6) % 7); const b = new Date(a); b.setDate(a.getDate() + 13)
-    const f = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; return `${f(a)} – ${f(b)}` })()
   const teachTip = (t: ProgramTopic) => { const e = teach?.get(t.id); return e ? [e.now.length && `Tuần này: ${e.now.join(', ')}`, e.next.length && `Tuần sau: ${e.next.join(', ')}`].filter(Boolean).join('\n') : undefined }
   const tparts = useTopicParts()
   const [weeks, setWeeks] = useState<Map<string, [number, number]>>(new Map())   // tuần dạy chủ đề theo phân phối đang dùng của trường
@@ -292,7 +289,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     <div className="libbar">
       <div className="seg" role="tablist" aria-label="Khối">{grades.map(g => <button key={g} type="button" role="tab" aria-selected={!thisWeek && g === g0} className={!thisWeek && g === g0 ? 'on' : ''}
         onClick={() => { setCg(g); setThisWeek(false) }}>{gradeName(g)} <small className="sub">{sorted.filter(t => t.grade === g).length}</small></button>)}</div>
-      {!admin && (multi || nowWeek != null) && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> {multi ? `Tuần này và tuần sau (${twoWeeks})` : `Tuần này${nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}`}</button>}
+      {!admin && (multi || nowWeek != null) && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
       {admin && <button type="button" className={'libweek' + (miss ? ' on' : '')} onClick={() => setMiss(!miss)}><Icon n="alert" /> Còn thiếu <span className="count">{sorted.filter(t => t.grade === g0 && nParts(t) < 6).length}</span></button>}
       <span className="libend"><input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />{viewBtn}</span></div>
     {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : thisWeek && multi ? (teach ? 'Chưa có trường nào dạy theo phân phối đã ban hành trong tuần này và tuần sau.' : 'Đang tải…') : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : miss ? 'Các chủ đề của khối này đã đủ 6 phần.' : 'Không có chủ đề phù hợp.'}</p>}
@@ -315,7 +312,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   return <>
     {msg && <p className="msg">{msg}</p>}
     <div className="subtabsrow libtabs">{pills}<div className="subact">
-      {!admin && mode === 'topic' && (multi || nowWeek != null) && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> {multi ? `Tuần này và tuần sau (${twoWeeks})` : `Tuần này (T${nowWeek}–${nowWeek! + 1})`}</button>}{mode === 'topic' && viewBtn}</div></div>
+      {!admin && mode === 'topic' && (multi || nowWeek != null) && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}{mode === 'topic' && viewBtn}</div></div>
     <div className="fwtree ttcompact"><DataTable key={mode + admin + multi} id={mode === 'topic' ? (admin ? 'lib-topics-v2' : multi ? 'lib-topics-so' : 'lib-topics-school') : 'lib-items-' + mode} pro rows={(mode === 'topic' ? (!admin && thisWeek ? sorted.filter(inWeek) : sorted) : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
       cols={(mode === 'topic' ? (admin ? cols : schoolCols) : kcols) as never[]} noun={mode === 'topic' ? 'chủ đề' : 'mục'}
       onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicAll.get(r.topic_id)!) : setView(r)) as never} className="slt"

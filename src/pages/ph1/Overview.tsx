@@ -194,7 +194,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
     {renewRows && <Drawer title={`Gia hạn gói · ${new Set(renewRows.map(r => r.org_id)).size} trường`} closeOnOutside={false} onClose={() => setRenewRows(null)}>
       <RenewForm rows={renewRows} packages={packages} pkgName={id => pkgName(id ?? '')} onCancel={() => setRenewRows(null)} onSaved={() => { setRenewRows(null); reload() }} />
     </Drawer>}
-    {/* Thứ tự chốt 04/12: ai dùng (tỉnh, gói, cấp) → triển khai tới đâu → dạy tới đâu → việc cần làm (hỗ trợ, gia hạn) */}
+    {/* Thứ tự chốt 04/12: ai dùng (tỉnh, gói, cấp) → triển khai tới đâu → dạy tới đâu → học liệu (KDI) → việc cần làm (hỗ trợ, gia hạn) */}
     <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.2fr 1.2fr' }}>
       <DashCard title="Phân bố theo gói" right={`${n} trường`} info="Số trường đang dùng mỗi gói. Trường dùng nhiều gói (mỗi khối một gói) được tính ở từng gói. Bấm một gói để lọc cả màn, bấm lại để bỏ.">
         <BarRows max={maxPkg} rows={pkgsUsed.map(p => { const c = shown.filter(s => s.pkgs.includes(p.id)).length
@@ -219,7 +219,6 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
             parts: pkgsUsed.map(p => ({ v: x.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
       </DashCard>
     </div>
-    {kdi && mat.card}
     <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.5fr' }}>
       <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước, từ gắn gói tới khi giáo viên bắt đầu ghi nhận đã dạy. Bấm &quot;N trường chưa&quot; để chỉ xem các trường đó.">
         <StepList total={pre.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} />
@@ -228,6 +227,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
         {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} total={totalWeeks} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
       </DashCard>
     </div>
+    {kdi && mat.card}
     <DashCard id="ph1-help" title="Trường cần hỗ trợ" right={`${help.length} trường`}
         info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, ${kdi ? 'chưa tạo' : 'chưa ban hành'} phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, ${kdi ? `chờ duyệt quá ${PENDING_DAYS} ngày, ` : ''}dạy chậm hơn kế hoạch trên ${BEHIND}%${kdi ? `, chủ đề ${SOON_WEEKS} tuần tới thiếu học liệu` : ''}.`}>
         <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"

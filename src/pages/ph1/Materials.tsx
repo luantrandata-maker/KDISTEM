@@ -21,7 +21,7 @@ export function useMaterials(all: ProgramTopic[], modules: ProgramModule[], on: 
   const { tracks } = useStemTracks()
   const { info } = useTopicReview(on)
   const [fresh, setFresh] = useState<Map<string, ProgramTopic>>(new Map())   // chủ đề vừa sửa trong ngăn
-  const [view, setView] = useState<string | null>(null)   // 'todo' | 'pending' | mã loại chương trình
+  const [view, setView] = useState<string | null>(null)   // 'released' | 'todo' | 'pending' | mã loại chương trình
   const [open, setOpen] = useState<ProgramTopic | null>(null)
   const [sent, setSent] = useState<Map<string, Sent>>(new Map())
   useEffect(() => { if (view === 'pending') supabase.from('topic_reviews').select('topic_id, sent_by_name, sent_at').then(({ data }) => setSent(new Map(((data ?? []) as Sent[]).map(x => [x.topic_id, x])))) }, [view])
@@ -33,21 +33,21 @@ export function useMaterials(all: ProgramTopic[], modules: ProgramModule[], on: 
   const pending = list.filter(t => t.review === 'pending')   // gồm cả thay đổi của chủ đề đã ban hành
   const colors = COLOR.filter(([k]) => k !== 'pending' || info?.enabled || pending.length)
   const rows = tracks.map(x => ({ x, l: list.filter(t => code(t) === x.code) })).filter(r => r.l.length)
-  const shown = view == null ? [] : view === 'pending' ? pending : view === 'todo' ? list.filter(t => !t.released) : list.filter(t => code(t) === view)
-  const title = view === 'pending' ? 'Chờ duyệt' : view === 'todo' ? 'Chưa ban hành' : trackName(view)
+  const shown = view == null ? [] : view === 'pending' ? pending : view === 'todo' ? list.filter(t => !t.released) : view === 'released' ? list.filter(t => t.released) : list.filter(t => code(t) === view)
+  const title = view === 'pending' ? 'Chờ duyệt' : view === 'todo' ? 'Chưa ban hành' : view === 'released' ? 'Đã ban hành' : trackName(view)
+  const mixed = view === 'todo' || view === 'pending' || view === 'released'   // danh sách nhiều loại chương trình
   const cols: Col<ProgramTopic>[] = [
     { key: 'n', label: 'Chủ đề / Dự án', fixed: true, text: t => t.title, cell: t => <b>{t.title}</b> },
     { key: 'g', label: 'Khối', w: '10%', text: t => 'K' + t.grade, cell: t => 'K' + t.grade },
-    ...(view === 'todo' || view === 'pending' ? [{ key: 't', label: 'Loại chương trình', w: '26%', text: (t: ProgramTopic) => trackName(code(t)), cell: (t: ProgramTopic) => <TrackName code={code(t)} /> }] : []),
+    ...(mixed ? [{ key: 't', label: 'Loại chương trình', w: '26%', text: (t: ProgramTopic) => trackName(code(t)), cell: (t: ProgramTopic) => <TrackName code={code(t)} /> }] : []),
     ...(view === 'pending' ? [{ key: 's', label: 'Gửi duyệt', w: '24%', text: (t: ProgramTopic) => sent.get(t.id)?.sent_by_name ?? '', cell: (t: ProgramTopic) => { const s = sent.get(t.id)
       return s ? `${s.sent_by_name} · ${fmtDay(s.sent_at)}` : '—' } }]
       : [{ key: 'st', label: 'Trạng thái', w: '24%', text: (t: ProgramTopic) => STAGE_LABEL[stage(t)], cell: (t: ProgramTopic) => <StatusPill t={t} ver /> }]),
   ]
   const close = () => { setView(null); setOpen(null) }
   return {
-    tile: { label: 'Học liệu đã ban hành', value: `${released}/${list.length}`, unit: 'chủ đề', onClick: released < list.length ? () => setView('todo') : undefined,
-      sub: pending.length ? `${pending.length} chờ duyệt` : released < list.length ? `${list.length - released} chưa ban hành` : undefined },
-    card: <DashCard title="Tình hình học liệu" right={`${list.length} chủ đề`}
+    tile: { label: 'Học liệu đã ban hành', value: `${released}/${list.length}`, unit: 'chủ đề', onClick: released ? () => setView('released') : undefined, sub: released < list.length ? `${list.length - released} chưa ban hành` : undefined },
+    card: <DashCard title="Tình hình học liệu" right={released < list.length ? <button type="button" className="linkbtn" onClick={() => setView('todo')}>{list.length - released} chưa ban hành ›</button> : `${list.length} chủ đề`}
       info="Mọi chủ đề đang dùng, theo trạng thái, không theo bộ lọc trường của màn. Chưa xây dựng: chưa có nội dung nào. Đang xây dựng: đã có nội dung, chưa ban hành. Bấm một loại chương trình để xem các chủ đề.">
       <BarRows max={Math.max(1, ...rows.map(r => r.l.length))} legend={colors.map(([k, color]) => ({ label: STAGE_LABEL[k], color }))}
         rows={rows.map(r => ({ key: r.x.code, label: r.x.name, onClick: () => setView(r.x.code), right: `${r.l.filter(t => t.released).length}/${r.l.length} ban hành`,
@@ -56,7 +56,7 @@ export function useMaterials(all: ProgramTopic[], modules: ProgramModule[], on: 
     </DashCard>,
     drawer: view != null && <Drawer closeOnOutside={!open} title={open ? open.title : `${title} · ${shown.length} chủ đề`} onClose={close} onBack={open ? () => setOpen(null) : undefined}>
       {open ? <TopicContents topic={open} admin onTopicChanged={t => { if (t) setFresh(m => new Map(m).set(t.id, t)) }} />
-        : <DataTable id={'ph1-mat-' + (view === 'todo' || view === 'pending' ? view : 'track')} className="ttwrap" fitCols noFoot rows={shown} rowKey={t => t.id} noun="chủ đề" cols={cols} onRow={setOpen} empty="Không còn chủ đề nào." />}
+        : <DataTable id={'ph1-mat-' + (mixed ? view : 'track')} className="ttwrap" fitCols noFoot rows={shown} rowKey={t => t.id} noun="chủ đề" cols={cols} onRow={setOpen} empty="Không còn chủ đề nào." />}
     </Drawer>,
   }
 }

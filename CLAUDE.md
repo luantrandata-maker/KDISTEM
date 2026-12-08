@@ -68,7 +68,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Dùng thành phần chung `components/Dash.tsx`: `StatTiles` (ô số), `DashCard` (thẻ, chú thích trong ⓘ), `BarRows` (phân bố, thanh thẳng hàng), `StepList` (các bước nối tiếp, ✓ khi đủ), `Progress` (thanh tiến độ có vạch kế hoạch), `WeekChart` (đường theo tuần). Không vẽ riêng cho từng vai trò.
 - Biểu đồ tương tác: bấm một thanh (`BarRows` có `onClick` + `on`) bật / tắt bộ lọc tương ứng, cả màn (ô số, biểu đồ, bảng) cùng đổi; mục đang chọn đậm, mục khác mờ; bộ lọc đó cũng hiện ở hàng lọc đầu khung để bỏ được. `StepList onPick` lọc các trường chưa qua bước.
 - Cảnh báo phải bấm được để xem chi tiết hoặc tới đúng màn xử lý, nhãn có dấu "›": nhãn "Cần hỗ trợ" của trường dùng `IssuePills` + `NeedDrawer` (`ph1/SchoolNeeds.tsx`). Ô số có việc chưa xong thì bấm mở danh sách trường chưa xong, hoặc cuộn tới bảng của nó.
-- Thứ tự: ô số → phân bố (gói, tỉnh, cấp) → tiến độ (triển khai, dạy theo tuần) → việc cần xử lý (cần hỗ trợ, sắp hết hạn).
+- Thứ tự: ô số → phân bố (gói, tỉnh, cấp) → tiến độ (triển khai, dạy theo tuần) → tình hình học liệu (KDI) → việc cần xử lý (cần hỗ trợ, sắp hết hạn).
 - Tổng quan trường (`ph1/OverviewSchool.tsx`): cùng thành phần và cách lọc; lọc theo Khối, Lớp; việc cần làm có nút mở đúng màn. Bấm dòng khối / chủ đề sắp dạy mở ngăn xem chi tiết (`GradeTopics`), không lọc.
 - Bộ lọc của màn (năm học, cấp, tỉnh) nằm một hàng đầu khung; bảng trong màn dùng `DataTable` (bảng ít dòng `fitCols ttwrap simple`), bấm dòng mở trường.
 

@@ -182,8 +182,8 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
 
   // Chuyển trạng thái gói của trường một lần bấm (chốt 04/12): Chưa kích hoạt → Kích hoạt; Đang dùng → Ngừng (hỏi lý do); Ngừng → Kích hoạt lại
   const setSp = async (r: SchoolPkgRow, patch: Record<string, unknown>) => {
-    const { error } = await supabase.from('school_packages').update(patch).eq('id', r.sp_id!)
-    if (error) return error.message + ' ' + (error.code ?? ''); setLogKey(k => k + 1); reloadSchools()
+    const { data, error } = await supabase.from('school_packages').update(patch).eq('id', r.sp_id!).select('id')
+    if (error) return error.message + ' ' + (error.code ?? ''); if (!data?.length) return 'row-level'; setLogKey(k => k + 1); reloadSchools()
   }
   const pkgSteps = (r: SchoolPkgRow): StatusStep[] => r.stop_reason
     ? [{ label: 'Kích hoạt lại', run: () => setSp(r, { ends_on: null, stop_reason: null }) }]

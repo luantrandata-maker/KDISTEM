@@ -136,8 +136,8 @@ export function ProgramPackages() {
   }
   async function setPkgActive(p: ProgramPackage, v: boolean) {
     if (!v && !confirm(`Ngừng dùng gói ${p.name}?`)) return
-    const { error } = await supabase.from('program_packages').update({ active: v }).eq('id', p.id)
-    if (error) return setMsg(error.message); reload()
+    const { data, error } = await supabase.from('program_packages').update({ active: v }).eq('id', p.id).select('id')
+    if (error) return setMsg(error.message); if (!data?.length) return setMsg('Chưa đổi được trạng thái: tài khoản không có quyền.'); reload()
   }
   const pkgMenu = (p: ProgramPackage) => [
     { label: 'Sửa gói', onClick: () => setEditPkg(p) },
@@ -233,6 +233,8 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
   const [code, setCode] = useState('')   // '' = xem tổng quan mọi loại chương trình
   const [sel, setSel] = useState<{ t: string; g: number; sl: number } | null>(null)
   const [openTopic, setOpenTopic] = useState<ProgramTopic | null>(null)
+  // Đổi trạng thái / sửa chủ đề trong ngăn: giữ bản mới trong ngăn và tải lại gói
+  const topicChanged = (nt?: ProgramTopic) => { if (nt) setOpenTopic(o => o && o.id === nt.id ? { ...o, ...nt } : o); onChanged() }
   const parts = useTopicParts()
   const full6 = (l: ProgramTopic[]) => l.length && parts ? <> · <b>đủ 6 phần: {fullCount(parts, l.map(t => t.id))}/{l.length} chủ đề</b></> : null
   const [gsel, setGsel] = useState<number | null>(null)   // dạng bảng: bấm khối xem mọi chủ đề của khối
@@ -367,7 +369,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
       : <div className="pkgfit">{pv === 'grid' || empty ? <Overview /> : <PhanBo />}</div>}
     {sel && selTrack && <Drawer closeOnOutside onClose={() => { setSel(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
       title={openTopic ? <>{chip(selTrack.code)} {openTopic.title}</> : <>{chip(selTrack.code)} {selTrack.name} · {gradeName(sel.g)}{sel.sl > 0 && selIts[0] ? ` · HP${sel.sl}` : ''}</>}>
-      {openTopic ? <TopicView t={openTopic} admin={admin} mod={selTrack.use_modules === false ? undefined : mod(openTopic.module_id)?.name} sgk={selTrack.schedule_mode === 'subject'} />
+      {openTopic ? <TopicView t={openTopic} admin={admin} onChanged={topicChanged} mod={selTrack.use_modules === false ? undefined : mod(openTopic.module_id)?.name} sgk={selTrack.schedule_mode === 'subject'} />
         : <>{(() => { const all = selIts.flatMap(i => topicsOfItem(i)); return <p className="sub" style={{ marginTop: 0 }}>{all.length} chủ đề · {all.reduce((x, t) => x + (t.periods || 0), 0)} tiết{full6(all)} · bấm vào chủ đề để xem nội dung</p> })()}
           {selIts.map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 14 }}>
             {selTrack.use_modules !== false && <h4 className="pnhead" style={{ margin: '4px 0 6px' }}>Học phần {i.slot}: {mod(i.module_id)?.name ?? '?'} <small className="sub">· {list.length} chủ đề · {periods(i) || '—'} tiết</small></h4>}
@@ -381,7 +383,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
       const all = ts.flatMap(t => mine.filter(i => i.track_code === t.code && i.grade === gsel).flatMap(i => topicsOfItem(i)))
       return <Drawer closeOnOutside onClose={() => { setGsel(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
         title={openTopic && ot ? <>{chip(ot.code)} {openTopic.title}</> : <>{gradeName(gsel)} · mọi chủ đề trong gói</>}>
-        {openTopic && ot ? <TopicView t={openTopic} admin={admin} mod={ot.use_modules === false ? undefined : mod(openTopic.module_id)?.name} sgk={ot.schedule_mode === 'subject'} />
+        {openTopic && ot ? <TopicView t={openTopic} admin={admin} onChanged={topicChanged} mod={ot.use_modules === false ? undefined : mod(openTopic.module_id)?.name} sgk={ot.schedule_mode === 'subject'} />
           : <><p className="sub" style={{ marginTop: 0 }}>{all.length} chủ đề · {all.reduce((x, t) => x + (t.periods || 0), 0)} tiết{full6(all)} · bấm vào chủ đề để xem nội dung</p>
             {ts.map(t => <div key={t.code} style={{ marginBottom: 16 }}>
               <h4 className="pnhead" style={{ margin: '4px 0 6px' }}>{chip(t.code)} {t.name}</h4>
@@ -871,6 +873,6 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
 }
 
 /** Nội dung một chủ đề (xem nhanh trong khung bên phải): Thông tin chung và 6 mục nằm trong TopicContents */
-function TopicView({ t, admin }: { t: ProgramTopic; mod?: string; sgk?: boolean; admin: boolean }) {
-  return <TopicContents topic={t} admin={admin} />
+function TopicView({ t, admin, onChanged }: { t: ProgramTopic; mod?: string; sgk?: boolean; admin: boolean; onChanged?: (t?: ProgramTopic) => void }) {
+  return <TopicContents topic={t} admin={admin} onTopicChanged={onChanged} />
 }

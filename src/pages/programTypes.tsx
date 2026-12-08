@@ -95,7 +95,7 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       {/* Chuyển trạng thái một lần bấm (chốt 04/12), đặt trước ✎ */}
       <DetailHead back="Loại chương trình" onBack={back} title={<>{chip(cur.code)} {cur.title || cur.name}</>} extra={admin ? undefined : onPill(cur)}
         actions={acts.length ? <>{<StatusSwitch {...onOffSteps(cur.active !== false, `loại chương trình ${trackLabel(cur.code)}`, async v => {
-          const { error } = await supabase.from('stem_tracks').update({ active: v }).eq('code', cur.code); if (error) return error.message; reloadTracks() })} />}<ActionBar items={acts} /></> : undefined} />
+          const { data, error } = await supabase.from('stem_tracks').update({ active: v }).eq('code', cur.code).select('code'); if (error) return error.message; if (!data?.length) return 'Chưa đổi được trạng thái: tài khoản không có quyền.'; reloadTracks() })} />}<ActionBar items={acts} /></> : undefined} />
       {msg && <p className="msg" role="status">{msg}</p>}
       <TrackInfo t={cur} pkgs={pkgsOf(cur.code)} />
       <ProgramFrame key={cur.code} trackCode={cur.code} />

@@ -79,6 +79,36 @@ export async function enterSchool(orgId: string) {
   window.location.reload()
   return null
 }
+/** Quản trị KDI xem như Sở / Phòng / trường (migration 193): gán vai trò của cấp đó cho tài khoản KDI, chuyển sang làm việc tại đó.
+ *  portal: giao diện mở sau khi tải lại (vd 'teacher' khi chọn Trường › Giáo viên). */
+export async function enterOrg(orgId: string, portal?: RoleKey) {
+  const { error } = await supabase.rpc('platform_enter_org', { p_org: orgId })
+  if (error) return /schema cache|does not exist/i.test(error.message) ? 'Hãy chạy migration 193 trên Supabase.' : error.message
+  reloadAs(portal)
+  return null
+}
+/** Về đơn vị KDI (nút "Về Quản trị KDI") */
+export async function backToHome(home: string) {
+  const { error } = await supabase.rpc('switch_org', { p_org: home })
+  if (error) return error.message
+  reloadAs('platform')
+  return null
+}
+// Tải lại và mở đúng giao diện: App đọc vai trò từ history.state khi khởi động (trang đầu của giao diện đó)
+function reloadAs(portal?: RoleKey) {
+  try { sessionStorage.clear() } catch { /* bỏ qua */ }
+  try { history.replaceState(portal ? { role: portal } : null, '') } catch { /* bỏ qua */ }
+  window.location.reload()
+}
+/** Đơn vị KDI của tài khoản (null nếu không phải quản trị KDI): để hiện chọn vai trò xem và dải "Đang xem như" */
+export function usePlatformHome(uid: string | undefined) {
+  const [home, setHome] = useState<string | null>(null)
+  useEffect(() => {
+    if (!uid) { setHome(null); return }
+    supabase.rpc('platform_home').then(({ data, error }) => setHome(error ? null : (data as string | null) ?? null))
+  }, [uid])
+  return home
+}
 export async function switchOrg(orgId: string) {
   const { error } = await supabase.rpc('switch_org', { p_org: orgId })
   if (error) return error.message

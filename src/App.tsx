@@ -9,7 +9,7 @@ import { CatalogLists, PageButtons, PageCtx } from './components/PageButtons'
 import { isStdPage } from './lib/uiStd'
 import { NAV, ROLE_LABEL, MODULE_OF, ENT_MODULE_OF, RoleKey, UPSELL_PORTALS, PHASE_OF, labelOf, renamedPage } from './lib/nav'
 import { LockedModule } from './components/LockedModule'
-import { useAccess, switchOrg } from './lib/auth'
+import { useAccess, switchOrg, usePlatformHome, backToHome } from './lib/auth'
 import { useYears, yearLabel } from './lib/year'
 import FontSize from './components/FontSize'
 import Bell from './components/Bell'
@@ -655,6 +655,7 @@ function AppMain() {
 
 function Shell({ session }: { session: Session }) {
   const access = useAccess(session)
+  const home = usePlatformHome(session?.user.id)   // quản trị KDI: chọn vai trò xem, dải "Đang xem như" (193)
   const [role, setRole] = useState<RoleKey | null>(null)
   const [page, setPage] = useState('')
   // Thu gọn menu thành dải biểu tượng; rê chuột vào dải thì menu bung ra đè lên nội dung (nhớ theo trình duyệt)
@@ -686,7 +687,9 @@ function Shell({ session }: { session: Session }) {
       const keep = st.role && views.includes(st.role) && NAV[st.role].some(g => g.items.includes(st.page ?? ''))
       // Link mời đăng ký đào tạo (?dk=<kế hoạch>): mở thẳng mục Đăng ký đào tạo của giáo viên
       const dk = new URLSearchParams(location.search).get('dk') && views.includes('teacher') && NAV.teacher.some(g => g.items.includes('Đăng ký đào tạo'))
-      const r = dk ? 'teacher' : keep ? st.role! : views[0], p = dk ? 'Đăng ký đào tạo' : keep ? st.page! : NAV[views[0]][0].items[0]
+      // Vừa chọn "Xem với vai trò" (193): history.state chỉ có vai trò → mở trang đầu của giao diện đó
+      const r0: RoleKey = st.role && views.includes(st.role) ? st.role : views[0]
+      const r = dk ? 'teacher' : keep ? st.role! : r0, p = dk ? 'Đăng ký đào tạo' : keep ? st.page! : NAV[r0][0].items[0]
       navigatePage(r, p, true); setRole(r); setPage(p)
     }
   }, [access.loading, views.length])
@@ -893,6 +896,13 @@ function Shell({ session }: { session: Session }) {
         </div>
       })()}
       <div className="content">
+        {(() => {
+          // Quản trị KDI đang xem như Sở / trường: một dải báo, bấm một lần là về lại KDI
+          const at = access.orgs.find(o => o.active)
+          if (!home || !at || at.org_id === home) return null
+          return <div className="viewasbar" role="status"><span>Đang xem như <b>{ROLE_LABEL[role]} · {at.name}</b></span>
+            <button type="button" onClick={async () => { const e = await backToHome(home); if (e) alert(e) }}>Về Quản trị KDI</button></div>
+        })()}
         <header className="top">
           <button className="toggle" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Mở menu' : 'Ẩn menu'} title={collapsed ? 'Mở menu' : 'Ẩn menu'} aria-expanded={!collapsed}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
@@ -912,7 +922,7 @@ function Shell({ session }: { session: Session }) {
             <Bell open={openFrom} portals={views} orgId={access.profile.org_id} />
             <UserMenu name={access.profile.full_name} email={email}
               roleLabel={access.roles.map(r => r.name).join(', ') || ROLE_LABEL[role]}
-              orgs={access.orgs} views={views.map(v => ({ key: v, label: ROLE_LABEL[v] }))} view={role} onView={k => changeRole(k as RoleKey)}
+              orgs={access.orgs} views={views.map(v => ({ key: v, label: ROLE_LABEL[v] }))} view={role} onView={k => changeRole(k as RoleKey)} home={home}
               acting={access.isAdmin && role === 'teacher' ? { label: 'Xem với tư cách giáo viên', value: teacherId ?? '', options: teachers.map(t => ({ id: t.id, label: t.full_name })), onChange: setActingTeacher }
                 : access.isAdmin && role === 'student' ? { label: 'Xem với tư cách học sinh', value: studentId ?? '', options: students.map(s => ({ id: s.id, label: `${s.classes?.name ?? ''} · ${s.full_name}` })), onChange: setActingStudent }
                 : null}

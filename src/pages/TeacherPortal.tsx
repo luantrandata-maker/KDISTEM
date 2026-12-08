@@ -70,18 +70,11 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
   const n = (s: string) => regs.filter(r => r.status === s).length
   return (
     <>
-      <div className="cards">
+      <div className="cards thome">
         <div className="card"><strong>{entries.length}</strong><span>Tiết/tuần</span></div>
         <div className="card"><strong>{entries.filter(e => e.kind === 'stem').length}</strong><span>Tiết STEM/tuần</span></div>
         <div className="card"><strong>{n('pending')}</strong><span>Đăng ký chờ duyệt</span></div>
         <div className="card"><strong>{todo.grade}</strong><span>Bài chờ chấm</span></div>
-      </div>
-      <div className="tiles">
-        {[['Giáo dục STEM', todo.live ? 'Đang có tiết mở — vào lại' : 'Mở lớp bằng mã PIN'], ['Bài giảng', 'Bài giảng theo chủ đề, kho hoạt động'],
-          ['Học trước & tự học', 'Giao bài trước tiết, theo dõi từng HS'],
-          ['Bài tập', 'Giao bài, chia nhóm'], ['Đặt phòng STEM', 'Mượn phòng, mượn thiết bị']].map(([p, d]) => (
-          <button key={p} className="tile" onClick={() => go?.(p)}><b>{p}</b><small>{d}</small></button>
-        ))}
       </div>
       {/* STEM tuần này (chốt 05/12): bài của lớp mình theo phân phối đã ban hành; bấm để mở Lịch dạy STEM ghi nhận / tải học liệu */}
       {stem.rows.length > 0 && <div className="panel tstem">
@@ -95,6 +88,7 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
       <div className="panel">
         <h3>Cần bạn xử lý</h3>
         {[
+          { n: todo.live, label: 'Tiết học trực tiếp đang mở, vào lại', page: 'Giáo dục STEM', hi: true },
           { n: unmarked, label: 'Tiết chưa điểm danh (7 ngày)', page: 'Điểm danh', hi: true },
           { n: todo.grade, label: 'Bài chờ chấm', page: 'Chấm bài', hi: true },
           { n: todo.soon, label: 'Bài tập sắp hết hạn (≤ 3 ngày)', page: 'Bài tập', hi: false },
@@ -105,7 +99,7 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
         ].filter(x => x.n > 0).map(x => (
           <button key={x.label} className={'todo' + (x.hi ? ' hi' : '')} onClick={() => go?.(x.page)}><span>{x.label}</span><span className="n">{x.n}</span></button>
         ))}
-        {unmarked + todo.grade + todo.soon + review + n('pending') + todo.borrow + stem.rows.filter(r => !r.done && r.week_to < stem.now).length === 0 && <small>Không có việc tồn đọng.</small>}
+        {todo.live + unmarked + todo.grade + todo.soon + review + n('pending') + todo.borrow + stem.rows.filter(r => !r.done && r.week_to < stem.now).length === 0 && <small>Không có việc tồn đọng.</small>}
       </div>
       <div className="panel" style={{ marginTop: 16 }}>
         <h3>Lịch dạy hôm nay</h3>
@@ -116,6 +110,14 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
             <div><b>{e.subject}</b>{e.kind === 'stem' && <span className="badge">STEM</span>}<br /><small>{e.classes?.name}{e.stem_rooms ? ` · ${e.stem_rooms.name}` : ''}</small></div>
             <small>{pr(e.period_id)?.name} · {pr(e.period_id) && `${hm(pr(e.period_id)!.starts_at)}–${hm(pr(e.period_id)!.ends_at)}`}</small>
           </div>
+        ))}
+      </div>
+      {/* Lối tắt để cuối (chốt 08/12): việc phải làm lên trước */}
+      <div className="tiles">
+        {[['Giáo dục STEM', todo.live ? 'Đang có tiết mở — vào lại' : 'Mở lớp bằng mã PIN'], ['Bài giảng', 'Bài giảng theo chủ đề, kho hoạt động'],
+          ['Học trước & tự học', 'Giao bài trước tiết, theo dõi từng HS'],
+          ['Bài tập', 'Giao bài, chia nhóm'], ['Đặt phòng STEM', 'Mượn phòng, mượn thiết bị']].map(([p, d]) => (
+          <button key={p} className="tile" onClick={() => go?.(p)}><b>{p === 'Giáo dục STEM' ? 'Mở lớp trực tiếp' : p}</b><small>{d}</small></button>
         ))}
       </div>
     </>

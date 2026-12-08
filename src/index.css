@@ -4789,3 +4789,7 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .pkflv{display:inline-flex;align-items:center;gap:6px;padding-left:8px;margin-left:2px;border-left:1px solid var(--line)}
 .pkflv>em{font-style:normal;font-size:calc(12px * var(--fz,1));color:var(--muted)}
 .tmenu .tmgrp{padding:4px 10px 2px;font-size:calc(11px * var(--fz,1));font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+/* Nút ⋮ cạnh nút "+ Thêm …" ở góc hàng tab: vuông, có viền, cao bằng nút thêm (ghi đè cỡ nhỏ của ⋮ trong bảng) */
+main.main[data-ui="std"] .pfact .headmore>button.trowmenu{height:34px!important;width:34px!important;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+main.main[data-ui="std"] .pfact .headmore>button.trowmenu:hover{background:var(--soft)}
+main.main[data-ui="std"] .pfact .headmore>button.trowmenu svg{width:18px;height:18px}

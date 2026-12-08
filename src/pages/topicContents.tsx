@@ -6,7 +6,8 @@ import { FILE_BUCKET, MAX_FILE_MB, fileUrl, openFile, uploadLearningFile } from 
 import { readKitFile, type KitDraft, type KitStep } from '../lib/kitImport'
 import type { MaterialGroup, ProgramModule, ProgramTopic } from '../lib/programFrame'
 import { useStemTracks } from '../lib/stemTracks'
-import { STATUS_LABEL, TOPIC_KINDS, reloadTopicParts, topicStatus } from '../lib/topicParts'
+import { STATUS_LABEL, TOPIC_KINDS, reloadTopicParts, topicDrafting, topicStatus } from '../lib/topicParts'
+import { fmtDay } from '../lib/schoolPackages'
 import { StatusSwitch, type StatusStep } from '../components/StatusSwitch'
 import { TopicForm, TopicOverview } from './topicInfo'
 import { embedUrl } from './elearning/common'
@@ -161,7 +162,11 @@ function StepList({ steps }: { steps: KitStep[] }) {
   </div>
 }
 
-export function TopicContents({ topic, admin, onTopicChanged, module }: { topic: ProgramTopic; admin: boolean; onTopicChanged?: () => void
+// Phiên bản chủ đề (194): bảng chính là bản đang dùng; KDI sửa chủ đề đã ban hành thì sửa ở bản nháp (Phiên bản n+1 · Đang soạn)
+type TopicVer = { version: number; meta: Partial<ProgramTopic>; items: TopicItem[]; note: string; published_at: string; published_by_name: string }
+const LIVE_ITEMS = 'program_topic_items', DRAFT_ITEMS = 'program_topic_draft_items'
+
+export function TopicContents({ topic, admin, onTopicChanged, module }: { topic: ProgramTopic; admin: boolean; onTopicChanged?: (t?: ProgramTopic) => void
   /** Học phần của chủ đề (trang gọi đã có thì truyền vào, không thì tự tải) */
   module?: ProgramModule }) {
   const topicId = topic.id
@@ -181,10 +186,28 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   const saveRef = useRef<(() => void) | null>(null)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => { setSlot(wrapRef.current?.closest('.drawer')?.querySelector<HTMLElement>('.drawerslot') ?? null) }, [])
-  const infoSaved = () => {
-    setInfoEdit(false); setEdit(null); setAsk(false); onTopicChanged?.()
-    supabase.from('program_topics').select('*').eq('id', topicId).maybeSingle().then(({ data }) => { if (data) setT(data as ProgramTopic) })
+  const refetch = async () => {
+    const { data } = await supabase.from('program_topics').select('*').eq('id', topicId).maybeSingle()
+    if (data) { setT(data as ProgramTopic); onTopicChanged?.(data as ProgramTopic) }
   }
+  const infoSaved = () => { setInfoEdit(false); setEdit(null); setAsk(false); refetch() }
+  // Phiên bản: drafting = KDI đang soạn phiên bản mới; dmeta = thông tin chung của bản nháp; snap = đang xem lại một phiên bản cũ
+  const drafting = admin && topicDrafting(t)
+  const live = t.live_version ?? null
+  const tbl = drafting ? DRAFT_ITEMS : LIVE_ITEMS
+  const [dmeta, setDmeta] = useState<Partial<ProgramTopic> | null>(null)
+  const [vers, setVers] = useState<TopicVer[]>([])
+  const [snap, setSnap] = useState<TopicVer | null>(null)
+  useEffect(() => {
+    setDmeta(null)
+    if (drafting) supabase.from('program_topic_drafts').select('*').eq('topic_id', topicId).maybeSingle().then(({ data }) => setDmeta((data ?? null) as Partial<ProgramTopic> | null))
+  }, [topicId, drafting, t.version, t.updated_at])
+  useEffect(() => {
+    setSnap(null)
+    if (admin && live != null) supabase.from('program_topic_versions').select('version, meta, items, note, published_at, published_by_name').eq('topic_id', topicId)
+      .order('version', { ascending: false }).then(({ data }) => setVers((data ?? []) as TopicVer[]))
+    else setVers([])
+  }, [topicId, admin, live])
   const [items, setItems] = useState<TopicItem[]>([])
   const [groups, setGroups] = useState<MaterialGroup[]>([])
   const [kind, setKind] = useState<Kind>('plan')
@@ -211,16 +234,16 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
       let c = 'ov'
       for (const [k, el] of Object.entries(secRefs.current)) if (el && el.getBoundingClientRect().top <= top) c = k
       const end = root ? root.scrollTop + root.clientHeight >= root.scrollHeight - 4 : window.innerHeight + window.scrollY >= document.body.scrollHeight - 4
-      setCur(end ? 'resource' : c)
+      setCur(end ? (secRefs.current.ver ? 'ver' : 'resource') : c)
     }
     target.addEventListener('scroll', on, { passive: true }); on()
     return () => target.removeEventListener('scroll', on)
   }, [importing])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
-  const reload = () => supabase.from('program_topic_items').select('*').eq('topic_id', topicId).order('seq')
+  const reload = () => supabase.from(tbl).select('*').eq('topic_id', topicId).order('seq')
     .then(({ data, error }) => { setItems((data ?? []) as TopicItem[]); setMsg(error ? errText(error.message) : '') })
-  useEffect(() => { setEdit(null); setAsk(false); setImporting(false); setOpenId(null); reload() }, [topicId])
+  useEffect(() => { setEdit(null); setAsk(false); setImporting(false); setOpenId(null); reload() }, [topicId, tbl])
   // Bài giảng tương tác KDI gắn chủ đề này (191): hiện chung mục Bài giảng, cạnh file PowerPoint
   const [ilessons, setIlessons] = useState<{ id: string; title: string; status: string }[]>([])
   useEffect(() => { supabase.from('library_items').select('id, title, status').eq('kind', 'lesson').eq('topic_id', topicId)
@@ -235,7 +258,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
 
   async function del(i: TopicItem) {
     if (!confirm(`Xoá "${i.title}"?`)) return
-    const { error } = await supabase.from('program_topic_items').delete().eq('id', i.id)
+    const { error } = await supabase.from(tbl).delete().eq('id', i.id)
     if (error) return setMsg(errText(error.message)); reload(); reloadTopicParts()
   }
   async function refetchMaterials() {
@@ -248,21 +271,24 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
       if (!d.norms.rows.length) throw new Error('Không tìm thấy vật tư trong file giáo án.')
       const old = items.filter(i => i.kind === 'material')
       if (!confirm(`Thay ${old.length} dòng vật tư hiện có bằng ${d.norms.rows.length} dòng lấy từ "${planFile.file_name}"?`)) { setBusy(false); return }
-      if (old.length) { const r = await supabase.from('program_topic_items').delete().in('id', old.map(i => i.id)); if (r.error) throw new Error(errText(r.error.message)) }
-      const r = await supabase.from('program_topic_items').insert(materialRows(d, topicId, 1)); if (r.error) throw new Error(errText(r.error.message))
+      if (old.length) { const r = await supabase.from(tbl).delete().in('id', old.map(i => i.id)); if (r.error) throw new Error(errText(r.error.message)) }
+      const r = await supabase.from(tbl).insert(materialRows(d, topicId, 1)); if (r.error) throw new Error(errText(r.error.message))
       reload(); reloadTopicParts()
     } catch (e) { setMsg((e as Error).message) }
     setBusy(false)
   }
 
+  // Nội dung đang hiện: phiên bản cũ đang xem lại > bản nháp (KDI) > bản đang dùng
+  const tv: ProgramTopic = snap ? { ...t, ...snap.meta } : drafting && dmeta ? { ...t, ...dmeta, id: t.id } : t
+  const shown = snap ? snap.items : items
   if (importing) return <div style={{ marginTop: 16 }}>
-    <TopicImport topic={t} items={items} onClose={() => setImporting(false)} onDone={k => { setImporting(false); setKind(k); reload(); reloadTopicParts(); onTopicChanged?.() }} />
+    <TopicImport topic={tv} items={items} tbl={tbl} toDraft={drafting} onClose={() => setImporting(false)} onDone={k => { setImporting(false); setKind(k); reload(); reloadTopicParts(); onTopicChanged?.() }} />
   </div>
 
   // Một trang cuộn (v71): khung Thông tin chung ở đầu, bên dưới một khung "Nội dung dạy học" gồm 6 mục liền nhau. Cột trái là mục lục
   // đứng yên, bấm để nhảy tới mục, cuộn tới đâu tô xanh tới đó. Thẻ tệp / link bấm vào là mở tab mới, không mở sẵn trong trang.
   // Mỗi mục chỉ có nút ＋ (thêm) và ⋮ (tách từ Word / PowerPoint, lấy lại vật tư…); người không phải KDI không thấy nút nào.
-  const ofKind = (k: Kind) => items.filter(i => i.kind === k)
+  const ofKind = (k: Kind) => shown.filter(i => i.kind === k)
   const goto = (id: string) => { lock.current = Date.now() + 900; setCur(id); secRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   const addTo = (k: Kind) => { setKind(k); setEditMode(undefined); setOpenId(null); if (MANUAL.includes(k) && ofKind(k).length) { setEdit(null); setAsk(true) } else { setAsk(false); setEdit(blank(k)) } }
   const startImport = () => { setEdit(null); setAsk(false); setImporting(true) }
@@ -333,17 +359,48 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     if (error) return error.message
     setT(x => ({ ...x, ...patch })); onTopicChanged?.()
   }
+  // Ban hành (194): lần đầu → Phiên bản 1; đang soạn phiên bản mới → bản nháp thay bản đang dùng, bản cũ lưu vào lịch sử
+  const rpc = async (fn: string, args: Record<string, unknown>, after?: () => void) => {
+    const { error } = await supabase.rpc(fn, args)
+    if (error) return /function|schema cache/i.test(error.message) ? 'Hãy chạy migration 194 trên Supabase.' : errText(error.message)
+    stopEdit(); await refetch(); reloadTopicParts(); after?.()
+  }
+  const publish = () => rpc('topic_publish', { p_topic: topicId, p_note: '' })
   const ts = topicStatus(t)
-  const stSteps: StatusStep[] = ts === 'building' ? [{ label: 'Ban hành', run: () => setStatus({ released: true }) }]
+  const stSteps: StatusStep[] = ts === 'building' ? [{ label: 'Ban hành', run: publish }]
+    : ts === 'released' && drafting ? [{ label: `Ban hành phiên bản ${t.version}`, run: publish,
+        confirm: `Ban hành Phiên bản ${t.version} của "${t.title}"?\n\nTrường và giáo viên dùng nội dung mới ngay. Phiên bản ${live} vẫn lưu trong lịch sử phiên bản.` }]
     : ts === 'released' ? [{ label: 'Ngừng dùng', tone: 'stop', confirm: `Ngừng dùng "${t.title}"? Chủ đề ẩn khỏi gói và học liệu cho trường; bật lại bằng "Dùng lại".`, run: () => setStatus({ active: false }) }]
     : [{ label: 'Dùng lại', run: () => setStatus({ active: true, released: true }) }]
-  const stSwitch = <StatusSwitch now={STATUS_LABEL[ts]} tone={{ building: 'warn', released: 'ok', off: 'off' }[ts]} steps={stSteps} />
-  const ed = admin && infoEdit
-  const stopEdit = () => { setInfoEdit(false); setEdit(null); setAsk(false) }
+  const stNow = drafting ? `Phiên bản ${t.version} · Đang soạn` : ts === 'released' && live != null ? `Phiên bản ${live} · ${STATUS_LABEL.released}` : STATUS_LABEL[ts]
+  const stSwitch = <StatusSwitch now={stNow} tone={drafting ? 'warn' : { building: 'warn', released: 'ok', off: 'off' }[ts]} steps={stSteps} onError={setMsg} />
+  const ed = admin && infoEdit && !snap
+  function stopEdit() { setInfoEdit(false); setEdit(null); setAsk(false) }
+  // Sửa chủ đề đã ban hành: hỏi một lần rồi mở bản nháp Phiên bản n+1; trường vẫn dùng phiên bản đang dùng
+  async function startEdit() {
+    setSnap(null)
+    if (live != null && !drafting) {
+      if (!confirm(`Sửa sẽ tạo Phiên bản ${live + 1} (đang soạn).\n\nTrường và giáo viên vẫn dùng Phiên bản ${live} cho tới khi bấm Ban hành. Tiếp tục?`)) return
+      const err = await rpc('topic_draft_open', { p_topic: topicId })
+      if (err) return setMsg(err)
+    }
+    setInfoEdit(true)
+  }
+  const dropDraft = async () => {
+    if (!confirm(`Bỏ Phiên bản ${t.version} đang soạn, quay về Phiên bản ${live} đang dùng?`)) return
+    const err = await rpc('topic_draft_drop', { p_topic: topicId }); if (err) setMsg(err)
+  }
+  const restore = async (v: TopicVer) => {
+    if (!confirm(`Dùng lại Phiên bản ${v.version}?\n\nNội dung Phiên bản ${v.version} được chép thành Phiên bản ${drafting ? t.version : (live ?? 0) + 1} (đang soạn)`
+      + (drafting ? `, thay phần đang soạn.` : '.') + `\nTrường vẫn dùng Phiên bản ${live} cho tới khi bấm Ban hành.`)) return
+    const err = await rpc('topic_version_restore', { p_topic: topicId, p_version: v.version }, () => setSnap(null)); if (err) setMsg(err)
+  }
   const bar = admin ? <span className="tcbar2">{ed ? <>
       <button type="button" onClick={stopEdit}>Huỷ</button>
       <button type="button" className="primary" onClick={() => saveRef.current?.()}>Lưu</button></>
-    : <>{stSwitch}<button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={() => setInfoEdit(true)}><Icon n="pencil" size={17} /></button></>}</span> : null
+    : <>{stSwitch}<button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={startEdit}><Icon n="pencil" size={17} /></button>
+      {drafting && <button type="button" aria-label={`Bỏ Phiên bản ${t.version} đang soạn`} title={`Bỏ Phiên bản ${t.version} đang soạn, quay về Phiên bản ${live}`} className="abtn iconbtn" onClick={dropDraft}><Icon n="trash" size={17} /></button>}</>}</span> : null
+  const liveV = vers.find(v => v.version === live)
 
   return <div className="tconewrap" ref={wrapRef}>
     {bar && (slot ? createPortal(bar, slot) : <div className="tcbarin">{bar}</div>)}
@@ -354,13 +411,19 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
         {TOPIC_KINDS.map(k => { const n = ofKind(k.key).length + (k.key === 'lecture' ? ilessons.length : 0)
           return <button key={k.key} type="button" className={cur === k.key ? 'on' : ''} onClick={() => goto(k.key)}>
             <span className={'tcst ' + (n ? 'y' : 'n')} aria-hidden>{n ? '✓' : '!'}</span>{k.label}<i>{n || '–'}</i></button> })}
+        {vers.length > 0 && <button type="button" className={cur === 'ver' ? 'on' : ''} onClick={() => goto('ver')}><span className="tcst ov" aria-hidden>v</span>Phiên bản<i>{vers.length}</i></button>}
       </div></nav>
       <div className="tcsecs">
+        {snap ? <div className="tcverban"><span>ⓘ Đang xem <b>Phiên bản {snap.version}</b> (ban hành {fmtDay(snap.published_at)}{snap.published_by_name ? ' · ' + snap.published_by_name : ''}){snap.version === live ? ', phiên bản đang dùng' : ''}.</span>
+            {snap.version !== live && <button type="button" className="linkbtn" onClick={() => restore(snap)}>Dùng lại phiên bản này</button>}
+            <button type="button" className="linkbtn" onClick={() => setSnap(null)}>Quay lại {drafting ? `Phiên bản ${t.version} đang soạn` : 'bản hiện tại'}</button></div>
+          : drafting && <div className="tcverban"><span>ⓘ Trường và giáo viên đang dùng <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.published_at)})` : ''}. Phiên bản {t.version} chỉ thay khi bấm Ban hành.</span>
+            {liveV && <button type="button" className="linkbtn" onClick={() => setSnap(liveV)}>Xem Phiên bản {live}</button>}</div>}
         <section className="tcsec tcbox" data-sec="ov" ref={el => { secRefs.current.ov = el }}>
           <div className="tcsech"><span className="tcno ov">i</span><h3>Thông tin chung</h3><span style={{ flex: 1 }} />
             {ed && <small className="tcediting">Đang chỉnh sửa</small>}</div>
-          {ed ? <TopicForm key={t.id} t={t} track={track} bare saveRef={saveRef} onCancel={() => setInfoEdit(false)} onSaved={infoSaved} />
-            : <TopicOverview t={t} module={mod && track?.use_modules !== false ? mod.name : undefined} textbook={track?.schedule_mode === 'subject'} />}
+          {ed ? <TopicForm key={t.id + ':' + (t.version ?? 1)} t={t} track={track} bare saveRef={saveRef} onCancel={() => setInfoEdit(false)} onSaved={infoSaved} />
+            : <TopicOverview t={tv} module={mod && track?.use_modules !== false ? mod.name : undefined} textbook={track?.schedule_mode === 'subject'} />}
           {msg && <p className="msg">{msg}</p>}
         </section>
         <div className="tcbox tcsix">
@@ -380,7 +443,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                 </div>
                 {l.length > 1 && <div className="tcaskpick">{l.map(i => <button key={i.id} type="button" onClick={() => editItem(i, 'manual')}>✎ Sửa “{i.title}”</button>)}</div>}
               </div>}
-              {here && edit ? <ItemForm d={edit} startMode={editMode} groups={groups} topic={t} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); reloadTopicParts() }} />
+              {here && edit ? <ItemForm d={edit} tbl={tbl} startMode={editMode} groups={groups} topic={tv} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); reloadTopicParts() }} />
                 : k.key === 'lecture' && ilessons.length ? <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}{ilessons.map(x => <div key={x.id} className="tcitem">
                     <div className="tccard"><span className="tcic" aria-hidden><Icon n="monitor" /></span>
                       <span className="tcmain"><b>{x.title}<i className="tcft">TƯƠNG TÁC</i></b><small className="sub">Bài giảng tương tác KDI{x.status !== 'published' ? ' · chưa phát hành' : ''}</small></span></div></div>)}</div>
@@ -389,6 +452,18 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                 : <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}</div>}
             </section> })}
         </div>
+        {vers.length > 0 && <section className="tcsec tcbox tcvers" data-sec="ver" ref={el => { secRefs.current.ver = el }}>
+          <div className="tcsech"><span className="tcno ov">v</span><h3>Phiên bản</h3></div>
+          {drafting && <div className="tcvrow"><b>Phiên bản {t.version}</b><span className="tstatus warn">Đang soạn</span><span className="sub">{dmeta?.updated_at ? 'sửa ' + fmtDay(dmeta.updated_at as unknown as string) : ''}</span><span /></div>}
+          {vers.map(v => <div key={v.version} className={'tcvrow' + (snap?.version === v.version ? ' on' : '')}>
+            <b>Phiên bản {v.version}</b>
+            {v.version === live ? <span className="tstatus ok">Đang dùng</span> : <span className="tstatus off">Đã thay thế</span>}
+            <span className="sub">Ban hành {fmtDay(v.published_at)}{v.published_by_name ? ' · ' + v.published_by_name : ''}{v.note ? ' · ' + v.note : ''}</span>
+            <span className="tcvacts">{snap?.version === v.version ? <small className="sub">Đang xem</small>
+              : <button type="button" className="linkbtn" onClick={() => { stopEdit(); setSnap(v); goto('ov') }}>Xem</button>}
+              {v.version !== live && <button type="button" className="linkbtn" onClick={() => restore(v)}>Dùng lại</button>}</span>
+          </div>)}
+        </section>}
       </div>
     </div>
   </div>
@@ -398,7 +473,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
 type Mode = 'file' | 'link' | 'exam' | 'manual'
 // Nhập trực tiếp: kế hoạch giảng dạy điền bảng hoạt động (cùng kiểu với giáo án tách từ Word); bài giảng, phiếu học tập điền các phần văn bản
 const MANUAL: Kind[] = ['plan', 'lecture', 'worksheet']
-function ItemForm({ d, startMode, groups, topic, onCancel, onSaved }: { d: Draft; startMode?: Mode; groups: MaterialGroup[]; topic: ProgramTopic; onCancel: () => void; onSaved: () => void }) {
+function ItemForm({ d, tbl, startMode, groups, topic, onCancel, onSaved }: { d: Draft; tbl: string; startMode?: Mode; groups: MaterialGroup[]; topic: ProgramTopic; onCancel: () => void; onSaved: () => void }) {
   const [f, setF] = useState<Draft>(d)
   const [mode, setMode] = useState<Mode>(startMode ?? (d.exam_id ? 'exam' : d.url && !d.file_path ? 'link' : !d.file_path && MANUAL.includes(d.kind) && (d.id ? true : false) ? 'manual' : 'file'))
   const [steps, setSteps] = useState<KitStep[]>(() => d.content?.steps?.length ? d.content.steps : [{ phase: '', title: '', goal: '' }])
@@ -433,7 +508,7 @@ function ItemForm({ d, startMode, groups, topic, onCancel, onSaved }: { d: Draft
     if (!mat && mode === 'link' && row.url && !/^https?:\/\//i.test(row.url.trim())) return setMsg('Link phải bắt đầu bằng http:// hoặc https://')
     setBusy(true)
     const { id, ...rest } = row
-    const { error } = id ? await supabase.from('program_topic_items').update(rest).eq('id', id) : await supabase.from('program_topic_items').insert(rest)
+    const { error } = id ? await supabase.from(tbl).update(rest).eq('id', id) : await supabase.from(tbl).insert(rest)
     setBusy(false)
     if (error) return setMsg(errText(error.message)); onSaved()
   }
@@ -491,7 +566,7 @@ const linkKind = (l: { title: string; type: string }): Kind => (/kiểm tra|kiem
   : /bài giảng|bai giang|slide/i.test(l.title) ? 'lecture' : l.type === 'worksheet' || /phiếu/i.test(l.title) ? 'worksheet' : 'resource')
 type Part = 'plan' | 'lecture' | 'material' | 'links' | 'objectives'
 
-function TopicImport({ topic, items, onClose, onDone }: { topic: ProgramTopic; items: TopicItem[]; onClose: () => void; onDone: (k: Kind) => void }) {
+function TopicImport({ topic, items, tbl, toDraft, onClose, onDone }: { topic: ProgramTopic; items: TopicItem[]; tbl: string; toDraft: boolean; onClose: () => void; onDone: (k: Kind) => void }) {
   const [draft, setDraft] = useState<{ d: KitDraft; file: File } | null>(null)
   const [parts, setParts] = useState<Part[]>([])
   const [busy, setBusy] = useState(false)
@@ -532,9 +607,11 @@ function TopicImport({ topic, items, onClose, onDone }: { topic: ProgramTopic; i
         for (const l of d.links) { const k = linkKind(l); n[k] = (n[k] ?? seq(k)); rows.push({ topic_id: topic.id, kind: k, seq: n[k]!++, title: l.title.slice(0, 200), detail: '', url: l.url }) }
       }
       if (parts.includes('material')) rows.push(...materialRows(d, topic.id, seq('material')))
-      if (rows.length) { const r = await supabase.from('program_topic_items').insert(rows); if (r.error) throw new Error(errText(r.error.message)) }
+      if (rows.length) { const r = await supabase.from(tbl).insert(rows); if (r.error) throw new Error(errText(r.error.message)) }
       if (parts.includes('objectives') && d.info.objectives) {
-        const r = await supabase.from('program_topics').update({ objectives: d.info.objectives }).eq('id', topic.id); if (r.error) throw new Error(errText(r.error.message))
+        const r = toDraft ? await supabase.from('program_topic_drafts').update({ objectives: d.info.objectives }).eq('topic_id', topic.id)
+          : await supabase.from('program_topics').update({ objectives: d.info.objectives }).eq('id', topic.id)
+        if (r.error) throw new Error(errText(r.error.message))
       }
       onDone(parts.includes('plan') ? 'plan' : parts.includes('lecture') ? 'lecture' : parts.includes('material') ? 'material' : 'worksheet')
     } catch (e) { setErr((e as Error).message) }

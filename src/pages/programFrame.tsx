@@ -138,7 +138,7 @@ export function ProgramFrame({ trackCode, noAdd, startMode }: { trackCode?: stri
     const acts: Act[] = admin ? [
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => delTopic(vt) },
     ] : []
-    drawer = <Drawer onClose={() => setViewId(null)} title={<>{m && chip(m.track_code)} {vt.title} <StatusPill t={vt} /></>}
+    drawer = <Drawer onClose={() => setViewId(null)} title={<>{m && chip(m.track_code)} {vt.title} <StatusPill t={vt} ver={admin} /></>}
       actions={acts.length ? <ActionBar items={acts} /> : undefined}>
       <TopicContents topic={vt} admin={admin} onTopicChanged={reload} module={m} />
     </Drawer>
@@ -297,7 +297,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
     { key: 'seq', label: 'Thứ tự bài', w: '8%', text: r => String(r.t.seq), cell: r => `Bài ${r.t.seq}` },
     { key: 'periods', label: 'Số tiết', w: '6%', text: r => String(r.t.periods), cell: r => r.t.periods },
     { key: 'parts', label: 'Nội dung', w: '10%', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
-    { key: 'st', label: 'Trạng thái', w: '9%', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} /> },
+    { key: 'st', label: 'Trạng thái', w: '9%', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} ver={!!rowMenu} /> },
     { key: 'part', label: 'Phần', w: '7%', text: partName, cell: r => partName(r) || dash },
     { key: 'mod', label: 'Học phần', w: '18%', text: r => isFlat(r.m.track_code) ? '' : r.m.name, cell: r => isFlat(r.m.track_code) ? dash : r.m.name },
     { key: 'main', label: 'Môn chủ trì', off: true, text: r => r.t.main_subject ?? '', cell: r => r.t.main_subject || dash },
@@ -332,7 +332,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
         { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
         { key: 'periods', label: 'Số tiết', thClass: 'fc-per', text: r => String(r.t.periods), cell: r => r.t.periods },
         { key: 'parts', label: 'Nội dung', thClass: 'fc-parts', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
-        { key: 'st', label: 'Trạng thái', thClass: 'fc-st', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} /> },
+        { key: 'st', label: 'Trạng thái', thClass: 'fc-st', text: r => statusText(r.t), cell: r => <StatusPill t={r.t} ver={!!rowMenu} /> },
       ]
       // Học phần chia HP1 / HP2: nhóm danh sách theo phần (dòng nhóm: tên phần · số chủ đề · số tiết), không cần cột Phần
       const partKey = (r: R) => r.t.part || 0
@@ -476,7 +476,7 @@ function TopicTable({ list, track, admin, showGrade, weeks, hidePart, onOpen, on
     { key: 'obj', label: 'Yêu cầu cần đạt', text: t => t.objectives, cell: t => <OneLine text={t.objectives} /> },
     { key: 'prod', label: 'Sản phẩm', text: t => t.product ?? '', cell: t => <OneLine text={t.product ?? ''} /> },
     ...(sgk ? [{ key: 'sgk', label: 'Bài SGK liên quan', off: true, text: (t: ProgramTopic) => t.textbook_ref, cell: (t: ProgramTopic) => t.textbook_ref || dash }] : []),
-    { key: 'st', label: 'Trạng thái', off: true, text: t => statusText(t), cell: t => <StatusPill t={t} /> },
+    { key: 'st', label: 'Trạng thái', off: true, text: t => statusText(t), cell: t => <StatusPill t={t} ver={admin} /> },
   ]
   return <DataTable id="program-topics" className="slt ttdense" rowProps={admin && onMove ? t => dnd.row(t.id) : undefined} rows={list} rowKey={t => t.id} cols={cols} simple noTools noun="chủ đề"
     onRow={onOpen} empty="Chưa có chủ đề." />

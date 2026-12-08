@@ -68,7 +68,11 @@ export const STATUS_LABEL: Record<TopicStatus, string> = { building: 'Đang xây
 const STATUS_TONE: Record<TopicStatus, string> = { building: 'warn', released: 'ok', off: 'off' }
 export const topicStatus = (t: { active: boolean; released?: boolean | null }): TopicStatus => !t.active ? 'off' : t.released ? 'released' : 'building'
 export const statusText = (t: { active: boolean; released?: boolean | null }) => STATUS_LABEL[topicStatus(t)]
-export function StatusPill({ t }: { t: { active: boolean; released?: boolean | null } }) {
+/** Đang soạn phiên bản mới (194): chủ đề đã ban hành, KDI đang sửa bản nháp Phiên bản `version` */
+export const topicDrafting = (t: { live_version?: number | null; version?: number }) => t.live_version != null && (t.version ?? 1) > t.live_version
+/** ver: hiện thêm "· soạn vN" khi đang soạn phiên bản mới (chỉ dùng ở màn của KDI) */
+export function StatusPill({ t, ver }: { t: { active: boolean; released?: boolean | null; live_version?: number | null; version?: number }; ver?: boolean }) {
   const s = topicStatus(t)
-  return <span className={'tstatus ' + STATUS_TONE[s]}>{STATUS_LABEL[s]}</span>
+  return <span className={'tstatus ' + STATUS_TONE[s]} title={t.live_version ? `Phiên bản ${t.live_version} đang dùng` : undefined}>{STATUS_LABEL[s]}
+    {ver && s !== 'off' && topicDrafting(t) && <small> · soạn v{t.version}</small>}</span>
 }

@@ -67,13 +67,22 @@ export type TopicStatus = 'building' | 'released' | 'off'
 export const STATUS_LABEL: Record<TopicStatus, string> = { building: 'Đang xây dựng', released: 'Đã ban hành', off: 'Ngừng dùng' }
 const STATUS_TONE: Record<TopicStatus, string> = { building: 'warn', released: 'ok', off: 'off' }
 export const topicStatus = (t: { active: boolean; released?: boolean | null }): TopicStatus => !t.active ? 'off' : t.released ? 'released' : 'building'
-export const statusText = (t: { active: boolean; released?: boolean | null }) => STATUS_LABEL[topicStatus(t)]
+type StageTopic = { id?: string; active: boolean; released?: boolean | null; review?: string | null }
+// Trạng thái hiện ra màn hình (198, chốt 08/12): tách Đang xây dựng thành Chưa xây dựng (chưa có nội dung nào) · Đang xây dựng · Chờ duyệt (khi bật duyệt, chỉ KDI thấy)
+export type TopicStage = 'empty' | 'pending' | TopicStatus
+export const STAGE_LABEL: Record<TopicStage, string> = { ...STATUS_LABEL, empty: 'Chưa xây dựng', pending: 'Chờ duyệt' }
+export const STAGE_TONE: Record<TopicStage, string> = { ...STATUS_TONE, empty: 'muted', pending: 'info' }
+export const topicStage = (t: StageTopic, m: TopicParts | null, kdi?: boolean): TopicStage => {
+  const s = topicStatus(t)
+  return s !== 'building' ? s : kdi && t.review === 'pending' ? 'pending' : m && t.id && !partsOf(m, t.id) ? 'empty' : s
+}
+export const statusText = (t: StageTopic, m: TopicParts | null, kdi?: boolean) => STAGE_LABEL[topicStage(t, m, kdi)]
 /** Đang soạn phiên bản mới (194): chủ đề đã ban hành, KDI đang sửa bản nháp Phiên bản `version` */
 export const topicDrafting = (t: { live_version?: number | null; version?: number }) => t.live_version != null && (t.version ?? 1) > t.live_version
-/** ver: hiện thêm "· soạn vN" khi đang soạn phiên bản mới (chỉ dùng ở màn của KDI) */
-export function StatusPill({ t, ver }: { t: { active: boolean; released?: boolean | null; live_version?: number | null; version?: number; next_version?: number | null }; ver?: boolean }) {
-  const s = topicStatus(t)
-  return <span className={'tstatus ' + STATUS_TONE[s]} title={t.live_version ? `Phiên bản ${t.live_version} đang dùng${t.next_version != null ? `, Phiên bản ${t.next_version} chờ áp dụng năm học sau` : ''}` : undefined}>{STATUS_LABEL[s]}
-    {ver && s !== 'off' && topicDrafting(t) && <small> · đang soạn</small>}
+/** ver: hiện thêm "· đang soạn" / "· chờ duyệt" khi đang soạn phiên bản mới (chỉ dùng ở màn của KDI) */
+export function StatusPill({ t, ver }: { t: StageTopic & { active: boolean; released?: boolean | null; live_version?: number | null; version?: number; next_version?: number | null }; ver?: boolean }) {
+  const s = topicStage(t, useTopicParts(), ver)
+  return <span className={'tstatus ' + STAGE_TONE[s]} title={t.live_version ? `Phiên bản ${t.live_version} đang dùng${t.next_version != null ? `, Phiên bản ${t.next_version} chờ áp dụng năm học sau` : ''}` : undefined}>{STAGE_LABEL[s]}
+    {ver && s !== 'off' && topicDrafting(t) && <small> · {t.review === 'pending' ? 'chờ duyệt' : 'đang soạn'}</small>}
     {ver && s !== 'off' && t.next_version != null && <small> · v{t.next_version} chờ</small>}</span>
 }

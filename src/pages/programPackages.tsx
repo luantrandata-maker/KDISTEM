@@ -373,7 +373,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
           {selIts.map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 14 }}>
             {selTrack.use_modules !== false && <h4 className="pnhead" style={{ margin: '4px 0 6px' }}>Học phần {i.slot}: {mod(i.module_id)?.name ?? '?'} <small className="sub">· {list.length} chủ đề · {periods(i) || '—'} tiết</small></h4>}
             {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 120 }}>Nội dung</th><th style={{ width: 120 }}>Trạng thái</th><th>Môn chủ trì</th></tr></thead>
-              <tbody>{list.map((t, k) => <tr key={t.id} className="clickrow" onClick={() => setOpenTopic(t)}><td>{k + 1}</td><td><b>{t.title}</b></td><td>{t.periods}</td><td><PartsCell m={parts} topicId={t.id} /></td><td><StatusPill t={t} /></td><td>{t.main_subject || <small className="sub">—</small>}</td></tr>)}</tbody></table>
+              <tbody>{list.map((t, k) => <tr key={t.id} className="clickrow" onClick={() => setOpenTopic(t)}><td>{k + 1}</td><td><b>{t.title}</b></td><td>{t.periods}</td><td><PartsCell m={parts} topicId={t.id} /></td><td><StatusPill t={t} ver /></td><td>{t.main_subject || <small className="sub">—</small>}</td></tr>)}</tbody></table>
               : <p className="sub">Học phần chưa có chủ đề.</p>}
           </div> })}</>}
     </Drawer>}
@@ -389,7 +389,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
               {mine.filter(i => i.track_code === t.code && i.grade === gsel).sort((a, b) => a.slot - b.slot).map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 8 }}>
                 {t.use_modules !== false && <div className="sub" style={{ margin: '2px 0 4px' }}>Học phần {i.slot}: <b>{mod(i.module_id)?.name ?? '?'}</b> · {list.length} chủ đề</div>}
                 {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 120 }}>Nội dung</th><th style={{ width: 120 }}>Trạng thái</th></tr></thead>
-                  <tbody>{list.map((x, k) => <tr key={x.id} className="clickrow" onClick={() => setOpenTopic(x)}><td>{k + 1}</td><td><b>{x.title}</b></td><td>{x.periods}</td><td><PartsCell m={parts} topicId={x.id} /></td><td><StatusPill t={x} /></td></tr>)}</tbody></table>
+                  <tbody>{list.map((x, k) => <tr key={x.id} className="clickrow" onClick={() => setOpenTopic(x)}><td>{k + 1}</td><td><b>{x.title}</b></td><td>{x.periods}</td><td><PartsCell m={parts} topicId={x.id} /></td><td><StatusPill t={x} ver /></td></tr>)}</tbody></table>
                   : <p className="sub">Chưa có chủ đề.</p>}</div> })}</div>)}</>}
       </Drawer> })()}
     {infoT && (() => { const ti = mine.filter(i => i.track_code === infoT.code); const gs = [...new Set(ti.map(i => i.grade))].sort((a, b) => a - b)

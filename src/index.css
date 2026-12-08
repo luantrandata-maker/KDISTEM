@@ -4723,6 +4723,9 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-pick{cursor:pointer}.dash-pick:hover{text-decoration:underline}
 .dash-card[id]{scroll-margin-top:calc(104px * var(--fz,1))}
 .main button.linkprog,.main[data-ui="std"] button.linkprog{display:inline-flex;align-items:center;gap:4px;height:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;font:inherit;color:inherit}.main button.linkprog:hover{color:var(--primary)}
+.wfwide{grid-column:1/-1}.wfrev{display:grid;gap:8px;margin-top:8px}.wfrev label{display:flex;align-items:center;gap:8px;margin:0}.wfrev input[type=checkbox]{width:16px;height:16px;margin:0}.wfrevp{display:flex;align-items:center;gap:8px;max-width:560px}.wfrevp>span{white-space:nowrap;flex:none}.wfrevn{margin:8px 0 0}
+.dash-card .spneed{margin:10px 0 0}
+.tcret{display:flex;gap:8px;width:100%}.tcret input{flex:1;min-width:0}
 .main button.linkpill{height:auto;min-height:0;border:0;cursor:pointer;font:inherit;font-size:calc(12px * var(--fz,1))}
 .dash-flt>.dash-flt-end{margin-left:auto}
 /* Học liệu dạng thẻ (trường, chốt 04/12): hàng chọn kiểu xem · khối · tuần này · tìm; nhóm theo loại CT; thẻ chủ đề có 6 biểu tượng phần học liệu */

@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useStemTracks } from '../../lib/stemTracks'
-import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
+import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramModule, type ProgramTopic } from '../../lib/programFrame'
 import { loadSchoolPkgs, spState, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { partsOf, PART_N, useTopicParts } from '../../lib/topicParts'
 import { deptView, loadOrgPlans, loadSlots, orgTopics, orgWeek1, slotBlock, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
@@ -48,6 +48,7 @@ export function useSchoolStatus(year: string) {
   const [loaded, setLoaded] = useState(false)
   const [pk, setPk] = useState<{ packages: ProgramPackage[]; items: PackageItem[] }>({ packages: [], items: [] })
   const [topics, setTopics] = useState<ProgramTopic[]>([])
+  const [modules, setModules] = useState<ProgramModule[]>([])
   const [rows, setRows] = useState<SchoolPkgRow[]>([])
   const [slots, setSlots] = useState<{ slots: OrgSlot[]; skips: Skip[] }>({ slots: [], skips: [] })
   const [plans, setPlans] = useState<OrgPlan[]>([])
@@ -60,7 +61,7 @@ export function useSchoolStatus(year: string) {
   const [dept, setDept] = useState(false)
   useEffect(() => { deptView().then(setDept) }, [])
 
-  useEffect(() => { loadPackages().then(r => setPk({ packages: r.packages, items: r.items })); loadFrame().then(f => setTopics(f.topics)) }, [])
+  useEffect(() => { loadPackages().then(r => setPk({ packages: r.packages, items: r.items })); loadFrame().then(f => { setTopics(f.topics); setModules(f.modules) }) }, [])
   useEffect(() => {
     let off = false
     setLoaded(false); setMsg('')
@@ -138,7 +139,7 @@ export function useSchoolStatus(year: string) {
   const pkgIdx = (id: string) => Math.max(0, pk.packages.findIndex(p => p.id === id))
   const pkgColor = (id: string) => pk.packages[pkgIdx(id)]?.color || PKG_C[pkgIdx(id) % PKG_C.length]
   const pkgName = (id: string) => pk.packages.find(p => p.id === id)?.name ?? '—'
-  return { topics, schools, byOrg, loaded, msg, weeks, packages: pk.packages, pkgColor, pkgName, rows, reload: () => setRk(k => k + 1) }
+  return { topics, modules, schools, byOrg, loaded, msg, weeks, packages: pk.packages, pkgColor, pkgName, rows, reload: () => setRk(k => k + 1) }
 }
 
 /** Trường đang dùng từng gói trong năm học (gói → các trường), cho số "N trường đang dùng" ở Gói STEM / Loại chương trình */

@@ -75,7 +75,7 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
     if (f.id && live != null) {
       // Đã ban hành: học phần, khối, thứ tự, phần, trạng thái sửa thẳng; tên, số tiết, mục tiêu… vào Phiên bản mới (đang soạn)
       if (JSON.stringify(content) !== JSON.stringify(base)) {
-        if (!topicDrafting(t) && !confirm(`Lưu vào bản đang soạn?\n\nTrường và giáo viên vẫn dùng bản đang dùng cho tới khi KDI bấm Ban hành (sửa nhỏ hoặc phiên bản mới).`)) return setBusy(false)
+        if (!topicDrafting(t) && !confirm(`Lưu vào bản đang soạn?\n\nTrường và giáo viên vẫn dùng bản đang dùng cho tới khi KDI bấm Ban hành.`)) return setBusy(false)
         const o = await supabase.rpc('topic_draft_open', { p_topic: f.id })
         const w = o.error ?? (await supabase.from('program_topic_drafts').update(content).eq('topic_id', f.id)).error
         if (w) { setBusy(false); return setErr(frameErr(w.message + ' ' + (w.code ?? ''))) }

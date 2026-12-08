@@ -4068,6 +4068,10 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcchg{width:100%}.tcchg td{white-space:normal}
 .tcadd{color:#15803d}.tcdel{color:#b91c1c}.tcmod{color:#b45309}
 .tcvchg{padding:2px 0 8px}
+.tcvhist{margin:0 0 8px 110px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:#f8fafc;padding:2px 12px;font-size:calc(13px * var(--fz,1))}
+.tcvhist>div{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:6px 0}.tcvhist>div+div{border-top:1px solid var(--line,#e2e8f0)}
+.tcvht{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcpubwarn{margin:0}
 .tcverban.tcnext{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
 .tcnextchg{flex-basis:100%}
 .tcpub{display:grid;gap:12px;margin-bottom:8px}

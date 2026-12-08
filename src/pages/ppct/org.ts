@@ -106,11 +106,21 @@ export async function loadSlots(year: string, org: string | null) {
   return { slots: slots.sort((a, b) => a.grade - b.grade), skips, error: error ? error.message : '' }
 }
 
+/** Đang xem với vai trò Sở / Phòng (đổi vai trò thì trang tải lại nên hỏi một lần mỗi lần tải trang) */
+let deptQ: Promise<boolean> | null = null
+export const deptView = () => deptQ ??= Promise.all([supabase.rpc('is_authority'), supabase.rpc('is_platform_admin')]).then(([a, k]) => a.data === true && k.data !== true)
+
 export async function loadOrgPlans(year: string, org: string | null) {
+  // Sở / Phòng chỉ đọc được bản đã ban hành (chốt 08/12): khối không có bản thì trường có thể đang soạn hoặc chờ duyệt, nên ghi "Chưa ban hành"
+  // thay "Chưa tạo"; khối đang soạn phiên bản mới thì bản đã ban hành vẫn đang dùng
+  const dept = await deptView()
+  if (dept) ORG_STATUS.none = ['Chưa ban hành', 'muted']
   let q = supabase.from('ppct_org_plans').select('*').eq('school_year', year)
   if (org) q = q.eq('org_id', org)
   const { data, error } = await q
-  return { plans: (data ?? []) as OrgPlan[], error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
+  const all = (data ?? []) as OrgPlan[]
+  const plans = dept ? all.map(p => p.live_version != null ? { ...p, status: 'approved' as const } : p) : all
+  return { plans, error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
 
 export const slotKey = (x: { org_id: string; package_id: string; grade: number }) => `${x.org_id}|${x.package_id}|${x.grade}`

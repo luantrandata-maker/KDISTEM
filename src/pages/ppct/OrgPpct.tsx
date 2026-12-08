@@ -4,7 +4,7 @@ import { pickModeOf, useStemTracks, weekModeOf, TRACK_COLOR } from '../../lib/st
 import { loadFrame, loadPackages, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { Drawer, FormActions } from '../../components/Drawer'
 import { YearSelect } from '../../components/YearSelect'
-import { DataTable } from '../../components/DataTable'
+import { DataTable, type Col } from '../../components/DataTable'
 import { ElView } from '../../components/ElView'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { schoolYear } from '../department/Governance'
@@ -20,6 +20,7 @@ import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
 import { TOPIC_KINDS, useTopicParts } from '../../lib/topicParts'
+import { GradeTopics, byWeek, missRows } from '../ph1/GradeTopics'
 import { PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type Prog } from '../ph1/status'
 import { useYears } from '../../lib/schoolPackages'
 import { Progress } from '../../components/Dash'
@@ -75,6 +76,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const [tsel, setTsel] = useGroupSel('ppct-org-kdi')
   // Màn dùng chung cho KDI và Sở / Phòng: chỉ KDI soạn, duyệt; Sở / Phòng chỉ xem (database cũng chặn)
   const [kdi, setKdi] = useState(false)
+  const [miss, setMiss] = useState<string | null>(null)   // KDI: trường đang xem chủ đề thiếu học liệu
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setKdi(!!data)) }, [])
   const cur = useSchoolStatus(schoolYear())   // 183: chờ duyệt, thiếu học liệu, tiến độ dạy (năm học hiện tại)
   const loadYear = (y: string) => loadData(y, null).then(r => { setAll(a => ({ ...a, [y]: r })); if (r.error) setMsg([r.error, true]) })
@@ -110,17 +112,19 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const multiYear = new Set(orgs.filter(r => inGroup(tsel, r.y, r.prov)).map(r => r.y)).size > 1
 
   const summary = (r: typeof orgs[number]) => {
-    const parts = ([['approved', 'ban hành'], ['pending', 'chờ duyệt'], ['rejected', 'bị trả lại'], ['draft', 'đang soạn'], ['none', 'chưa tạo']] as [OrgStatus | 'none', string][])
+    const parts = ([['approved', 'ban hành'], ['pending', 'chờ duyệt'], ['rejected', 'bị trả lại'], ['draft', 'đang soạn'], ['none', kdi ? 'chưa tạo' : 'chưa ban hành']] as [OrgStatus | 'none', string][])
       .filter(([k]) => r.n(k)).map(([k, l]) => `${r.n(k)} ${l}`)
-    return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? 'Chưa tạo khối nào' : parts.join(' · ')
+    return r.n('approved') === r.slots.length ? 'Đã ban hành đủ' : r.n('none') === r.slots.length ? (kdi ? 'Chưa tạo khối nào' : 'Chưa ban hành khối nào') : parts.join(' · ')
   }
   type R = typeof orgs[number]
   const REST: [OrgStatus | 'none'][] = [['pending'], ['rejected'], ['draft'], ['none']]
   const stOrg = (r: R) => r.y === schoolYear() ? cur.byOrg.get(r.o) : undefined
+  const missText = (r: R) => { const x = stOrg(r); return !x || x.week == null ? '' : !x.gs.some(g => g.status === 'approved') ? 'Chưa ban hành' : x.missing ? `${x.missing} chủ đề` : 'Đủ' }
+  const ms = miss ? cur.byOrg.get(miss) : undefined
   const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    <DataTable<R> id="ppct-org-kdi" className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
+    <DataTable<R> key={String(kdi)} id={kdi ? 'ppct-org-kdi' : 'ppct-org-so'} className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
       tree={groupTable<R>(r => [r.y, r.prov], { sel: tsel, onSel: setTsel, label: 'Năm học › Tỉnh, thành phố', unit: 'trường', defOpen: schoolYear() }, { desc: true, label1: y => y.replace('-', '–'), sort2: k => k === NOPROV ? '~' : k })}
       empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
@@ -131,19 +135,23 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
         { key: 'grades', label: 'Khối', w: '8%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
         { key: 'ban', label: 'Ban hành', w: '12%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
         // Chưa ban hành (chốt 04/12, thay cột các bước): chỉ hiện khối còn lại theo trạng thái; đủ thì "✓ Đủ"
-        { key: 'rest', label: 'Chưa ban hành', w: '21%', text: r => summary(r),
+        { key: 'rest', label: 'Chưa ban hành', w: kdi ? '18%' : '25%', text: r => summary(r),
           values: r => REST.filter(([st]) => r.n(st)).map(([st]) => ORG_STATUS[st][0]).concat(r.n('approved') === r.slots.length ? ['Đủ'] : []),
           cell: r => r.n('approved') === r.slots.length ? <span className="pp-ok">✓ Đủ</span>
+            : !kdi ? r.slots.filter((_, k) => stOf(r.plans[k]) !== 'approved').map(x => 'K' + x.grade).join(', ')   // Sở / Phòng không đọc được bản nháp nên chỉ ghi khối
             : <span className="dash-issues">{REST.map(([st]) => { const gs = r.slots.filter((_, k) => stOf(r.plans[k]) === st)
               return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}</span> },
-        { key: 'pend', label: 'Chờ duyệt', w: '7%', text: r => String(stOrg(r)?.pendingDays ?? ''),
-          cell: r => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
-        { key: 'miss', label: 'Thiếu học liệu', w: '7%', text: r => String(stOrg(r)?.missing || ''),
-          cell: r => { const m = stOrg(r)?.missing; return m ? <span className="pill warn" title={`${m} chủ đề ${SOON_WEEKS} tuần tới chưa đủ 6 phần học liệu`}>{m} CĐ</span> : <span className="sub">—</span> } },
-        { key: 'prog', label: 'Tiến độ dạy', w: '16%', text: r => { const x = stOrg(r); return x?.total ? String(pct(x.taught, x.total)) : '' },
+        ...(!kdi ? [] : [{ key: 'pend', label: 'Chờ duyệt', w: '7%', text: (r: R) => String(stOrg(r)?.pendingDays ?? ''),
+          cell: (r: R) => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
+        // Việc của KDI: bấm số xem chủ đề nào, phần nào còn thiếu. Trường chưa ban hành khối nào thì chưa biết sắp dạy gì
+        { key: 'miss', label: `Thiếu học liệu (${SOON_WEEKS} tuần tới)`, w: '13%', text: (r: R) => missText(r),
+          cell: (r: R) => { const t = missText(r), m = stOrg(r)?.missing
+            return m ? <button type="button" className="pill warn linkpill" title="Xem chủ đề còn thiếu" onClick={e => { e.stopPropagation(); setMiss(r.o) }}>{t} ›</button> : t === 'Đủ' ? <span className="pill good">Đủ</span> : <span className="sub">{t || '—'}</span> } }] as Col<R>[]),
+        { key: 'prog', label: 'Tiến độ dạy', w: kdi ? '13%' : '26%', text: r => { const x = stOrg(r); return x?.total ? String(pct(x.taught, x.total)) : '' },
           cell: r => { const x = stOrg(r); return <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} /> } },
         { key: 'at', label: 'Cập nhật', off: true, w: '8%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },
       ]} />
+    {ms && <GradeTopics title={`${ms.name} · thiếu học liệu ${SOON_WEEKS} tuần tới`} showGrade missing admin rows={ms.gs.flatMap(g => missRows(g, cur.topics, ms.week ?? 1)).sort(byWeek)} onClose={() => setMiss(null)} />}
   </>
 }
 
@@ -211,7 +219,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const pkgNames = [...new Set(rows.map(r => r.pkg?.name).filter(Boolean))].join(', ')
 
   type R = typeof rows[number]
-  const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> chưa tạo</> : ''}</> : null
+  const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> {ORG_STATUS.none[0].toLowerCase()}</> : ''}</> : null
   const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
     : <DataTable<R> id="ppct-org-school" className="ppw" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
       onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length && !slotBlock(r.s)) onOpen(NEW + slotKey(r.s)) }}

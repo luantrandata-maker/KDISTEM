@@ -199,7 +199,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'grade', thClass: 'c-fit', label: 'Khối', text: t => gradeName(t.grade), cell: t => gradeName(t.grade) },
     { key: 'mod', thClass: 'c-fit', label: 'Học phần', text: t => modOf.get(t.module_id)!.name, cell: t => <span className="nw">{modOf.get(t.module_id)!.name}</span> },
     { key: 'periods', thClass: 'c-fit', label: 'Tiết', text: t => String(t.periods), cell: t => <span className="cnum">{t.periods}</span> },
-    { key: 'state', thClass: 'c-fit', label: 'Trạng thái', text: t => statusText(t), cell: t => <StatusPill t={t} /> },
+    { key: 'state', thClass: 'c-fit', label: 'Trạng thái', text: t => statusText(t), cell: t => <StatusPill t={t} ver={admin} /> },
     // 6 phần học liệu gộp một cột chấm (chốt 05/12); lọc theo cột chọn được phần còn thiếu
     { key: 'parts', label: 'Học liệu', thClass: 'c-fit', text: t => nParts(t) === 6 ? 'Đủ 6 phần' : 'Còn thiếu',
       values: t => { const h = tparts?.get(t.id), miss = TOPIC_KINDS.filter(k => !h?.has(k.key)).map(k => 'Thiếu ' + k.label); return miss.length ? miss : ['Đủ 6 phần'] },

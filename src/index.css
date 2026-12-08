@@ -4055,6 +4055,15 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcbar2{display:inline-flex;gap:8px;align-items:center}.tcbar2 button{white-space:nowrap}
 .tcbarin{display:flex;justify-content:flex-end;margin-bottom:10px}
 .tcediting{color:var(--primary);font-weight:600}
+/* Phiên bản chủ đề (194): dải báo đang soạn / đang xem phiên bản cũ, danh sách phiên bản cuối trang */
+.tcverban{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff8e6;border:1px solid #f5d28a;color:#8a5a00;border-radius:8px;padding:7px 12px;font-size:calc(13px * var(--fz,1));margin-bottom:8px}
+.tcverban .linkbtn{font-size:inherit}
+.tcverban .linkbtn:first-of-type{margin-left:auto}
+.tcvrow{display:grid;grid-template-columns:110px auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #f1f5f9;font-size:calc(13px * var(--fz,1))}
+.tcvers .tcsech+.tcvrow{border-top:0}
+.tcvrow.on{background:#f5f9ff}
+.tcvrow .sub{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcvacts{display:inline-flex;gap:12px}
 .drawerslot button{padding:6px 12px;font-size:calc(13px * var(--fz,1))}
 /* Nút biểu tượng (✎, thùng rác) trên đầu ngăn: cùng cỡ, cùng góc bo với nút ⤢ / × */
 .drawerslot button.iconbtn{width:36px;height:36px;min-width:36px;padding:0;border-radius:5px}

@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 
 // Khung chương trình mới (migration 147): Loại chương trình (stem_tracks) → Học phần (program_modules, dùng chung cho
 // nhiều gói, nhiều khối) → Chủ đề (program_topics, mỗi chủ đề thuộc một khối). Nội dung của chủ đề (kế hoạch giảng dạy,
-// bài giảng, phiếu học tập, bài kiểm tra, vật tư, kho học liệu) và phiên bản làm ở bước sau. Chỉ KDI sửa; mọi người xem.
+// bài giảng, phiếu học tập, bài kiểm tra, vật tư, kho học liệu): 164; phiên bản chủ đề: 194. Chỉ KDI sửa; mọi người xem.
 export type ProgramModule = { id: string; track_code: string; name: string; description: string; sort: number; active: boolean; periods?: number | null; updated_at?: string }
 export type ProgramTopic = {
   id: string; module_id: string; grade: number; seq: number; code: string | null; title: string; periods: number
@@ -11,6 +11,8 @@ export type ProgramTopic = {
   part?: number | null
   /** 181: nội dung đã ban hành (true) hay đang xây dựng; active = false là Ngừng dùng */
   released?: boolean
+  /** 194: phiên bản đang soạn / đang dùng. version > live_version = đang soạn phiên bản mới (nháp ở program_topic_drafts) */
+  version?: number; live_version?: number | null
 }
 export type MaterialGroup = { id: string; name: string; description: string; sort: number; active: boolean; updated_at?: string }
 

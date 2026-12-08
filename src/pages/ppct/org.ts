@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import type { PackageItem, ProgramPackage, ProgramTopic } from '../../lib/programFrame'
+import { contentIds, contentItems, loadContents } from '../../lib/packageContent'
 import type { StemTrack } from '../../lib/stemTracks'
 import { autoOrder, itemsFrom, pkgTopics, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
 
@@ -27,7 +28,9 @@ export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' 
 /** Một khối trường được gán gói trong năm học */
 export type OrgSlot = { org_id: string; package_id: string; grade: number; full_package: boolean; sp_id: string
   /** 184: ngày kích hoạt, ngày ngừng / kết thúc, lý do ngừng */
-  activated_on?: string | null; ends_on?: string | null; stop_reason?: string | null }
+  activated_on?: string | null; ends_on?: string | null; stop_reason?: string | null
+  /** 197: nội dung gói chốt lúc gán cho trường */
+  content_id?: string | null }
 export type Skip = { school_package_id: string; track_code: string; grade: number; slot: number | null; topic_id: string | null }
 
 export const ORG_STATUS: Record<OrgStatus | 'none', [string, string]> = {
@@ -47,7 +50,9 @@ export const fmtDay = (s: string | null) => s ? new Date(s).toLocaleDateString('
 
 /** Chủ đề trường học ở khối theo gói, bỏ phần trường không áp dụng (không dùng trọn gói) */
 export function orgTopics(topics: ProgramTopic[], items: PackageItem[], s: OrgSlot, skips: Skip[], tracks: StemTrack[]): PkgTopic[] {
-  const all = pkgTopics(topics, items, s.package_id, s.grade, tracks)
+  // 197: theo nội dung chốt lúc gán, không theo gói hiện tại
+  const own = contentItems(s.content_id)
+  const all = own ? pkgTopics(topics, own, s.content_id!, s.grade, tracks) : pkgTopics(topics, items, s.package_id, s.grade, tracks)
   if (s.full_package) return all
   const sk = skips.filter(k => k.school_package_id === s.sp_id && k.grade === s.grade)
   return all.filter(t => !sk.some(k => k.topic_id ? k.topic_id === t.topic.id : k.track_code === t.track_code && k.slot === t.slot))
@@ -94,8 +99,9 @@ export async function loadSlots(year: string, org: string | null) {
   type Row = { id: string; org_id: string; package_id: string; grades: number[] | null; full_package: boolean; activated_on?: string | null; ends_on?: string | null; stop_reason?: string | null
     school_package_skips: Omit<Skip, 'school_package_id'>[] | null }
   const rows = (data ?? []) as Row[]
+  const cid = await contentIds(rows.map(r => r.id)); await loadContents([...cid.values()])
   const slots: OrgSlot[] = rows.flatMap(r => (r.grades ?? []).map(g => ({ org_id: r.org_id, package_id: r.package_id, grade: g, full_package: r.full_package, sp_id: r.id,
-    activated_on: r.activated_on ?? null, ends_on: r.ends_on ?? null, stop_reason: r.stop_reason ?? null })))
+    activated_on: r.activated_on ?? null, ends_on: r.ends_on ?? null, stop_reason: r.stop_reason ?? null, content_id: cid.get(r.id) ?? null })))
   const skips: Skip[] = rows.flatMap(r => (r.school_package_skips ?? []).map(k => ({ ...k, school_package_id: r.id })))
   return { slots: slots.sort((a, b) => a.grade - b.grade), skips, error: error ? error.message : '' }
 }

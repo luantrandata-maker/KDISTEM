@@ -40,7 +40,9 @@ export type ProgramPackage = {
   /** 169: thẻ giới thiệu KDI tự soạn; chưa chạy migration thì các trường này không có */
   color?: string | null; card_tagline?: string; card_highlights?: string[]; card_footer?: string
 }
-export type PackageItem = { package_id: string; track_code: string; grade: number; slot: number; module_id: string; note: string }
+export type PackageItem = { package_id: string; track_code: string; grade: number; slot: number; module_id: string; note: string
+  /** 197: nội dung đã chốt (gói của trường, lịch sử gói) ghi rõ từng chủ đề; gói hiện tại thì không có, lấy theo khung */
+  topics?: string[] }
 
 export type PackageSkip = { package_id: string; topic_id: string }
 /** Chủ đề gói không đưa vào (168), khoá `${gói}|${chủ đề}`; loadPackages nạp lại, slotTopics tự bỏ các chủ đề này */
@@ -64,6 +66,7 @@ export async function loadPackages() {
  *  thì vị trí thứ k lấy chủ đề ghi phần k; chủ đề không ghi phần (dùng chung) vị trí nào cũng lấy. Khối chưa chia phần thì lấy hết. */
 export function slotTopics(topics: ProgramTopic[], items: PackageItem[], it: PackageItem | undefined): ProgramTopic[] {
   if (!it) return []
+  if (it.topics) return topics.filter(t => t.active && it.topics!.includes(t.id)).sort((a, b) => a.seq - b.seq)
   const all = topics.filter(t => t.module_id === it.module_id && t.grade === it.grade && t.active && !pkgSkips.has(pkgSkipKey(it.package_id, t.id))).sort((a, b) => a.seq - b.seq)
   if (!all.some(t => t.part)) return all
   const k = items.filter(i => i.package_id === it.package_id && i.track_code === it.track_code && i.grade === it.grade && i.module_id === it.module_id && i.slot <= it.slot).length || 1

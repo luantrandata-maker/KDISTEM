@@ -22,6 +22,7 @@ import { TopicContents } from './topicContents'
 import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
 import { usePackageSchools } from './ph1/status'
 import { currentYear } from '../lib/schoolPackages'
+import { PackageHistory, pkgSaveErr } from './packageHistory'
 
 // Gói STEM theo khung chương trình (148): mỗi gói gồm các loại chương trình; mỗi loại, mỗi khối chọn học phần ở từng vị trí
 // (Học phần 1, Học phần 2…). Xem một gói, so sánh các gói (tô màu chỗ khác nhau). Chỉ KDI sửa.
@@ -95,6 +96,7 @@ export function ProgramPackages() {
   const fName = fGs.length ? gradesLabel(fGs) : 'Cả 12 khối'
   const gtree = <LevelTicks value={fGs} onChange={setFGs} />
   const [editPkg, setEditPkg] = useState<(ProgramPackage & { copyFrom?: string; tab?: string }) | null>(null)
+  const [hist, setHist] = useState<ProgramPackage | null>(null)   // 197: gói đang xem nhật ký thay đổi
   const reload = () => Promise.all([loadPackages(), loadFrame()]).then(([p, f]) => {
     setPackages(p.packages); setItems(p.items); setSkips(p.skips); setModules(f.modules); setTopics(f.topics); setMsg(p.error || f.error)
   })
@@ -143,6 +145,7 @@ export function ProgramPackages() {
     { label: 'Sửa gói', onClick: () => setEditPkg(p) },
     // Chuyển trạng thái một lần bấm (chốt 04/12): để trong menu ⋮ của thẻ gói
     { label: p.active ? 'Ngừng dùng' : 'Dùng lại', onClick: () => setPkgActive(p, !p.active) },
+    { label: 'Nhật ký thay đổi', onClick: () => setHist(p) },
     { label: 'Sao chép thành gói mới', onClick: () => setEditPkg({ ...p, id: '', code: '', name: p.name + ' (bản sao)', sort: p.sort + 1, copyFrom: p.id }) },
     { label: 'Xoá', danger: true, onClick: () => delPkg(p) }]
 
@@ -192,6 +195,7 @@ export function ProgramPackages() {
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
     </HeadAction>
+    {hist && <PackageHistory key={hist.id} pkg={hist} tracks={active} modules={modules} topics={topics} onClose={() => setHist(null)} onRestored={reload} />}
     {msg && !cur && <p className="msg" role="status">{msg}</p>}
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
@@ -259,16 +263,11 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
   const addTrack = (t: StemTrack) => { setSel(null); onEdit(t.code) }
   async function copyFrom() {
     if (!copySrc || !confirm('Chép toàn bộ học phần, chủ đề của gói đã chọn vào gói này?')) return
-    const { data: src, error } = await supabase.from('program_package_items').select('track_code, grade, slot, module_id, note').eq('package_id', copySrc)
-    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? '')))
-    if (!src?.length) return setMsg('Gói đã chọn chưa có học phần.')
-    const r = await supabase.from('program_package_items').upsert(src.map(x => ({ ...x, package_id: pkg.id })))
-    if (r.error) return setMsg(frameErr(r.error.message + ' ' + (r.error.code ?? '')))
+    const src = items.filter(i => i.package_id === copySrc)
+    if (!src.length) return setMsg('Gói đã chọn chưa có học phần.')
     const sk = await supabase.from('program_package_topic_skips').select('topic_id').eq('package_id', copySrc)
-    if (sk.data?.length) {
-      const r2 = await supabase.from('program_package_topic_skips').upsert(sk.data.map(x => ({ package_id: pkg.id, topic_id: x.topic_id })))
-      if (r2.error) return setMsg(frameErr(r2.error.message + ' ' + (r2.error.code ?? '')))
-    }
+    const r = await supabase.rpc('package_content_save', { p_package: pkg.id, p_items: src.map(({ track_code, grade, slot, module_id }) => ({ track_code, grade, slot, module_id })), p_skips: (sk.data ?? []).map(x => x.topic_id) })
+    if (r.error) return setMsg(pkgSaveErr(r.error.message, r.error.code))
     setMsg(''); onChanged()
   }
   const empty = !items.some(i => i.package_id === pkg.id)
@@ -684,13 +683,16 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
   const flatMod = (t: StemTrack) => modules.filter(m => m.track_code === t.code).sort((a, b) => a.sort - b.sort)[0]
   const keysOf = (t: string, g?: number) => Object.keys(draft).filter(k => k.startsWith(t + '|') && (g == null || k.split('|')[1] === String(g)))
   const gradesOf = (t: string) => [...new Set(keysOf(t).map(k => Number(k.split('|')[1])))].sort((a, b) => a - b)
+  const nSl = (t: StemTrack) => Math.max(2, ...keysOf(t.code).map(k => Number(k.split('|')[2])))
   const fake = (t: string, g: number, sl: number): PackageItem => ({ package_id: '_', track_code: t, grade: g, slot: sl, module_id: draft[dk(t, g, sl)], note: null } as unknown as PackageItem)
   const fakeAll = Object.keys(draft).filter(k => draft[k]).map(k => { const [t, g, sl] = k.split('|'); return fake(t, Number(g), Number(sl)) })
   const tps = (t: string, g: number, sl: number) => draft[dk(t, g, sl)] ? slotTopics(topics, fakeAll, fake(t, g, sl)) : []
   const flatTopics = (t: StemTrack, g: number) => topics.filter(x => x.module_id === flatMod(t)?.id && x.grade === g && x.active !== false).sort((a, b) => a.seq - b.seq)
-  const flatOn = (t: StemTrack, g: number) => flatTopics(t, g).filter(x => !skip.has(x.id))
+  // Chủ đề chọn được ở một khối: loại chỉ có chủ đề lấy theo khối; loại có học phần lấy theo các học phần đã chọn
+  const pickTopics = (t: StemTrack, g: number) => flat(t) ? flatTopics(t, g) : [...new Map(Array.from({ length: nSl(t) }, (_, i) => tps(t.code, g, i + 1)).flat().map(x => [x.id, x])).values()]
+  const flatOn = (t: StemTrack, g: number) => pickTopics(t, g).filter(x => !skip.has(x.id))
   const flipTopic = (id: string) => { const s = new Set(skip); if (s.has(id)) s.delete(id); else s.add(id); setSkip(s) }
-  const setAll = (t: StemTrack, g: number, on: boolean) => { const s = new Set(skip); flatTopics(t, g).forEach(x => on ? s.delete(x.id) : s.add(x.id)); setSkip(s) }
+  const setAll = (t: StemTrack, g: number, on: boolean) => { const s = new Set(skip); pickTopics(t, g).forEach(x => on ? s.delete(x.id) : s.add(x.id)); setSkip(s) }
   function flipGrade(t: StemTrack, g: number) {
     const d = { ...draft }
     if (keysOf(t.code, g).length) keysOf(t.code, g).forEach(k => delete d[k])
@@ -727,7 +729,7 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
       setTab(missT[0].code)
       return setErr(`Chưa chọn học phần: ${missT.flatMap(t => gradesOf(t.code).filter(g => !keysOf(t.code, g).some(k => draft[k])).map(g => `${trackLabel(t.code)} ${gradeName(g)}`)).join(', ')}. Chọn học phần hoặc bỏ tick khối.`)
     }
-    const noTopic = tracks.filter(flat).flatMap(t => gradesOf(t.code).filter(g => flatTopics(t, g).length && !flatOn(t, g).length).map(g => ({ t, g })))
+    const noTopic = tracks.flatMap(t => gradesOf(t.code).filter(g => pickTopics(t, g).length && !flatOn(t, g).length).map(g => ({ t, g })))
     if (noTopic.length) {
       setTab(noTopic[0].t.code)
       return setErr(`Chưa chọn chủ đề nào: ${noTopic.map(x => `${trackLabel(x.t.code)} ${gradeName(x.g)}`).join(', ')}. Chọn ít nhất một chủ đề hoặc bỏ tick khối.`)
@@ -740,35 +742,14 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     if (error && /card_|'color'/.test(error.message)) { setBusy(false); return setErr('Hãy chạy migration 169 trên Supabase để lưu thẻ giới thiệu và màu gói.') }
     if (error || !data?.length) { setBusy(false); return setErr(frameErr(error ? error.message + ' ' + (error.code ?? '') : 'row-level')) }
     const id = data[0].id as string
-    // Lưu nội dung: xoá ô bỏ đi, thêm / đổi ô còn lại
-    const old = new Map(items.filter(i => i.package_id === f.id && f.id).map(i => [dk(i.track_code, i.grade, i.slot), i.module_id]))
-    const want = Object.entries(draft).filter(([, m]) => m)
-    for (const k of old.keys()) if (!draft[k]) {
-      const [t, g, sl] = k.split('|')
-      const r = await supabase.from('program_package_items').delete().match({ package_id: id, track_code: t, grade: Number(g), slot: Number(sl) })
-      if (r.error) { setBusy(false); return setErr(frameErr(r.error.message + ' ' + (r.error.code ?? ''))) }
-    }
-    const up = want.filter(([k, m]) => old.get(k) !== m).map(([k, m]) => { const [t, g, sl] = k.split('|'); return { package_id: id, track_code: t, grade: Number(g), slot: Number(sl), module_id: m } })
-    if (up.length) {
-      const r = await supabase.from('program_package_items').upsert(up)
-      if (r.error) { setBusy(false); return setErr(frameErr(r.error.message + ' ' + (r.error.code ?? ''))) }
-    }
-    // Chủ đề bỏ: chỉ giữ chủ đề của khối còn tick; xoá chủ đề chọn lại, thêm chủ đề mới bỏ
-    const wantSk = new Set(tracks.filter(flat).flatMap(t => gradesOf(t.code).flatMap(g => flatTopics(t, g).filter(x => skip.has(x.id)).map(x => x.id))))
-    const oldSk = new Set(f.id ? skips.filter(s => s.package_id === f.id).map(s => s.topic_id) : [])
-    const delSk = [...oldSk].filter(x => !wantSk.has(x)), addSk = [...wantSk].filter(x => !oldSk.has(x))
-    if (delSk.length) {
-      const r = await supabase.from('program_package_topic_skips').delete().eq('package_id', id).in('topic_id', delSk)
-      if (r.error) { setBusy(false); return setErr(frameErr(r.error.message + ' ' + (r.error.code ?? ''))) }
-    }
-    if (addSk.length) {
-      const r = await supabase.from('program_package_topic_skips').upsert(addSk.map(x => ({ package_id: id, topic_id: x })))
-      if (r.error) { setBusy(false); return setErr(frameErr(r.error.message + ' ' + (r.error.code ?? ''))) }
-    }
+    // Lưu nội dung trong một lần (197): tự ghi Nhật ký thay đổi. Chủ đề bỏ: chỉ giữ chủ đề của khối còn tick; chủ đề đang ngừng giữ như cũ
+    const its = Object.entries(draft).filter(([, m]) => m).map(([k, m]) => { const [t, g, sl] = k.split('|'); return { track_code: t, grade: Number(g), slot: Number(sl), module_id: m } })
+    const sks = [...skip].filter(x => { const t = topics.find(y => y.id === x); return !!t && its.some(i => i.module_id === t.module_id && i.grade === t.grade) })
+    const r = await supabase.rpc('package_content_save', { p_package: id, p_items: its, p_skips: sks })
+    if (r.error) { setBusy(false); return setErr(pkgSaveErr(r.error.message, r.error.code)) }
     setBusy(false)
     onSaved(id)
   }
-  const nSl = (t: StemTrack) => Math.max(2, ...keysOf(t.code).map(k => Number(k.split('|')[2])))
   const moveHl = (from: number, to: number) => { if (from === to) return; const v = [...hl]; const [x] = v.splice(from, 1); v.splice(to, 0, x); setHl(v) }
   return <>
     {err && <p className="warnline" role="alert">{err}</p>}
@@ -799,7 +780,7 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
       <div className="distfilter" role="tablist" style={{ margin: '12px 0' }}>{tracks.map(t => <button key={t.code} type="button" role="tab" aria-selected={tab === t.code}
         className={'distfchip' + (tab === t.code ? ' on' : '')} onClick={() => setTab(t.code)} title={t.name}><span className="progdot" style={{ background: PROGRAM_COLOR[t.code] }} aria-hidden="true" />{t.name} <small style={{ opacity: .75 }}>· {gradesOf(t.code).length} khối</small></button>)}</div>
       {tr && <div className="pkfsec">
-        <div className="pkfhead">{chip(tr.code)} <b>{tr.name}</b><span className="sub" style={{ marginLeft: 'auto' }}>{flat(tr) ? 'Chủ đề lấy theo Khung chương trình · bấm Chọn chủ đề để bớt chủ đề' : 'Chọn học phần HP1, HP2 cho từng khối'}</span></div>
+        <div className="pkfhead">{chip(tr.code)} <b>{tr.name}</b><span className="sub" style={{ marginLeft: 'auto' }}>{flat(tr) ? 'Chủ đề lấy theo Khung chương trình · bấm Chọn chủ đề để bớt chủ đề' : 'Chọn học phần HP1, HP2 cho từng khối · bấm Chọn chủ đề để bớt chủ đề'}</span></div>
         {(() => { const miss = activeGrades().filter(g => sharedOn(g) && !keysOf(tr.code, g).length && canG(tr, g))
           return miss.length > 0 && <div className="pkfgrades"><span className="sub">Khối đã chọn nhưng chưa đưa vào loại này:</span>
             {miss.map(g => <button key={g} type="button" className="linkbtn" onClick={() => setDraft(addGrades({ ...draft }, [g], tr))}>+ {gradeShort(g)}</button>)}</div> })()}
@@ -815,12 +796,13 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
                 <td><button type="button" className="linkbtn" onClick={() => flipGrade(tr, g)}>✕ bỏ khối</button></td></tr> })}</tbody></table>
           : gradesOf(tr.code).length === 0 ? <p className="sub" style={{ margin: '8px 12px' }}>Chưa có khối nào. Chọn khối ở hàng Khối áp dụng phía trên.</p>
           : <table className="table slt ttdense" style={{ width: '100%' }}>
-            <thead><tr><th style={{ width: 80 }}>Khối</th>{Array.from({ length: nSl(tr) }, (_, i) => <th key={i}>Học phần {i + 1}</th>)}<th style={{ width: 90 }}>Số chủ đề</th><th style={{ width: 90 }}>Tiết / năm</th><th style={{ width: 90 }} /></tr></thead>
-            <tbody>{gradesOf(tr.code).map(g => { const all = Array.from({ length: nSl(tr) }, (_, i) => tps(tr.code, g, i + 1)).flat()
-              return <tr key={g}><td>{gradeName(g)}</td>
+            <thead><tr><th style={{ width: 80 }}>Khối</th>{Array.from({ length: nSl(tr) }, (_, i) => <th key={i}>Học phần {i + 1}</th>)}<th style={{ width: 90 }}>Số chủ đề</th><th style={{ width: 90 }}>Tiết / năm</th><th style={{ width: 130 }} /><th style={{ width: 90 }} /></tr></thead>
+            <tbody>{gradesOf(tr.code).map(g => { const all = pickTopics(tr, g), on = flatOn(tr, g), cur = pick?.t.code === tr.code && pick.g === g
+              return <tr key={g} className={cur ? 'pkfcur' : undefined}><td>{gradeName(g)}</td>
                 {Array.from({ length: nSl(tr) }, (_, i) => <td key={i}><select value={draft[dk(tr.code, g, i + 1)] ?? ''} onChange={e => setMod(tr.code, g, i + 1, e.target.value)} aria-label={`${gradeName(g)} · học phần ${i + 1}`}>
                   <option value="">{i === 0 ? 'Chọn học phần' : '—'}</option>{modsOf(tr).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></td>)}
-                <td>{all.length || <span className="sub">—</span>}</td><td>{all.reduce((x, t) => x + (t.periods || 0), 0) || <span className="sub">—</span>}</td>
+                <td className={on.length < all.length ? 'pkfwarn' : undefined}>{all.length ? `${on.length} / ${all.length}` : <span className="sub">—</span>}</td><td>{on.reduce((x, t) => x + (t.periods || 0), 0) || <span className="sub">—</span>}</td>
+                <td><button type="button" className={'pkfpick' + (cur ? ' on' : '')} disabled={!all.length} onClick={() => setPick({ t: tr, g })}>☰ Chọn chủ đề ›</button></td>
                 <td><button type="button" className="linkbtn" onClick={() => flipGrade(tr, g)}>✕ bỏ khối</button></td></tr> })}</tbody></table>}
       </div>}
     </section>
@@ -857,7 +839,7 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
       </div>
     </aside>
     </div>
-    {pick && (() => { const all = flatTopics(pick.t, pick.g), on = flatOn(pick.t, pick.g)
+    {pick && (() => { const all = pickTopics(pick.t, pick.g), on = flatOn(pick.t, pick.g)
       return <Drawer onClose={() => setPick(null)} title={<>{chip(pick.t.code)} Chủ đề {gradeName(pick.g)}</>}
         actions={<button className="primary" onClick={() => setPick(null)}>Xong</button>}>
         <div className="pkfbar"><span className="sub">Đang chọn</span><b className={on.length < all.length ? 'pkfwarn' : undefined}>{on.length} / {all.length}</b>

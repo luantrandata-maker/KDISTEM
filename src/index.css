@@ -4072,6 +4072,11 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcvhist>div{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:6px 0}.tcvhist>div+div{border-top:1px solid var(--line,#e2e8f0)}
 .tcvht{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tcpubwarn{margin:0}
+/* 197: nhật ký thay đổi gói; dải báo gói đã đổi ở thẻ gói của trường */
+.spnewer{flex-basis:100%;margin:0}
+.pkghist .tcvacts{white-space:nowrap;align-items:center}.pkghist .tcvacts .sub{margin:0}
+/* Dải báo nằm dưới thông tin thời hạn của gói */
+.spnewer{order:1}
 .tcverban.tcnext{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
 .tcnextchg{flex-basis:100%}
 .tcpub{display:grid;gap:12px;margin-bottom:8px}

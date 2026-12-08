@@ -457,15 +457,17 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
         </div>
         {vers.length > 0 && <section className="tcsec tcbox tcvers" data-sec="ver" ref={el => { secRefs.current.ver = el }}>
           <div className="tcsech"><span className="tcno ov">v</span><h3>Phiên bản</h3></div>
-          {drafting && <div className="tcvrow"><b>Phiên bản {t.version}</b><span className="tstatus warn">Đang soạn</span><span className="sub">{dmeta?.updated_at ? 'sửa ' + fmtDay(dmeta.updated_at as unknown as string) : ''}</span><span /></div>}
-          {vers.map(v => <div key={v.version} className={'tcvrow' + (snap?.version === v.version ? ' on' : '')}>
+          {drafting && <div className="tcvrow"><b>Phiên bản {t.version}</b><span className="tstatus warn">Đang soạn</span><span className="sub">{[dmeta?.updated_at ? 'sửa ' + fmtDay(dmeta.updated_at) : '', dmeta?.title && vers[0] && dmeta.title !== vers.find(v => v.version === live)?.meta.title ? `Tên cũ: ${vers.find(v => v.version === live)?.meta.title}` : ''].filter(Boolean).join(' · ')}</span><span /></div>}
+          {vers.map((v, k) => { const prev = vers[k + 1]?.meta.title
+            // Tên đổi so với phiên bản trước: ghi "Tên cũ" (bản đang soạn so với bản đang dùng)
+            return <div key={v.version} className={'tcvrow' + (snap?.version === v.version ? ' on' : '')}>
             <b>Phiên bản {v.version}</b>
             {v.version === live ? <span className="tstatus ok">Đang dùng</span> : <span className="tstatus off">Đã thay thế</span>}
-            <span className="sub">Ban hành {fmtDay(v.published_at)}{v.published_by_name ? ' · ' + v.published_by_name : ''}{v.note ? ' · ' + v.note : ''}</span>
+            <span className="sub" title={prev && prev !== v.meta.title ? `Tên cũ: ${prev}` : undefined}>Ban hành {fmtDay(v.published_at)}{v.published_by_name ? ' · ' + v.published_by_name : ''}{prev && prev !== v.meta.title ? ` · Tên cũ: ${prev}` : ''}{v.note ? ' · ' + v.note : ''}</span>
             <span className="tcvacts">{snap?.version === v.version ? <small className="sub">Đang xem</small>
               : <button type="button" className="linkbtn" onClick={() => { stopEdit(); setSnap(v); goto('ov') }}>Xem</button>}
               {v.version !== live && <button type="button" className="linkbtn" onClick={() => restore(v)}>Dùng lại</button>}</span>
-          </div>)}
+          </div> })}
         </section>}
       </div>
     </div>

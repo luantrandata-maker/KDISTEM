@@ -4729,6 +4729,9 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .main button.linkpill{height:auto;min-height:0;border:0;cursor:pointer;font:inherit;font-size:calc(12px * var(--fz,1))}
 .dash-flt>.dash-flt-end{margin-left:auto}
 /* Học liệu dạng thẻ (trường, chốt 04/12): hàng chọn kiểu xem · khối · tuần này · tìm; nhóm theo loại CT; thẻ chủ đề có 6 biểu tượng phần học liệu */
+.libstages{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.main .libstages button.tstatus.tstatus{border:1px solid transparent;min-height:0;height:calc(26px * var(--fz,1));padding:0 10px;cursor:pointer;box-shadow:none}.main .libstages button.tstatus.on{border-color:currentColor;box-shadow:0 0 0 1px currentColor}
+.main .libstages .tstatus.muted{background:#f1f5f9;color:#475569}.main .libstages .tstatus.warn{background:var(--warn-bg,#fef3c7);color:var(--warn-fg,#b45309)}.main .libstages .tstatus.info{background:#dbeafe;color:#1d4ed8}.main .libstages .tstatus.ok{background:var(--ok-bg,#dcfce7);color:var(--ok-fg,#15803d)}
 .libbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .libbar>.distpills{margin:0}
 .main .libbar .seg>button.on{background:var(--primary);color:#fff}

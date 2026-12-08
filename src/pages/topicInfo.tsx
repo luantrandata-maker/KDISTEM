@@ -5,6 +5,7 @@ import { gradeName, useEduLevels } from '../lib/eduLevels'
 import { frameErr, type ProgramModule, type ProgramTopic } from '../lib/programFrame'
 import { SubjectMulti, SubjectPicker } from '../components/Pickers'
 import { FormActions } from '../components/Drawer'
+import { useTopicReview } from '../lib/topicReview'
 import { STATUS_LABEL, topicDrafting, topicStatus, type TopicStatus } from '../lib/topicParts'
 
 // Thông tin chung của một chủ đề (v71): phần xem (thẻ Học phần → Khối → Số tiết → Thứ tự bài → Mã, môn, sản phẩm, yêu cầu cần đạt)
@@ -58,6 +59,7 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
       setBase(c); setFS(x => ({ ...x, ...c }))
     })
   }, [t])
+  const { can } = useTopicReview(live == null)   // đang bật duyệt: chỉ người duyệt chọn được Đã ban hành
   const [seqTouched, setSeqTouched] = useState(false)
   // Thêm mới: đổi học phần / khối thì thứ tự bài tự lấy bài tiếp theo (trừ khi đã gõ tay)
   const setF = (x: TopicDraft) => setFS(!f.id && nextSeq && !seqTouched && (x.module_id !== f.module_id || x.grade !== f.grade) ? { ...x, seq: nextSeq(x.module_id, x.grade) } : x)
@@ -110,7 +112,7 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
         <label className="field"><span>Thứ tự bài</span><input type="number" min={1} max={999} value={f.seq} onChange={e => { setSeqTouched(true); setF({ ...f, seq: Number(e.target.value) }) }} /></label>
         <label className="field"><span>Số tiết</span><input type="number" min={0} max={200} value={f.periods} onChange={e => setF({ ...f, periods: Number(e.target.value) })} /></label>
         <label className="field"><span>Trạng thái</span><select value={topicStatus(f)} onChange={e => { const v = e.target.value as TopicStatus; setF({ ...f, active: v !== 'off', released: v === 'released' ? true : v === 'building' ? false : !!f.released }) }}>
-          {((live != null ? ['released', 'off'] : ['building', 'released', 'off']) as TopicStatus[]).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
+          {((live != null ? ['released', 'off'] : ['building', 'released', 'off']) as TopicStatus[]).filter(k => live != null || k !== 'released' || can || f.released).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
         <label className="field"><span>Môn chủ trì</span><SubjectPicker value={f.main_subject} onChange={v => setF({ ...f, main_subject: v || null })} emptyLabel="— Không —" /></label>
         <div className="field s2"><span>Môn phối hợp</span>
           <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} exclude={f.main_subject ? [f.main_subject] : []} ariaLabel="Môn phối hợp" /></div>

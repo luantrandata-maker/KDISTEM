@@ -4213,6 +4213,50 @@ select pg_temp.chk('admin_ph', 'EL 192: câu hỏi khó lọc nhiều lớp ch�
 delete from question_bank where stem = 'ISO-192 câu';
 delete from program_topics where title = 'ISO-192 chủ đề';
 
+-- 198: duyệt học liệu trước khi ban hành
+select pg_temp.mk('kdi2', '@platform', 'platform_admin');
+create or replace function pg_temp.t198() returns uuid language sql as $$ select id from program_topics where title = 'ISO-198' $$;
+create or replace function pg_temp.set198(v text) returns void language plpgsql as $$ begin
+  perform set_config('kdi.topic_review', '1', false); update program_topics set review = v where id = pg_temp.t198(); perform set_config('kdi.topic_review', '', false); end $$;
+insert into program_topics (module_id, grade, seq, title, periods) select id, 6, 98, 'ISO-198', 2 from program_modules where track_code = 'CT1' order by sort limit 1;
+select pg_temp.chk('admin_ph', 'DH 198: trường không đọc được thiết lập', $q$select (topic_review_info() is null)::text$q$, 'true');
+select pg_temp.chk('admin_ph', 'DH 198: trường không đổi được thiết lập', $q$select topic_review_save(false, '{}')$q$, 'ERR');
+select pg_temp.chk('kdi', 'DH 198: mặc định tắt, ai ở KDI cũng ban hành được', $q$select (not (topic_review_info()->>'enabled')::boolean and topic_can_publish())::text$q$, 'true');
+select pg_temp.chk('kdi', 'DH 198: đang tắt thì không gửi duyệt', format($q$select topic_review_send(%L)$q$, pg_temp.t198()), 'ERR*');
+select pg_temp.chk('kdi', 'DH 198: bật phải có người duyệt', $q$select topic_review_save(true, '{}')$q$, 'ERR*');
+select pg_temp.chk('kdi', 'DH 198: người duyệt phải là tài khoản KDI', $q$select topic_review_save(true, array[(select id from profiles where email = 'admin_ph@iso-test.local')])$q$, 'ERR*');
+update topic_review_settings set enabled = true, reviewers = array[(select id from profiles where email = 'kdi2@iso-test.local')] where id = 1;
+select pg_temp.chk('kdi', 'DH 198: không phải người duyệt thì không đổi thiết lập', $q$select topic_review_save(false, '{}')$q$, 'ERR');
+select pg_temp.chk('kdi', 'DH 198: không phải người duyệt thì không ban hành', format($q$select topic_publish(%L)$q$, pg_temp.t198()), 'ERR');
+select pg_temp.chk('kdi', 'DH 198: không ban hành bằng cách sửa thẳng trạng thái', format($q$update program_topics set released = true where id = %L$q$, pg_temp.t198()), 'ERR');
+select pg_temp.chk('kdi', 'DH 198: không tạo mới chủ đề ở trạng thái đã ban hành', format($q$insert into program_topics (module_id, grade, seq, title, periods, released) select module_id, 6, 99, 'ISO-198b', 1, true from program_topics where id = %L$q$, pg_temp.t198()), 'ERR');
+select pg_temp.chk('kdi', 'DH 198: chủ đề trống không gửi duyệt được', format($q$select topic_review_send(%L)$q$, pg_temp.t198()), 'ERR*');
+insert into program_topic_items (topic_id, kind, seq, title) values (pg_temp.t198(), 'plan', 1, 'ISO-198 giáo án');
+select pg_temp.chk('kdi', 'DH 198: có nội dung thì gửi duyệt được', format($q$with x as (select topic_review_send(%L)) select count(*) from x$q$, pg_temp.t198()), '1');
+insert into topic_reviews (topic_id, sent_by, sent_by_name) values (pg_temp.t198(), (select id from profiles where email = 'kdi@iso-test.local'), 'Thử kdi') on conflict (topic_id) do nothing;
+select pg_temp.set198('pending');
+select pg_temp.chk('kdi', 'DH 198: chờ duyệt thì khoá thêm nội dung', format($q$insert into program_topic_items (topic_id, kind, seq, title) values (%L, 'lecture', 1, 'x')$q$, pg_temp.t198()), 'ERR*');
+select pg_temp.chk('kdi2', 'DH 198: chờ duyệt thì người duyệt cũng không sửa', format($q$update program_topic_items set title = 'x' where topic_id = %L$q$, pg_temp.t198()), 'ERR*');
+select pg_temp.chk('kdi', 'DH 198: chờ duyệt thì khoá thông tin chung', format($q$update program_topics set periods = 9 where id = %L$q$, pg_temp.t198()), 'ERR*');
+select pg_temp.chk('kdi', 'DH 198: không tự đổi cột trạng thái duyệt', format($q$update program_topics set review = null where id = %L$q$, pg_temp.t198()), 'ERR*');
+select pg_temp.chk('kdi', 'DH 198: người soạn không trả lại được', format($q$select topic_review_return(%L, 'x')$q$, pg_temp.t198()), 'ERR');
+select pg_temp.chk('kdi2', 'DH 198: trả lại phải có lý do', format($q$select topic_review_return(%L, ' ')$q$, pg_temp.t198()), 'ERR*');
+select pg_temp.chk('kdi2', 'DH 198: người duyệt trả lại được', format($q$with x as (select topic_review_return(%L, 'Thiếu đáp án')) select count(*) from x$q$, pg_temp.t198()), '1');
+select pg_temp.chk('kdi2', 'DH 198: chỉ người gửi rút lại được', format($q$select topic_review_withdraw(%L)$q$, pg_temp.t198()), 'ERR');
+select pg_temp.chk('kdi', 'DH 198: người gửi rút lại được', format($q$with x as (select topic_review_withdraw(%L)) select count(*) from x$q$, pg_temp.t198()), '1');
+select pg_temp.chk('admin_ph', 'DH 198: trường không đọc lượt duyệt', $q$select count(*) from topic_reviews$q$, '0');
+select pg_temp.chk('kdi2', 'DH 198: người duyệt ban hành được', format($q$select topic_publish(%L)$q$, pg_temp.t198()), '1');
+select pg_temp.set198(null);
+select set_config('request.jwt.claims', '', false);
+update program_topics set released = true where id = pg_temp.t198();
+select pg_temp.chk('kdi', 'DH 198: đã ban hành thì không sửa thẳng nội dung đang dùng', format($q$update program_topic_items set title = 'x' where topic_id = %L$q$, pg_temp.t198()), 'ERR');
+select pg_temp.chk('kdi', 'DH 198: đã ban hành thì không sửa thẳng tên', format($q$update program_topics set title = 'x' where id = %L$q$, pg_temp.t198()), 'ERR');
+select pg_temp.chk('kdi', 'DH 198: vẫn đổi được thứ tự, ngừng dùng', format($q$update program_topics set seq = 97, active = false where id = %L$q$, pg_temp.t198()), 'rows:1');
+select pg_temp.chk('kdi', 'DH 198: vẫn mở được bản đang soạn', format($q$select topic_draft_open(%L)$q$, pg_temp.t198()), '2');
+select pg_temp.chk('kdi2', 'DH 198: chưa có thay đổi thì không gửi duyệt', format($q$select topic_review_send(%L)$q$, pg_temp.t198()), 'ERR*');
+delete from program_topics where title = 'ISO-198';
+update topic_review_settings set enabled = false, reviewers = '{}' where id = 1;
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

@@ -15,10 +15,12 @@ export type ProgramTopic = {
   version?: number; live_version?: number | null
   /** 195: số lần sửa nhỏ của bản đang dùng (chỉ dùng trong hệ thống, không hiện ra giao diện); phiên bản mới chờ áp dụng từ năm học next_year */
   live_minor?: number; next_version?: number | null; next_year?: string | null
+  /** 198: pending = chờ duyệt (khoá sửa), returned = bị trả lại */
+  review?: 'pending' | 'returned' | null
 }
 export type MaterialGroup = { id: string; name: string; description: string; sort: number; active: boolean; updated_at?: string }
 
-export const frameErr = (m: string) => (/schema cache|does not exist|relation .* does not exist/i.test(m) ? 'Hãy chạy migration 147–150 trên Supabase.'
+export const frameErr = (m: string) => (/duyệt/.test(m) ? m.replace(/ \w{5}$/, '') : /schema cache|does not exist|relation .* does not exist/i.test(m) ? 'Hãy chạy migration 147–150 trên Supabase.'
   : /row-level|42501|permission/i.test(m) ? 'Chỉ quản trị nền tảng KDI sửa được khung chương trình.'
   : /23503|foreign key/i.test(m) ? 'Mục này còn dữ liệu bên trong (học phần còn chủ đề) nên chưa xoá được — hãy chuyển sang "Ngừng dùng".'
   : /23505|duplicate/i.test(m) ? 'Tên này đã có.'

@@ -13,6 +13,7 @@ import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, term
 import { PpctBar } from '../ppct/PpctBar'
 import { ORG_STATUS } from '../ppct/org'
 import { CTGD_OPEN, PPCT_OPEN } from '../ppct/openTarget'
+import { useMaterials } from './Materials'
 import { IssuePills, NeedDrawer, type NeedAct, type NeedView } from './SchoolNeeds'
 import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type SchoolStatus } from './status'
 
@@ -39,7 +40,8 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   const [fStep, setFStep] = useState<number | null>(null)   // bấm "N trường chưa" ở Tiến độ triển khai: chỉ xem các trường chưa qua bước đó
   // Biểu đồ tương tác (chốt 04/12): bấm một thanh (tỉnh / gói / cấp) bật / tắt bộ lọc đó, mọi biểu đồ và bảng cùng đổi
   const tog = (set: (f: (v: string[]) => string[]) => void, v: string) => set(a => a.includes(v) ? a.filter(x => x !== v) : [...a, v])
-  const { topics, schools, byOrg, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
+  const { topics, modules, schools, byOrg, loaded, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
+  const mat = useMaterials(topics, modules, kdi)
   const years = useYears(year)
   // 184: gói sắp hết hạn (năm cuối, còn ≤ 60 ngày) và đã hết hạn năm trước mà chưa gia hạn
   const [prev, setPrev] = useState<SchoolPkgRow[]>([])
@@ -179,7 +181,9 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
       { label: 'Trường cần hỗ trợ', onClick: help.length ? () => jump('ph1-help') : undefined, value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
       { label: 'Gói sắp hết hạn', onClick: ending.length ? () => jump('ph1-ending') : undefined, value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: ending.some(r => daysLeft(r) < 0) ? `${new Set(ending.filter(r => daysLeft(r) < 0).map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },
+      ...(kdi ? [mat.tile] : []),
     ]} />
+    {kdi && mat.drawer}
     {todo != null && <Drawer closeOnOutside title={`${todo === 1 ? 'Chưa gắn gói xong' : 'Chưa ban hành đủ phân phối'} · ${todoRows.length} trường`} onClose={() => setTodo(null)}>
       <DataTable id={'ph1-todo-' + todo} className="ttwrap" fitCols simple noFoot noTools rows={todoRows} rowKey={s => s.org_id} noun="trường" empty="Không còn trường nào."
         cols={base.filter(c => ['name', 'pkg', todo === 1 ? 'asg' : 'pp'].includes(c.key))} onRow={s => { setTodo(null); open(s.org_id) }} />
@@ -215,6 +219,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
             parts: pkgsUsed.map(p => ({ v: x.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
       </DashCard>
     </div>
+    {kdi && mat.card}
     <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.5fr' }}>
       <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước, từ gắn gói tới khi giáo viên bắt đầu ghi nhận đã dạy. Bấm &quot;N trường chưa&quot; để chỉ xem các trường đó.">
         <StepList total={pre.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} />

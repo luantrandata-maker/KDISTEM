@@ -1,5 +1,5 @@
 // Công cụ của bảng dạng mới (DataTable `pro`): ngăn kéo "Bộ lọc" có ghim, menu thao tác dòng ⋮, khung nổi dùng chung.
-import { createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 /** Bật dạng bảng mới mặc định cho mọi DataTable bên trong (App đặt cho phân hệ 1, 2). */
@@ -30,7 +30,8 @@ export function Pop({ anchor, onClose, children, width, align = 'left', classNam
     style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}>{children}</div>, document.body)
 }
 
-export type RowAction = { label: string; onClick: () => void; danger?: boolean }
+/** group: tên nhóm; mục đầu của một nhóm mới có vạch kẻ + tiêu đề nhỏ phía trên (vd DANH MỤC), tên mục không cần lặp tiền tố */
+export type RowAction = { label: string; onClick: () => void; danger?: boolean; group?: string }
 
 /** Nút ⋮ cuối dòng: mở danh sách thao tác của riêng dòng đó. */
 export function RowMenu({ items, label }: { items: RowAction[]; label: string }) {
@@ -42,7 +43,9 @@ export function RowMenu({ items, label }: { items: RowAction[]; label: string })
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" /></svg>
     </button>
     {open && <Pop anchor={btn.current} onClose={() => setOpen(false)} align="right" className="tmenu">
-      {items.map(a => <button key={a.label} type="button" className={a.danger ? 'danger' : undefined} onClick={() => { setOpen(false); a.onClick() }}>{a.label}</button>)}
+      {items.map((a, k) => <Fragment key={a.label}>
+        {a.group && a.group !== items[k - 1]?.group && <>{k > 0 && <hr />}<div className="tmgrp">{a.group}</div></>}
+        <button type="button" className={a.danger ? 'danger' : undefined} onClick={() => { setOpen(false); a.onClick() }}>{a.label}</button></Fragment>)}
     </Pop>}
   </>
 }

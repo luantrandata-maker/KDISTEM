@@ -4742,3 +4742,13 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .trackselect>.progdot{position:absolute;left:11px;top:50%;transform:translateY(-50%);margin:0;pointer-events:none}
 .trackselect>.progdot+select{padding-left:26px}
 .hdsel{width:auto;max-width:280px}
+/* Form Thêm / sửa gói (chốt 08/12, phương án A): cột chính Thông tin + Nội dung gói, thẻ phụ bên phải là Thẻ giới thiệu */
+.pdgrid.pkfgrid{margin-top:0;gap:8px}
+.pkfmain{display:grid;gap:8px;min-width:0}
+.main .pkfh+.pkfgrades.pkfshared{margin-top:0}
+.pkfside .pkfsep{margin-top:14px}
+.pkfh{margin:0 0 10px;font-size:calc(15px * var(--fz,1))}
+.pkfpvl.pkfpvl2{margin-top:12px}
+.pkflv{display:inline-flex;align-items:center;gap:6px;padding-left:8px;margin-left:2px;border-left:1px solid var(--line)}
+.pkflv>em{font-style:normal;font-size:calc(12px * var(--fz,1));color:var(--muted)}
+.tmenu .tmgrp{padding:4px 10px 2px;font-size:calc(11px * var(--fz,1));font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}

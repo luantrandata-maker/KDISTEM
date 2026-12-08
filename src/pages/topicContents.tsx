@@ -7,7 +7,8 @@ import { readKitFile, type KitDraft, type KitStep } from '../lib/kitImport'
 import type { MaterialGroup, ProgramModule, ProgramTopic } from '../lib/programFrame'
 import { useStemTracks } from '../lib/stemTracks'
 import { STATUS_LABEL, TOPIC_KINDS, reloadTopicParts, topicDrafting, topicStatus } from '../lib/topicParts'
-import { fmtDay } from '../lib/schoolPackages'
+import { fmtDay, yearLabel } from '../lib/schoolPackages'
+import { ChangesTable, NextBanner, PublishPanel, VER_COLS, verLabel, type TopicVer } from './topicVersions'
 import { StatusSwitch, type StatusStep } from '../components/StatusSwitch'
 import { TopicForm, TopicOverview } from './topicInfo'
 import { embedUrl } from './elearning/common'
@@ -162,8 +163,8 @@ function StepList({ steps }: { steps: KitStep[] }) {
   </div>
 }
 
-// Phiên bản chủ đề (194): bảng chính là bản đang dùng; KDI sửa chủ đề đã ban hành thì sửa ở bản nháp (Phiên bản n+1 · Đang soạn)
-type TopicVer = { version: number; meta: Partial<ProgramTopic>; items: TopicItem[]; note: string; published_at: string; published_by_name: string }
+// Phiên bản chủ đề (194, 195): bảng chính là bản đang dùng; KDI sửa chủ đề đã ban hành thì sửa ở bản nháp, rồi Ban hành thành
+// sửa nhỏ (1.1) hoặc phiên bản mới (2, áp dụng ngay hoặc từ năm học sau). Xem topicVersions.tsx
 const LIVE_ITEMS = 'program_topic_items', DRAFT_ITEMS = 'program_topic_draft_items'
 
 export function TopicContents({ topic, admin, onTopicChanged, module }: { topic: ProgramTopic; admin: boolean; onTopicChanged?: (t?: ProgramTopic) => void
@@ -193,7 +194,10 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   const infoSaved = () => { setInfoEdit(false); setEdit(null); setAsk(false); refetch() }
   // Phiên bản: drafting = KDI đang soạn phiên bản mới; dmeta = thông tin chung của bản nháp; snap = đang xem lại một phiên bản cũ
   const drafting = admin && topicDrafting(t)
-  const live = t.live_version ?? null
+  const live = t.live_version ?? null, liveMinor = t.live_minor ?? 0
+  const liveLabel = verLabel(live, liveMinor)
+  const [pub, setPub] = useState(false)            // khung Ban hành đang mở
+  const [chg, setChg] = useState<string | null>(null)   // dòng phiên bản đang mở bảng thay đổi
   const tbl = drafting ? DRAFT_ITEMS : LIVE_ITEMS
   const [dmeta, setDmeta] = useState<Partial<ProgramTopic> | null>(null)
   const [vers, setVers] = useState<TopicVer[]>([])
@@ -204,10 +208,10 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   }, [topicId, drafting, t.version, t.updated_at])
   useEffect(() => {
     setSnap(null)
-    if (admin && live != null) supabase.from('program_topic_versions').select('version, meta, items, note, published_at, published_by_name').eq('topic_id', topicId)
-      .order('version', { ascending: false }).then(({ data }) => setVers((data ?? []) as TopicVer[]))
+    if (admin && live != null) supabase.from('program_topic_versions').select(VER_COLS).eq('topic_id', topicId)
+      .order('version', { ascending: false }).order('minor', { ascending: false }).then(({ data }) => setVers((data ?? []) as unknown as TopicVer[]))
     else setVers([])
-  }, [topicId, admin, live])
+  }, [topicId, admin, live, liveMinor, t.next_version])
   const [items, setItems] = useState<TopicItem[]>([])
   const [groups, setGroups] = useState<MaterialGroup[]>([])
   const [kind, setKind] = useState<Kind>('plan')
@@ -280,7 +284,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
 
   // Nội dung đang hiện: phiên bản cũ đang xem lại > bản nháp (KDI) > bản đang dùng
   const tv: ProgramTopic = snap ? { ...t, ...snap.meta } : drafting && dmeta ? { ...t, ...dmeta, id: t.id } : t
-  const shown = snap ? snap.items : items
+  const shown = snap ? snap.items as unknown as TopicItem[] : items
   if (importing) return <div style={{ marginTop: 16 }}>
     <TopicImport topic={tv} items={items} tbl={tbl} toDraft={drafting} onClose={() => setImporting(false)} onDone={k => { setImporting(false); setKind(k); reload(); reloadTopicParts(); onTopicChanged?.() }} />
   </div>
@@ -365,45 +369,52 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   // Ban hành (194): lần đầu → Phiên bản 1; đang soạn phiên bản mới → bản nháp thay bản đang dùng, bản cũ lưu vào lịch sử
   const rpc = async (fn: string, args: Record<string, unknown>, after?: () => void) => {
     const { error } = await supabase.rpc(fn, args)
-    if (error) return /function|schema cache/i.test(error.message) ? 'Hãy chạy migration 194 trên Supabase.' : errText(error.message)
+    if (error) return /function|schema cache/i.test(error.message) ? 'Hãy chạy migration 194–195 trên Supabase.' : errText(error.message)
     stopEdit(); await refetch(); reloadTopicParts(); after?.()
   }
   const publish = () => rpc('topic_publish', { p_topic: topicId, p_note: '' })
+  const published = async () => { setPub(false); stopEdit(); await refetch(); reloadTopicParts() }
   const ts = topicStatus(t)
   const stSteps: StatusStep[] = ts === 'building' ? [{ label: 'Ban hành', run: publish }]
-    : ts === 'released' && drafting ? [{ label: `Ban hành phiên bản ${t.version}`, run: publish,
-        confirm: `Ban hành Phiên bản ${t.version} của "${t.title}"?\n\nTrường và giáo viên dùng nội dung mới ngay. Phiên bản ${live} vẫn lưu trong lịch sử phiên bản.` }]
+    : ts === 'released' && drafting ? (pub ? [] : [{ label: 'Ban hành', run: async () => { stopEdit(); setSnap(null); setPub(true); goto('ov') } }])
     : ts === 'released' ? [{ label: 'Ngừng dùng', tone: 'stop', confirm: `Ngừng dùng "${t.title}"? Chủ đề ẩn khỏi gói và học liệu cho trường; bật lại bằng "Dùng lại".`, run: () => setStatus({ active: false }) }]
     : [{ label: 'Dùng lại', run: () => setStatus({ active: true, released: true }) }]
-  const stNow = drafting ? `Phiên bản ${t.version} · Đang soạn` : ts === 'released' && live != null ? `Phiên bản ${live} · ${STATUS_LABEL.released}` : STATUS_LABEL[ts]
+  const stNow = drafting ? 'Đang soạn thay đổi' : ts === 'released' && live != null ? `Phiên bản ${liveLabel} · ${STATUS_LABEL.released}` : STATUS_LABEL[ts]
   const stSwitch = <StatusSwitch now={stNow} tone={drafting ? 'warn' : { building: 'warn', released: 'ok', off: 'off' }[ts]} steps={stSteps} onError={setMsg} />
   const ed = admin && infoEdit && !snap
   function stopEdit() { setInfoEdit(false); setEdit(null); setAsk(false) }
   // Sửa chủ đề đã ban hành: hỏi một lần rồi mở bản nháp Phiên bản n+1; trường vẫn dùng phiên bản đang dùng
   async function startEdit() {
-    setSnap(null)
+    setSnap(null); setPub(false)
     if (live != null && !drafting) {
-      if (!confirm(`Sửa sẽ tạo Phiên bản ${live + 1} (đang soạn).\n\nTrường và giáo viên vẫn dùng Phiên bản ${live} cho tới khi bấm Ban hành. Tiếp tục?`)) return
+      if (!confirm(`Phần sửa được lưu ở bản đang soạn.\n\nTrường và giáo viên vẫn dùng Phiên bản ${liveLabel} cho tới khi bấm Ban hành (sửa nhỏ hoặc phiên bản mới). Tiếp tục?`)) return
       const err = await rpc('topic_draft_open', { p_topic: topicId })
       if (err) return setMsg(err)
     }
     setInfoEdit(true)
   }
   const dropDraft = async () => {
-    if (!confirm(`Bỏ Phiên bản ${t.version} đang soạn, quay về Phiên bản ${live} đang dùng?`)) return
-    const err = await rpc('topic_draft_drop', { p_topic: topicId }); if (err) setMsg(err)
+    if (!confirm(`Bỏ các thay đổi đang soạn, quay về Phiên bản ${liveLabel} đang dùng?`)) return
+    setPub(false); const err = await rpc('topic_draft_drop', { p_topic: topicId }); if (err) setMsg(err)
+  }
+  const unschedule = async () => {
+    if (!confirm(`Huỷ lịch áp dụng Phiên bản ${t.next_version}?\n\nNội dung Phiên bản ${t.next_version} về lại bản đang soạn để sửa tiếp; các trường vẫn dùng Phiên bản ${liveLabel}.`)) return
+    const err = await rpc('topic_unschedule', { p_topic: topicId }); if (err) setMsg(err)
   }
   const restore = async (v: TopicVer) => {
-    if (!confirm(`Dùng lại Phiên bản ${v.version}?\n\nNội dung Phiên bản ${v.version} được chép thành Phiên bản ${drafting ? t.version : (live ?? 0) + 1} (đang soạn)`
-      + (drafting ? `, thay phần đang soạn.` : '.') + `\nTrường vẫn dùng Phiên bản ${live} cho tới khi bấm Ban hành.`)) return
-    const err = await rpc('topic_version_restore', { p_topic: topicId, p_version: v.version }, () => setSnap(null)); if (err) setMsg(err)
+    const l = verLabel(v.version, v.minor)
+    if (!confirm(`Dùng lại Phiên bản ${l}?\n\nNội dung Phiên bản ${l} được chép vào bản đang soạn${drafting ? ', thay phần đang soạn' : ''}.`
+      + `\nTrường vẫn dùng Phiên bản ${liveLabel} cho tới khi bấm Ban hành.`)) return
+    const err = await rpc('topic_version_restore', { p_topic: topicId, p_version: v.version, p_minor: v.minor }, () => setSnap(null)); if (err) setMsg(err)
   }
-  const bar = admin ? <span className="tcbar2">{ed ? <>
+  const bar = admin && !(pub && drafting) ? <span className="tcbar2">{ed ? <>
       <button type="button" onClick={stopEdit}>Huỷ</button>
       <button type="button" className="primary" onClick={() => saveRef.current?.()}>Lưu</button></>
     : <>{stSwitch}<button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={startEdit}><Icon n="pencil" size={17} /></button>
-      {drafting && <button type="button" aria-label={`Bỏ Phiên bản ${t.version} đang soạn`} title={`Bỏ Phiên bản ${t.version} đang soạn, quay về Phiên bản ${live}`} className="abtn iconbtn" onClick={dropDraft}><Icon n="trash" size={17} /></button>}</>}</span> : null
-  const liveV = vers.find(v => v.version === live)
+      {drafting && <button type="button" aria-label="Bỏ các thay đổi đang soạn" title={`Bỏ các thay đổi đang soạn, quay về Phiên bản ${liveLabel}`} className="abtn iconbtn" onClick={dropDraft}><Icon n="trash" size={17} /></button>}</>}</span> : null
+  const liveV = vers.find(v => v.version === live && v.minor === liveMinor)
+  const vkey = (v: TopicVer) => v.version + '.' + v.minor
+  const isSnap = (v: TopicVer) => !!snap && vkey(snap) === vkey(v)
 
   return <div className="tconewrap" ref={wrapRef}>
     {bar && (slot ? createPortal(bar, slot) : <div className="tcbarin">{bar}</div>)}
@@ -417,11 +428,13 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
         {vers.length > 0 && <button type="button" className={cur === 'ver' ? 'on' : ''} onClick={() => goto('ver')}><span className="tcst ov" aria-hidden>v</span>Phiên bản<i>{vers.length}</i></button>}
       </div></nav>
       <div className="tcsecs">
-        {snap ? <div className="tcverban"><span>ⓘ Đang xem <b>Phiên bản {snap.version}</b> (ban hành {fmtDay(snap.published_at)}{snap.published_by_name ? ' · ' + snap.published_by_name : ''}){snap.version === live ? ', phiên bản đang dùng' : ''}.</span>
-            {snap.version !== live && <button type="button" className="linkbtn" onClick={() => restore(snap)}>Dùng lại phiên bản này</button>}
-            <button type="button" className="linkbtn" onClick={() => setSnap(null)}>Quay lại {drafting ? `Phiên bản ${t.version} đang soạn` : 'bản hiện tại'}</button></div>
-          : drafting && <div className="tcverban"><span>ⓘ Trường và giáo viên đang dùng <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.published_at)})` : ''}. Phiên bản {t.version} chỉ thay khi bấm Ban hành.</span>
-            {liveV && <button type="button" className="linkbtn" onClick={() => setSnap(liveV)}>Xem Phiên bản {live}</button>}</div>}
+        {pub && drafting ? <PublishPanel t={t} bar={slot} onDone={published} onCancel={() => setPub(false)} />
+          : snap ? <div className="tcverban"><span>ⓘ Đang xem <b>Phiên bản {verLabel(snap.version, snap.minor)}</b> (ban hành {fmtDay(snap.published_at)}{snap.published_by_name ? ' · ' + snap.published_by_name : ''}){liveV && isSnap(liveV) ? ', phiên bản đang dùng' : ''}.</span>
+            {!(liveV && isSnap(liveV)) && <button type="button" className="linkbtn" onClick={() => restore(snap)}>Dùng lại phiên bản này</button>}
+            <button type="button" className="linkbtn" onClick={() => setSnap(null)}>Quay lại {drafting ? 'bản đang soạn' : 'bản hiện tại'}</button></div>
+          : drafting ? <div className="tcverban"><span>ⓘ Trường và giáo viên đang dùng <b>Phiên bản {liveLabel}</b>{liveV ? ` (ban hành ${fmtDay(liveV.published_at)})` : ''}. Thay đổi đang soạn chỉ áp dụng khi bấm Ban hành.</span>
+            {liveV && <button type="button" className="linkbtn" onClick={() => setSnap(liveV)}>Xem Phiên bản {liveLabel}</button>}</div> : null}
+        {!pub && !snap && <NextBanner t={t} admin={admin} onUnschedule={admin ? unschedule : undefined} />}
         <section className="tcsec tcbox" data-sec="ov" ref={el => { secRefs.current.ov = el }}>
           <div className="tcsech"><span className="tcno ov">i</span><h3>Thông tin chung</h3><span style={{ flex: 1 }} />
             {ed && <small className="tcediting">Đang chỉnh sửa</small>}</div>
@@ -457,17 +470,22 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
         </div>
         {vers.length > 0 && <section className="tcsec tcbox tcvers" data-sec="ver" ref={el => { secRefs.current.ver = el }}>
           <div className="tcsech"><span className="tcno ov">v</span><h3>Phiên bản</h3></div>
-          {drafting && <div className="tcvrow"><b>Phiên bản {t.version}</b><span className="tstatus warn">Đang soạn</span><span className="sub">{[dmeta?.updated_at ? 'sửa ' + fmtDay(dmeta.updated_at) : '', dmeta?.title && vers[0] && dmeta.title !== vers.find(v => v.version === live)?.meta.title ? `Tên cũ: ${vers.find(v => v.version === live)?.meta.title}` : ''].filter(Boolean).join(' · ')}</span><span /></div>}
-          {vers.map((v, k) => { const prev = vers[k + 1]?.meta.title
-            // Tên đổi so với phiên bản trước: ghi "Tên cũ" (bản đang soạn so với bản đang dùng)
-            return <div key={v.version} className={'tcvrow' + (snap?.version === v.version ? ' on' : '')}>
-            <b>Phiên bản {v.version}</b>
-            {v.version === live ? <span className="tstatus ok">Đang dùng</span> : <span className="tstatus off">Đã thay thế</span>}
-            <span className="sub" title={prev && prev !== v.meta.title ? `Tên cũ: ${prev}` : undefined}>Ban hành {fmtDay(v.published_at)}{v.published_by_name ? ' · ' + v.published_by_name : ''}{prev && prev !== v.meta.title ? ` · Tên cũ: ${prev}` : ''}{v.note ? ' · ' + v.note : ''}</span>
-            <span className="tcvacts">{snap?.version === v.version ? <small className="sub">Đang xem</small>
-              : <button type="button" className="linkbtn" onClick={() => { stopEdit(); setSnap(v); goto('ov') }}>Xem</button>}
-              {v.version !== live && <button type="button" className="linkbtn" onClick={() => restore(v)}>Dùng lại</button>}</span>
-          </div> })}
+          {drafting && <div className="tcvrow"><b>Đang soạn</b><span className="tstatus warn">Chưa ban hành</span><span className="sub">{[dmeta?.updated_at ? 'sửa ' + fmtDay(dmeta.updated_at) : '', dmeta?.title && liveV && dmeta.title !== liveV.meta.title ? `Tên cũ: ${liveV.meta.title}` : ''].filter(Boolean).join(' · ')}</span><span /></div>}
+          {vers.map((v, k) => { const prev = vers[k + 1]?.meta.title, open = chg === vkey(v), wait = !v.applied_at
+            // Tên đổi so với phiên bản trước: ghi "Tên cũ"
+            return <Fragment key={vkey(v)}><div className={'tcvrow' + (isSnap(v) ? ' on' : '')}>
+            <b>Phiên bản {verLabel(v.version, v.minor)}</b>
+            {wait ? <span className="tstatus info">Từ {yearLabel(v.effective_year ?? '')}</span>
+              : v.version === live && v.minor === liveMinor ? <span className="tstatus ok">Đang dùng</span>
+              : v.kind === 'minor' ? <span className="tstatus muted">Sửa nhỏ</span> : <span className="tstatus off">Đã thay thế</span>}
+            <span className="sub" title={v.note || undefined}>{wait ? 'Chờ áp dụng · ' : ''}Ban hành {fmtDay(v.published_at)}{v.published_by_name ? ' · ' + v.published_by_name : ''}{prev && prev !== v.meta.title ? ` · Tên cũ: ${prev}` : ''}{v.note ? ' · ' + v.note : ''}</span>
+            <span className="tcvacts">
+              {v.changes?.length > 0 && <button type="button" className="linkbtn" onClick={() => setChg(open ? null : vkey(v))}>{open ? 'Ẩn thay đổi' : `${v.changes.length} thay đổi`}</button>}
+              {isSnap(v) ? <small className="sub">Đang xem</small>
+                : <button type="button" className="linkbtn" onClick={() => { stopEdit(); setPub(false); setSnap(v); goto('ov') }}>Xem</button>}
+              {wait ? <button type="button" className="linkbtn" onClick={unschedule}>Huỷ lịch</button>
+                : !(v.version === live && v.minor === liveMinor) && <button type="button" className="linkbtn" onClick={() => restore(v)}>Dùng lại</button>}</span>
+          </div>{open && <div className="tcvchg"><ChangesTable changes={v.changes} /></div>}</Fragment> })}
         </section>}
       </div>
     </div>

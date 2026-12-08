@@ -10,7 +10,7 @@ export type Tile = { label: string; value: ReactNode; unit?: string; sub?: React
 export function StatTiles({ items }: { items: Tile[] }) {
   return <div className="dash-tiles" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
     {items.map(t => {
-      const body = <><small>{t.label}</small><span className="dash-tv"><b>{t.value}</b>{t.unit && <i>{t.unit}</i>}</span>{t.sub && <em>{t.sub}</em>}</>
+      const body = <><small>{t.label}</small><span className="dash-tv"><b>{t.value}</b>{t.unit && <i>{t.unit}</i>}</span>{t.sub && <em title={typeof t.sub === 'string' ? t.sub : undefined}>{t.sub}</em>}</>
       return t.onClick
         ? <button type="button" key={t.label} className={'dash-tile ' + (t.tone ?? '')} onClick={t.onClick}>{body}</button>
         : <div key={t.label} className={'dash-tile ' + (t.tone ?? '')}>{body}</div>
@@ -83,11 +83,11 @@ export function WeekChart({ plan, done, upto, total, labels = ['Đã dạy', 'K�
   }, [])
   const now = Math.max(1, upto)
   const n = Math.max(2, now, total ?? 0), full = n > now
-  // Trục y cố định 0–100% chia mỗi 25% (chốt 08/12); vượt 100% thì nới thêm từng nấc 25%
-  const top = Math.max(100, Math.ceil(Math.max(...plan.slice(0, n), ...done.slice(0, now), 0) / 25) * 25)
+  // Trục y cố định 0–100% chia mỗi 25% (chốt 08/12); số vượt 100% vẽ sát mép trên, chú thích vẫn ghi số thật
+  const top = 100
   const W = Math.max(240, bw || (big ? 520 : 320)), H = big ? 200 : 150, L = 34, B = 18, T = 8, R = 6
   const x = (i: number) => L + (i / (n - 1)) * (W - L - R)
-  const y = (v: number) => T + (1 - v / top) * (H - T - B)
+  const y = (v: number) => T + (1 - Math.min(v, top) / top) * (H - T - B)
   const path = (a: number[], from = 0) => a.map((v, i) => `${i ? 'L' : 'M'}${x(i + from).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
   const ticks = Array.from({ length: top / 25 + 1 }, (_, i) => i * 25)
   // Nhãn tuần: đủ năm thì T1, T5, T10, … và tuần cuối (bỏ nhãn quá sát tuần cuối); không thì đầu, giữa, cuối

@@ -107,7 +107,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
     : s.ppct.some(g => g.status === 'approved') ? 'part' : 'work'
   const ppCnt = (k: string) => shown.filter(s => ppSt(s) === k).length
   const ppSub = !n ? undefined : ppCnt('full') === n ? 'tất cả đã ban hành đủ khối'
-    : ([['part', 'ban hành một phần'], ['work', 'đang soạn'], ['none', 'chưa có']] as const).map(([k, l]) => [ppCnt(k), l] as const)
+    : ([['part', 'một phần'], ['work', 'đang soạn'], ['none', 'chưa có']] as const).map(([k, l]) => [ppCnt(k), l] as const)
       .filter(([c]) => c).map(([c, l]) => `${c} ${l}`).join(' · ')
   const help = shown.filter(s => s.issues.length)
   const helpBad = help.filter(s => s.issues.some(i => i.tone === 'bad')).length

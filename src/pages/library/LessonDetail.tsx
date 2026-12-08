@@ -10,7 +10,8 @@ import { ActionBar } from '../../components/ActionBar'
 import { useTopicNames } from '../lessons/LessonList'
 import { SlideView, SlideShow } from '../teacher/Lessons'
 import { LessonOutline, LessonPlayer, LessonShow, asLesson, lessonStats, allBlocks } from '../../lib/lessonBlocks'
-import { RightsChip, SCOPE, StatusChip, fmtDate, type Item, type Version } from './common'
+import { RightsChip, SCOPE, StatusChip, fmtDate, publishLibItem, type Item, type Version } from './common'
+import { StatusSwitch, type StatusStep } from '../../components/StatusSwitch'
 
 type Stat = { item_id: string; schools: number; copies: number; outdated: number }
 const SIDE_KEY = 'lsd-side'
@@ -94,19 +95,25 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
   ]
   const prog = item.edu_programs ? `${item.edu_programs.title} (v${item.edu_programs.version_no})` : item.program
   const pending = !!item.pending && item.status === 'published'
+  // Chuyển trạng thái một lần bấm (08/12): Nháp → Phát hành; có bản sửa → Phát hành bản sửa; đang phát hành → Thu hồi
+  const reload = () => loadItem(item.id).then(r => { if (r.item) setItem(r.item) })
+  const pubSteps: StatusStep[] = item.status !== 'published' || pending
+    ? [{ label: pending ? 'Phát hành bản sửa' : 'Phát hành', run: async () => { setErr(''); const e = await publishLibItem(item); if (e) return e; if (e === undefined) reload() } }]
+    : [{ label: 'Thu hồi', tone: 'stop', confirm: `Thu hồi “${item.title}”? Đơn vị nhận không thấy bài này nữa; bản các trường đã dùng vẫn giữ nguyên.`,
+        run: async () => { const { error } = await supabase.rpc('library_unpublish', { p_item: item.id }); if (error) return error.message; reload() } }]
 
   return <div className="lsd">
     {/* Đầu trang chuẩn (191, vòng 2): ← tên bài · trạng thái; Trình chiếu là nút chính, ✎ sửa ở cuối; thao tác phụ trong ⋯ */}
     <DetailHead back="Danh sách" onBack={onBack} title={item.title}
       extra={<><StatusChip s={item.status} />{item.status === 'published' && <span className="gpill">v{item.version}</span>}{pending && <span className="gpill warn">Có bản sửa chưa phát hành</span>}</>}
       sub={[item.topic_id ? topicName(item.topic_id) : 'Chưa gắn chủ đề', item.grades && 'Khối ' + item.grades].filter(Boolean).join(' · ')}
-      actions={<ActionBar items={[
-        { key: 'show', label: 'Trình chiếu', kind: 'primary', disabled: !canShow, onClick: () => setPlay('show') },
-        { key: 'pub', label: 'Phát hành…', title: 'Mở trình soạn để chọn nơi nhận và phát hành', onClick: () => onEdit(item.id) },
+      actions={<><ActionBar items={[
+        { key: 'show', label: 'Trình chiếu', disabled: !canShow, onClick: () => setPlay('show') },
         !!orgId && { key: 'dup', label: busy ? 'Đang nhân bản…' : 'Nhân bản', disabled: busy, onClick: dup },
         ...menu.map((m, k) => ({ key: 'm' + k, label: m.label, rank: 9, onClick: m.onClick })),
-        { key: 'edit', label: 'Sửa', icon: 'pencil', rank: 1, onClick: () => onEdit(item.id) },
-      ]} max={4} />} />
+      ]} max={4} /><StatusSwitch steps={pubSteps} onError={setErr} /><ActionBar items={[
+        { key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => onEdit(item.id) },
+      ]} /></>} />
     {err && <p className="err" role="alert">{err}</p>}
 
     <div className={'pdgrid lsdgrid' + (side ? '' : ' pdnoside')}>

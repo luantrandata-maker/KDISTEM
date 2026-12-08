@@ -706,12 +706,12 @@ export function SysLessons({ orgId }: { orgId?: string | null }) {
   const done = () => { setLib(null); setK(x => x + 1) }
   return <>
     {lib && <Suspense fallback={null}><LibraryManage orgId={orgId ?? null} only="lesson" start={lib.editId ? { editId: lib.editId } : { newKind: 'lesson' }} onDone={done} onChanged={() => setK(x => x + 1)} /></Suspense>}
-    {view && <Suspense fallback={<p className="sub">Đang mở bài giảng…</p>}>
+    {view && !lib && <Suspense fallback={<p className="sub">Đang mở bài giảng…</p>}>
       <LessonDetail key={view + k} id={view} orgId={orgId ?? null} onBack={() => setView(null)} onEdit={id => { setView(id); setLib({ editId: id }) }} /></Suspense>}
     {desk && <Suspense fallback={<p className="sub">Đang mở bài giảng…</p>}>
       <LessonDesk orgId={orgId ?? null} start={{ mode: 'view', id: desk }} onClose={() => { setDesk(null); setK(x => x + 1) }} /></Suspense>}
     {orgId && !view && !desk && !lib && <HeadAction><button type="button" className="primary ttadd" onClick={() => setLib({})}>+ Thêm bài giảng</button></HeadAction>}
-    <div hidden={!!view || !!desk}><LessonList scope="kdi" orgId={orgId ?? null} reload={k} onOpen={r => r.src === 'lib' ? setView(r.id) : setDesk(r.id)} /></div>
+    <div hidden={!!view || !!desk || !!lib}><LessonList scope="kdi" orgId={orgId ?? null} reload={k} onOpen={r => r.src === 'lib' ? setView(r.id) : setDesk(r.id)} /></div>
   </>
 }
 // Mẫu bài giảng: bài giảng soạn sẵn (is_template) — giáo viên bấm "Dùng mẫu này" để có bản của mình rồi sửa tiếp

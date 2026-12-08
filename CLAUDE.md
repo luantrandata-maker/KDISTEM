@@ -57,6 +57,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 ## 6. Kiểu chữ và màu
 - Dùng biến có sẵn (`--primary`, `--muted`, `--soft`, `--fz` cho nút Aa). Mọi cỡ chữ / chiều cao viết `calc(Npx * var(--fz,1))` để co theo nút Aa.
 - Màu gói / loại chương trình lấy theo màu đã cài (`program_packages.color`, `PROGRAM_COLOR`), không đặt màu cứng.
+- Loại chương trình hiện **tên** kèm chấm màu, không hiện mã: trong bảng dùng `TrackName`, trong form dùng `TrackSelect` (`components/TrackName.tsx`).
 - Biểu tượng dùng `Icon` (nét mảnh), không dùng emoji trên nút.
 
 ## 6b. Màn Tổng quan

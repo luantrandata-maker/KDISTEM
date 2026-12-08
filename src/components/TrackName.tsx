@@ -6,3 +6,17 @@ export function TrackName({ code }: { code: string | null | undefined }) {
   if (!code) return <span className="sub">—</span>
   return <span className="nw" title={trackName(code)}><span className="progdot" style={{ background: TRACK_COLOR[code] }} />{trackName(code)}</span>
 }
+
+/** Ô chọn loại chương trình trong form: hiện tên loại (không hiện mã), chấm màu của loại đang chọn bên trái */
+export function TrackSelect({ value, onChange, disabled, empty = '—' }: { value: string | null | undefined; onChange: (code: string) => void; disabled?: boolean; empty?: string }) {
+  const { tracks } = useStemTracks()
+  const v = value ?? ''
+  const list = tracks.filter(t => t.active !== false || t.code === v)
+  return <span className="trackselect">
+    {v && <span className="progdot" style={{ background: TRACK_COLOR[v] }} aria-hidden="true" />}
+    <select value={v} disabled={disabled} aria-label="Loại chương trình" onChange={e => onChange(e.target.value)}>
+      <option value="">{empty}</option>
+      {list.map(t => <option key={t.code} value={t.code}>{trackName(t.code)}</option>)}
+      {v && !list.some(t => t.code === v) && <option value={v}>{trackName(v)}</option>}
+    </select></span>
+}

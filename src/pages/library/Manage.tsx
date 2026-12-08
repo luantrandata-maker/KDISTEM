@@ -28,6 +28,8 @@ import {
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 import { EMPTY_PLAN, PlanEditor, planFilled, planOf, type PlanContent } from './PlanEditor'
 import { Drawer } from '../../components/Drawer'
+import { ElView, HeadSave } from '../../components/ElView'
+import { TrackSelect } from '../../components/TrackName'
 import { EMPTY_NORM, loadUnitNorm, saveUnitNorm, UnitNormEditor, type UnitNorm } from './UnitNorm'
 import { LessonEditor, asLesson, lessonStats, type ILesson } from '../../lib/lessonBlocks'
 import { KitImport, type KitApply } from './KitImport'
@@ -230,7 +232,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
   const close = () => { setForm(null); if (start) onDone?.() }
   if (err) return start && !form ? <Drawer wide title="Không mở được" onClose={close}><p className="msg">{err}</p></Drawer> : <p className="msg">{err}</p>
   // Mở thẳng form (từ danh sách Bài giảng): khung form hiện ngay với dòng chờ, không đẩy danh sách bên dưới
-  if (start && !form) return <Drawer wide title={start.editId ? 'Đang mở bài giảng…' : 'Thêm bài giảng'} onClose={close}><p className="sub">Đang tải…</p></Drawer>
+  if (start && !form) return only === 'lesson' ? <p className="sub">Đang mở bài giảng…</p> : <Drawer wide title={start.editId ? 'Đang mở bài giảng…' : 'Thêm bài giảng'} onClose={close}><p className="sub">Đang tải…</p></Drawer>
   if (!me) return <p className="sub">Đang tải…</p>
   if (flow && orgId) return <LessonFlow key={flow.id ?? 'new'} orgId={orgId} openId={flow.id} onClose={() => { setFlow(null); load() }} onChanged={() => { load(); onChanged?.() }} />
 
@@ -639,21 +641,34 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       {msg && !form && <p className="msg">{msg}</p>}
       {info && <p className="sub"><b>{info}</b></p>}
 
-      {form && (
-        <Drawer wide closeOnOutside={false} onClose={close}
-          actions={<>
-            {(() => {
-              // Mục đã phát hành: lưu thành bản sửa (chưa phát hành) hoặc phát hành bản mới (145)
-              const live = form.id ? items.find(x => x.id === form.id) : undefined
-              const pub = live?.status === 'published' && (form.kind === 'lesson' || form.kind === 'material')
-              return <>
-                <button type="button" className="primary" disabled={busy || uploading} onClick={() => save(NOEV, true)}>{pub ? 'Phát hành bản mới' : 'Lưu & phát hành'}</button>
-                <button type="button" disabled={busy || uploading} onClick={() => save(NOEV, false)} title={pub ? 'Lưu thay đổi mà chưa phát hành; trường vẫn nhận bản đang phát hành' : undefined}>{pub ? 'Lưu bản sửa' : 'Lưu nháp'}</button>
-                {pub && live?.pending && <button type="button" disabled={busy || uploading} onClick={() => discardPending(live)}>Bỏ bản sửa</button>}
-              </>
-            })()}</>}
-          title={`${form.id ? 'Sửa' : 'Thêm'} ${form.kind === 'material' && form.mtype === 'lesson_plan' ? 'giáo án' : form.kind === 'material' ? 'tài liệu' : KIND[form.kind][0].toLowerCase()}${form.id && form.title ? `: ${form.title}` : ''}`}>
-        <form className="panel libform" onSubmit={e => save(e, false)}>
+      {form && (() => {
+        // Mục đã phát hành: lưu thành bản sửa (chưa phát hành) hoặc phát hành bản mới (145)
+        const live = form.id ? items.find(x => x.id === form.id) : undefined
+        const pub = live?.status === 'published' && (form.kind === 'lesson' || form.kind === 'material')
+        const title = `${form.id ? 'Sửa' : 'Thêm'} ${form.kind === 'material' && form.mtype === 'lesson_plan' ? 'giáo án' : form.kind === 'material' ? 'tài liệu' : KIND[form.kind][0].toLowerCase()}${form.id && form.title ? `: ${form.title}` : ''}`
+        // Bài giảng (08/12): trang riêng, Huỷ · Lưu trên đầu trang; phát hành ở trang chi tiết (nút Phát hành)
+        const L = form.kind === 'lesson'
+        const pubFields = <>
+            <div className={L ? 'formgrid' : 'formgrid libgrid4'} style={L ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
+              <label className="field"><span>Phát hành tới</span>
+                <select value={form.scope} onChange={e => setForm({ ...form, scope: e.target.value as Item['scope'] })}>
+                  {me.type !== 'provider' && <option value="children">{SCOPE.children}</option>}
+                  <option value="selected">{SCOPE.selected}</option>
+                  {canPublic && <option value="public">{SCOPE.public}</option>}
+                </select></label>
+              <label className="field"><span>Quyền sử dụng</span>
+                <select value={form.usage_rights} onChange={e => setForm({ ...form, usage_rights: e.target.value as Rights })} aria-label="Quyền sử dụng">
+                  {(Object.keys(RIGHTS) as Rights[]).map(r => <option key={r} value={r}>{RIGHTS[r][0]}</option>)}</select></label>
+              <label className="field" style={L ? undefined : { gridColumn: 'span 2' }}><span>Ghi chú quyền sử dụng</span><input value={form.usage_note} onChange={e => setForm({ ...form, usage_note: e.target.value })} placeholder="VD: chỉ dùng trong năm học 2026–2027, ghi nguồn KDI" /></label>
+            </div>
+            {form.scope === 'selected' && (
+              <fieldset className="libtargets wide"><legend>Đơn vị nhận (gồm cả đơn vị trực thuộc của đơn vị được chọn)</legend>
+                <SchoolPicker value={form.targets} onChange={v => setForm({ ...form, targets: v })} options={below}
+                  placeholder="Gõ để tìm, chọn đơn vị nhận…" ariaLabel="Đơn vị nhận" empty="Đơn vị chưa có cấp dưới." />
+              </fieldset>
+            )}
+        </>
+        const body = <form className={L && ltab === 'info' ? 'libform' : 'panel libform'} onSubmit={e => save(e, false)}>
           {msg && <p className="msg">{msg}</p>}
           {form.kind === 'lesson' && info && <p className="sub"><b>{info}</b></p>}
           {form.kind === 'unit' && (() => {
@@ -663,21 +678,30 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
               : <div className="bar small">{info ? <span className="sub"><b>{info}</b></span> : <span className="sub">Có sẵn giáo án Word, bài giảng PowerPoint hoặc file mẫu Excel?</span>}
                   {!hid('import') && <button type="button" className="libpartnew" onClick={() => setKitShow(true)}>Nhập từ file…</button>}</div>
           })()}
-          {form.kind === 'lesson' && <div className="libsteps"><Tabs items={[['info', '1. Thông tin bài giảng'], ['content', '2. Nội dung bài giảng']] as ['info' | 'content', string][]}
+          {form.kind === 'lesson' && <div className="libsteps"><Tabs items={[['info', 'Thông tin'], ['content', 'Nội dung bài giảng']] as ['info' | 'content', string][]}
             value={ltab} onChange={setLtab} /></div>}
           {(form.kind !== 'lesson' || ltab === 'info') && <>
-          {form.kind === 'lesson' && !form.id && lessonPool.length > 0 && <div className="bar small libcopy"><span><b>Sao chép từ bài giảng đã có</b>
-            <small className="sub"> · chép cả thông tin và nội dung, sửa tiếp rồi lưu thành bài mới</small></span>
-            <select value="" onChange={e => e.target.value && copyLessonItem(e.target.value)} aria-label="Sao chép từ bài giảng đã có">
-              <option value="">— Chọn bài giảng —</option>
-              {lessonPool.map(x => <option key={x.id} value={x.id}>{x.title}{x.status === 'draft' ? ' (nháp)' : ''}{src(x)}</option>)}</select></div>}
+          {L ? <div className="pdgrid" style={{ marginTop: 0 }}>
+            <div className="pdmain"><div className="panel pdcard">
+              {every && !form.id && <div className="formgrid"><OrgPick kind="any" value={form.org ?? orgId ?? ''} onChange={v => setForm({ ...form, org: v, targets: [] })} title="Đơn vị sở hữu" /></div>}
+              {/* Chọn chủ đề: Loại chương trình, Khối, Môn tự lấy theo chủ đề (môn chính); vẫn sửa được */}
+              <div className="formgrid g3">
+                <label className="field s2"><span>Tên bài giảng *</span><input required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></label>
+                <label className="field"><span>Loại chương trình</span><TrackSelect value={form.program} onChange={v => setForm({ ...form, program: v })} /></label>
+                <label className="field s2"><span>Chủ đề</span>
+                  <TopicPicker value={form.topic_id ?? null} grades={gradeList(form.grades).map(Number)}
+                    onChange={(id, tr, g, subs) => setForm({ ...form, topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !form.grades ? { grades: String(g) } : {}), ...(subs?.length ? { subject: subs[0] } : {}) })} /></label>
+                <div className="field"><span>Khối</span><GradeChecks value={gradeList(form.grades)} onChange={g => setForm({ ...form, grades: g.join(',') })} /></div>
+                <label className="field"><span>Môn</span><SubjectPicker value={form.subject} onChange={v => setForm({ ...form, subject: v })} emptyLabel="— Không chọn —" /></label>
+                <label className="field s2"><span>Từ khoá</span><input value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })} placeholder="robot, cảm biến" /></label>
+                <label className="field wide"><span>Mô tả ngắn</span><textarea rows={3} value={form.summary} onChange={e => setForm({ ...form, summary: e.target.value })} /></label>
+                <CustomInputs fields={libFields} value={form.custom ?? {}} onChange={v => setForm({ ...form, custom: v })} />
+              </div></div></div>
+            <div className="pdside"><div className="panel pdcard"><h4>Phát hành &amp; quyền sử dụng</h4>{pubFields}</div></div>
+          </div> : <>
           {every && !form.id && <div className="formgrid"><OrgPick kind="any" value={form.org ?? orgId ?? ''} onChange={v => setForm({ ...form, org: v, targets: [] })} title="Đơn vị sở hữu" /></div>}
           {/* ① Gắn với bài trong chương trình trước: Môn, Khối, Loại chương trình tự lấy theo chương trình */}
           <div className="formgrid libgrid4 libsec">
-            {/* Bài giảng KDI gắn chủ đề (191): hiện ở phần Bài giảng của chủ đề trong Học liệu */}
-            {form.kind === 'lesson' && <label className="field" style={{ gridColumn: '1 / -1' }}><span>Chủ đề</span>
-              <TopicPicker value={form.topic_id ?? null} grades={gradeList(form.grades).map(Number)}
-                onChange={(id, tr, g) => setForm({ ...form, topic_id: id, ...(tr && PROGRAMS.includes(tr) ? { program: tr } : {}), ...(g && !form.grades ? { grades: String(g) } : {}) })} /></label>}
             {form.kind !== 'lesson' && <>
             <label className="field" style={{ gridColumn: 'span 2' }}><span>Chương trình giáo dục</span>
               <select value={form.program_id} onChange={e => {
@@ -701,30 +725,11 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
             <CustomInputs fields={libFields} value={form.custom ?? {}} onChange={v => setForm({ ...form, custom: v })} />
           </div>
           {/* Phát hành & quyền sử dụng: thu gọn, dòng tóm tắt cho biết đang chọn gì */}
-          <details className="libpub" open={form.scope === 'selected' && !form.targets.length}>
+          {form.kind !== 'lesson' && <details className="libpub" open={form.scope === 'selected' && !form.targets.length}>
             <summary><b>Phát hành &amp; quyền sử dụng</b> <small className="sub">· {SCOPE[form.scope]}{form.scope === 'selected' ? ` (${form.targets.length} đơn vị)` : ''} · {RIGHTS[form.usage_rights]?.[0]}</small></summary>
-            <div className="formgrid libgrid4">
-              <label className="field"><span>Phát hành tới</span>
-                <select value={form.scope} onChange={e => setForm({ ...form, scope: e.target.value as Item['scope'] })}>
-                  {me.type !== 'provider' && <option value="children">{SCOPE.children}</option>}
-                  <option value="selected">{SCOPE.selected}</option>
-                  {canPublic && <option value="public">{SCOPE.public}</option>}
-                </select></label>
-              <label className="field"><span>Quyền sử dụng</span>
-                <select value={form.usage_rights} onChange={e => setForm({ ...form, usage_rights: e.target.value as Rights })} aria-label="Quyền sử dụng">
-                  {(Object.keys(RIGHTS) as Rights[]).map(r => <option key={r} value={r}>{RIGHTS[r][0]}</option>)}</select></label>
-              <label className="field" style={{ gridColumn: 'span 2' }}><span>Ghi chú quyền sử dụng</span><input value={form.usage_note} onChange={e => setForm({ ...form, usage_note: e.target.value })} placeholder="VD: chỉ dùng trong năm học 2026–2027, ghi nguồn KDI" /></label>
-            </div>
-            {form.scope === 'selected' && (
-              <fieldset className="libtargets wide"><legend>Đơn vị nhận (gồm cả đơn vị trực thuộc của đơn vị được chọn)</legend>
-                <SchoolPicker value={form.targets} onChange={v => setForm({ ...form, targets: v })} options={below}
-                  placeholder="Gõ để tìm, chọn đơn vị nhận…" ariaLabel="Đơn vị nhận" empty="Đơn vị chưa có cấp dưới." />
-              </fieldset>
-            )}
-          </details>
-          {form.kind === 'lesson' && <div className="formactions"><button type="button" className="primary" onClick={() => {
-            if (!form.title.trim()) return setMsg('Nhập tên bài giảng.')
-            setMsg(''); setLtab('content') }}>Tiếp: Nội dung bài giảng →</button></div>}
+            {pubFields}
+          </details>}
+          </>}
           </>}
 
           {form.kind === 'unit' && (
@@ -826,7 +831,6 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
             </div>
           )}
           {form.kind === 'lesson' && ltab === 'content' && <>
-          <p className="sub" style={{ margin: '0 0 8px' }}>Chọn loại bài giảng rồi soạn nội dung. <button type="button" className="linkbtn" onClick={() => setLtab('info')}>← Thông tin bài giảng</button></p>
           <LessonModePicker value={form.lmode} onChange={lmode => {
             // Đổi loại: khi lưu chỉ giữ nội dung của loại đang chọn, nên hỏi trước nếu loại cũ đã có nội dung
             const n = form.lmode === 'interactive' ? blockCount(form.ilesson)
@@ -899,8 +903,20 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
             </div>
           )}
         </form>
-        </Drawer>
-      )}
+        return L
+          ? <ElView back={start ? 'Danh sách' : 'Bài giảng'} onBack={close} title={title}
+              actions={<>
+                {!form.id && lessonPool.length > 0 && <select className="hdsel" value="" onChange={e => e.target.value && copyLessonItem(e.target.value)} aria-label="Chép từ bài giảng có sẵn" title="Chép cả thông tin và nội dung, sửa tiếp rồi lưu thành bài mới">
+                  <option value="">Chép từ bài giảng có sẵn…</option>
+                  {lessonPool.map(x => <option key={x.id} value={x.id}>{x.title}{x.status === 'draft' ? ' (nháp)' : ''}{src(x)}</option>)}</select>}
+                {pub && live?.pending && <button type="button" disabled={busy || uploading} onClick={() => discardPending(live)}>Bỏ bản sửa</button>}
+                <HeadSave onCancel={close} onSave={() => { if (!busy && !uploading) save(NOEV, false) }} /></>}>{body}</ElView>
+          : <Drawer wide closeOnOutside={false} onClose={close} title={title}
+              actions={<>
+                <button type="button" className="primary" disabled={busy || uploading} onClick={() => save(NOEV, true)}>{pub ? 'Phát hành bản mới' : 'Lưu & phát hành'}</button>
+                <button type="button" disabled={busy || uploading} onClick={() => save(NOEV, false)} title={pub ? 'Lưu thay đổi mà chưa phát hành; trường vẫn nhận bản đang phát hành' : undefined}>{pub ? 'Lưu bản sửa' : 'Lưu nháp'}</button>
+                {pub && live?.pending && <button type="button" disabled={busy || uploading} onClick={() => discardPending(live)}>Bỏ bản sửa</button>}</>}>{body}</Drawer>
+      })()}
       {open && !form && !start && <ItemDrawer root={{ type: 'item', id: open }} all={visible} onClose={() => setOpen(null)} canRestore onRestored={load}
         actions={i => !mineOf(i.owner_org_id) ? <small className="sub">Mục của {i.owner_name ?? 'đơn vị khác'}: chỉ xem.</small> : <>
           <button aria-label="Sửa" title="Sửa" type="button" className="abtn iconbtn" onClick={() => edit(i)}><Icon n="pencil" size={17} /></button>

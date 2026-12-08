@@ -1,6 +1,8 @@
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
+import { trackName } from '../lib/stemTracks'
+import { TrackName } from '../components/TrackName'
 import { fmtGrades, gradeName, gradeShort } from '../lib/eduLevels'
 import { frameErr, loadFrame, loadPackages, type MaterialGroup, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { PROGRAM_COLOR } from './teacher/common'
@@ -302,7 +304,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
     { key: 'subs', label: 'Môn phối hợp', off: true, text: r => r.t.subjects.join(', '), values: r => r.t.subjects, cell: r => r.t.subjects.join(', ') || dash },
     { key: 'obj', label: 'Yêu cầu cần đạt', off: true, text: r => r.t.objectives, cell: r => <OneLine text={r.t.objectives} /> },
     { key: 'prod', label: 'Sản phẩm', off: true, text: r => r.t.product ?? '', cell: r => <OneLine text={r.t.product ?? ''} /> },
-    { key: 'track', label: 'Loại CT', off: true, text: r => `${trackLabel(r.m.track_code)} · ${trOf(r.m.track_code)?.name ?? ''}`, cell: r => chip(r.m.track_code) },
+    { key: 'track', label: 'Loại CT', off: true, text: r => trackName(r.m.track_code), cell: r => <TrackName code={r.m.track_code} /> },
   ]
   const BY: [string, string, (r: R) => string][] = [['title', 'Chủ đề/ Dự án', r => r.t.title], ['mod', 'Học phần', r => isFlat(r.m.track_code) ? '' : r.m.name],
     ['subj', 'Môn học', r => [r.t.main_subject ?? '', ...r.t.subjects].join(' ')], ['obj', 'Yêu cầu cần đạt', r => r.t.objectives], ['prod', 'Sản phẩm', r => r.t.product ?? '']]

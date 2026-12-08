@@ -94,6 +94,12 @@ export function trackLabel(code: string | null | undefined): string {
   return (cache ?? DEFAULT_TRACKS).find(t => t.code === code)?.label?.trim() || code
 }
 
+/** Tên loại chương trình (vd "Bài học STEM") cho cột "Loại CT" của bảng; chưa tải danh mục thì dùng mã. */
+export function trackName(code: string | null | undefined): string {
+  if (!code) return ''
+  return (cache ?? DEFAULT_TRACKS).find(t => t.code === code)?.name?.trim() || trackLabel(code)
+}
+
 /** Danh mục loại chương trình dùng chung trong phiên; `reload()` sau khi sửa để tất cả màn cập nhật.
  *  `codes`: mã các loại đang dùng (để chọn khi soạn mới); `allCodes`: gồm cả loại đã ngừng dùng (để lọc dữ liệu cũ). */
 export function useStemTracks() {

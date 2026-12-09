@@ -165,8 +165,10 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
 
   const n = packages.length
   const offs = packages.filter(p => !p.active && !pkgSchools.has(p.id))
-  const shownPkgs = packages.filter(p => p.active || pkgSchools.has(p.id) || (admin && showOff))
   const school = !admin && !dept
+  // Trường: gói đang dùng lên đầu hàng (kể cả gói KDI đã ngừng bán)
+  const shownPkgs = packages.filter(p => p.active || pkgSchools.has(p.id) || (admin && showOff))
+    .sort((a, b) => school ? Number(pkgSchools.has(b.id)) - Number(pkgSchools.has(a.id)) : 0)
   const cntOf = (p: ProgramPackage): React.ReactNode => { const k = pkgSchools.get(p.id)?.length ?? 0
     return admin ? <><b>{k}</b> trường đang dùng</> : !dept ? undefined
       : k ? <button type="button" className="linkbtn pkgc-cntb" onClick={e => { e.stopPropagation(); setListOf(p) }}><b>{k}</b> trường của Sở ›</button> : <><b>0</b> trường của Sở</> }

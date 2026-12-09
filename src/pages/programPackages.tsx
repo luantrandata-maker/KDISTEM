@@ -43,15 +43,17 @@ const hasCard = (p: ProgramPackage) => !!(p.card_tagline?.trim() || p.card_highl
 
 /** Thẻ gói: đầu thẻ theo màu gói; thân thẻ giống nhau ở mọi gói. KDI đã soạn thẻ (169) thì hiện câu giới thiệu, các dòng nổi bật, dòng cuối;
  *  chưa soạn thì hiện nội dung tự động (`auto`). Dùng ở trang Gói STEM và phần xem trước khi sửa gói. */
-function PkgCard({ p, color, auto, selected, onOpen, menu, schools, badge, act, faded }: {
+function PkgCard({ p, color, auto, selected, onOpen, menu, schools, badge, act, faded, dim }: {
   p: ProgramPackage; color: string; auto: React.ReactNode; selected?: boolean; onOpen?: () => void; menu?: React.ReactNode
   /** 183: số trường đang dùng gói (KDI: mọi trường; Sở: trường thuộc Sở, bấm xem danh sách) */
   schools?: React.ReactNode
   /** Trường: gói trường đang dùng (thay nhãn trạng thái); act: nút dưới thẻ (Đề xuất mua gói); faded: gói ngừng dùng KDI đang mở xem */
   badge?: string; act?: React.ReactNode; faded?: boolean
+  /** Trường / Sở: gói chưa dùng thì mờ (chốt 09/12) */
+  dim?: boolean
 }) {
   const card = hasCard(p)
-  return <div className={'pkgc' + (selected ? ' on' : '') + (onOpen ? '' : ' still') + (badge ? ' mine' : '') + (faded ? ' faded' : '')} style={{ '--c': color } as React.CSSProperties}
+  return <div className={'pkgc' + (selected ? ' on' : '') + (onOpen ? '' : ' still') + (badge ? ' mine' : '') + (faded ? ' faded' : '') + (dim ? ' dim' : '')} style={{ '--c': color } as React.CSSProperties}
     role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined} aria-pressed={onOpen ? !!selected : undefined}
     title={onOpen ? (selected ? 'Bấm để ẩn chi tiết gói' : 'Bấm để xem chi tiết gói ở bên dưới') : undefined}
     onClick={onOpen} onKeyDown={e => { if (onOpen && e.key === 'Enter' && e.target === e.currentTarget) onOpen() }}>
@@ -237,7 +239,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
         <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d={fullCards ? 'M3 9l4-4 4 4' : 'M3 5l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {shownPkgs.map(p => { const k = packages.indexOf(p), c = pkgColor(p, k), mine = mineOf(p)
-          return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)} schools={cntOf(p)} badge={mine} faded={admin && !p.active}
+          return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)} schools={cntOf(p)} badge={mine} faded={admin && !p.active} dim={!admin && !pkgSchools.has(p.id)}
             act={school && !mine && p.active && go ? <button type="button" className="linkbtn" onClick={() => go('Đề xuất mua gói')}>Đề xuất mua gói ›</button> : undefined}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
@@ -245,7 +247,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
           <b>Ngừng dùng ({offs.length})</b>{!showOff && <span className="sub">{offs.slice(0, 2).map(p => p.name).join(', ')}{offs.length > 2 ? ` và ${offs.length - 2} gói khác` : ''}</span>}<span className="pkgc-more">{showOff ? 'Ẩn ▴' : 'Hiện ▾'}</span></button>}
       </div>
       </div>
-      {cur && <PackageDetail key={cur.id} pkg={cur} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}
+      {cur && <PackageDetail key={cur.id} pkg={cur} browse={admin || pkgSchools.has(cur.id)} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}
         slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]}
         onChanged={reload} onLevel={k => setFGs([...(LEVELS.find(l => l.k === k)?.grades ?? [])])} inGrades={selGrades} levelFilter={gtree} onEdit={tab => setEditPkg({ ...cur, tab })} />}
       {/* Chưa chọn gói: hiện sẵn bảng so sánh các gói cho phần dưới không trống */}
@@ -260,7 +262,9 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
 
 /** Chi tiết gói hiện ngay dưới thẻ gói: vừa một màn hình, bảng cuộn bên trong khung. Lọc cấp / khối dùng thanh lọc trên trang;
  *  ở đây chỉ lọc loại CT và đổi kiểu xem. Thao tác gói nằm trong nút ⋮. */
-function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modules, topics, msg, setMsg, slotsOf, topicsOfItem, menu, onChanged, onLevel, inGrades, levelFilter }: {
+function PackageDetail({ pkg, browse, color, onEdit, others, tracks, admin, items, modules, topics, msg, setMsg, slotsOf, topicsOfItem, menu, onChanged, onLevel, inGrades, levelFilter }: {
+  /** Trường / Sở chỉ mở chủ đề của gói đang dùng; gói chưa dùng chỉ xem bảng tổng quan (chốt 09/12) */
+  browse: boolean
   pkg: ProgramPackage; color: string; onEdit: (tab?: string) => void; others: ProgramPackage[]; tracks: StemTrack[]; admin: boolean; items: PackageItem[]; modules: ProgramModule[]; topics: ProgramTopic[]
   msg: string; setMsg: (m: string) => void; slotsOf: (t: string, pkgs: string[]) => number[]
   topicsOfItem: (i: PackageItem) => ProgramTopic[]; menu: { label: string; onClick: () => void; danger?: boolean }[]; onChanged: () => void
@@ -342,7 +346,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
             const on = sel?.t === t.code && gs.includes(sel.g) && sel.sl === sl
             return <button key={t.code + sl + '-' + g} type="button" className={'gc' + band + (sl === slots[0] ? ' grp' : '') + (on ? ' on' : '')} aria-pressed={on} disabled={!list.length}
               style={gs.length > 1 ? { gridColumn: `span ${gs.length}` } : undefined}
-              title={`${trackLabel(t.code)} · ${gs.length > 1 ? fmtGrades(gs) : gradeName(g)}: bấm để xem chủ đề`} onClick={() => { setOpenTopic(null); setSel(on ? null : { t: t.code, g, sl }) }}>
+              title={`${trackLabel(t.code)} · ${gs.length > 1 ? fmtGrades(gs) : gradeName(g)}${browse ? ': bấm để xem chủ đề' : ''}`} onClick={browse ? () => { setOpenTopic(null); setSel(on ? null : { t: t.code, g, sl }) } : undefined}>
               {!list.length ? <span className="sub">—</span>
                 : sl === 0 ? <span className="num" title="Số chủ đề"><b>{nTopics(list)}</b></span>
                 : <span className="hp">{mod(list[0].module_id)?.name ?? '?'}{gs.length > 1 && <i> · {fmtGrades(gs)}</i>}</span>}
@@ -364,12 +368,15 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
       <tbody>{lvls.flatMap(l => l.gs.map((g, gi) => <tr key={g} className={gi === l.gs.length - 1 ? 'pblast' : undefined}>
         {gi === 0 && <td rowSpan={l.gs.length} className="pblv pbcell" role="button" tabIndex={0} title={`Chỉ xem ${l.name}`}
           onClick={() => { setSel(null); setGsel(null); onLevel(l.k) }} onKeyDown={e => { if (e.key === 'Enter') onLevel(l.k) }}>{l.name}</td>}
-        <td className={'pbcell' + (gsel === g ? ' on' : '')} role="button" tabIndex={0} title={`Xem mọi chủ đề ${gradeName(g)}`}
+        {browse ? <td className={'pbcell' + (gsel === g ? ' on' : '')} role="button" tabIndex={0} title={`Xem mọi chủ đề ${gradeName(g)}`}
           onClick={() => { setSel(null); setOpenTopic(null); setGsel(g) }} onKeyDown={e => { if (e.key === 'Enter') { setSel(null); setOpenTopic(null); setGsel(g) } }}><b>{gradeName(g)}</b></td>
+          : <td className="pbg"><b>{gradeName(g)}</b></td>}
         {cols.flatMap(c => c.slots.map(sl => {
           const list = mine.filter(i => i.track_code === c.t.code && i.grade === g && (sl === 0 || i.slot === sl))
           const on = sel?.t === c.t.code && sel.g === g && sel.sl === sl
           if (!list.length) return <td key={c.t.code + sl} className="pbnum"><span className="sub">—</span></td>
+          const txt = sl === 0 ? <><b>{nTopics(list)}</b> <small className="sub">chủ đề</small></> : mod(list[0].module_id)?.name ?? '?'
+          if (!browse) return <td key={c.t.code + sl} className={sl === 0 ? 'pbnum' : 'pbmod'} title={`${trackLabel(c.t.code)} · ${gradeName(g)}`}>{txt}</td>
           return <td key={c.t.code + sl} className={(sl === 0 ? 'pbnum' : 'pbmod') + ' pbcell' + (on ? ' on' : '')} role="button" tabIndex={0}
             title={`${trackLabel(c.t.code)} · ${gradeName(g)}: bấm để xem chủ đề`} style={{ '--k': PROGRAM_COLOR[c.t.code] ?? 'var(--line)' } as React.CSSProperties}
             onClick={() => { setGsel(null); setOpenTopic(null); setSel(on ? null : { t: c.t.code, g, sl }) }}
@@ -378,7 +385,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
         }))}</tr>))}</tbody></table></PkgCmpBox>
   }
   return <>
-    <section className="pkgdet" style={{ '--c': color } as React.CSSProperties} aria-label={'Chi tiết ' + pkg.name}>
+    <section className={'pkgdet' + (browse ? '' : ' view')} style={{ '--c': color } as React.CSSProperties} aria-label={'Chi tiết ' + pkg.name}>
     <div className="pkgdet-h">
       <h3>{pkg.name}</h3>
       {!empty && allGrades.length > 0 && <small className="sub pkgdet-sum">{new Set(mine.map(i => i.track_code)).size} loại CT · {fmtGrades(allGrades)} · {nTopics(mine.filter(i => allGrades.includes(i.grade)))} chủ đề</small>}
@@ -399,7 +406,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
       ? <TrackGrid pkg={pkg} track={track} admin={admin} items={items} modules={modules.filter(m => m.track_code === track.code)} topics={topics}
         slots={slotsOf(track.code, [pkg.id])} diffKeys={new Set<string>()} onChanged={onChanged} onErr={setMsg} startEdit onDone={() => { setEdit(false); setCode('') }} />
       : <div className="pkgfit">{pv === 'grid' || empty ? <Overview /> : <PhanBo />}</div>}
-    {sel && selTrack && <Drawer closeOnOutside onClose={() => { setSel(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
+    {browse && sel && selTrack && <Drawer closeOnOutside onClose={() => { setSel(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
       title={openTopic ? <>{chip(selTrack.code)} {openTopic.title}</> : <>{chip(selTrack.code)} {selTrack.name} · {gradeName(sel.g)}{sel.sl > 0 && selIts[0] ? ` · HP${sel.sl}` : ''}</>}>
       {openTopic ? <TopicView t={openTopic} admin={admin} onChanged={topicChanged} mod={selTrack.use_modules === false ? undefined : mod(openTopic.module_id)?.name} sgk={selTrack.schedule_mode === 'subject'} />
         : <>{(() => { const all = selIts.flatMap(i => topicsOfItem(i)); return <p className="sub" style={{ marginTop: 0 }}>{all.length} chủ đề · {all.reduce((x, t) => x + (t.periods || 0), 0)} tiết{full6(all)} · bấm vào chủ đề để xem nội dung</p> })()}
@@ -410,7 +417,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
               : <p className="sub">Học phần chưa có chủ đề.</p>}
           </div> })}</>}
     </Drawer>}
-    {gsel != null && (() => { const ts = tracks.filter(t => (!tf.length || tf.includes(t.code)) && mine.some(i => i.track_code === t.code && i.grade === gsel))
+    {browse && gsel != null && (() => { const ts = tracks.filter(t => (!tf.length || tf.includes(t.code)) && mine.some(i => i.track_code === t.code && i.grade === gsel))
       const ot = openTopic && ts.find(t => mine.some(i => i.track_code === t.code && i.grade === gsel && topicsOfItem(i).some(x => x.id === openTopic.id)))
       const all = ts.flatMap(t => mine.filter(i => i.track_code === t.code && i.grade === gsel).flatMap(i => topicsOfItem(i)))
       return <Drawer closeOnOutside onClose={() => { setGsel(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
@@ -440,7 +447,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
         {gs.length > 0 && <table className="table slt ttdense" style={{ width: '100%' }}><thead><tr><th style={{ width: 90, whiteSpace: 'nowrap' }}>Khối</th>
           {flatT ? <th>Số chủ đề</th> : <><th>Học phần 1</th><th>Học phần 2</th></>}<th style={{ width: 80 }}>Số tiết</th></tr></thead>
           <tbody>{gs.map(g => { const its = ti.filter(i => i.grade === g).sort((a, b) => a.slot - b.slot); const tl = its.flatMap(i => topicsOfItem(i))
-            return <tr key={g} className="clickrow" onClick={() => { setInfoT(null); setSel({ t: infoT.code, g, sl: 0 }) }}><td style={{ whiteSpace: 'nowrap' }}><b>{gradeName(g)}</b></td>
+            return <tr key={g} className={browse ? 'clickrow' : undefined} onClick={browse ? () => { setInfoT(null); setSel({ t: infoT.code, g, sl: 0 }) } : undefined}><td style={{ whiteSpace: 'nowrap' }}><b>{gradeName(g)}</b></td>
               {flatT ? <td>{tl.length} chủ đề</td> : [1, 2].map(sl => <td key={sl}>{mod(its.find(i => i.slot === sl)?.module_id ?? '')?.name ?? <span className="sub">—</span>}</td>)}
               <td>{tl.reduce((x, t) => x + (t.periods || 0), 0) || '—'}</td></tr> })}</tbody></table>}
         {infoT.notes && <><h5 style={{ margin: '14px 0 4px' }}>Ghi chú, căn cứ</h5><p style={{ margin: 0, whiteSpace: 'pre-line' }}>{infoT.notes}</p></>}
@@ -448,7 +455,7 @@ function PackageDetail({ pkg, color, onEdit, others, tracks, admin, items, modul
     {flatPick && <Drawer onClose={() => setFlatPick(null)} title={<>{chip(flatPick.code)} {flatPick.name} · chọn khối</>}>
       <FlatGrades pkg={pkg} track={flatPick} items={items} modules={modules} topics={topics} onChanged={onChanged} onErr={setMsg} />
     </Drawer>}
-    {!edit && !empty && <p className="sub pkgdet-foot">{pv === 'table' ? 'Mỗi hàng là một khối, mỗi nhóm cột là một loại chương trình. Bấm một ô để xem chủ đề; bấm tên khối để xem mọi chủ đề của khối; bấm tên cấp để chỉ xem cấp đó.' : 'Mỗi cột là một khối, mỗi hàng là một loại chương trình. Bấm vào một ô để xem chủ đề.'} Chủ đề soạn ở tab "Loại chương trình".</p>}
+    {!edit && !empty && browse && <p className="sub pkgdet-foot">{pv === 'table' ? 'Mỗi hàng là một khối, mỗi nhóm cột là một loại chương trình. Bấm một ô để xem chủ đề; bấm tên khối để xem mọi chủ đề của khối; bấm tên cấp để chỉ xem cấp đó.' : 'Mỗi cột là một khối, mỗi hàng là một loại chương trình. Bấm vào một ô để xem chủ đề.'} Chủ đề soạn ở tab "Loại chương trình".</p>}
     </section>
   </>
 }

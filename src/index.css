@@ -4209,6 +4209,8 @@ main.main .pfhead>.pfact .yearseg button{height:28px;padding:0 10px}
 .pkgc-cnt+.pkgc-foot{margin-top:4px}
 .pkgnocontent{display:grid;gap:6px;padding:8px 0}.pkgnocontent .tcverban{margin:4px 0 0}
 .pkgc.mine{outline:3px solid var(--c);outline-offset:2px}.main .pill.pkgc-mine{background:#fff;color:var(--c);font-weight:700}.pkgc.faded{opacity:.6}
+.pkgc.dim{opacity:.5}.pkgc.dim:hover,.pkgc.dim.on{opacity:1}
+.main .pkgdet.view .pkggrid button.gc{cursor:default}.main .pkgdet.view .pkggrid button.gc:hover{background:inherit}
 .pkgc-act{padding-top:6px}.main .pkgc-cntb{padding:0;min-height:0;height:auto;font-size:inherit}
 .main button.pkgc-off{display:grid;place-content:center;gap:6px;min-height:120px;height:auto;border:2px dashed var(--line);border-radius:12px;background:var(--soft,#f8fafc);color:var(--muted);font-weight:400;text-align:center;box-shadow:none}.main button.pkgc-off b{color:var(--text)}.pkgcards.mini .pkgc-off{min-height:0;padding:8px}
 .pkgc-more{color:var(--primary);font-weight:600;white-space:nowrap;margin-left:auto}

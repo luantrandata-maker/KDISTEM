@@ -90,11 +90,14 @@ export function RenewForm({ rows, packages, pkgName, onCancel, onSaved }: {
     if (error) return setErr(/school_package_renew/.test(error.message) ? 'Hãy chạy migration 184 trên Supabase.' : spErr(error.message + ' ' + (error.code ?? '')))
     onSaved()
   }
+  // Gói đã ngừng dùng (chốt 09/12, phương án A): gia hạn vẫn giữ được gói cũ, nhắc để KDI cân nhắc đổi sang gói đang dùng
+  const off = [...new Set(rows.map(r => r.package_id))].filter(id => packages.some(p => p.id === id && !p.active))
   return <div style={{ display: 'grid', gap: 12 }}>
+    {off.length > 0 && <p className="tcverban"><span>ⓘ {off.map(pkgName).join(', ')} đã ngừng dùng. Giữ gói hiện tại thì trường dạy tiếp nội dung cũ; có thể đổi sang gói đang dùng.</span></p>}
     <div className="formgrid g3">
       <label className="field"><span>Gia hạn thêm</span><select value={years} onChange={e => setYears(Number(e.target.value))}>{nYears.map(n => <option key={n} value={n}>{n} năm học</option>)}</select></label>
       <label className="field s2"><span>Gói</span><select value={pkg} onChange={e => setPkg(e.target.value)}>
-        <option value="">Giữ gói hiện tại</option>{packages.filter(p => p.active).map(p => <option key={p.id} value={p.id}>Đổi sang {p.name}</option>)}</select></label>
+        <option value="">Giữ gói hiện tại{off.length ? ' (đã ngừng dùng)' : ''}</option>{packages.filter(p => p.active).map(p => <option key={p.id} value={p.id}>Đổi sang {p.name}</option>)}</select></label>
       <label className="field"><span>Số hợp đồng / phụ lục</span><input value={contract} onChange={e => setContract(e.target.value)} placeholder="Không bắt buộc" /></label>
       <label className="field s2"><span>Ghi chú</span><input value={note} onChange={e => setNote(e.target.value)} /></label>
     </div>

@@ -143,14 +143,15 @@ export function useSchoolStatus(year: string) {
 }
 
 /** Trường đang dùng từng gói trong năm học (gói → các trường), cho số "N trường đang dùng" ở Gói STEM / Loại chương trình */
+/** Gói trường đang dùng trong năm học (RLS: KDI mọi trường, Sở trường thuộc Sở, trường chính mình) */
+export function usePackageSchoolRows(year: string) {
+  const [rows, setRows] = useState<SchoolPkgRow[]>([])
+  useEffect(() => { loadSchoolPkgs(year).then(r => setRows(r.rows.filter(s => s.sp_id && s.package_id && spState(s) === 'live'))) }, [year])
+  return rows
+}
 export function usePackageSchools(year: string) {
-  const [m, setM] = useState<Map<string, Set<string>>>(new Map())
-  useEffect(() => {
-    loadSchoolPkgs(year).then(r => {
-      const x = new Map<string, Set<string>>()
-      for (const s of r.rows) if (s.sp_id && s.package_id && spState(s) === 'live') x.set(s.package_id, (x.get(s.package_id) ?? new Set()).add(s.org_id))
-      setM(x)
-    })
-  }, [year])
-  return m
+  const rows = usePackageSchoolRows(year)
+  const x = new Map<string, Set<string>>()
+  for (const s of rows) x.set(s.package_id!, (x.get(s.package_id!) ?? new Set()).add(s.org_id))
+  return x
 }

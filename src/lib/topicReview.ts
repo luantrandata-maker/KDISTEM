@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
-// Duyệt học liệu trước khi ban hành (198). Bật / tắt, người duyệt: Quy trình phê duyệt của KDI (approvals/TopicReview.tsx)
+// Duyệt học liệu trước khi ban hành (198), theo chức vụ KDI (199). Bật / tắt, chức vụ duyệt: Quy trình phê duyệt của KDI (approvals/TopicReview.tsx)
 export type Person = { id: string; name: string }
+/** Chức vụ KDI và người đang giữ; approve: được duyệt học liệu */
+export type Position = { id: string; name: string; approve: boolean; holders: Person[] }
 /** can: tài khoản này được ban hành (đang tắt duyệt hoặc là người duyệt); can_set: được đổi thiết lập */
-export type ReviewInfo = { enabled: boolean; me: string; can: boolean; can_set: boolean; reviewers: Person[]; staff: Person[] }
+export type ReviewInfo = { enabled: boolean; me: string; can: boolean; can_set: boolean; reviewers: Person[]; staff: Person[]; positions?: Position[] }
 
 /** null: đang tải, không phải tài khoản KDI hoặc chưa chạy migration 198 (khi đó coi như đang tắt duyệt) */
 export function useTopicReview(on = true) {

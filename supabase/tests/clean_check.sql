@@ -16,6 +16,7 @@ declare
     'roles',                -- vai trò hệ thống
     'security_settings',    -- cấu hình bảo mật mặc định
     'topic_review_settings', -- thiết lập duyệt học liệu (198, một dòng, tắt)
+    'kdi_positions',        -- 3 chức vụ KDI tạo sẵn (199)
     'service_modules',      -- danh mục phân hệ PH1–PH5
     'service_plans',        -- danh mục gói dịch vụ
     'service_plans_legacy', -- bản ghi gói cũ trước 033

@@ -82,3 +82,10 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
    - [ ] Không có dòng mô tả / chú thích thừa
    - [ ] Sửa: Huỷ · Lưu trên đầu trang
    - [ ] Chụp hình, đặt vào `/mnt/project-files/…` kèm PR
+
+# Nghiệp vụ phân hệ 1 (đọc trước khi viết tài liệu hoặc sửa code)
+
+- Mô hình hiện tại và các bước: README, mục **Phân hệ 1 hiện tại**. Các mục README theo migration 057–059 là mô hình cũ, đừng dựa vào.
+- Gói của trường dùng theo **thời hạn** (`school_packages.school_year` … `to_year`, 184): không gán lại, không chép gói mỗi năm. Phân phối (`ppct_org_plans`) mới làm theo từng năm học.
+- "Đã dạy" hiện chỉ từ nút bấm (`ppct_org_taught`), chưa nối điểm danh phân hệ 4; hướng đã chốt: điểm danh tự ghi, giữ nút dự phòng.
+- Việc để sau: `docs/viec-de-sau.md`. Ghi chú trong đó có ngày; khi code đổi thì sửa luôn ghi chú cho khớp, đừng để mô tả cũ.

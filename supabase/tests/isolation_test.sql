@@ -4272,6 +4272,35 @@ delete from program_topics where title = 'ISO-198';
 update topic_review_settings set enabled = false, positions = '{}' where id = 1;
 delete from kdi_positions where name like 'ISO-199%';
 
+-- ===== 200: Thiết lập duyệt phân phối chương trình =====
+insert into ppct_org_plans (org_id, package_id, grade, school_year, status, name)
+  values (pg_temp.oid_('THCS-PH'), (select id from program_packages where code = '2T'), 7, '2026-2027', 'draft', 'ISO 200');
+insert into ppct_org_plan_items (plan_id, seq, track_code, slot, topic_id, periods, week_from, week_to)
+  select p.id, 1, 'CT1', 1, t.id, 4, 1, 2 from ppct_org_plans p, program_topics t join program_modules m on m.id = t.module_id
+   where p.name = 'ISO 200' and m.track_code = 'CT1' order by t.seq limit 1;
+select pg_temp.chk('admin_ph', 'PPCT 200: mặc định cần duyệt, ban giám hiệu duyệt', $q$select (e->>'enabled') || ',' || (e->>'approver') from (select ppct_review_get(pg_temp.oid_('THCS-PH'))->'effective' e) x$q$, 'true,school');
+select pg_temp.chk('admin_ph', 'PPCT 200: trường không đặt mặc định hệ thống', $q$select ppct_review_save(null, false, 'school', true)::text$q$, 'ERR');
+select pg_temp.chk('admin_kb', 'PPCT 200: trường khác không đặt thiết lập của trường', $q$select ppct_review_save(pg_temp.oid_('THCS-PH'), false, 'school')::text$q$, 'ERR');
+select pg_temp.probe('kdi@iso-test.local', $q$select ppct_review_save(null, true, 'school_kdi', true)::text$q$, true);
+select pg_temp.probe('admin_ph@iso-test.local', $q$select ppct_org_submit((select id from ppct_org_plans where name = 'ISO 200'))::text$q$, true);
+select pg_temp.chk('admin_ph', 'PPCT 200: trường rồi KDI: bước trường chuyển KDI', $q$select ppct_org_review_mode((select id from ppct_org_plans where name = 'ISO 200'))$q$, 'forward');
+select pg_temp.probe('admin_ph@iso-test.local', $q$select ppct_org_review((select id from ppct_org_plans where name = 'ISO 200'), true)::text$q$, true);
+select pg_temp.chk('admin_ph', 'PPCT 200: sau bước trường còn chờ KDI', $q$select status || ',' || review_step from ppct_org_plans where name = 'ISO 200'$q$, 'pending,kdi');
+select pg_temp.chk('admin_ph', 'PPCT 200: trường không duyệt bước KDI', $q$select ppct_org_review((select id from ppct_org_plans where name = 'ISO 200'), true)::text$q$, 'ERR');
+select pg_temp.probe('kdi@iso-test.local', $q$select ppct_org_review((select id from ppct_org_plans where name = 'ISO 200'), true)::text$q$, true);
+select pg_temp.chk('admin_ph', 'PPCT 200: KDI duyệt thì ban hành', $q$select status || ',' || live_version from ppct_org_plans where name = 'ISO 200'$q$, 'approved,1');
+select pg_temp.probe('admin_ph@iso-test.local', $q$select ppct_review_save(pg_temp.oid_('THCS-PH'), false, 'school')::text$q$, true);
+select pg_temp.chk('admin_ph', 'PPCT 200: trường đặt riêng không cần duyệt', $q$select (e->>'enabled') || ',' || (e->>'source') from (select ppct_review_get(pg_temp.oid_('THCS-PH'))->'effective' e) x$q$, 'false,own');
+update ppct_org_plans set status = 'draft', version = 2 where name = 'ISO 200';
+select pg_temp.probe('admin_ph@iso-test.local', $q$select ppct_org_submit((select id from ppct_org_plans where name = 'ISO 200'))::text$q$, true);
+select pg_temp.chk('admin_ph', 'PPCT 200: không cần duyệt thì Ban hành ngay', $q$select status || ',' || live_version || ',' || (select action from ppct_org_plan_log l where l.plan_id = p.id order by at desc limit 1) from ppct_org_plans p where name = 'ISO 200'$q$, 'approved,2,publish');
+select pg_temp.probe('kdi@iso-test.local', $q$select ppct_review_save(null, true, 'school_kdi', false)::text$q$, true);
+select pg_temp.chk('admin_ph', 'PPCT 200: KDI không cho trường tự đặt thì theo mặc định', $q$select (e->>'enabled') || ',' || (e->>'source') from (select ppct_review_get(pg_temp.oid_('THCS-PH'))->'effective' e) x$q$, 'true,system');
+select pg_temp.chk('admin_ph', 'PPCT 200: KDI không cho thì trường không đặt riêng', $q$select ppct_review_save(pg_temp.oid_('THCS-PH'), false, 'school')::text$q$, 'ERR');
+delete from ppct_org_plans where name = 'ISO 200';
+delete from ppct_review_settings where org_id is not null;
+update ppct_review_settings set enabled = true, approver = 'school', allow_school = true where org_id is null;
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

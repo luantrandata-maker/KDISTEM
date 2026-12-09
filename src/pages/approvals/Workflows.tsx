@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { KINDS, WF_KINDS } from './common'
 import { PpctReviewCard } from './PpctReview'
+import { WfFacts } from './WfFacts'
 import { TopicReviewCard } from './TopicReview'
 
 type Org = { id: string; name: string; type: string; parent_id: string | null }
@@ -53,6 +54,7 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
     ? roles.filter(r => !r.org_id && r.key === lvl)
     : roles.filter(r => (r.org_id === orgId) || (!r.org_id && SCHOOL_ROLES.includes(r.key)))
   const roleName = (id: string | null) => roles.find(r => r.id === id)?.name ?? '?'
+  const who = (s: DbStep) => s.approver === 'role' ? roleName(s.role_id) : s.org_type ? LEVEL[s.org_type] : 'Người có quyền duyệt'
   const describe = (s: DbStep) => `${s.name} — ${s.approver === 'role' ? roleName(s.role_id) : 'người có quyền duyệt'}${s.org_type ? ' · ' + LEVEL[s.org_type] : ''}`
 
   function start(kind: string) {
@@ -87,11 +89,6 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
 
   return (
     <>
-      <p className="sub">
-        Mỗi loại hồ sơ đi qua các bước theo thứ tự; đủ bước mới thành <b>Đã duyệt</b>. Người duyệt mỗi bước là <i>người có quyền sửa chức năng đó</i>
-        (theo mục Vai trò và phân quyền) hoặc <i>một vai trò cụ thể</i>, ở tại đơn vị hoặc ở cấp trên.
-        {isSchool ? ' Chưa đặt quy trình riêng thì dùng quy trình Sở/Phòng áp dụng cho trường, nếu không có thì 1 bước như trước.' : ' Bật “Áp dụng cho đơn vị trực thuộc” để các trường chưa có quy trình riêng dùng theo.'}
-      </p>
       {msg && <p className="msg">{msg}</p>}
       {info && <p className="sub"><b>{info}</b></p>}
       <div className="wfgrid">
@@ -99,19 +96,21 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
         <PpctReviewCard org={isSchool ? orgId : null} />
         {WF_KINDS.map(([kind, label]) => {
           const mine = own.get(kind); const e = eff.get(kind)
-          const source = mine ? 'Quy trình riêng của đơn vị' : e ? `Theo ${e.organizations?.name}` : kind === 'lesson_plan' ? 'Chưa bật: giáo viên tự xuất bản, không qua duyệt' : 'Mặc định: 1 bước'
+          // Giáo án chưa có quy trình nào thì không qua duyệt; loại khác mặc định 1 bước "người có quyền duyệt"
+          const need = !!e || kind !== 'lesson_plan'
+          const steps = e?.approval_steps ?? [{ step_no: 1, name: 'Duyệt', approver: 'perm', role_id: null, org_type: null } as DbStep]
+          const source = mine ? (isSchool ? 'Trường thiết lập' : 'Đơn vị thiết lập') : e ? `Theo ${e.organizations?.name}` : isSchool ? 'Trường thiết lập' : 'Mặc định'
           return (
             <section className="panel wf" key={kind}>
               <div className="bar">
                 <div><h3>{label}</h3><small className="sub">{source}{kind === 'project' ? ' · dùng khi có chức năng Dự án STEM' : ''}</small></div>
                 <div className="actions">
-                  <button type="button" onClick={() => start(kind)}>{mine ? 'Sửa' : 'Thiết lập'}</button>
+                  <button type="button" onClick={() => start(kind)}>Sửa</button>
                   {mine && <button type="button" onClick={() => reset(kind)}>Bỏ</button>}
                 </div>
               </div>
-              <ol className="wfsteps">
-                {(e?.approval_steps ?? [{ step_no: 1, name: 'Duyệt', approver: 'perm', role_id: null, org_type: null } as DbStep]).map(s => <li key={s.step_no}>{describe(s)}</li>)}
-              </ol>
+              <WfFacts need={need} who={steps.map(who).join(' → ')} whoTip={steps.map(describe).join('\n')}
+                off={kind === 'lesson_plan' ? 'Giáo viên tự xuất bản' : '—'} />
               {mine?.applies_to_children && <small className="sub">Áp dụng cho đơn vị trực thuộc</small>}
 
               {edit?.kind === kind && (

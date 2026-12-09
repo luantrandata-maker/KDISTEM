@@ -18,7 +18,8 @@ export const KINDS: [string, string][] = [
 ]
 export const KIND_LABEL = Object.fromEntries(KINDS) as Record<string, string>
 // Site xem thử chỉ phân hệ 1 (VITE_ONLY_PH1): hộp và quy trình phê duyệt chỉ có hồ sơ của phân hệ 1
-const PH1_KINDS = new Set(['package_purchase', 'curriculum_plan', 'edu_program', 'lesson_plan'])
+// PPCT mới duyệt theo quyền "duyệt" của trường (ppct_org_can_approve), đề xuất mua gói duyệt qua Hộp phê duyệt (đã ẩn): không hiện
+const PH1_KINDS = new Set(['edu_program', 'lesson_plan'])
 export const kindShown = (k: string) => !ONLY_PH1 || PH1_KINDS.has(k)
 export const KINDS_SHOWN = KINDS.filter(([k]) => kindShown(k))
 export const STATUS: Record<string, [string, string, string]> = {

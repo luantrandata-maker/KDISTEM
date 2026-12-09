@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { MultiSelect } from '../../components/MultiSelect'
 import { useTopicReview } from '../../lib/topicReview'
+import { WfFacts } from './WfFacts'
 
 /** Thẻ "Học liệu" ở Quy trình phê duyệt (198, chỉ KDI thấy): bật / tắt duyệt trước khi ban hành, chọn chức vụ được duyệt (199) */
 export function TopicReviewCard() {
@@ -27,16 +28,17 @@ export function TopicReviewCard() {
   }
   return <section className="panel wf wfwide">
     <div className="bar">
-      <div><h3>Học liệu</h3><small className="sub">{info.enabled ? 'Duyệt trước khi ban hành' : 'Đang tắt duyệt: tài khoản KDI ban hành thẳng'}</small></div>
+      <div><h3>Học liệu</h3><small className="sub">KDI thiết lập</small></div>
       <div className="actions">{edit ? <><button type="button" disabled={busy} onClick={() => { setEdit(null); setErr('') }}>Huỷ</button><button type="button" className="primary" disabled={busy} onClick={save}>Lưu</button></>
-        : info.can_set && <button type="button" onClick={() => setEdit({ on: info.enabled, ids: sel.map(p => p.id) })}>{info.enabled ? 'Sửa' : 'Thiết lập'}</button>}</div>
+        : info.can_set && <button type="button" onClick={() => setEdit({ on: info.enabled, ids: sel.map(p => p.id) })}>Sửa</button>}</div>
     </div>
     {edit ? <div className="wfrev">
       <label><input type="checkbox" checked={edit.on} onChange={e => setEdit({ ...edit, on: e.target.checked })} /> Duyệt trước khi ban hành</label>
       {edit.on && <div className="wfrevp"><span>Chức vụ duyệt</span><MultiSelect value={edit.ids} onChange={ids => { setErr(''); setEdit({ ...edit, ids }) }} options={list.map(p => [p.id, p.name] as [string, string])}
         placeholder="Chọn chức vụ" ariaLabel="Chức vụ duyệt" show={5} /></div>}
       {edit.on && sel.length > 0 && holders}
-    </div> : info.enabled && <><p className="wfrevn">Chức vụ duyệt: <b>{sel.map(p => p.name).join(', ')}</b></p>{holders}</>}
+    </div> : <WfFacts need={info.enabled} who={sel.map(p => p.name).join(', ') || '—'} off="KDI ban hành thẳng"
+      whoTip={sel.map(p => `${p.name}: ${p.holders.map(h => h.name).join(', ') || 'chưa có ai'}`).join('\n')} />}
     {err && <p className="warnline" role="alert">{err}</p>}
   </section>
 }

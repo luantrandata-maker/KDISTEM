@@ -46,10 +46,5 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 ## "Đã dạy" và điểm danh (chốt 09/12/2026)
 
-**Hiện trạng**
 - Tiến độ dạy phân hệ 1 tính từ `ppct_org_taught` (183): giáo viên / BGH bấm "✓ Đã dạy" ở *Lịch dạy STEM của tôi*.
-- *Buổi dạy & điểm danh* (phân hệ 4, `teaching_sessions`) chỉ nối với PPCT kiểu cũ (`curriculum_lessons`, 057, đã ẩn), **chưa nối** với phân phối theo trường (`ppct_org_plans`). Điểm danh không cập nhật tiến độ phân hệ 1.
-
-**Đã chốt**
-- [ ] Điểm danh tiết STEM ở phân hệ 4 tự ghi "Đã dạy" cho chủ đề theo phân phối đã ban hành của lớp.
-- [ ] Giữ nút "Đã dạy" để bấm tay, dùng khi trường chưa có thời khoá biểu / chưa điểm danh. Hai nguồn ghi vào cùng một chỗ, không đếm trùng.
+- *Buổi dạy & điểm danh* (phân hệ 4) không cập nhật tiến độ phân hệ 1. **Không làm** việc nối điểm danh với "Đã dạy": giữ nút bấm như hiện tại.

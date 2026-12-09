@@ -86,14 +86,14 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
 }
 
 // Site xem thử chỉ phân hệ 1 (biến build VITE_ONLY_PH1=1, đặt ở Worker xem thử, không đặt ở site chính):
-// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu" và Hộp phê duyệt (để thử luồng duyệt).
+// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu" (duyệt chủ đề làm ngay trong Học liệu).
 // Cổng không có mục nào của phân hệ 1 (phụ huynh, giám khảo) giữ nguyên menu.
 export const ONLY_PH1 = import.meta.env.VITE_ONLY_PH1 === '1'
 if (ONLY_PH1) {
-  const keep = new Set(['Hộp phê duyệt', ...Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items)])
+  const keep = new Set(Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items))
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keep.has(i)) })).filter(g => g.items.length)
-    if (gs.some(g => g.items.some(i => i !== 'Hộp phê duyệt'))) NAV[r] = gs
+    if (gs.length) NAV[r] = gs
   })
 }
 

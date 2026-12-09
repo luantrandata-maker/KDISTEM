@@ -148,7 +148,10 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
       tracks: [...new Set(its.map(i => i.track_code))] }
   }
   async function setPkgActive(p: ProgramPackage, v: boolean) {
-    if (!v && !confirm(`Ngừng dùng gói ${p.name}?`)) return
+    // Ngừng dùng = ngừng bán (chốt 09/12): trường đang dùng vẫn dạy tới hết hạn, gia hạn giữ gói được; không gán mới, không nâng cấp lên gói này
+    const k = pkgSchools.get(p.id)?.length ?? 0
+    if (!v && !confirm(`Ngừng dùng ${p.name}?\n\n` + (k ? `${k} trường đang dùng gói này. Các trường vẫn dạy tới hết hạn và gia hạn giữ gói được; ` : '')
+      + 'không gán mới và không nâng cấp lên gói này được nữa.')) return
     const { data, error } = await supabase.from('program_packages').update({ active: v }).eq('id', p.id).select('id')
     if (error) return setMsg(error.message); if (!data?.length) return setMsg('Chưa đổi được trạng thái: tài khoản không có quyền.'); reload()
   }
@@ -237,7 +240,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
         {admin && offs.length > 0 && <button type="button" className="pkgc-off" aria-pressed={showOff} onClick={() => setShowOff(!showOff)}>
-          <b>Ngừng dùng ({offs.length})</b>{!showOff && <span className="sub">{offs.map(p => p.name).join(', ')}</span>}<span className="pkgc-more">{showOff ? 'Ẩn ▴' : 'Hiện ▾'}</span></button>}
+          <b>Ngừng dùng ({offs.length})</b>{!showOff && <span className="sub">{offs.slice(0, 2).map(p => p.name).join(', ')}{offs.length > 2 ? ` và ${offs.length - 2} gói khác` : ''}</span>}<span className="pkgc-more">{showOff ? 'Ẩn ▴' : 'Hiện ▾'}</span></button>}
       </div>
       </div>
       {cur && <PackageDetail key={cur.id} pkg={cur} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}

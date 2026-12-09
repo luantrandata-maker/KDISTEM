@@ -28,9 +28,12 @@ export function DashCard({ id, title, info, right, children, className }: { id?:
 
 /** Hàng thanh ngang: mỗi hàng nhiều đoạn màu (phân bố) hoặc một đoạn (các bước); max = giá trị ứng với cả thanh */
 export type BarRow = { key: string; label: string; parts: { v: number; color: string; title?: string }[]; right?: ReactNode; note?: ReactNode; onClick?: () => void; on?: boolean }
-export function BarRows({ rows, max, legend }: { rows: BarRow[]; max: number; legend?: { label: string; color: string }[] }) {
+/** legend: chú thích màu; có onClick thì thành nút lọc (count = số đếm, on = đang chọn, mục khác mờ) */
+export type LegendItem = { label: string; color: string; count?: number; on?: boolean; onClick?: () => void }
+export function BarRows({ rows, max, legend }: { rows: BarRow[]; max: number; legend?: LegendItem[] }) {
   return <div className={'dash-bars' + (rows.some(r => r.on) ? ' sel' : '')}>
-    {legend && <div className="dash-legend">{legend.map(l => <span key={l.label}><i style={{ background: l.color }} />{l.label}</span>)}</div>}
+    {legend && <div className={'dash-legend' + (legend.some(l => l.onClick) ? ' pick' : '') + (legend.some(l => l.on) ? ' sel' : '')}>{legend.map(l => { const x = <><i style={{ background: l.color }} />{l.label}{l.count != null && <b>{l.count}</b>}</>
+      return l.onClick ? <button key={l.label} type="button" className={l.on ? 'on' : ''} aria-pressed={!!l.on} onClick={l.onClick}>{x}</button> : <span key={l.label}>{x}</span> })}</div>}
     {rows.map(r => {
       const inner = <>
         <span className="dash-bl" title={r.label}>{r.label}</span>

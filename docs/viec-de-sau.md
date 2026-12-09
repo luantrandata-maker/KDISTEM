@@ -24,7 +24,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Gia hạn: đổi ô nhập tay "Số hợp đồng / phụ lục" thành **chọn hợp đồng**, tự nối các số đã nhập tay với hợp đồng tương ứng.
 
 **Phân phối sang năm mới**
-- [ ] "Tạo từ phân phối năm trước": chép phân phối năm cũ của khối làm bản nháp năm mới (gói không cần chép vì đã dùng theo thời hạn).
+- [x] "Chép từ năm trước" (09/12/2026): ở màn tạo phân phối khối, nút **Chép từ năm …** chép thứ tự chủ đề và cách xếp của khối năm trước (bản đã ban hành, chưa có thì bản đang soạn), tuần xếp lại theo lịch năm nay, chủ đề theo phiên bản đang dùng. Thẻ **Cần xếp lại** liệt kê chủ đề ngừng dùng / không còn trong gói (đã bỏ), chủ đề mới (thêm vào cuối) và chủ đề có phiên bản mới. Bấm **Tạo phân phối** mới lưu thành bản nháp. Gói không cần chép vì đã dùng theo thời hạn.
+- Danh sách khối giữ nguyên "Chưa tạo", không thêm link chép (chốt 09/12/2026).
 
 ## Phễu khách hàng (để làm ở màn Khách hàng, chốt 04/12)
 

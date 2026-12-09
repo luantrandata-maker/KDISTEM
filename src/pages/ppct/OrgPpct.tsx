@@ -284,6 +284,26 @@ async function loadPrev(org: string, grade: number, pkg: string, year: string) {
   return { year: p.school_year, label: 'bản đang soạn', layout: p.layout, items: (i.data ?? []) as PlanItem[] }
 }
 
+type RedoT = { id: string; title: string }
+type Redo = { stopped: RedoT[]; gone: RedoT[]; fresh: RedoT[]; newer: (RedoT & { from: number; to: number; pFrom: number; pTo: number })[] }
+/** Thẻ "Cần xếp lại" sau khi chép phân phối năm trước (chốt 09/12/2026) */
+function RedoCard({ r, weekOf, goWeek }: { r: Redo; weekOf: (id: string) => number | undefined; goWeek: (w: number) => void }) {
+  const n = r.stopped.length + r.gone.length + r.fresh.length + r.newer.length
+  const grp = (label: string, note: string, l: RedoT[], pill: (t: RedoT) => [string, string], tail?: (t: RedoT) => React.ReactNode) => l.length > 0 && <>
+    <div className="pp-redo-g">{label} <i>· {note}</i></div>
+    {l.map(t => <div key={t.id} className="pp-redo-t"><span className={'pp-pill ' + pill(t)[1]}>{pill(t)[0]}</span><span className="t" title={t.title}>{t.title}</span>{tail?.(t)}</div>)}
+  </>
+  return <section className={'panel pp-redo' + (n ? ' on' : '')}><div className="pp-chk-h"><h4>Cần xếp lại</h4>{n > 0 && <span className="pp-pill warn">{n}</span>}</div>
+    {!n && <p className="sub">Không có chủ đề nào cần xếp lại: gói và chủ đề giữ như năm trước.</p>}
+    {grp('Ngừng dùng', 'đã bỏ', r.stopped, () => ['Ngừng', 'bad'])}
+    {grp('Không còn trong gói', 'đã bỏ', r.gone, () => ['Bỏ', 'muted'])}
+    {grp('Chủ đề mới', 'thêm vào cuối', r.fresh, () => ['Mới', 'warn'], t => { const w = weekOf(t.id)
+      return w != null && <button type="button" className="linkbtn" onClick={() => goWeek(w)}>Xem Tuần {w}</button> })}
+    {grp('Có phiên bản mới', 'chỉ để biết', r.newer, t => ['PB ' + r.newer.find(v => v.id === t.id)!.to, 'info'], t => { const x = r.newer.find(v => v.id === t.id)!
+      return <span className="sub" title={`Năm trước dạy Phiên bản ${x.from}`}>{x.pFrom !== x.pTo ? `${x.pFrom} → ${x.pTo} tiết` : `từ PB ${x.from}`}</span> })}
+  </section>
+}
+
 /** Chi tiết khối: bố cục như màn gói, Lịch sử duyệt ở cột phải */
 function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCreated }: {
   id: string; year: string; fr: ReturnType<typeof useFrame>; d: Data; admin: boolean; approver: boolean; canEdit: boolean; onBack: () => void; onCreated: (id: string) => void
@@ -320,6 +340,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const parts = useTopicParts()
   // 184: bản phân phối năm học trước của cùng khối (phiên bản đang dùng, hoặc bản đang soạn) để "Lấy từ năm trước"
   const [prevSrc, setPrevSrc] = useState<{ year: string; label: string; layout: unknown; items: PlanItem[] } | null>(null)
+  // Sau khi chép từ năm trước: chủ đề cần trường xếp lại (thẻ "Cần xếp lại" ở cột phải)
+  const [redo, setRedo] = useState<Redo | null>(null)
 
   async function load() {
     if (isNew) {
@@ -330,7 +352,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       const pkg = fr.packages.find(x => x.id === s.package_id)
       setPlan({ id: '', org_id: s.org_id, package_id: s.package_id, grade: s.grade, school_year: year, status: 'draft', name: `${pkg?.name ?? 'Gói'} K${s.grade}`,
         ...cal, periods_per_week: 1, note: '', submitted_at: null, reviewed_at: null, approved_at: null, created_by_kdi: admin, created_at: '', updated_at: '' })
-      setLay({ mode: 'parallel', tracks: {} }); setItems([]); setLog([]); setDirty(false); setEditing(true); setNeedAll(true)
+      setLay({ mode: 'parallel', tracks: {} }); setItems([]); setLog([]); setDirty(false); setEditing(true); setNeedAll(true); setRedo(null)
       supabase.rpc('ppct_org_teachers', { p_org: s.org_id, p_grade: s.grade }).then(({ data }) => setTeachers((data as number) ?? 0))
       loadPrev(s.org_id, s.grade, s.package_id, year).then(setPrevSrc)
       return
@@ -607,18 +629,34 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     re({ p: { ...plan!, ...c, rest_weeks: rests } })
   }
   async function cancelEdit() { if (dirty) await load(); setEditing(false); setMsg(null) }
-  /** 184: lấy thứ tự chủ đề và cách xếp từ năm trước; chủ đề không còn trong gói thì bỏ, chủ đề mới thêm theo thứ tự KDI; tuần xếp lại theo lịch năm nay */
+  /** 184: chép thứ tự chủ đề và cách xếp từ năm trước; tuần xếp lại theo lịch năm nay. Chủ đề lấy theo phiên bản đang dùng (phân phối chỉ lưu mã chủ đề).
+   *  Chủ đề ngừng dùng / không còn trong gói thì bỏ, chủ đề mới thêm theo thứ tự KDI; cả hai hiện ở thẻ "Cần xếp lại" (09/12). */
   function fromPrev() {
     if (!prevSrc) return
     const now = new Set(topics.map(t => itemKey({ slot: t.slot, topic_id: t.topic.id })))
     const had = new Set(prevSrc.items.map(itemKey))
-    const fresh = topics.filter(t => !prevSrc.items.some(i => i.topic_id === t.topic.id)).map(t => itemKey({ slot: t.slot, topic_id: t.topic.id }))
-    const sel = new Set([...[...had].filter(k => now.has(k)), ...fresh])
+    const fresh = topics.filter(t => !prevSrc.items.some(i => i.topic_id === t.topic.id))
+    const sel = new Set([...[...had].filter(k => now.has(k)), ...fresh.map(t => itemKey({ slot: t.slot, topic_id: t.topic.id }))])
     const l0 = toPar(readLayout(prevSrc.layout))
     const order = Object.fromEntries(Object.entries(l0.order ?? {}).map(([c, ks]) => [c, ks.filter(k => now.has(k))]))
     re({ sel, l: { ...l0, order }, gaps: new Map() })
-    const gone = [...had].filter(k => !now.has(k)).length
-    setMsg([`Đã lấy ${[...had].filter(k => now.has(k)).length} chủ đề và cách xếp từ năm ${prevSrc.year.replace('-', '–')} (${prevSrc.label})${gone ? `, bỏ ${gone} chủ đề không còn trong gói` : ''}${fresh.length ? `, thêm ${fresh.length} chủ đề mới` : ''}. Tuần đã xếp lại theo lịch năm nay; kiểm tra rồi bấm Tạo phân phối.`, false])
+    const nowIds = new Set(topics.map(t => t.topic.id))
+    const dropped = [...new Map(prevSrc.items.filter(i => !nowIds.has(i.topic_id)).map(i => [i.topic_id, i])).values()]
+    const stopped = dropped.filter(i => !topicById.get(i.topic_id)?.active)
+    const gone = dropped.filter(i => topicById.get(i.topic_id)?.active)
+    const newer = prevSrc.items.flatMap(i => { const t = topicById.get(i.topic_id), x = i as PlanItem & { topic_version?: number }
+      return t && nowIds.has(t.id) && x.topic_version != null && t.live_version != null && t.live_version > x.topic_version
+        ? [{ id: t.id, title: t.title, from: x.topic_version, to: t.live_version, pFrom: i.periods, pTo: Math.max(1, t.periods || 1) }] : [] })
+    const name = (id: string) => topicById.get(id)?.title ?? '(chủ đề đã xoá)'
+    setRedo({ stopped: stopped.map(i => ({ id: i.topic_id, title: name(i.topic_id) })), gone: gone.map(i => ({ id: i.topic_id, title: name(i.topic_id) })),
+      fresh: fresh.map(t => ({ id: t.topic.id, title: t.topic.title })), newer })
+    const n = stopped.length + gone.length + fresh.length + newer.length
+    setMsg([`Đã chép ${[...had].filter(k => now.has(k)).length} chủ đề và cách xếp từ năm ${prevSrc.year.replace('-', '–')} (${prevSrc.label}). Tuần đã xếp lại theo lịch năm nay.${n ? ' Xem mục Cần xếp lại.' : ''}`, false])
+  }
+  /** Bỏ bản chép: quay về màn tạo mới (tick sẵn mọi chủ đề của gói, xếp tự động) */
+  function dropPrev() {
+    setRedo(null); setMsg(null)
+    re({ sel: new Set(topics.map(t => itemKey({ slot: t.slot, topic_id: t.topic.id }))), l: { mode: 'parallel', tracks: {} }, gaps: new Map() })
   }
   async function createNew() {
     if (noCal) return setMsg([`Chưa có lịch năm học ${year} (cả lịch trường và lịch chung KDI). Thiết lập ở Quản trị › Năm học & học kỳ rồi tạo phân phối.`, true])
@@ -687,7 +725,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <div className="pp-actions">
         {isNew ? <>
           <button type="button" disabled={busy} onClick={onBack}>Huỷ</button>
-          {prevSrc && <button type="button" onClick={fromPrev} title={`Lấy thứ tự chủ đề, cách xếp của khối ${plan.grade} năm ${prevSrc.year.replace('-', '–')} (${prevSrc.label})`}>Lấy từ năm {prevSrc.year.replace('-', '–')}</button>}
+          {prevSrc && (redo ? <button type="button" disabled={busy} onClick={dropPrev} title="Bỏ phần đã chép, quay về chủ đề của gói xếp tự động">Bỏ bản chép</button>
+            : <button type="button" disabled={busy} onClick={fromPrev} title={`Chép thứ tự chủ đề, cách xếp của khối ${plan.grade} năm ${prevSrc.year.replace('-', '–')} (${prevSrc.label})`}>Chép từ năm {prevSrc.year.replace('-', '–')}</button>)}
           <button type="button" className="primary" disabled={busy || !items.length || noCal} title={noCal ? 'Chưa có lịch năm học (trường và KDI)' : items.length ? undefined : 'Chọn ít nhất một chủ đề hoặc học phần'} onClick={createNew}>{busy ? 'Đang tạo…' : 'Tạo phân phối'}</button>
         </> : edit ? <>
           <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
@@ -741,6 +780,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       </div>
       <aside className="pp-side pp-side3">
         <div className="pp-col">
+        {isNew && redo && <RedoCard r={redo} weekOf={id => sorted.find(i => i.topic_id === id)?.week_from} goWeek={goWeek} />}
         <section className="panel pp-checks"><div className="pp-chk-h"><h4>Kiểm tra trước khi {approver && st === 'pending' ? 'duyệt' : 'gửi duyệt'}</h4>
           {nErr > 0 && <span className="pp-pill bad">{nErr} lỗi</span>}{nWarn > 0 && <span className="pp-pill warn">{nWarn} cảnh báo</span>}</div>
           {checks.map((c, k) => <div key={k} className={'pp-ck ' + c.lv}><span className="i">{c.lv === 'ok' ? '✓' : '!'}</span>

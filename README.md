@@ -24,7 +24,24 @@ Chạy lần lượt các file trong `supabase/migrations/` theo số thứ tự
 - Máy chủ email mặc định của Supabase chỉ gửi vài thư mỗi giờ. Khi mời nhiều người, cấu hình SMTP riêng (Authentication → Emails → SMTP Settings). Nếu thư không gửi được, lời mời vẫn có hiệu lực khi người đó tự đăng ký bằng đúng email.
 - Có thể Việt hoá mẫu thư "Magic Link" và "Confirm signup" ở Authentication → Emails → Templates.
 
-## Phân phối chương trình theo tiết & tiến độ dạy (từ migration 057)
+## Phân hệ 1 hiện tại: Chương trình & học liệu (từ migration 176 tới 198)
+
+Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối › Học phần › Chủ đề → Gói STEM → Gán gói cho trường → Phân phối theo trường**. Các mục README về PPCT theo tiết (057), chương trình giáo dục CT1–CT5 (058), định mức vật tư (059) mô tả mô hình cũ, phần lớn màn đã ẩn khỏi menu phân hệ 1. Khi hai chỗ khác nhau, mục này đúng.
+
+| Bước | Ai làm | Màn | Ghi chú |
+|---|---|---|---|
+| 1. Dựng khung chương trình | KDI | Chương trình giáo dục › Loại chương trình | 4 loại (KDI1–KDI4); học phần chỉ có ở một số loại |
+| 2. Soạn 6 nội dung, ban hành chủ đề | KDI | Học liệu | Kế hoạch giảng dạy, bài giảng, phiếu học tập, kiểm tra, vật tư, kho học liệu. Trạng thái Chưa xây dựng · Đang xây dựng · Chờ duyệt (khi bật duyệt, 198) · Đã ban hành. Phiên bản chủ đề 1, 2, 3; sửa nhỏ giữ số (194–196) |
+| 3. Tạo gói STEM | KDI | Chương trình giáo dục › Gói STEM | Gói không có phiên bản, có nhật ký thay đổi (197) |
+| 4. Gán gói cho trường | KDI | Chương trình giáo dục › Trường áp dụng | Gói dùng theo **thời hạn** `school_year` … `to_year` (184), không gán lại mỗi năm. Nội dung chốt lúc gán (197) |
+| 5. Tạo phân phối từ gói | Trường (KDI làm giúp được) | Phân phối chương trình | Theo **từng năm học**, mỗi khối một bản (`ppct_org_plans`, 176). Cần lịch năm học trước |
+| 6. Gửi duyệt, duyệt & ban hành | Trường gửi; BGH hoặc KDI duyệt | Phân phối chương trình | Chưa tạo · Đang soạn · Chờ duyệt · Đã ban hành / Bị trả lại; sửa bản đã ban hành tạo phiên bản mới (179) |
+| 7. Dạy, ghi nhận Đã dạy | Giáo viên | Lịch dạy STEM của tôi | `ppct_org_taught` (183). **Chưa nối với điểm danh phân hệ 4**, đã chốt làm sau (xem `docs/viec-de-sau.md`) |
+| 8. Theo dõi | KDI, Sở / Phòng, trường | Tổng quan chương trình | Cần hỗ trợ: chờ duyệt quá 5 ngày, chậm hơn kế hoạch trên 8%, chủ đề 4 tuần tới thiếu học liệu, còn 3 tuần vào năm học chưa tạo phân phối |
+
+Sở / Phòng chỉ xem. Việc đã bàn chưa làm: `docs/viec-de-sau.md`.
+
+## Phân phối chương trình theo tiết & tiến độ dạy (từ migration 057) — mô hình cũ, đã ẩn
 
 - **PPCT theo tiết** (Trường → Chương trình & học liệu → *Phân phối chương trình*; GV xem ở Giảng dạy → *Phân phối chương trình*): mỗi môn × khối (`curriculum_books`) có năm học, số tiết/tuần; từng tiết (`curriculum_lessons`) gồm số tiết, tuần, tên bài, loại (bài học, chủ đề STEM, thực hành, ôn tập, kiểm tra), chủ đề STEM của gói (`package_topics`). Thêm / sửa từng tiết, nhập / xuất Excel (cột: Tiết, Tuần, Tên bài / nội dung, Loại tiết, Chủ đề STEM, Ghi chú), *Tự chia tuần* theo số tiết/tuần. Tổng số tiết của môn tự cập nhật.
 - **Mẫu PPCT**: KDI (*Phân phối chương trình* → *Mẫu PPCT của KDI*) và Sở / Phòng (*PPCT & mẫu ban hành*, phạm vi "Ban hành cho đơn vị trực thuộc") soạn mẫu; bản nháp không hiện với trường. Trường bấm *Dùng mẫu* → *Sao chép* (`curriculum_copy`) rồi chỉnh theo kế hoạch của tổ chuyên môn. Trường không sửa được mẫu của cấp trên.

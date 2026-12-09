@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { KINDS } from './common'
+import { KINDS, KINDS_SHOWN } from './common'
 import { TopicReviewCard } from './TopicReview'
 
 type Org = { id: string; name: string; type: string; parent_id: string | null }
@@ -95,7 +95,7 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
       {info && <p className="sub"><b>{info}</b></p>}
       <div className="wfgrid">
         <TopicReviewCard />
-        {KINDS.map(([kind, label]) => {
+        {KINDS_SHOWN.map(([kind, label]) => {
           const mine = own.get(kind); const e = eff.get(kind)
           const source = mine ? 'Quy trình riêng của đơn vị' : e ? `Theo ${e.organizations?.name}` : kind === 'lesson_plan' ? 'Chưa bật: giáo viên tự xuất bản, không qua duyệt' : 'Mặc định: 1 bước'
           return (

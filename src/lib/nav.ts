@@ -86,14 +86,17 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
 }
 
 // Site xem thử chỉ phân hệ 1 (biến build VITE_ONLY_PH1=1, đặt ở Worker xem thử, không đặt ở site chính):
-// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu" (duyệt chủ đề làm ngay trong Học liệu).
+// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu", Hộp phê duyệt và Quy trình phê duyệt
+// (hai mục này chỉ hiện hồ sơ phân hệ 1: approvals/common.tsx kindShown).
 // Cổng không có mục nào của phân hệ 1 (phụ huynh, giám khảo) giữ nguyên menu.
 export const ONLY_PH1 = import.meta.env.VITE_ONLY_PH1 === '1'
 if (ONLY_PH1) {
-  const keep = new Set(Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items))
+  const keep = new Set(['Hộp phê duyệt', 'Quy trình phê duyệt', ...Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items)])
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keep.has(i)) })).filter(g => g.items.length)
-    if (gs.length) NAV[r] = gs
+    const isPh1 = (g: NavGroup) => g.items.some(i => i !== 'Hộp phê duyệt' && i !== 'Quy trình phê duyệt')
+    // Nhóm chỉ còn mục phê duyệt xếp xuống dưới, để trang mở đầu là mục đầu của phân hệ 1
+    if (gs.some(isPh1)) NAV[r] = [...gs.filter(isPh1), ...gs.filter(g => !isPh1(g))]
   })
 }
 

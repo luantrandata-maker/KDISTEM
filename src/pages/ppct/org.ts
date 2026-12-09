@@ -17,6 +17,8 @@ export type OrgPlan = {
   /** 179: số phiên bản đang soạn / đang xem, phiên bản đang dùng (null = chưa ban hành lần nào) */
   version?: number; live_version?: number | null
   submitted_at: string | null; reviewed_at: string | null; approved_at: string | null; created_by_kdi: boolean
+  /** 200: đường duyệt chốt lúc gửi, bước đang chờ (trống = ban giám hiệu) */
+  review_route?: 'school' | 'kdi' | 'school_kdi' | null; review_step?: 'school' | 'kdi' | null
   created_at: string; updated_at: string
 }
 /** 179: ảnh chụp một phiên bản đã ban hành */
@@ -24,7 +26,7 @@ export type OrgVersion = {
   version: number; approved_at: string; approved_by_name: string; made_by_name: string; items: PlanItem[]
   meta: Pick<OrgPlan, 'name' | 'weeks_hk1' | 'weeks_hk2' | 'periods_per_week' | 'rest_weeks' | 'note' | 'layout'>
 }
-export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen'; note: string; by_name: string; by_kdi: boolean; at: string }
+export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen' | 'approve_step' | 'publish'; note: string; by_name: string; by_kdi: boolean; at: string }
 /** Một khối trường được gán gói trong năm học */
 export type OrgSlot = { org_id: string; package_id: string; grade: number; full_package: boolean; sp_id: string
   /** 184: ngày kích hoạt, ngày ngừng / kết thúc, lý do ngừng */
@@ -38,6 +40,7 @@ export const ORG_STATUS: Record<OrgStatus | 'none', [string, string]> = {
 }
 export const LOG_NAME: Record<OrgLog['action'], [string, string]> = {
   create: ['Tạo từ gói', 'info'], submit: ['Gửi duyệt', 'warn'], approve: ['Duyệt & ban hành', 'ok'], reject: ['Trả lại', 'bad'], reopen: ['Mở lại để sửa', 'muted'],
+  approve_step: ['Trường duyệt, chuyển KDI', 'warn'], publish: ['Ban hành', 'ok'],
 }
 
 export const orgErr = (m: string) => (/ppct_org|schema cache/i.test(m) && /exist|cache|find|function/i.test(m) ? 'Hãy chạy migration 176 trên Supabase.'

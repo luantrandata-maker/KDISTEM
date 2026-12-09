@@ -4223,9 +4223,23 @@ select pg_temp.chk('admin_ph', 'DH 198: trường không đọc được thiết
 select pg_temp.chk('admin_ph', 'DH 198: trường không đổi được thiết lập', $q$select topic_review_save(false, '{}')$q$, 'ERR');
 select pg_temp.chk('kdi', 'DH 198: mặc định tắt, ai ở KDI cũng ban hành được', $q$select (not (topic_review_info()->>'enabled')::boolean and topic_can_publish())::text$q$, 'true');
 select pg_temp.chk('kdi', 'DH 198: đang tắt thì không gửi duyệt', format($q$select topic_review_send(%L)$q$, pg_temp.t198()), 'ERR*');
-select pg_temp.chk('kdi', 'DH 198: bật phải có người duyệt', $q$select topic_review_save(true, '{}')$q$, 'ERR*');
-select pg_temp.chk('kdi', 'DH 198: người duyệt phải là tài khoản KDI', $q$select topic_review_save(true, array[(select id from profiles where email = 'admin_ph@iso-test.local')])$q$, 'ERR*');
-update topic_review_settings set enabled = true, reviewers = array[(select id from profiles where email = 'kdi2@iso-test.local')] where id = 1;
+select pg_temp.chk('kdi', 'DH 198: bật phải chọn chức vụ duyệt', $q$select topic_review_save(true, '{}')$q$, 'ERR*');
+insert into kdi_positions (name) values ('ISO-199 TP'), ('ISO-199 CV');
+select pg_temp.chk('kdi', 'DH 199: chức vụ chưa có ai giữ thì không bật được', $q$select topic_review_save(true, array[(select id from kdi_positions where name = 'ISO-199 TP')])$q$, 'ERR*');
+select pg_temp.chk('kdi', 'DH 199: không gán chức vụ cho tài khoản trường', $q$select kdi_user_positions_set((select id from profiles where email = 'admin_ph@iso-test.local'), '{}')$q$, 'ERR*');
+select pg_temp.chk('admin_ph', 'DH 199: trường không đọc chức vụ KDI', $q$select count(*) from kdi_positions$q$, '0');
+select pg_temp.chk('admin_ph', 'DH 199: trường không tạo chức vụ', $q$select kdi_position_save(null, 'x')$q$, 'ERR');
+select pg_temp.chk('kdi', 'DH 199: KDI không ghi thẳng bảng gán chức vụ', $q$insert into kdi_position_members (position_id, user_id) select id, auth.uid() from kdi_positions$q$, 'ERR');
+select pg_temp.chk('kdi', 'DH 199: tạo được chức vụ', $q$with x as (select kdi_position_save(null, 'ISO-199 mới')) select count(*) from x$q$, '1');
+select pg_temp.chk('kdi', 'DH 199: không tạo trùng tên', $q$select kdi_position_save(null, 'iso-199 tp')$q$, 'ERR*');
+insert into kdi_position_members (position_id, user_id) select (select id from kdi_positions where name = 'ISO-199 TP'), (select id from profiles where email = 'kdi2@iso-test.local');
+update topic_review_settings set enabled = true, positions = array[(select id from kdi_positions where name = 'ISO-199 TP')] where id = 1;
+select pg_temp.chk('kdi', 'DH 199: đang bật duyệt thì không tự gán chức vụ duyệt', $q$select kdi_user_positions_set(auth.uid(), array[(select id from kdi_positions where name = 'ISO-199 TP')])$q$, 'ERR');
+select pg_temp.chk('kdi', 'DH 199: vẫn gán được chức vụ khác', $q$with x as (select kdi_user_positions_set(auth.uid(), array[(select id from kdi_positions where name = 'ISO-199 CV')])) select count(*) from x$q$, '1');
+select pg_temp.chk('kdi', 'DH 199: không đổi tên chức vụ duyệt', $q$select kdi_position_save((select id from kdi_positions where name = 'ISO-199 TP'), 'x')$q$, 'ERR');
+select pg_temp.chk('kdi2', 'DH 199: người duyệt gán được chức vụ duyệt cho người khác', $q$with x as (select kdi_user_positions_set((select id from profiles where email = 'kdi@iso-test.local'), array[(select id from kdi_positions where name = 'ISO-199 TP')])) select count(*) from x$q$, '1');
+select pg_temp.chk('kdi2', 'DH 199: người duyệt cuối cùng không tự gỡ', $q$select kdi_user_positions_set(auth.uid(), '{}')$q$, 'ERR*');
+select pg_temp.chk('kdi2', 'DH 199: không xoá chức vụ đang dùng để duyệt', $q$select kdi_position_delete((select id from kdi_positions where name = 'ISO-199 TP'))$q$, 'ERR*');
 select pg_temp.chk('kdi', 'DH 198: không phải người duyệt thì không đổi thiết lập', $q$select topic_review_save(false, '{}')$q$, 'ERR');
 select pg_temp.chk('kdi', 'DH 198: không phải người duyệt thì không ban hành', format($q$select topic_publish(%L)$q$, pg_temp.t198()), 'ERR');
 select pg_temp.chk('kdi', 'DH 198: không ban hành bằng cách sửa thẳng trạng thái', format($q$update program_topics set released = true where id = %L$q$, pg_temp.t198()), 'ERR');
@@ -4255,7 +4269,8 @@ select pg_temp.chk('kdi', 'DH 198: vẫn đổi được thứ tự, ngừng dù
 select pg_temp.chk('kdi', 'DH 198: vẫn mở được bản đang soạn', format($q$select topic_draft_open(%L)$q$, pg_temp.t198()), '2');
 select pg_temp.chk('kdi2', 'DH 198: chưa có thay đổi thì không gửi duyệt', format($q$select topic_review_send(%L)$q$, pg_temp.t198()), 'ERR*');
 delete from program_topics where title = 'ISO-198';
-update topic_review_settings set enabled = false, reviewers = '{}' where id = 1;
+update topic_review_settings set enabled = false, positions = '{}' where id = 1;
+delete from kdi_positions where name like 'ISO-199%';
 
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { sendInviteEmail } from '../../lib/invite'
 import { Tabs } from '../teacher/common'
+import { KdiPositions } from './Positions'
 import { usePlatform, ORG_TYPE, rolesFor, pathOf, fmtTime, errText, type Profile, type Member } from './data'
 
-type F = 'all' | 'none' | 'multi' | 'authority' | 'school'
+type F = 'kdi' | 'all' | 'none' | 'multi' | 'authority' | 'school'
 
 // Người dùng & vai trò trên toàn hệ thống: ai giữ vai trò gì ở đơn vị nào
 export function PlatformUsers() {
@@ -32,6 +33,7 @@ export function PlatformUsers() {
   if (loading) return <p className="sub">Đang tải…</p>
   if (err) return <p className="msg">{err}</p>
 
+  const kdiRole = new Set(roles.filter(r => r.key === 'platform_admin').map(r => r.id))
   const orgsOf = (u: string) => new Set((memOf.get(u) ?? []).map(m => m.org_id))
   const shown = users.filter(u => {
     const ms = memOf.get(u.id) ?? []
@@ -43,7 +45,7 @@ export function PlatformUsers() {
   })
   const count = (x: F) => users.filter(u => {
     const ms = memOf.get(u.id) ?? []; const types = ms.map(m => byId.get(m.org_id)?.type)
-    return x === 'none' ? ms.length === 0 : x === 'multi' ? orgsOf(u.id).size > 1
+    return x === 'kdi' ? ms.some(m => kdiRole.has(m.role_id)) : x === 'none' ? ms.length === 0 : x === 'multi' ? orgsOf(u.id).size > 1
       : x === 'authority' ? types.some(t => t && !['school', 'provider'].includes(t)) : x === 'school' ? types.includes('school') : true
   }).length
 
@@ -64,13 +66,13 @@ export function PlatformUsers() {
   return (
     <>
       <div className="bar">
-        <Tabs items={[['all', 'Tất cả', users.length], ['authority', 'Cơ quan quản lý', count('authority')], ['school', 'Trường', count('school')],
+        <Tabs items={[['all', 'Tất cả', users.length], ['kdi', 'KDI', count('kdi')], ['authority', 'Cơ quan quản lý', count('authority')], ['school', 'Trường', count('school')],
           ['multi', 'Nhiều đơn vị', count('multi')], ['none', 'Chưa thuộc đơn vị', count('none')]]} value={f} onChange={setF} />
         <input className="search" placeholder="Tìm theo tên hoặc email…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm người dùng" />
       </div>
       {msg && <p className="msg">{msg}</p>}
       {info && <p className="sub"><b>{info}</b></p>}
-      <div className="wrap">
+      {f === 'kdi' ? <KdiPositions q={q} /> : <div className="wrap">
         <table>
           <thead><tr><th>Người dùng</th><th>Đang làm việc tại</th><th>Vai trò theo đơn vị</th></tr></thead>
           <tbody>
@@ -108,8 +110,8 @@ export function PlatformUsers() {
             {shown.length === 0 && <tr><td colSpan={3}>Không có người dùng phù hợp.</td></tr>}
           </tbody>
         </table>
-      </div>
-      {shown.length > 300 && <p className="sub">Đang hiện 300/{shown.length} người. Hãy tìm theo tên hoặc email để thu hẹp.</p>}
+      </div>}
+      {f !== 'kdi' && shown.length > 300 && <p className="sub">Đang hiện 300/{shown.length} người. Hãy tìm theo tên hoặc email để thu hẹp.</p>}
     </>
   )
 }

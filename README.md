@@ -345,7 +345,7 @@ Thiết lập một lần cho project Supabase hiện tại (đã chạy tay mig
 
 ### Site xem thử chỉ phân hệ 1
 - Tạo thêm một Worker trên Cloudflare (vd `lms-demo`), kết nối cùng repo, nhánh build `main`, deploy command `npx wrangler deploy --name lms-demo`.
-- Biến môi trường: `VITE_ONLY_PH1=1` (menu mọi cổng chỉ còn *Chương trình & học liệu* và *Hộp phê duyệt*), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (cùng CSDL với site chính).
+- Biến môi trường: `VITE_ONLY_PH1=1` (menu mọi cổng chỉ còn *Chương trình & học liệu* và *Quy trình phê duyệt* chỉ với loại hồ sơ phân hệ 1; duyệt PPCT và học liệu làm ngay tại trang của nó), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (cùng CSDL với site chính).
 - Dùng chung CSDL nên site xem thử phải build từ `main` như site chính: CI chạy migration mới lên CSDL mỗi lần merge, một bản giao diện cũ đứng yên có thể lỗi với CSDL mới. Muốn chốt cố định một phiên bản thì cần CSDL riêng cho site xem thử.
 - Thêm địa chỉ `lms-demo…workers.dev` vào Supabase → Authentication → URL Configuration (Redirect URLs).
 

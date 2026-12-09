@@ -4057,16 +4057,18 @@ select pg_temp.chk('kdi', 'ND 164: KDI thêm giáo án (tên được cắt kho�
 select pg_temp.probe('kdi@iso-test.local', $q$insert into program_topic_items (topic_id, kind, title, qty, unit, per) select id, 'material', 'Giấy màu', 2, 'tờ', 'student' from program_topics where title = 'ISO 164' returning 1$q$, true);
 select pg_temp.chk('admin_ph', 'ND 164: trường không thêm được nội dung chủ đề', $q$insert into program_topic_items (topic_id, kind, title) select id, 'plan', 'x' from program_topics where title = 'ISO 164'$q$, 'ERR 42501');
 select pg_temp.chk('admin_ph', 'ND 164: trường không sửa được nội dung chủ đề', $q$with x as (update program_topic_items set title = 'x' returning 1) select count(*) from x$q$, '0');
-select pg_temp.chk('gv_both', 'ND 164: giáo viên xem được nội dung chủ đề', $q$select count(*) from program_topic_items x join program_topics t on t.id = x.topic_id where t.title = 'ISO 164'$q$, '2');
+select pg_temp.chk('gv_both', 'ND 164: giáo viên không xem nội dung chủ đề trường chưa dùng (201)', $q$select count(*) from program_topic_items x join program_topics t on t.id = x.topic_id where t.title = 'ISO 164'$q$, '0');
 -- 184: nhân sự trường chỉ tải tệp chủ đề thuộc gói trường đang dùng (còn hiệu lực, đã kích hoạt, chưa ngừng)
 select pg_temp.chk('gv_both', 'ND 184: trường chưa có gói thì không mở tệp chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'false');
-select pg_temp.chk('so_hy', 'ND 184: Sở vẫn mở được tệp chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'true');
+select pg_temp.chk('so_hy', 'ND 184: Sở không mở tệp chủ đề trường thuộc Sở chưa dùng (201)', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'false');
 -- 186: khối 5 ngoài cấp THCS, bỏ cấp học của hai trường thử để dùng lại khối 5 (186 có ca kiểm tra cấp riêng)
 update organizations set level = null where code in ('THCS-PH', 'THCS-KB');
 insert into school_packages (org_id, package_id, school_year, to_year, grades)
   select o.id, (select id from program_packages where code = '2T'), school_year_add(school_year_of(current_date), -1), school_year_add(school_year_of(current_date), 1), array[5]
     from organizations o where o.code in ('THCS-PH', 'THCS-KB');
 select pg_temp.chk('gv_both', 'ND 164: giáo viên mở được tệp nội dung chủ đề (gói còn hiệu lực)', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'true');
+select pg_temp.chk('gv_both', 'ND 164: giáo viên xem nội dung chủ đề khi gói còn hiệu lực (201)', $q$select count(*) from program_topic_items x join program_topics t on t.id = x.topic_id where t.title = 'ISO 164'$q$, '2');
+select pg_temp.chk('so_hy', 'ND 184: Sở mở được tệp chủ đề trường thuộc Sở đang dùng (201)', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'true');
 update school_packages set activated_on = current_date + 30 where school_year <> to_year and grades = array[5];
 select pg_temp.chk('gv_both', 'ND 184: gói chưa kích hoạt thì không mở tệp chủ đề', $q$select learning_file_readable('x/program-topics/iso.pdf')::text$q$, 'false');
 update school_packages set activated_on = null, ends_on = current_date - 1, stop_reason = 'ISO ngừng' where school_year <> to_year and grades = array[5];
@@ -4300,6 +4302,33 @@ select pg_temp.chk('admin_ph', 'PPCT 200: KDI không cho thì trường không �
 delete from ppct_org_plans where name = 'ISO 200';
 delete from ppct_review_settings where org_id is not null;
 update ppct_review_settings set enabled = true, approver = 'school', allow_school = true where org_id is null;
+
+-- ===== 201: học liệu chủ đề chỉ mở cho đơn vị đang dùng =====
+insert into school_packages (org_id, package_id, school_year, to_year, grades, note)
+  select pg_temp.oid_('ISO-TRUONG'), id, public.school_year_of(current_date), public.school_year_of(current_date), '{7}', 'ISO201' from program_packages where code = '1T';
+create temp table iso201 as select (select (i->'topics'->>0)::uuid from school_packages sp join package_contents c on c.id = sp.content_id cross join lateral jsonb_array_elements(c.items) i
+  where sp.note = 'ISO201' and (i->>'grade')::int = 7 and jsonb_array_length(i->'topics') > 0 limit 1) as t_in;
+insert into program_topics (module_id, grade, seq, title, periods) select module_id, 7, 99, 'ISO-201 ngoài gói', 1 from program_topics where id = (select t_in from iso201);
+alter table iso201 add column t_out uuid; update iso201 set t_out = (select id from program_topics where title = 'ISO-201 ngoài gói');
+grant select on iso201 to public;
+insert into program_topic_items (topic_id, kind, seq, title) select t_in, 'plan', 98, 'ISO-201 trong' from iso201 union all select t_out, 'plan', 98, 'ISO-201 ngoài' from iso201;
+insert into program_topic_versions (topic_id, version, items) select t_out, 99, '[]' from iso201;
+select pg_temp.chk('kdi', 'HL 201: có chủ đề trong gói để thử', $q$select (t_in is not null)::text from iso201$q$, 'true');
+select pg_temp.chk('kdi', 'HL 201: KDI đọc học liệu mọi chủ đề', $q$select count(*) from program_topic_items where title like 'ISO-201%'$q$, '2');
+select pg_temp.chk('iso_admin', 'HL 201: trường đọc học liệu chủ đề trong gói', $q$select count(*) from program_topic_items where title = 'ISO-201 trong'$q$, '1');
+select pg_temp.chk('iso_admin', 'HL 201: trường không đọc học liệu chủ đề ngoài gói', $q$select count(*) from program_topic_items where title = 'ISO-201 ngoài'$q$, '0');
+select pg_temp.chk('iso_gv', 'HL 201: giáo viên như trường', $q$select count(*) from program_topic_items where title like 'ISO-201%'$q$, '1');
+select pg_temp.chk('iso_admin', 'HL 201: trường không đọc phiên bản chủ đề ngoài gói', $q$select count(*) from program_topic_versions where version = 99$q$, '0');
+select pg_temp.chk('iso_admin', 'HL 201: vẫn đọc được tên chủ đề ngoài gói', $q$select count(*) from program_topics where title = 'ISO-201 ngoài gói'$q$, '1');
+select pg_temp.chk('iso_admin', 'HL 201: hỏi quyền xem học liệu', $q$select topic_content_allowed(t_in) || ',' || topic_content_allowed(t_out) from iso201$q$, 'true,false');
+select pg_temp.chk('iso_so', 'HL 201: Sở đọc học liệu trường thuộc Sở đang dùng', $q$select count(*) from program_topic_items where title like 'ISO-201%'$q$, '1');
+select pg_temp.chk('so_bn', 'HL 201: Sở khác không đọc', $q$select count(*) from program_topic_items where title like 'ISO-201%'$q$, '0');
+select pg_temp.chk('admin_kb', 'HL 201: trường khác không đọc', $q$select count(*) from program_topic_items where title = 'ISO-201 trong'$q$, '0');
+update school_packages set stop_reason = 'thử' where note = 'ISO201';
+select pg_temp.chk('iso_admin', 'HL 201: gói ngừng thì hết đọc', $q$select count(*) from program_topic_items where title like 'ISO-201%'$q$, '0');
+delete from program_topic_items where title like 'ISO-201%';
+delete from program_topics where title = 'ISO-201 ngoài gói';
+delete from school_packages where note = 'ISO201';
 
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();

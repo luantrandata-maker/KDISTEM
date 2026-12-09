@@ -891,5 +891,11 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
 
 /** Nội dung một chủ đề (xem nhanh trong khung bên phải): Thông tin chung và 6 mục nằm trong TopicContents */
 function TopicView({ t, admin, onChanged }: { t: ProgramTopic; mod?: string; sgk?: boolean; admin: boolean; onChanged?: (t?: ProgramTopic) => void }) {
+  // 201: trường / Sở chỉ xem học liệu chủ đề đơn vị mình đang dùng; chủ đề gói khác chỉ hiện tên (chưa chạy migration thì coi như được xem)
+  const [ok, setOk] = useState<boolean | null>(admin ? true : null)
+  useEffect(() => { if (!admin) supabase.rpc('topic_content_allowed', { p_topic: t.id }).then(({ data, error }) => setOk(error ? true : !!data)) }, [t.id, admin])
+  if (ok === null) return <p className="sub">Đang tải…</p>
+  if (!ok) return <div className="pkgnocontent"><b>{t.title}</b><span className="sub">K{t.grade} · {t.periods} tiết</span>
+    <p className="tcverban"><span>ⓘ Học liệu của chủ đề này chỉ mở cho trường đang dùng gói có chủ đề.</span></p></div>
   return <TopicContents topic={t} admin={admin} onTopicChanged={onChanged} />
 }

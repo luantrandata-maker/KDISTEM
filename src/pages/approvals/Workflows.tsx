@@ -103,7 +103,7 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
               <div className="bar">
                 <div><h3>{label}</h3><small className="sub">{source}{kind === 'project' ? ' · dùng khi có chức năng Dự án STEM' : ''}</small></div>
                 <div className="actions">
-                  <button type="button" onClick={() => start(kind)}>{mine ? 'Sửa' : 'Thiết lập riêng'}</button>
+                  <button type="button" onClick={() => start(kind)}>{mine ? 'Sửa' : 'Thiết lập'}</button>
                   {mine && <button type="button" onClick={() => reset(kind)}>Bỏ</button>}
                 </div>
               </div>

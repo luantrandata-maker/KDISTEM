@@ -251,10 +251,10 @@ function TimetableMock() {
 
 // Sơ đồ hệ thống: tách 2 phần — (A) Quản trị hệ thống: phần chung KDI vận hành toàn nền tảng;
 // (B) 5 phân hệ nghiệp vụ: đơn vị bán theo gói, trường / Sở sử dụng. Mục nào đã chạy thật, mục nào mới là khung.
-const ADMIN_GROUPS = ['Vận hành KDI', 'Lõi · Tổ chức & quy trình', 'Quản trị chung · Kỹ thuật & bảo mật']
+const ADMIN_GROUPS = ['Vận hành KDI', 'Tổ chức & quy trình', 'Quản trị chung · Kỹ thuật & bảo mật']
 const ADMIN_NOTE: Record<string, string> = {
   'Vận hành KDI': 'Khách hàng, hợp đồng, triển khai',
-  'Lõi · Tổ chức & quy trình': 'Tổ chức, tài khoản, quyền, phê duyệt',
+  'Tổ chức & quy trình': 'Tổ chức, tài khoản, quyền, phê duyệt',
   'Quản trị chung · Kỹ thuật & bảo mật': 'Dữ liệu, bảo mật, cấu hình toàn hệ thống',
 }
 const PH_NOTE: Record<string, string> = {

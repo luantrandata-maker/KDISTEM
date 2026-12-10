@@ -104,13 +104,13 @@ begin
   begin
     execute $p$drop policy if exists feedback_images_insert on storage.objects$p$;
     execute $p$create policy feedback_images_insert on storage.objects for insert to authenticated
-      with check (bucket_id = 'feedback-images' and (storage.foldername(name))[1] = auth.uid()::text)$p$;
+      with check (bucket_id = 'feedback-images' and split_part(name, '/', 1) = auth.uid()::text)$p$;
     execute $p$drop policy if exists feedback_images_read on storage.objects$p$;
     execute $p$create policy feedback_images_read on storage.objects for select to authenticated
       using (bucket_id = 'feedback-images')$p$;
     execute $p$drop policy if exists feedback_images_delete on storage.objects$p$;
     execute $p$create policy feedback_images_delete on storage.objects for delete to authenticated
-      using (bucket_id = 'feedback-images' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_platform_admin()))$p$;
+      using (bucket_id = 'feedback-images' and (split_part(name, '/', 1) = auth.uid()::text or public.is_platform_admin()))$p$;
   exception when insufficient_privilege then
     raise warning 'Không tạo được chính sách cho storage.objects — tạo lại bằng SQL Editor với quyền chủ bảng';
   end;

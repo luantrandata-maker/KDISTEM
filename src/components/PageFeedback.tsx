@@ -13,6 +13,7 @@ import type { RoleKey } from '../lib/nav'
 import { DataTable, type Col } from './DataTable'
 import { Icon } from './Icon'
 import { MultiSelect } from './MultiSelect'
+import { downloadXlsx } from '../lib/sheet'
 
 export type Feedback = {
   id: string; no: number; kind: 'ui' | 'other'; title: string | null; old_text: string | null; new_text: string | null; reason: string | null; images: string[] | null; org_id: string | null; author: string | null; portal: string; page: string; page_label: string | null
@@ -437,6 +438,21 @@ function KdiReply({ f, onChanged }: { f: Feedback; onChanged: () => void }) {
 
 const openAt = (id: string) => window.dispatchEvent(new CustomEvent('feedback-open', { detail: { id } }))
 
+// ================= Xuất Excel =================
+/** Xuất danh sách góp ý ra .xlsx (đủ cột: loại, màn, chỗ, sửa chữ, nội dung, người gửi, trạng thái, KDI trả lời) */
+export function exportFeedback(rows: Feedback[], file = 'Gop-y') {
+  const t = (iso: string | null) => iso ? new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : ''
+  return downloadXlsx(file, [
+    { key: 'no', label: '#', width: 6 }, { key: 'kind', label: 'Loại', width: 18 }, { key: 'page', label: 'Màn', width: 26 }, { key: 'ctx', label: 'Trang con', width: 26 },
+    { key: 'where', label: 'Chỗ góp ý', width: 34 }, { key: 'title', label: 'Tiêu đề', width: 28 }, { key: 'old', label: 'Chữ hiện tại', width: 26 }, { key: 'new', label: 'Sửa thành', width: 26 },
+    { key: 'body', label: 'Nội dung / lý do', width: 50 }, { key: 'img', label: 'Số ảnh', width: 8 }, { key: 'who', label: 'Người gửi', width: 20 }, { key: 'org', label: 'Đơn vị', width: 26 },
+    { key: 'role', label: 'Vai trò khi gửi', width: 26 }, { key: 'at', label: 'Lúc gửi', width: 16 }, { key: 'st', label: 'Trạng thái', width: 12 },
+    { key: 'reply', label: 'KDI trả lời', width: 40 }, { key: 'rat', label: 'Lúc trả lời', width: 16 },
+  ], rows.map(f => [f.no, f.kind === 'ui' && f.old_text != null ? 'Sửa chữ' : FB_KIND[f.kind], f.page_label ?? f.page, f.context ?? '', f.kind === 'other' ? '' : f.target ?? '',
+    f.title ?? '', f.old_text ?? '', f.new_text ?? '', f.old_text != null ? f.reason ?? '' : f.body, f.images?.length ?? 0, f.author_name ?? '', f.org_name ?? '',
+    f.acting_role ?? '', t(f.created_at), FB_STATUS[f.status], f.reply ?? '', t(f.replied_at)]), 'Góp ý')
+}
+
 // ================= Trợ giúp › Góp ý =================
 type Kind = 'all' | Feedback['kind']
 /** Tab "Góp ý" trong khung Trợ giúp: Tất cả / Giao diện, từ ngữ / Góp ý khác; lọc Của tôi / Của mọi người, trạng thái, màn này */
@@ -471,6 +487,7 @@ export function FeedbackList({ focus, onOpen, page }: { focus: string | null; on
       <div className="gyseg"><button type="button" className={who === 'all' ? 'on' : ''} onClick={() => setWho('all')}>Của mọi người</button><button type="button" className={who === 'mine' ? 'on' : ''} onClick={() => setWho('mine')}>Của tôi</button></div>
       <MultiSelect compact value={st} onChange={setSt} options={Object.entries(FB_STATUS)} placeholder="Mọi trạng thái" ariaLabel="Lọc trạng thái" />
       <label className="gyhere"><input type="checkbox" checked={here} onChange={e => setHere(e.target.checked)} /> Màn này</label>
+      {shown.length > 0 && <button type="button" className="linkish gyexport" onClick={() => exportFeedback(shown)} title="Xuất các góp ý đang hiện ra Excel">Xuất Excel</button>}
     </div>
     {!shown.length ? <p className="sub">{rows.length ? 'Không có góp ý nào theo bộ lọc này.' : <>Chưa có góp ý nào. Bấm nút <b>Góp ý</b> cạnh nút Trợ giúp để góp ý.</>}</p>
       : <ul className="gylist" ref={box}>{shown.map(f => <li key={f.id} data-id={f.id} className={focus === f.id ? 'on' : ''}>
@@ -507,6 +524,7 @@ export function FeedbackAdmin() {
   ]
   return <>
     {err && <p className="msg">{err}</p>}
-    <DataTable fit id="kdi-gop-y-trang-thu" rows={rows} rowKey={r => r.id} cols={cols} noun="góp ý" onRow={r => openAt(r.id)} empty="Chưa có góp ý nào." />
+    <DataTable fit id="kdi-gop-y-trang-thu" rows={rows} rowKey={r => r.id} cols={cols} noun="góp ý" onRow={r => openAt(r.id)} empty="Chưa có góp ý nào."
+      right={<button type="button" disabled={!rows.length} onClick={() => exportFeedback(rows, 'Gop-y-trang-thu')}>Xuất Excel</button>} />
   </>
 }

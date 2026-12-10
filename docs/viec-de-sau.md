@@ -37,7 +37,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 - [x] Trang xem bài, đầu trang trình soạn, form tạo bài (vòng 2).
 - [ ] Trình soạn kho học liệu của KDI (`LibraryManage`): soát theo quy tắc giao diện.
-- [ ] Bài cũ "Chưa gắn chủ đề": **xoá** (chốt 09/12/2026, không gắn tay). Xoá dữ liệu không lấy lại được: xem danh sách trước khi chạy.
+- [x] Bài cũ "Chưa gắn chủ đề": đã xoá (10/12/2026). Bài chép từ bài gốc đã có chủ đề được giữ, gắn theo bài gốc.
 
 ## Vật tư (ghi ngày 05/12/2026)
 

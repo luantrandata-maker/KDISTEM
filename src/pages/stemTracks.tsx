@@ -198,6 +198,26 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
           <label className="field"><span>Thời lượng</span><textarea rows={2} value={f.duration ?? ''} onChange={e => setF({ ...f, duration: e.target.value })} /></label>
           <label className="field s2"><span>Ghi chú, căn cứ</span><textarea rows={2} value={f.notes ?? ''} onChange={e => setF({ ...f, notes: e.target.value })} /></label>
         </div>
+        {/* Chốt 10/12: thiết lập cho trường chuyển sang cột trái để form vừa một màn hình; cột phải chỉ còn Hình nền + Phạm vi */}
+          <p className="pdsec">Cách dạy & thiết lập cho trường</p>
+          <div className="formgrid g3">
+              <label className="field inline trk-mods"><input type="checkbox" checked={f.use_modules !== false} onChange={e => setF({ ...f, use_modules: e.target.checked })} /> Chia theo học phần</label>
+            <label className="field"><span>Cách xếp lịch</span><select value={f.schedule_mode ?? 'timetable'} onChange={e => setF({ ...f, schedule_mode: e.target.value as ScheduleMode })}>
+              {SCHEDULE_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label className="field"><span>Xếp tuần</span><select value={weekModeOf(f)} onChange={e => setF({ ...f, week_mode: e.target.value as WeekMode })}>
+              {WEEK_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label className="field"><span>Trường chọn nội dung</span><select value={pickModeOf(f)} onChange={e => setF({ ...f, pick_mode: e.target.value as PickMode })}>
+              {PICK_MODES.map(([k, l]) => <option key={k} value={k}>{k === 'topic' && f.use_modules === false ? 'Chọn từng chủ đề' : l}</option>)}</select></label>
+            {pickModeOf(f) !== 'all' && <>
+              {pickModeOf(f) === 'topic' && f.use_modules !== false && <label className="field"><span>Tối thiểu mỗi học phần</span>
+                <select value={f.min_per_module ?? ''} onChange={e => setF({ ...f, min_per_module: e.target.value ? +e.target.value : null })}>
+                    <option value="">Không giới hạn</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} chủ đề</option>)}</select></label>}
+              <label className="field"><span>Tối thiểu cả năm</span>
+                <input type="number" min={1} max={500} placeholder="Không giới hạn" value={f.min_total ?? ''} onChange={e => setF({ ...f, min_total: e.target.value ? Math.max(1, +e.target.value) : null })} /></label>
+            </>}
+            <label className="field"><span>Thứ tự chủ đề/ dự án</span><select value={orderModeOf(f)} onChange={e => setF({ ...f, order_mode: e.target.value as OrderMode })}>
+              {ORDER_MODES.filter(([k]) => f.use_modules !== false || k !== 'free').map(([k, l]) => <option key={k} value={k}>{k === 'in_module' && f.use_modules === false ? 'Trường đổi thứ tự' : l}</option>)}</select></label>
+          </div>
         {err && <p className="warnline">{err}</p>}
         {!saveRef && <div className="actions">
           <button onClick={onCancel} disabled={busy}>Huỷ</button>
@@ -215,26 +235,6 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
             <MultiSelect value={f.levels} onChange={v => setF({ ...f, levels: v as StemLevel[] })} options={STEM_LEVELS.map(([k, l]) => [k, l])} placeholder="Chọn cấp học…" ariaLabel="Cấp học áp dụng" /></div>
           <div className="field"><span>Các môn học trong chương trình</span>
             <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} placeholder="Chọn môn từ danh mục Môn học…" ariaLabel="Các môn học trong chương trình" /></div>
-          <label className="field inline"><input type="checkbox" checked={f.use_modules !== false} onChange={e => setF({ ...f, use_modules: e.target.checked })} /> Chia theo học phần</label>
-          <label className="field"><span>Cách xếp lịch</span><select value={f.schedule_mode ?? 'timetable'} onChange={e => setF({ ...f, schedule_mode: e.target.value as ScheduleMode })}>
-            {SCHEDULE_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        </div>
-        <div className="pdsep" />
-        <p className="pdsec">Thiết lập cho trường</p>
-        <div className="formgrid g2">
-          <label className="field wide"><span>Trường chọn nội dung</span><select value={pickModeOf(f)} onChange={e => setF({ ...f, pick_mode: e.target.value as PickMode })}>
-            {PICK_MODES.map(([k, l]) => <option key={k} value={k}>{k === 'topic' && f.use_modules === false ? 'Chọn từng chủ đề' : l}</option>)}</select></label>
-          {pickModeOf(f) !== 'all' && <>
-            {pickModeOf(f) === 'topic' && f.use_modules !== false && <label className="field"><span>Tối thiểu mỗi học phần</span>
-              <select value={f.min_per_module ?? ''} onChange={e => setF({ ...f, min_per_module: e.target.value ? +e.target.value : null })}>
-                <option value="">Không giới hạn</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} chủ đề</option>)}</select></label>}
-            <label className="field"><span>Tối thiểu cả năm</span>
-              <input type="number" min={1} max={500} placeholder="Không giới hạn" value={f.min_total ?? ''} onChange={e => setF({ ...f, min_total: e.target.value ? Math.max(1, +e.target.value) : null })} /></label>
-          </>}
-          <label className="field wide"><span>Thứ tự chủ đề/ dự án</span><select value={orderModeOf(f)} onChange={e => setF({ ...f, order_mode: e.target.value as OrderMode })}>
-            {ORDER_MODES.filter(([k]) => f.use_modules !== false || k !== 'free').map(([k, l]) => <option key={k} value={k}>{k === 'in_module' && f.use_modules === false ? 'Trường đổi thứ tự' : l}</option>)}</select></label>
-          <label className="field wide"><span>Xếp tuần</span><select value={weekModeOf(f)} onChange={e => setF({ ...f, week_mode: e.target.value as WeekMode })}>
-            {WEEK_MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         </div>
       </aside>
     </div>

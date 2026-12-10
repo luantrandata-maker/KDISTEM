@@ -5015,3 +5015,4 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .pkgcards>.pkgc{max-width:440px;width:100%}
 /* Form loại chương trình: Hình nền ở đầu cột phải (chốt 10/12) */
 .trkbg{margin:0 0 14px}.trkbg .bgpick{display:grid;gap:10px}.trkbg .bgpick .trkcover{width:100%}
+.trackform>section>.pdsec{margin:14px 0 6px}

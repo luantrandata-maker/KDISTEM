@@ -4,14 +4,14 @@ import { FAQ, searchFaq, type Faq } from '../lib/helpkb'
 import type { RoleKey } from '../lib/nav'
 import { md } from '../pages/ai'
 import { CATEGORY, PRIORITY, STATUS } from '../pages/support/Support'
-import { FeedbackLayer, FeedbackList } from './PageFeedback'
+import { FeedbackLayer } from './PageFeedback'
 
 // Nút trợ giúp góc phải (055): hỏi đáp cách dùng hệ thống (AI nếu KDI đã bật, nếu không thì tra câu hỏi thường gặp),
 // câu hỏi thường gặp, gửi yêu cầu hỗ trợ cho KDI và theo dõi / trả lời phiếu của mình.
 type Msg = { role: 'user' | 'assistant'; content: string; faq?: Faq[] }
 type Ticket = { id: string; code: string; subject: string; status: string; created_at: string; category: string }
 type Note = { id: string; body: string; author: string | null; created_at: string }
-type Tab = 'chat' | 'faq' | 'ticket' | 'mine'
+type Tab = 'chat' | 'faq' | 'ticket'
 const KEY = 'help.chat'
 const STAFF = new Set<RoleKey>(['school_admin', 'teacher', 'department', 'platform'])
 
@@ -58,8 +58,6 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
   const [draft, setDraft] = useState<{ subject: string; description: string } | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const [unread, setUnread] = useState<Map<string, string[]>>(new Map())
-  const [fbUnread, setFbUnread] = useState(0)
-  const [fbFocus, setFbFocus] = useState<string | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   // Phản hồi chưa đọc của KDI cho phiếu của tôi (thông báo kind 'support' trỏ tới "Hỗ trợ từ KDI") → số trên nút chat
   async function loadUnread() {
@@ -67,11 +65,6 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
     const m = new Map<string, string[]>()
     ;((data as { id: string; ref_id: string | null }[]) ?? []).forEach(n => { const k = n.ref_id ?? ''; m.set(k, [...(m.get(k) ?? []), n.id]) })
     setUnread(m)
-    // KDI trả lời / đổi trạng thái góp ý của tôi
-    // Góp ý chỉ có ở site xem thử: site chính không đếm
-    if (!fb) { setFbUnread(0); return }
-    const f = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('kind', 'feedback').eq('page', 'Góp ý của tôi').is('read_at', null)
-    setFbUnread(f.count ?? 0)
   }
   async function markRead(ticket: string) {
     const ids = unread.get(ticket); if (!ids?.length) return
@@ -84,15 +77,13 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
     const vis = () => document.visibilityState === 'visible' && loadUnread()
     // Bấm thông báo "KDI đã trả lời phiếu…" ở chuông → mở khung trợ giúp tại đúng phiếu
     const go = (e: Event) => {
-      const d = (e as CustomEvent<{ ticket?: string; feedback?: string }>).detail ?? {}
-      if (d.feedback !== undefined && !fb) return
-      setOpen(true); loadUnread()
-      if (d.feedback !== undefined) { setTab('mine'); setFbFocus(d.feedback ?? null) } else { setTab('ticket'); setFocus(d.ticket ?? null) }
+      const d = (e as CustomEvent<{ ticket?: string }>).detail ?? {}
+      setOpen(true); loadUnread(); setTab('ticket'); setFocus(d.ticket ?? null)
     }
     document.addEventListener('visibilitychange', vis); window.addEventListener('help-open', go); window.addEventListener('notifications-changed', loadUnread)
     return () => { clearInterval(h); document.removeEventListener('visibilitychange', vis); window.removeEventListener('help-open', go); window.removeEventListener('notifications-changed', loadUnread) }
   }, [])
-  const unreadCount = [...unread.values()].reduce((n, x) => n + x.length, 0) + fbUnread
+  const unreadCount = [...unread.values()].reduce((n, x) => n + x.length, 0)
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) setOpen(false) }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
@@ -103,26 +94,25 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
     <>
       {open && <div className="helppanel" ref={panel} role="dialog" aria-label="Trợ giúp">
         <header>
-          <div><b>Trợ giúp KSCHOOL STEM</b><small>Hỏi cách dùng, gửi yêu cầu, xem góp ý của bạn</small></div>
+          <div><b>Trợ giúp KSCHOOL STEM</b><small>Hỏi cách dùng, gửi yêu cầu</small></div>
           <button className="xbtn" onClick={() => setOpen(false)} aria-label="Đóng trợ giúp">✕</button>
         </header>
         <nav className="helptabs" role="tablist">
-          {([['chat', 'Hỏi đáp'], ['faq', 'Thường gặp'], ['ticket', 'Yêu cầu của tôi'], ...(fb ? [['mine', 'Góp ý']] : [])] as [Tab, string][]).map(([k, l]) => {
-            const n = k === 'ticket' ? unreadCount - fbUnread : k === 'mine' ? fbUnread : 0
+          {([['chat', 'Hỏi đáp'], ['faq', 'Thường gặp'], ['ticket', 'Yêu cầu của tôi']] as [Tab, string][]).map(([k, l]) => {
+            const n = k === 'ticket' ? unreadCount : 0
             return <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && <span className="tabdot">{n}</span>}</button>
           })}
         </nav>
         <div className="helpbody">
           {tab === 'chat' ? <Chat role={role} page={page} menu={menu} toTicket={toTicket} brand={brand} />
             : tab === 'faq' ? <FaqList role={role} toTicket={toTicket} brand={brand} />
-            : tab === 'mine' ? <FeedbackList focus={fbFocus} onOpen={() => setOpen(false)} page={fb?.page ?? ''} />
             : <Tickets role={role} page={page} draft={draft} clearDraft={() => setDraft(null)} go={go} focus={focus} unread={unread} markRead={markRead} />}
         </div>
       </div>}
       {mini && !open ? <button type="button" className={'helptab' + (dragging ? ' drag' : '')} onPointerDown={tabDown} onPointerMove={tabMove} onPointerUp={tabUp} onPointerCancel={() => { drag.current = null; setDragging(false) }}
         onKeyDown={tabKey} onClick={e => { if (e.detail === 0) setMiniSave(false) }} title="Bấm để hiện Trợ giúp · kéo lên xuống để dời chỗ" aria-label="Hiện nút Trợ giúp (mũi tên lên xuống để dời chỗ)">
         {unreadCount > 0 && <span className="fabcount" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}?</button> : <>
-      <button className={'helpfab' + (open ? ' on' : '')} onClick={() => { if (!open && unreadCount) setTab(unreadCount === fbUnread ? 'mine' : 'ticket'); setOpen(!open) }} aria-expanded={open}
+      <button className={'helpfab' + (open ? ' on' : '')} onClick={() => { if (!open && unreadCount) setTab('ticket'); setOpen(!open) }} aria-expanded={open}
         aria-label={open ? 'Đóng trợ giúp' : unreadCount ? `Mở trợ giúp — ${unreadCount} phản hồi mới từ KDI` : 'Mở trợ giúp'}>
         {!open && unreadCount > 0 && <span className="fabcount" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}
         {open ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>

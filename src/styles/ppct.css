@@ -625,3 +625,12 @@
 /* Trường chưa có lịch năm học: không tạo được phân phối */
 .pp .pp-verban.pp-nocal{background:#fde8e8;border-color:#f5b5b5;color:#991b1b}
 .pp .pp-pill.pp-none,.pp-pill.pp-none{background:transparent;outline:1px dashed var(--line-strong,#cbd5e1);outline-offset:-1px}
+/* Thẻ "Cần xếp lại" sau khi chép phân phối năm trước (09/12/2026) */
+.pp-redo.on{border-color:var(--warn-fg)}
+.pp-redo-g{font-size:calc(11.5px * var(--fz,1));font-weight:700;color:var(--muted);text-transform:uppercase;margin-top:6px;padding-top:4px;border-top:1px solid #f1f5f9}
+.pp-redo-g i{font-style:normal;font-weight:400;text-transform:none}
+.pp-redo-t{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:calc(13px * var(--fz,1))}
+.pp-redo-t .pp-pill{margin-left:0;flex:none}
+.pp-redo-t .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-redo-t .linkbtn{font-size:inherit;padding:0;white-space:nowrap}
+.pp-redo-t .sub{white-space:nowrap}

@@ -39,6 +39,8 @@ export async function loadFrame() {
 // Gói STEM theo khung chương trình (148): gói × loại chương trình × khối × vị trí học phần
 export type ProgramPackage = {
   id: string; code: string; name: string; description: string; sort: number; active: boolean; updated_at?: string
+  /** 202: Đang tạo (chỉ KDI thấy, chưa gán cho trường); Đưa vào dùng thì thành false. Chưa chạy migration thì không có */
+  draft?: boolean
   /** 169: thẻ giới thiệu KDI tự soạn; chưa chạy migration thì các trường này không có */
   color?: string | null; card_tagline?: string; card_highlights?: string[]; card_footer?: string
 }

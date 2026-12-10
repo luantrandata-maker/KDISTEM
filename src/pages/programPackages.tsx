@@ -39,6 +39,10 @@ const pkgTd = (c: string) => ({ background: `color-mix(in srgb, ${c} 7%, transpa
 // Bảng màu gợi ý khi chọn màu gói
 const SWATCH = ['#2563eb', '#9333ea', '#ea580c', '#e11d48', '#059669', '#0891b2', '#ca8a04', '#475569']
 const tick = () => <span className="pkgtick" style={{ background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span>
+/** 202: trạng thái gói. Đang tạo → Đang dùng → Ngừng dùng; gói Đang tạo chỉ KDI thấy, chưa gán cho trường */
+type PkgState = 'draft' | 'on' | 'off'
+const pkgState = (p: ProgramPackage): PkgState => p.draft ? 'draft' : p.active ? 'on' : 'off'
+const PKG_STATE: Record<PkgState, string> = { draft: 'Đang tạo', on: 'Đang dùng', off: 'Ngừng dùng' }
 const hasCard = (p: ProgramPackage) => !!(p.card_tagline?.trim() || p.card_highlights?.some(x => x.trim()) || p.card_footer?.trim())
 
 /** Thẻ gói: đầu thẻ theo màu gói; thân thẻ giống nhau ở mọi gói. KDI đã soạn thẻ (169) thì hiện câu giới thiệu, các dòng nổi bật, dòng cuối;
@@ -53,14 +57,14 @@ function PkgCard({ p, color, auto, selected, onOpen, menu, schools, badge, act, 
   dim?: boolean
 }) {
   const card = hasCard(p)
-  return <div className={'pkgc' + (selected ? ' on' : '') + (onOpen ? '' : ' still') + (badge ? ' mine' : '') + (faded ? ' faded' : '') + (dim ? ' dim' : '')} style={{ '--c': color } as React.CSSProperties}
+  return <div className={'pkgc' + (p.draft ? ' draft' : '') + (selected ? ' on' : '') + (onOpen ? '' : ' still') + (badge ? ' mine' : '') + (faded ? ' faded' : '') + (dim ? ' dim' : '')} style={{ '--c': color } as React.CSSProperties}
     role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined} aria-pressed={onOpen ? !!selected : undefined}
     title={onOpen ? (selected ? 'Bấm để ẩn chi tiết gói' : 'Bấm để xem chi tiết gói ở bên dưới') : undefined}
     onClick={onOpen} onKeyDown={e => { if (onOpen && e.key === 'Enter' && e.target === e.currentTarget) onOpen() }}>
     <div className="pkgc-head" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${color} 82%, #000), ${color})` }}>
       <div className="bar" style={{ margin: 0, gap: 6 }}><b className="pkgc-name">{p.name || 'Gói mới'}</b>
         <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginLeft: 'auto' }} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-          {badge ? <span className="pill pkgc-mine">{badge}</span> : (menu || !p.active) && <span className={'pill ' + (p.active ? 'active' : 'inactive')}>{p.active ? 'Đang dùng' : 'Ngừng dùng'}</span>}{menu}</span></div>
+          {badge ? <span className="pill pkgc-mine">{badge}</span> : (menu || !p.active) && <span className={'pill ' + (p.draft ? 'warn' : p.active ? 'active' : 'inactive')}>{PKG_STATE[pkgState(p)]}</span>}{menu}</span></div>
       <small title={p.description} className="pkgc-desc">{p.description || 'Chưa có mô tả.'}</small>
     </div>
     <div className="pkgc-body">
@@ -149,6 +153,21 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
     return { its, mods: [...new Set(its.map(i => i.module_id))], topics: its.reduce((x, i) => x + topicsOfItem(i).length, 0),
       tracks: [...new Set(its.map(i => i.track_code))] }
   }
+  // 202: khối còn trống ở các loại chương trình gói có học (để nhắc trước khi Đưa vào dùng)
+  const gapsOf = (pkg: string) => active.flatMap(t => {
+    const its = items.filter(i => i.package_id === pkg && i.track_code === t.code)
+    if (!its.length) return []
+    const miss = activeGrades().filter(g => !its.some(i => i.grade === g))
+    return miss.length ? [`${trackLabel(t.code)}: ${fmtGrades(miss)}`] : []
+  })
+  async function setPkgLive(p: ProgramPackage) {
+    const gaps = gapsOf(p.id)
+    if (!confirm(`Đưa ${p.name} vào dùng?\n\nGói sẽ hiện cho Sở và trường, có trong So sánh gói và gán được cho trường. Sau đó không chuyển về Đang tạo được.`
+      + (gaps.length ? `\n\nChưa có học phần / chủ đề ở: ${gaps.join('; ')}.` : ''))) return
+    const { data, error } = await supabase.from('program_packages').update({ active: true, draft: false }).eq('id', p.id).select('id')
+    if (error) return setMsg(/draft/.test(error.message) ? 'Hãy chạy migration 202 trên Supabase để dùng trạng thái Đang tạo.' : error.message)
+    if (!data?.length) return setMsg('Chưa đổi được trạng thái: tài khoản không có quyền.'); reload()
+  }
   async function setPkgActive(p: ProgramPackage, v: boolean) {
     // Ngừng dùng = ngừng bán (chốt 09/12): trường đang dùng vẫn dạy tới hết hạn, gia hạn giữ gói được; không gán mới, không nâng cấp lên gói này
     const k = pkgSchools.get(p.id)?.length ?? 0
@@ -160,19 +179,19 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   const pkgMenu = (p: ProgramPackage) => [
     { label: 'Sửa gói', onClick: () => setEditPkg(p) },
     // Chuyển trạng thái một lần bấm (chốt 04/12): để trong menu ⋮ của thẻ gói
-    { label: p.active ? 'Ngừng dùng' : 'Dùng lại', onClick: () => setPkgActive(p, !p.active) },
+    p.draft ? { label: 'Đưa vào dùng', onClick: () => setPkgLive(p) } : { label: p.active ? 'Ngừng dùng' : 'Dùng lại', onClick: () => setPkgActive(p, !p.active) },
     { label: 'Nhật ký thay đổi', onClick: () => setHist(p) },
-    { label: 'Sao chép thành gói mới', onClick: () => setEditPkg({ ...p, id: '', code: '', name: p.name + ' (bản sao)', sort: p.sort + 1, copyFrom: p.id }) },
+    { label: 'Sao chép thành gói mới', onClick: () => setEditPkg({ ...p, id: '', code: '', name: p.name + ' (bản sao)', sort: p.sort + 1, active: false, draft: true, copyFrom: p.id }) },
     { label: 'Xoá', danger: true, onClick: () => delPkg(p) }]
 
   const n = packages.length
-  const offs = packages.filter(p => !p.active && !pkgSchools.has(p.id))
+  const offs = packages.filter(p => !p.active && !p.draft && !pkgSchools.has(p.id))
   const school = !admin && !dept
   // Trường: gói đang dùng lên đầu hàng (kể cả gói KDI đã ngừng bán)
-  const shownPkgs = packages.filter(p => p.active || pkgSchools.has(p.id) || (admin && showOff))
+  const shownPkgs = packages.filter(p => p.active || pkgSchools.has(p.id) || (admin && (p.draft || showOff)))
     .sort((a, b) => school ? Number(pkgSchools.has(b.id)) - Number(pkgSchools.has(a.id)) : 0)
   const cntOf = (p: ProgramPackage): React.ReactNode => { const k = pkgSchools.get(p.id)?.length ?? 0
-    return admin ? <><b>{k}</b> trường đang dùng</> : !dept ? undefined
+    return admin ? (p.draft ? <span className="pkgc-draftnote">Chưa gán được cho trường</span> : <><b>{k}</b> trường đang dùng</>) : !dept ? undefined
       : k ? <button type="button" className="linkbtn pkgc-cntb" onClick={e => { e.stopPropagation(); setListOf(p) }}><b>{k}</b> trường của Sở ›</button> : <><b>0</b> trường của Sở</> }
   const mineOf = (p: ProgramPackage) => { if (!school) return undefined
     const gs = [...new Set((pkgSchools.get(p.id) ?? []).flatMap(s => s.grades ?? []))].sort((a, b) => a - b)
@@ -220,7 +239,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   return <>
     <HeadAction>
       {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
-      {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: true })}>+ Thêm gói</button>}
+      {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: false, draft: true })}>+ Thêm gói</button>}
     </HeadAction>
     {listOf && <Drawer closeOnOutside title={`${listOf.name} · ${pkgSchools.get(listOf.id)?.length ?? 0} trường của Sở`} onClose={() => setListOf(null)}>
       <DataTable id="pkg-dept-schools" className="ttwrap" fitCols simple noFoot noTools rows={pkgSchools.get(listOf.id) ?? []} rowKey={s => s.sp_id!} noun="trường"
@@ -239,7 +258,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
         <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d={fullCards ? 'M3 9l4-4 4 4' : 'M3 5l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
         {shownPkgs.map(p => { const k = packages.indexOf(p), c = pkgColor(p, k), mine = mineOf(p)
-          return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)} schools={cntOf(p)} badge={mine} faded={admin && !p.active} dim={!admin && !pkgSchools.has(p.id)}
+          return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)} schools={cntOf(p)} badge={mine} faded={admin && !p.active && !p.draft} dim={!admin && !pkgSchools.has(p.id)}
             act={school && !mine && p.active && go ? <button type="button" className="linkbtn" onClick={() => go('Đề xuất mua gói')}>Đề xuất mua gói ›</button> : undefined}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
@@ -775,10 +794,11 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
       return setErr(`Chưa chọn chủ đề nào: ${noTopic.map(x => `${trackLabel(x.t.code)} ${gradeName(x.g)}`).join(', ')}. Chọn ít nhất một chủ đề hoặc bỏ tick khối.`)
     }
     setBusy(true); setErr('')
-    const row = { code: f.code.trim(), name: f.name, description: f.description, sort: Number(f.sort) || 0, active: f.active,
+    const row = { code: f.code.trim(), name: f.name, description: f.description, sort: Number(f.sort) || 0, active: f.active, draft: !!f.draft,
       color: f.color || null, card_tagline: f.card_tagline.trim(), card_highlights: hl.map(x => x.trim()).filter(Boolean), card_footer: f.card_footer.trim() }
     const { data, error } = f.id ? await supabase.from('program_packages').update(row).eq('id', f.id).select('id')
       : await supabase.from('program_packages').insert(row).select('id')
+    if (error && /draft/.test(error.message)) { setBusy(false); return setErr('Hãy chạy migration 202 trên Supabase để dùng trạng thái Đang tạo.') }
     if (error && /card_|'color'/.test(error.message)) { setBusy(false); return setErr('Hãy chạy migration 169 trên Supabase để lưu thẻ giới thiệu và màu gói.') }
     if (error || !data?.length) { setBusy(false); return setErr(frameErr(error ? error.message + ' ' + (error.code ?? '') : 'row-level')) }
     const id = data[0].id as string
@@ -800,8 +820,9 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
       <div className="formgrid g3">
         <label className="field s2"><span>Tên gói *</span><input value={f.name} maxLength={120} placeholder="VD: STEM Tiêu chuẩn" onChange={e => setF({ ...f, name: e.target.value })} /></label>
         <label className="field"><span>Mã gói *</span><input value={f.code} maxLength={20} placeholder="VD: 5T" onChange={e => setF({ ...f, code: e.target.value })} /></label>
-        <label className="field"><span>Trạng thái</span><select value={f.active ? 'on' : 'off'} onChange={e => setF({ ...f, active: e.target.value === 'on' })}>
-          <option value="on">Đang dùng</option><option value="off">Ngừng dùng</option></select></label>
+        <label className="field"><span>Trạng thái</span><select value={pkgState(f)} onChange={e => setF({ ...f, active: e.target.value === 'on', draft: e.target.value === 'draft' })}>
+          {/* 202: gói mới mặc định Đang tạo; gói đã đưa vào dùng không chuyển về Đang tạo */}
+          {(!p.id || p.draft) && <option value="draft">Đang tạo</option>}<option value="on">Đang dùng</option><option value="off">Ngừng dùng</option></select></label>
         <label className="field"><span>Thứ tự</span><input type="number" min={0} value={f.sort} onChange={e => setF({ ...f, sort: Number(e.target.value) })} /></label>
         <label className="field wide"><span>Mô tả (gói khác các gói khác ở đâu)</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
       </div>

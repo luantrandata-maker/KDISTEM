@@ -4209,6 +4209,9 @@ main.main .pfhead>.pfact .yearseg button{height:28px;padding:0 10px}
 .pkgc-cnt+.pkgc-foot{margin-top:4px}
 .pkgnocontent{display:grid;gap:6px;padding:8px 0}.pkgnocontent .tcverban{margin:4px 0 0}
 .pkgc.mine{outline:3px solid var(--c);outline-offset:2px}.main .pill.pkgc-mine{background:#fff;color:var(--c);font-weight:700}.pkgc.faded{opacity:.6}
+/* 202: gói Đang tạo: viền đứt nét, đầu thẻ có sọc chéo */
+.pkgc.draft{border:1.5px dashed var(--warn-fg,#b45309)}.pkgc.draft .pkgc-head{position:relative}.pkgc.draft .pkgc-head::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(255,255,255,.16) 0 8px,transparent 8px 16px)}.pkgc.draft .pkgc-head>*{position:relative;z-index:1}
+.pkgc-draftnote{color:var(--warn-fg,#b45309)}
 .pkgc.dim{opacity:.5}.pkgc.dim:hover,.pkgc.dim.on{opacity:1}
 .main .pkgdet.view .pkggrid button.gc{cursor:default}.main .pkgdet.view .pkggrid button.gc:hover{background:inherit}
 .pkgc-act{padding-top:6px}.main .pkgc-cntb{padding:0;min-height:0;height:auto;font-size:inherit}

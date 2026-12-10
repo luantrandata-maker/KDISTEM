@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { askLibFilter } from './ppct/openTarget'
 import { supabase } from '../lib/supabase'
 import { EDU_ACTIVITY_NAME, SCHEDULE_MODE_NAME, STEM_LEVEL_NAME, useStemTracks, type StemTrack, trackLabel, schoolRules } from '../lib/stemTracks'
 import { fmtGrades } from '../lib/eduLevels'
@@ -29,7 +30,7 @@ const onPill = (t: StemTrack) => <span className={'pill ' + (t.active === false 
 
 type View = { k: 'track'; code: string } | { k: 'all' } | { k: 'cat'; tab: string } | null
 
-export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentType<any>][] }) {
+export function ProgramTypes({ catalogs = [], go }: { catalogs?: [string, ComponentType<any>][]; go?: (page: string) => void }) {
   const { tracks, reload: reloadTracks } = useStemTracks()
   const [admin, setAdmin] = useState(false)
   const [modules, setModules] = useState<ProgramModule[]>([])
@@ -131,6 +132,13 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
     { key: 'st', label: 'Trạng thái', text: r => r.t.active === false ? 'Ngừng dùng' : 'Đang dùng', values: r => [r.t.active === false ? 'Ngừng dùng' : 'Đang dùng'], cell: r => onPill(r.t) },
   ]
   const open = (r: R) => { setMsg(''); setView({ k: 'track', code: r.t.code }) }
+  // KDI (chốt 10/12): dòng "Học liệu x/y chủ đề đã ban hành"; chưa đủ thì bấm mở Học liệu lọc sẵn chủ đề chưa ban hành của loại CT
+  const pubLine = (r: R) => { const ok = r.ts.filter(t => t.released).length, all = r.ts.length, full = ok === all
+    const txt = <>Học liệu <b>{ok}/{all}</b> chủ đề đã ban hành {full ? '✓' : '›'}</>
+    return full ? <span className="trkcard-pub ok">{txt}</span>
+      : <span className="trkcard-pub" role="link" tabIndex={0} title="Mở Học liệu: chủ đề chưa ban hành"
+        onClick={e => { e.stopPropagation(); askLibFilter(r.t.code); go?.('Học liệu') }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); askLibFilter(r.t.code); go?.('Học liệu') } }}>{txt}</span> }
   const toggle = <ViewToggle value={mode} onChange={setMode} />
   const menu = [{ label: 'Tất cả chủ đề', onClick: () => setView({ k: 'all' }) },
     ...catalogs.map(([l]) => ({ label: l, group: 'Danh mục', onClick: () => setView({ k: 'cat', tab: l }) }))]
@@ -143,7 +151,8 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
     {mode === 'cards' ? <>
       <div className="tttools"><div className="ttleft" />{toggle}</div>
       {rows.length ? <div className="trkcards">{rows.map(r => <TrackCard key={r.t.code} t={r.t} schools={schoolsOf(r.t.code)} pkgs={pkgText(r.t.code)} onOpen={() => open(r)}
-        size={r.ts.length ? <span>{r.t.use_modules === false ? '' : `${r.nm} HP · `}{r.ts.length} CĐ</span> : <span className="sub">Chưa có chủ đề</span>} />)}</div>
+        size={r.ts.length ? <span>{r.t.use_modules === false ? '' : `${r.nm} học phần · `}{r.ts.length} chủ đề</span> : <span className="sub">Chưa có chủ đề</span>}
+        extra={admin && r.ts.length ? pubLine(r) : undefined} />)}</div>
         : <p className="sub">Chưa có loại chương trình nào.</p>}
     </> : <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
       right={toggle} onRow={open} empty="Chưa có loại chương trình nào." />}

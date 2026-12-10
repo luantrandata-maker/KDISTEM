@@ -23,3 +23,8 @@ export function takeCtgdOpen() { const v = readCtgd(); try { sessionStorage.remo
 export const LIB_OPEN = 'lib.open'
 export function askLibOpen(topic: string) { try { sessionStorage.setItem(LIB_OPEN, topic) } catch { /* bỏ qua */ } window.dispatchEvent(new Event(LIB_OPEN)) }
 export function takeLibOpen() { try { const v = sessionStorage.getItem(LIB_OPEN); sessionStorage.removeItem(LIB_OPEN); return v } catch { return null } }
+
+// Thẻ loại chương trình (KDI, chốt 10/12): bấm "Học liệu x/y chủ đề đã ban hành" → Học liệu lọc sẵn loại CT + chủ đề chưa ban hành
+export const LIB_FILTER = 'lib.filter'
+export function askLibFilter(track: string) { try { sessionStorage.setItem(LIB_FILTER, track) } catch { /* bỏ qua */ } window.dispatchEvent(new Event(LIB_FILTER)) }
+export function takeLibFilter() { try { const v = sessionStorage.getItem(LIB_FILTER); sessionStorage.removeItem(LIB_FILTER); return v } catch { return null } }

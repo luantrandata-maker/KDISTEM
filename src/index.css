@@ -4815,3 +4815,41 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 main.main[data-ui="std"] .pfact .headmore>button.trowmenu{height:34px!important;width:34px!important;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
 main.main[data-ui="std"] .pfact .headmore>button.trowmenu:hover{background:var(--soft)}
 main.main[data-ui="std"] .pfact .headmore>button.trowmenu svg{width:18px;height:18px}
+
+/* ===== Góp ý ngay trên trang (PageFeedback.tsx, 203) ===== */
+.gyfab{position:fixed;right:160px;bottom:28px;z-index:60;display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--orange);color:#3d2600;font:inherit;font-weight:700;font-size:calc(13.5px * var(--fz,1));cursor:pointer;box-shadow:0 6px 18px rgba(170,100,0,.3)}
+.gyfab:hover{filter:brightness(1.04);transform:translateY(-1px)}.gyfab.on{background:#e8890c;color:#fff}
+.gyfab.open{right:86px}.gyfab.mini{right:40px;bottom:88px}
+.content:has(.offlinebar) .gyfab{bottom:70px}
+@media (max-width:640px){.gyfab{right:84px}.gyfab span{display:none}.gyfab{width:40px;padding:0;justify-content:center}}
+@media print{.gyfab,.gyui{display:none}}
+.gyframe{position:fixed;inset:0;z-index:9990;border:3px solid var(--orange);pointer-events:none}
+body.gymode,body.gymode *{cursor:crosshair}
+body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{cursor:pointer}
+.gybanner{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9995;display:flex;align-items:center;gap:10px;padding:5px 6px 5px 16px;border-radius:999px;background:var(--orange);color:#3d2600;font-weight:600;font-size:calc(13.5px * var(--fz,1));box-shadow:0 6px 18px rgba(170,100,0,.3)}
+.gybanner button{border:0;border-radius:999px;padding:3px 12px;background:rgba(255,255,255,.45);color:#3d2600;font:inherit;font-weight:700}
+.gyhover,.gysel{position:fixed;z-index:9991;display:none;pointer-events:none;border:2px dashed var(--orange);background:rgba(249,177,71,.10);border-radius:3px}
+.gysel{background:rgba(249,177,71,.16)}
+.gypin{position:fixed;left:-13px;top:-13px;z-index:9992;width:26px;height:26px;padding:0;border-radius:50% 50% 50% 4px;border:2px solid #fff;background:var(--orange);color:#3d2600;font:inherit;font-weight:700;font-size:12px;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer}
+.gypin.in_progress{background:#2e6fd0;color:#fff}.gypin.done{background:#2f9e5b;color:#fff}.gypin.on{outline:3px solid rgba(31,91,184,.4)}
+.gypin.pend{background:var(--primary);color:#fff;cursor:default}
+.gypop{position:fixed;left:0;top:0;z-index:9993;visibility:hidden;width:min(360px,calc(100vw - 16px));display:grid;gap:8px;padding:12px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 14px 40px rgba(20,31,50,.25);font-size:calc(13px * var(--fz,1))}
+.gypop textarea{width:100%;resize:vertical;font:inherit}
+.gyhead{color:var(--muted);line-height:1.4}
+.gytop{display:flex;align-items:center;gap:8px}.gytop b{flex:1;min-width:0}
+.gyacts{display:flex;justify-content:flex-end;gap:8px}
+.gybody{margin:0;white-space:pre-wrap}
+.gynote{margin:0;padding:6px 8px;border-radius:6px;background:var(--warn-bg);color:var(--warn-fg)}
+.gyreply{padding:6px 10px;border-left:3px solid var(--primary);background:#f3f6fb;border-radius:0 6px 6px 0}
+.gylist{list-style:none;margin:0;padding:0;display:grid}
+.gylist li{display:grid;gap:4px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.gylist li.on{background:#fff8ec}
+.gylist p{margin:0;white-space:pre-wrap}.gylist small{color:var(--muted)}
+.gylist .linkish{justify-self:start}
+.pill.gyprog{background:#e3ecfb;color:#1d4b9a}
+.gypop .gyacts button,.gylist .gyacts button{height:calc(32px * var(--fz,1));padding:0 14px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink,#0f172a);font:inherit;font-weight:600;cursor:pointer}
+.gypop .gyacts button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.gypop .gyacts button:disabled{opacity:.5;cursor:default}
+.gypop textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.gypop .xbtn{border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px}
+.helptabs button{flex:auto;white-space:nowrap;padding-left:6px;padding-right:6px}

@@ -14,7 +14,7 @@ const ago = (iso: string) => {
   if (m < 1440) return `${Math.round(m / 60)} giờ trước`
   return `${Math.round(m / 1440)} ngày trước`
 }
-const ICON: Record<string, string> = { approval: '⏳', status: '🔄', submission: '📥', graded: '✅', assignment: '📝', invitation: '👤' }
+const ICON: Record<string, string> = { feedback: 'pencil', approval: '⏳', status: '🔄', submission: '📥', graded: '✅', assignment: '📝', invitation: '👤' }
 
 // Chuông thông báo: thông báo cá nhân (trigger CSDL tạo) + việc đang chờ xử lý theo quyền. Làm mới mỗi 30 giây.
 export default function Bell({ open: openPage, portals, orgId }: { open: (portal: RoleKey | null, page: string) => void; portals: RoleKey[]; orgId: string | null }) {
@@ -72,6 +72,11 @@ export default function Bell({ open: openPage, portals, orgId }: { open: (portal
     if (n.kind === 'support' && n.page === 'Hỗ trợ từ KDI') {
       window.dispatchEvent(new CustomEvent('help-open', { detail: { ticket: n.ref_id ?? null } })); setShow(false); return
     }
+    // Góp ý trên trang (203): KDI trả lời → Trợ giúp › Góp ý của tôi; góp ý mới → tab Góp ý trang thử của KDI
+    if (n.kind === 'feedback' && n.page === 'Góp ý của tôi') {
+      window.dispatchEvent(new CustomEvent('help-open', { detail: { feedback: n.ref_id ?? null } })); setShow(false); return
+    }
+    if (n.kind === 'feedback') try { sessionStorage.setItem('support.tab', 'feedback') } catch { /* bỏ qua */ }
     if (n.portal === 'platform' && n.page === 'Học liệu' && n.ref_id) askLibOpen(n.ref_id)
     if (n.page) { openPage(n.portal, n.page); setShow(false) }
   }

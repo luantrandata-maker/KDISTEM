@@ -25,7 +25,7 @@ export function Ph1OverviewDept({ go }: { go?: (page: string) => void }) { retur
 function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' | 'dept' }) {
   const kdi = scope === 'kdi'
   const [quick, setQuick] = useState<string | null>(null)   // Sở: trường đang xem nhanh
-  const [need, setNeed] = useState<{ org: string; view: NeedView } | null>(null)   // bấm nhãn cần hỗ trợ: lớp dạy chậm / chủ đề thiếu học liệu
+  const [need, setNeed] = useState<{ org: string; view: NeedView } | null>(null)   // bấm nhãn cần hỗ trợ: lớp dạy chậm / chủ đề chưa ban hành học liệu
   const [todo, setTodo] = useState<1 | 4 | null>(null)   // bấm ô số: trường chưa gắn gói xong (bước 1) / chưa ban hành đủ (bước 4)
   useEduLevels()
   const [year, setYear] = useState(currentYear)
@@ -95,7 +95,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   // Bỏ bảng Theo trường (trùng Trường áp dụng, chốt 04/12): bấm ô "Trường đang dùng gói" mở danh sách Trường áp dụng của năm học
   const openAll = () => { if (!kdi) return; try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org: '', year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
   const open = (org: string) => { if (!kdi) return setQuick(org); try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go?.('Chương trình giáo dục') }
-  // Nhãn cần hỗ trợ (chốt 08/12): dạy chậm, thiếu học liệu mở ngăn chi tiết; KDI bấm phân phối / lịch thì tới Phân phối của trường. Sở chỉ xem
+  // Nhãn cần hỗ trợ (chốt 08/12): dạy chậm, chưa ban hành học liệu mở ngăn chi tiết; KDI bấm phân phối / lịch thì tới Phân phối của trường. Sở chỉ xem
   const actOf = (org: string): NeedAct => {
     const ppct = () => { try { sessionStorage.setItem(PPCT_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go?.('Phân phối chương trình') }
     return { slow: () => setNeed({ org, view: 'slow' }), ...(kdi ? { missing: () => setNeed({ org, view: 'missing' }), empty: () => open(org), cal: ppct, plan: ppct, pending: ppct } : {}) }
@@ -229,7 +229,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
     </div>
     {kdi && mat.card}
     <DashCard id="ph1-help" title="Trường cần hỗ trợ" right={`${help.length} trường`}
-        info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, ${kdi ? 'chưa tạo' : 'chưa ban hành'} phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, ${kdi ? `chờ duyệt quá ${PENDING_DAYS} ngày, ` : ''}dạy chậm hơn kế hoạch trên ${BEHIND}%${kdi ? `, chủ đề ${SOON_WEEKS} tuần tới thiếu học liệu` : ''}.`}>
+        info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, ${kdi ? 'chưa tạo' : 'chưa ban hành'} phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, ${kdi ? `chờ duyệt quá ${PENDING_DAYS} ngày, ` : ''}dạy chậm hơn kế hoạch trên ${BEHIND}%${kdi ? `, chủ đề ${SOON_WEEKS} tuần tới chưa ban hành học liệu` : ''}.`}>
         <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"
           onRow={s => open(s.org_id)} empty={loaded ? 'Không có trường nào cần hỗ trợ.' : 'Đang tải…'} />
       </DashCard>

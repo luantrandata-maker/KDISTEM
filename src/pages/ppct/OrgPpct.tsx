@@ -19,7 +19,6 @@ import {
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
-import { TOPIC_KINDS, useTopicParts } from '../../lib/topicParts'
 import { NeedDrawer, type NeedView } from '../ph1/SchoolNeeds'
 import { PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type Prog } from '../ph1/status'
 import { useYears } from '../../lib/schoolPackages'
@@ -77,9 +76,9 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const [tsel, setTsel] = useGroupSel('ppct-org-kdi')
   // Màn dùng chung cho KDI và Sở / Phòng: chỉ KDI soạn, duyệt; Sở / Phòng chỉ xem (database cũng chặn)
   const [kdi, setKdi] = useState(false)
-  const [need, setNeed] = useState<{ org: string; view: NeedView } | null>(null)   // đang xem: chủ đề thiếu học liệu (KDI) / lớp dạy chậm
+  const [need, setNeed] = useState<{ org: string; view: NeedView } | null>(null)   // đang xem: chủ đề chưa ban hành học liệu (KDI) / lớp dạy chậm
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setKdi(!!data)) }, [])
-  const cur = useSchoolStatus(schoolYear())   // 183: chờ duyệt, thiếu học liệu, tiến độ dạy (năm học hiện tại)
+  const cur = useSchoolStatus(schoolYear())   // 183: chờ duyệt, học liệu chưa ban hành, tiến độ dạy (năm học hiện tại)
   const loadYear = (y: string) => loadData(y, null).then(r => { setAll(a => ({ ...a, [y]: r })); if (r.error) setMsg([r.error, true]) })
   const reload = () => loadYear(year)
   useEffect(() => {
@@ -120,7 +119,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   type R = typeof orgs[number]
   const REST: [OrgStatus | 'none'][] = [['pending'], ['rejected'], ['draft'], ['none']]
   const stOrg = (r: R) => r.y === schoolYear() ? cur.byOrg.get(r.o) : undefined
-  const missText = (r: R) => { const x = stOrg(r); return !x || x.week == null ? '' : !x.gs.some(g => g.status === 'approved') ? 'Chưa ban hành' : x.missing ? `${x.missing} chủ đề` : 'Đủ' }
+  const missText = (r: R) => { const x = stOrg(r); return !x || x.week == null ? '' : !x.gs.some(g => g.status === 'approved') ? 'Chưa ban hành' : x.missing ? `${x.missing} chủ đề` : 'Đã ban hành đủ' }
   const ns = need ? cur.byOrg.get(need.org) : undefined
   const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
@@ -144,10 +143,10 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
               return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}</span> },
         ...(!kdi ? [] : [{ key: 'pend', label: 'Chờ duyệt', w: '7%', text: (r: R) => String(stOrg(r)?.pendingDays ?? ''),
           cell: (r: R) => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
-        // Việc của KDI: bấm số xem chủ đề nào, phần nào còn thiếu. Trường chưa ban hành khối nào thì chưa biết sắp dạy gì
-        { key: 'miss', label: `Thiếu học liệu (${SOON_WEEKS} tuần tới)`, w: '13%', text: (r: R) => missText(r),
+        // Việc của KDI: bấm số xem chủ đề sắp dạy nào chưa ban hành học liệu (theo trạng thái, không theo số phần). Trường chưa ban hành khối nào thì chưa biết sắp dạy gì
+        { key: 'miss', label: `Học liệu chưa ban hành (${SOON_WEEKS} tuần tới)`, w: '13%', text: (r: R) => missText(r),
           cell: (r: R) => { const t = missText(r), m = stOrg(r)?.missing
-            return m ? <button type="button" className="pill warn linkpill" title="Xem chủ đề còn thiếu" onClick={e => { e.stopPropagation(); setNeed({ org: r.o, view: 'missing' }) }}>{t} ›</button> : t === 'Đủ' ? <span className="pill good">Đủ</span> : <span className="sub">{t || '—'}</span> } }] as Col<R>[]),
+            return m ? <button type="button" className="pill warn linkpill" title="Xem chủ đề chưa ban hành học liệu" onClick={e => { e.stopPropagation(); setNeed({ org: r.o, view: 'missing' }) }}>{t} ›</button> : t === 'Đã ban hành đủ' ? <span className="pill good">Đã ban hành đủ</span> : <span className="sub">{t || '—'}</span> } }] as Col<R>[]),
         { key: 'prog', label: 'Tiến độ dạy', w: kdi ? '13%' : '26%', text: r => { const x = stOrg(r); return x?.total ? String(pct(x.taught, x.total)) : '' },
           cell: r => { const x = stOrg(r), bar = <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} />
             return x?.issues.some(i => i.kind === 'slow') ? <button type="button" className="linkprog" aria-label="Xem tiến độ từng lớp" onClick={e => { e.stopPropagation(); setNeed({ org: r.o, view: 'slow' }) }}>{bar} ›</button> : bar } },
@@ -338,7 +337,6 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [rej, setRej] = useState(false)
   // Trường chưa có lịch riêng thì curriculum_calendar tự lấy lịch chung của KDI; chỉ chặn khi cả hai đều chưa có năm học này
   const [noCal, setNoCal] = useState(false)
-  const parts = useTopicParts()
   // 200: thiết lập duyệt của trường (đang tắt thì Gửi duyệt thành Ban hành) và việc người đang xem làm được với bản chờ duyệt
   const [needReview, setNeedReview] = useState(true)
   const [mode, setMode] = useState<'publish' | 'forward' | null>(null)
@@ -447,18 +445,15 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const trName = (c: string) => fr.tracks.find(t => t.code === c)?.name ?? c
   const span = (ws: number[]) => ws.length > 1 ? `Tuần ${ws[0]}–${ws[ws.length - 1]}` : `Tuần ${ws[0]}`
   const chosen = new Set(items.map(itemKey))
-  // Chưa có lịch năm học; chủ đề đã xếp còn thiếu học liệu / vật tư (6 phần nội dung của chủ đề, KDI soạn): chỉ cảnh báo
+  // Chưa có lịch năm học; chủ đề đã xếp chưa ban hành học liệu (theo trạng thái chủ đề, không theo số phần): chỉ cảnh báo
   function readyChecks(): Chk[] {
     const out: Chk[] = []
     if (isNew && noCal) out.push({ lv: 'er', label: 'Chưa có lịch năm học', val: year, note: 'Cả trường và lịch chung KDI đều chưa có năm học này. Thiết lập ở Quản trị › Năm học & học kỳ rồi mới tạo phân phối.' })
-    if (!parts) return out
     const first = new Map<string, number>(); items.forEach(i => first.set(i.topic_id, Math.min(first.get(i.topic_id) ?? 1e9, i.week_from)))
     const ids = [...first.keys()].sort((a, b) => first.get(a)! - first.get(b)!)
-    const noMat = ids.filter(id => !parts.get(id)?.has('material'))
-    const noDoc = ids.filter(id => [...TOPIC_KINDS].some(k => k.key !== 'material' && !parts.get(id)?.has(k.key)))
+    const noDoc = ids.filter(id => topicById.get(id) && !topicById.get(id)!.released)
     const names = (l: string[]) => l.slice(0, 3).map(id => topicById.get(id)?.title ?? '').join(', ') + (l.length > 3 ? ` và ${l.length - 3} chủ đề khác` : '')
-    if (noDoc.length) out.push({ lv: 'wn', label: 'Chủ đề thiếu học liệu', val: `${noDoc.length} chủ đề`, note: `Sớm nhất tuần ${first.get(noDoc[0])}: ${names(noDoc)}. KDI đang bổ sung; giáo viên chưa đủ tài liệu để dạy.`, week: first.get(noDoc[0]) })
-    if (noMat.length) out.push({ lv: 'wn', label: 'Chủ đề chưa có vật tư', val: `${noMat.length} chủ đề`, note: `Sớm nhất tuần ${first.get(noMat[0])}: ${names(noMat)}. Cần chuẩn bị vật tư trước buổi dạy.`, week: first.get(noMat[0]) })
+    if (noDoc.length) out.push({ lv: 'wn', label: 'Chủ đề chưa ban hành học liệu', val: `${noDoc.length} chủ đề`, note: `Sớm nhất tuần ${first.get(noDoc[0])}: ${names(noDoc)}. KDI đang soạn; học liệu có khi KDI ban hành.`, week: first.get(noDoc[0]) })
     return out
   }
   // Thiết lập của loại chương trình (182): học đủ, tối thiểu mỗi học phần, tối thiểu cả năm

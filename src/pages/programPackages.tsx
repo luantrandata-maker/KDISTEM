@@ -19,7 +19,7 @@ import { Chip } from './dist/Editor'
 import { MultiSelect } from '../components/MultiSelect'
 import { Drawer } from '../components/Drawer'
 import { TopicContents } from './topicContents'
-import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
+import { PartsCell, PubPill, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
 import { usePackageSchoolRows } from './ph1/status'
 import { currentYear, type SchoolPkgRow } from '../lib/schoolPackages'
 import { deptView } from './ppct/org'
@@ -296,7 +296,7 @@ function PackageDetail({ pkg, browse, color, onEdit, others, tracks, admin, item
   // Đổi trạng thái / sửa chủ đề trong ngăn: giữ bản mới trong ngăn và tải lại gói
   const topicChanged = (nt?: ProgramTopic) => { if (nt) setOpenTopic(o => o && o.id === nt.id ? { ...o, ...nt } : o); onChanged() }
   const parts = useTopicParts()
-  const full6 = (l: ProgramTopic[]) => l.length && parts ? <> · <b>đủ 6 phần: {fullCount(parts, l.map(t => t.id))}/{l.length} chủ đề</b></> : null
+  const full6 = (l: ProgramTopic[]) => admin && l.length && parts ? <> · <b>đủ 6 phần: {fullCount(parts, l.map(t => t.id))}/{l.length} chủ đề</b></> : null
   const [gsel, setGsel] = useState<number | null>(null)   // dạng bảng: bấm khối xem mọi chủ đề của khối
   const [edit, setEdit] = useState(false)
   const [grade, setGrade] = useState<number | null>(null)
@@ -431,8 +431,8 @@ function PackageDetail({ pkg, browse, color, onEdit, others, tracks, admin, item
         : <>{(() => { const all = selIts.flatMap(i => topicsOfItem(i)); return <p className="sub" style={{ marginTop: 0 }}>{all.length} chủ đề · {all.reduce((x, t) => x + (t.periods || 0), 0)} tiết{full6(all)} · bấm vào chủ đề để xem nội dung</p> })()}
           {selIts.map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 14 }}>
             {selTrack.use_modules !== false && <h4 className="pnhead" style={{ margin: '4px 0 6px' }}>Học phần {i.slot}: {mod(i.module_id)?.name ?? '?'} <small className="sub">· {list.length} chủ đề · {periods(i) || '—'} tiết</small></h4>}
-            {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 120 }}>Nội dung</th><th style={{ width: 120 }}>Trạng thái</th><th>Môn chủ trì</th></tr></thead>
-              <tbody>{list.map((t, k) => <tr key={t.id} className="clickrow" onClick={() => setOpenTopic(t)}><td>{k + 1}</td><td><b>{t.title}</b></td><td>{t.periods}</td><td><PartsCell m={parts} topicId={t.id} /></td><td><StatusPill t={t} ver /></td><td>{t.main_subject || <small className="sub">—</small>}</td></tr>)}</tbody></table>
+            {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th>{admin && <th style={{ width: 120 }}>Nội dung</th>}<th style={{ width: 120 }}>{admin ? 'Trạng thái' : 'Học liệu'}</th><th>Môn chủ trì</th></tr></thead>
+              <tbody>{list.map((t, k) => <tr key={t.id} className="clickrow" onClick={() => setOpenTopic(t)}><td>{k + 1}</td><td><b>{t.title}</b></td><td>{t.periods}</td>{admin && <td><PartsCell m={parts} topicId={t.id} /></td>}<td>{admin ? <StatusPill t={t} ver /> : <PubPill t={t} />}</td><td>{t.main_subject || <small className="sub">—</small>}</td></tr>)}</tbody></table>
               : <p className="sub">Học phần chưa có chủ đề.</p>}
           </div> })}</>}
     </Drawer>}
@@ -447,8 +447,8 @@ function PackageDetail({ pkg, browse, color, onEdit, others, tracks, admin, item
               <h4 className="pnhead" style={{ margin: '4px 0 6px' }}>{chip(t.code)} {t.name}</h4>
               {mine.filter(i => i.track_code === t.code && i.grade === gsel).sort((a, b) => a.slot - b.slot).map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 8 }}>
                 {t.use_modules !== false && <div className="sub" style={{ margin: '2px 0 4px' }}>Học phần {i.slot}: <b>{mod(i.module_id)?.name ?? '?'}</b> · {list.length} chủ đề</div>}
-                {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 120 }}>Nội dung</th><th style={{ width: 120 }}>Trạng thái</th></tr></thead>
-                  <tbody>{list.map((x, k) => <tr key={x.id} className="clickrow" onClick={() => setOpenTopic(x)}><td>{k + 1}</td><td><b>{x.title}</b></td><td>{x.periods}</td><td><PartsCell m={parts} topicId={x.id} /></td><td><StatusPill t={x} ver /></td></tr>)}</tbody></table>
+                {list.length ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th>{admin && <th style={{ width: 120 }}>Nội dung</th>}<th style={{ width: 120 }}>{admin ? 'Trạng thái' : 'Học liệu'}</th></tr></thead>
+                  <tbody>{list.map((x, k) => <tr key={x.id} className="clickrow" onClick={() => setOpenTopic(x)}><td>{k + 1}</td><td><b>{x.title}</b></td><td>{x.periods}</td>{admin && <td><PartsCell m={parts} topicId={x.id} /></td>}<td>{admin ? <StatusPill t={x} ver /> : <PubPill t={x} />}</td></tr>)}</tbody></table>
                   : <p className="sub">Chưa có chủ đề.</p>}</div> })}</div>)}</>}
       </Drawer> })()}
     {infoT && (() => { const ti = mine.filter(i => i.track_code === infoT.code); const gs = [...new Set(ti.map(i => i.grade))].sort((a, b) => a - b)

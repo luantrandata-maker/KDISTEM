@@ -397,7 +397,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   const stNow = waiting ? STAGE_LABEL.pending : drafting ? 'Đang soạn thay đổi' : ts === 'released' && live != null ? `Phiên bản ${live} · ${STATUS_LABEL.released}` : STAGE_LABEL[stage]
   const stSwitch = <StatusSwitch now={stNow} tone={drafting && !waiting ? 'warn' : STAGE_TONE[stage]} steps={stSteps} onError={setMsg} />
   const ed = admin && infoEdit && !snap && !waiting
-  function stopEdit() { setInfoEdit(false); setEdit(null); setAsk(false) }
+  function stopEdit() { setInfoEdit(false); setEdit(null); setAsk(false); refetch() }   // 206: ảnh sản phẩm lưu ngay trong form, nạp lại để phần xem có ảnh mới
   // Sửa chủ đề đã ban hành: hỏi một lần rồi mở bản nháp Phiên bản n+1; trường vẫn dùng phiên bản đang dùng
   async function startEdit() {
     setSnap(null); setPub(false)
@@ -458,7 +458,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
         <section className="tcsec tcbox" data-sec="ov" ref={el => { secRefs.current.ov = el }}>
           <div className="tcsech"><span className="tcno ov">i</span><h3>Thông tin chung</h3><span style={{ flex: 1 }} />
             {ed && <small className="tcediting">Đang chỉnh sửa</small>}</div>
-          {ed ? <TopicForm key={t.id + ':' + (t.version ?? 1)} t={t} track={track} bare saveRef={saveRef} onCancel={() => setInfoEdit(false)} onSaved={infoSaved} />
+          {ed ? <TopicForm key={t.id + ':' + (t.version ?? 1)} t={t} track={track} bare saveRef={saveRef} onCancel={() => { setInfoEdit(false); refetch() }} onSaved={infoSaved} />
             : <TopicOverview t={tv} module={mod && track?.use_modules !== false ? mod.name : undefined} textbook={track?.schedule_mode === 'subject'} />}
           {msg && <p className="msg">{msg}</p>}
         </section>

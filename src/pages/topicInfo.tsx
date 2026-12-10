@@ -7,6 +7,7 @@ import { SubjectMulti, SubjectPicker } from '../components/Pickers'
 import { FormActions } from '../components/Drawer'
 import { useTopicReview } from '../lib/topicReview'
 import { STATUS_LABEL, topicDrafting, topicStatus, type TopicStatus } from '../lib/topicParts'
+import { MAX_PRODUCT_IMAGES, ProductGallery, ProductImagesEdit } from '../components/ProductImages'
 
 // Thông tin chung của một chủ đề (v71): phần xem (thẻ Học phần → Khối → Số tiết → Thứ tự bài → Mã, môn, sản phẩm, yêu cầu cần đạt)
 // và form sửa. Dùng ở Khung chương trình (thêm / sửa chủ đề) và đầu trang chi tiết chủ đề (bấm ✎ để sửa tại chỗ).
@@ -24,7 +25,7 @@ export function TopicOverview({ t, module, textbook }: { t: ProgramTopic; module
     <div className="tccards">
       <div><small>Môn chủ trì</small><b>{t.main_subject || none}</b></div>
       <div><small>Môn phối hợp</small>{t.subjects.length ? <span>{t.subjects.map(x => <i key={x} className="tcpill">{x}</i>)}</span> : none}</div>
-      <div><small>Sản phẩm</small>{t.product ? <b style={{ whiteSpace: 'pre-line' }}>{t.product}</b> : none}</div>
+      <div><small>Sản phẩm</small>{t.product ? <b style={{ whiteSpace: 'pre-line' }}>{t.product}</b> : !t.product_images?.length && none}<ProductGallery paths={t.product_images} /></div>
     </div>
     <div className="tcreq"><small>Yêu cầu cần đạt{req.length ? ` (${req.length})` : ''}</small>
       {req.length ? <ul>{req.map((x, k) => <li key={k}>{x}</li>)}</ul> : none}</div>
@@ -117,6 +118,10 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
         <div className="field s2"><span>Môn phối hợp</span>
           <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} exclude={f.main_subject ? [f.main_subject] : []} ariaLabel="Môn phối hợp" /></div>
         <label className={'field ' + (track?.use_modules !== false ? 's2' : 'wide')}><span>Sản phẩm</span><input value={f.product ?? ''} maxLength={300} placeholder="VD: Mô hình ngôi nhà mơ ước bằng bìa giấy" onChange={e => setF({ ...f, product: e.target.value })} /></label>
+        {/* 206: ảnh sản phẩm, lưu ngay (không cần ban hành lại); chủ đề mới thì lưu trước rồi thêm ảnh */}
+        <div className="field wide"><span>Ảnh sản phẩm <small className="sub" style={{ fontWeight: 400 }}>(tối đa {MAX_PRODUCT_IMAGES} ảnh, ảnh đầu là ảnh đại diện, kéo để đổi thứ tự)</small></span>
+          {f.id ? <ProductImagesEdit topicId={f.id} paths={f.product_images} onChange={v => setFS(x => ({ ...x, product_images: v }))} />
+            : <small className="sub">Lưu chủ đề rồi thêm ảnh sản phẩm.</small>}</div>
         {track?.use_modules !== false && <label className="field"><span>Phần</span><select value={f.part ?? ''} onChange={e => setF({ ...f, part: e.target.value ? Number(e.target.value) : null })}>
           <option value="">Dùng chung (cả HP1 và HP2)</option><option value="1">Học phần 1 (HP1)</option><option value="2">Học phần 2 (HP2)</option></select></label>}
         {track?.schedule_mode === 'subject' && <label className="field wide"><span>Bài SGK liên quan / được thay</span>

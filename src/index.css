@@ -4930,3 +4930,20 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .ptest{display:flex;align-items:center;gap:8px;margin:0 10px 4px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent);border-radius:6px;font-size:calc(13px * var(--fz,1))}
 .ptest>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .user .usersec .ptest .linkbtn{width:auto;padding:0;color:var(--primary);font-size:calc(12.5px * var(--fz,1))}
+/* Ảnh sản phẩm của chủ đề (206, chốt 10/12) */
+.pimg-gal{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.main button.pimg-th{width:72px;height:54px;min-height:0;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--soft) center/cover no-repeat;cursor:zoom-in}
+.main button.pimg-th:hover{box-shadow:0 0 0 2px var(--primary)}
+.pimg-grid{display:flex;gap:10px;flex-wrap:wrap}
+.pimg-cell{position:relative;width:150px;height:112px;border-radius:10px;border:1px solid var(--line);background:var(--soft) center/cover no-repeat;cursor:grab}
+.pimg-cell.main{border:2px solid var(--primary)}.pimg-cell.drag{opacity:.45}
+.pimg-main{position:absolute;left:6px;bottom:6px;background:var(--primary);color:#fff;border-radius:999px;padding:0 8px;font-size:calc(11px * var(--fz,1));font-weight:700}
+.main button.pimg-del{position:absolute;top:6px;right:6px;width:22px;height:22px;min-height:0;padding:0;border:0;border-radius:11px;background:rgba(15,23,42,.6);color:#fff;font-size:12px;line-height:22px}
+.main button.pimg-add{width:150px;height:112px;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1.5px dashed var(--line);border-radius:10px;background:var(--soft);color:var(--muted);font-weight:400;font-size:calc(13px * var(--fz,1))}
+.main button.pimg-add b{font-size:22px;color:var(--primary);line-height:1}.main button.pimg-add small{font-size:calc(11.5px * var(--fz,1))}
+.main button.pimg-add.over{border-color:var(--primary);background:#eef4ff}
+.pimg-lb{position:fixed;inset:0;z-index:200;background:rgba(2,6,23,.82);display:grid;place-items:center}
+.pimg-lb img{max-width:min(92vw,1200px);max-height:86vh;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.pimg-lb button{position:absolute;min-height:0;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:50%;width:44px;height:44px;font-size:24px;padding:0}
+.pimg-lb .pimg-x{top:18px;right:18px;font-size:18px}.pimg-lb .prev{left:18px;top:50%}.pimg-lb .next{right:18px;top:50%}
+.pimg-count{position:absolute;bottom:18px;color:#fff;font-size:13px}

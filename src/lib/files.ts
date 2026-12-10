@@ -36,7 +36,7 @@ export const fmtSize = (n: number | null | undefined) => (n == null ? '' : n < 1
 export const SLIDE_IMAGE_BUCKET = 'slide-images'
 const MAX_SLIDE_IMG_MB = 10
 
-async function shrinkImage(file: File, max = 1600): Promise<Blob> {
+export async function shrinkImage(file: File, max = 1600): Promise<Blob> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return file
   try {
     const bmp = await createImageBitmap(file)

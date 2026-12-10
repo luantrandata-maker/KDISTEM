@@ -4876,7 +4876,8 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .gyaddmenu button svg{margin-top:3px;flex:none;color:#b46a00}
 .gyaddmenu span{display:grid;gap:2px}.gyaddmenu small{color:var(--muted);font-size:calc(12px * var(--fz,1));font-weight:400}
 .gyaddmenu button:hover,.gyaddmenu button:focus-visible{background:#fff4e2}
-.gypbody{flex:1;min-height:0;overflow:auto;padding:8px 12px}
+.gypbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 12px}
+.gypbody .gyfeed,.gypbody .gylist li{min-width:0;overflow-wrap:anywhere}
 @media (max-width:640px){.gypanel{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}
 .gypin.others{opacity:.55}.gypin.others:hover,.gypin.others.on{opacity:1}
 .gyseg{display:inline-flex;width:max-content;border:1px solid var(--line);border-radius:6px;overflow:hidden}

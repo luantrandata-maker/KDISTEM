@@ -299,7 +299,6 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   }
 
   const cur = focus ? items.find(f => f.id === focus.id) ?? focus.row : undefined
-  const count = items.length
   return <>
     {(mode || pending || focus) && <div className="gyui">
       {mode && <div className="gyframe" aria-hidden="true" />}
@@ -343,7 +342,7 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
       if (mode) setMode(false); else setDial(!dial)
     }} title={mode ? 'Thoát chế độ góp ý (Esc)' : 'Góp ý, xem góp ý'}>
       {!mode && !dial && !menu && unread > 0 && <span className="fabcount" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
-      <Icon n="pencil" size={14} /><span>{mode ? 'Thoát góp ý' : 'Góp ý'}{!mode && count ? ` (${count})` : ''}</span></button>
+      <Icon n="pencil" size={14} /><span>{mode ? 'Thoát góp ý' : 'Góp ý'}</span></button>
   </>
 }
 

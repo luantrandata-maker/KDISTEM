@@ -4820,9 +4820,16 @@ main.main[data-ui="std"] .pfact .headmore>button.trowmenu svg{width:18px;height:
 /* ===== Góp ý ngay trên trang (PageFeedback.tsx, 203) ===== */
 .gyfab{position:fixed;right:160px;bottom:28px;z-index:60;display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--orange);color:#3d2600;font:inherit;font-weight:700;font-size:calc(13.5px * var(--fz,1));cursor:pointer;box-shadow:0 6px 18px rgba(170,100,0,.3)}
 .gyfab:hover{filter:brightness(1.04);transform:translateY(-1px)}.gyfab.on{background:#e8890c;color:#fff}
+.gydial{position:fixed;right:160px;bottom:78px;z-index:61;display:grid;justify-items:end;gap:10px;animation:helpin .16s ease-out}
+.gydial.open{right:86px}.gydial.mini{right:40px;bottom:calc(var(--helpy,90px) + 48px)}
+.content:has(.offlinebar) .gydial{bottom:120px}
+.gydial button{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-width:190px;height:44px;padding:0 20px;border:1.5px solid transparent;border-radius:999px;background:#fff;color:var(--navy);font:inherit;font-weight:600;font-size:calc(14px * var(--fz,1));cursor:pointer;box-shadow:0 6px 18px rgba(20,31,50,.16)}
+.gydial button.go{background:var(--orange);color:#3d2600}
+.gydial button.see{border-color:var(--orange)}
+.gydial button:hover,.gydial button:focus-visible{filter:brightness(1.03);transform:translateY(-1px)}
 .gyfab.open{right:86px}.gyfab.mini{right:40px;bottom:calc(var(--helpy,90px) - 2px)}
 .content:has(.offlinebar) .gyfab{bottom:70px}
-@media (max-width:640px){.gyfab{right:84px}.gyfab span{display:none}.gyfab{width:40px;padding:0;justify-content:center}}
+@media (max-width:640px){.gyfab{right:84px}.gyfab span{display:none}.gyfab{width:40px;padding:0;justify-content:center}.gydial{right:16px}}
 @media print{.gyfab,.gyui{display:none}}
 .gyframe{position:fixed;inset:0;z-index:9990;border:3px solid var(--orange);pointer-events:none}
 body.gymode,body.gymode *{cursor:crosshair}
@@ -4855,12 +4862,22 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .gypop .xbtn{border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px}
 .helptabs button{flex:auto;white-space:nowrap;padding-left:6px;padding-right:6px}
 /* Góp ý 2 loại (204) */
-.gymenu{position:fixed;right:150px;bottom:76px;z-index:61;width:250px;display:grid;padding:4px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(20,31,50,.22)}
-.gymenu.open{right:76px}.gymenu.mini{right:30px;bottom:calc(var(--helpy,90px) + 46px)}
-.content:has(.offlinebar) .gymenu{bottom:118px}
-.gymenu button{display:grid;gap:2px;text-align:left;border:0;background:none;border-radius:6px;padding:8px 10px;font:inherit;font-size:calc(13.5px * var(--fz,1));cursor:pointer}
-.gymenu button:hover,.gymenu button:focus-visible{background:#fff4e2}
-.gymenu small{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.gypanel{position:fixed;right:150px;bottom:76px;z-index:61;width:400px;height:min(600px,calc(100vh - 120px));display:flex;flex-direction:column;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 18px 50px rgba(20,31,50,.22);overflow:hidden;animation:helpin .16s ease-out}
+.gypanel.open{right:76px}.gypanel.mini{right:30px;bottom:calc(var(--helpy,90px) + 46px)}
+.content:has(.offlinebar) .gypanel{bottom:118px}
+.gypanel header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:calc(14px * var(--fz,1))}
+.gypanel header .xbtn{font-size:calc(16px * var(--fz,1))}
+.gypanel header b{flex:1}.gypanel header{gap:8px}
+.gyaddo{border:1px solid #f3d3a0;background:#fffaf2;border-radius:6px;padding:4px 10px;font:inherit;font-weight:600;font-size:calc(12.5px * var(--fz,1));color:#7a4a00;cursor:pointer}
+.gyaddo:hover{background:#fff4e2;border-color:var(--orange)}
+.gypanel header{position:relative}
+.gyaddmenu{position:absolute;right:40px;top:calc(100% - 4px);z-index:2;width:260px;display:grid;padding:4px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(20,31,50,.22)}
+.gyaddmenu button{display:flex;align-items:flex-start;gap:8px;text-align:left;border:0;background:none;border-radius:6px;padding:8px 10px;font:inherit;font-size:calc(13.5px * var(--fz,1));cursor:pointer}
+.gyaddmenu button svg{margin-top:3px;flex:none;color:#b46a00}
+.gyaddmenu span{display:grid;gap:2px}.gyaddmenu small{color:var(--muted);font-size:calc(12px * var(--fz,1));font-weight:400}
+.gyaddmenu button:hover,.gyaddmenu button:focus-visible{background:#fff4e2}
+.gypbody{flex:1;min-height:0;overflow:auto;padding:8px 12px}
+@media (max-width:640px){.gypanel{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}
 .gypin.others{opacity:.55}.gypin.others:hover,.gypin.others.on{opacity:1}
 .gyseg{display:inline-flex;width:max-content;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .gyseg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:calc(12.5px * var(--fz,1));cursor:pointer;color:var(--ink,#0f172a)}

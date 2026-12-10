@@ -7,7 +7,7 @@ import { applyLevelLabels } from './lib/levels'
 import { peekCtgdOpen } from './pages/ppct/openTarget'
 import { CatalogLists, PageButtons, PageCtx } from './components/PageButtons'
 import { isStdPage } from './lib/uiStd'
-import { NAV, ROLE_LABEL, MODULE_OF, ENT_MODULE_OF, RoleKey, UPSELL_PORTALS, PHASE_OF, labelOf, renamedPage } from './lib/nav'
+import { NAV, ROLE_LABEL, MODULE_OF, ENT_MODULE_OF, RoleKey, UPSELL_PORTALS, PHASE_OF, labelOf, renamedPage, ONLY_PH1 } from './lib/nav'
 import { LockedModule } from './components/LockedModule'
 import { useAccess, switchOrg, usePlatformHome, backToHome } from './lib/auth'
 import { useYears, yearLabel } from './lib/year'
@@ -960,9 +960,10 @@ function Shell({ session }: { session: Session }) {
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />
         <HelpWidget role={role} page={lab(page)} brand={{ name: brand?.display_name ?? null, support: brand?.support_text ?? null }} go={groups.some(g => g.items.includes('Hỗ trợ từ KDI')) ? (p: string) => show(role, p) : undefined}
           menu={groups.flatMap(g => g.items.map(i => `${g.section ? g.section + ' › ' : ''}${g.label} › ${lab(i)}`))}
-          fb={{ page, acting: actingLabel, open: (portal, p) => { const r = portal as RoleKey
+          // Góp ý trên trang (203–204): chỉ có ở site xem thử (VITE_ONLY_PH1); site chính vẫn xem danh sách ở Vấn đề & phản hồi
+          fb={ONLY_PH1 ? { page, acting: actingLabel, open: (portal, p) => { const r = portal as RoleKey
             if (!views.includes(r) || !NAV[r].some(g => g.items.includes(p))) return false
-            if (r !== role || p !== page) show(r, p); return true } }} />
+            if (r !== role || p !== page) show(r, p); return true } } : undefined} />
       </div>
     </div>
   )

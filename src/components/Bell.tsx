@@ -72,9 +72,9 @@ export default function Bell({ open: openPage, portals, orgId }: { open: (portal
     if (n.kind === 'support' && n.page === 'Hỗ trợ từ KDI') {
       window.dispatchEvent(new CustomEvent('help-open', { detail: { ticket: n.ref_id ?? null } })); setShow(false); return
     }
-    // Góp ý trên trang (203): KDI trả lời → Trợ giúp › Góp ý của tôi; góp ý mới → tab Góp ý trang thử của KDI
+    // Góp ý trên trang (203): KDI trả lời → khung Góp ý (nút Góp ý, site xem thử); góp ý mới → tab Góp ý trang thử của KDI
     if (n.kind === 'feedback' && n.page === 'Góp ý của tôi') {
-      window.dispatchEvent(new CustomEvent('help-open', { detail: { feedback: n.ref_id ?? null } })); setShow(false); return
+      window.dispatchEvent(new CustomEvent('feedback-panel', { detail: { id: n.ref_id ?? null } })); setShow(false); return
     }
     if (n.kind === 'feedback') try { sessionStorage.setItem('support.tab', 'feedback') } catch { /* bỏ qua */ }
     if (n.portal === 'platform' && n.page === 'Học liệu' && n.ref_id) askLibOpen(n.ref_id)

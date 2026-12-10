@@ -147,6 +147,8 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   const [msg, setMsg] = useState('')
   // Khung Góp ý (bấm nút Góp ý): hai nút gửi + danh sách góp ý; bấm ra ngoài thì tự ẩn
   const [dial, setDial] = useState(false)
+  const [add, setAdd] = useState(false)
+  useEffect(() => { if (!menu) setAdd(false) }, [menu])
   const [listFocus, setListFocus] = useState<string | null>(null)
   const [unread, setUnread] = useState(0)
   const panel = useRef<HTMLDivElement>(null)
@@ -315,8 +317,12 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
     </div>}
     {menu && <div className={'gypanel gyui ' + dock} ref={panel} role="dialog" aria-label="Góp ý">
       <header><b>Góp ý</b>
-        <button type="button" className="gyaddo" onClick={() => { setMenu(false); setOther(true) }} title="Góp ý chung, không gắn chỗ trên màn, kèm ảnh">+ Góp ý khác</button>
-        <button type="button" className="xbtn" onClick={() => setMenu(false)} aria-label="Đóng">✕</button></header>
+        <button type="button" className="gyaddo" aria-expanded={add} onClick={() => setAdd(!add)}>+ Thêm góp ý</button>
+        <button type="button" className="xbtn" onClick={() => setMenu(false)} aria-label="Đóng">✕</button>
+        {add && <div className="gyaddmenu" role="menu">
+          <button type="button" role="menuitem" onClick={() => { setMenu(false); setMode(true) }}><Icon n="pencil" size={14} /><span><b>Chọn để góp ý</b><small>Bấm vào chỗ trên màn để góp ý hoặc sửa chữ</small></span></button>
+          <button type="button" role="menuitem" onClick={() => { setMenu(false); setOther(true) }}><Icon n="image" size={14} /><span><b>Góp ý khác</b><small>Góp ý chung, kèm ảnh</small></span></button>
+        </div>}</header>
       <div className="gypbody"><FeedbackList focus={listFocus} onOpen={() => setMenu(false)} page={page} /></div>
     </div>}
     {other && <OtherBox head={`${pageLabel}${contextNow() ? ' › ' + contextNow() : ''}`} onClose={() => setOther(false)}
@@ -327,7 +333,7 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
       }} />}
     {/* Bấm nút Góp ý: bung 3 nút (chọn chỗ để góp ý · góp ý khác · xem góp ý); bấm ra ngoài thì thu lại */}
     {dial && <div className={'gydial gyui ' + dock} role="menu">
-      <button type="button" role="menuitem" className="go" onClick={() => { setDial(false); setMode(true) }} title="Bấm vào chỗ trên màn để góp ý hoặc sửa chữ"><Icon n="pencil" size={15} />Chọn chỗ để góp ý</button>
+      <button type="button" role="menuitem" className="go" onClick={() => { setDial(false); setMode(true) }} title="Bấm vào chỗ trên màn để góp ý hoặc sửa chữ"><Icon n="pencil" size={15} />Chọn để góp ý</button>
       <button type="button" role="menuitem" onClick={() => { setDial(false); setOther(true) }} title="Góp ý chung, kèm ảnh">+ Góp ý khác</button>
       <button type="button" role="menuitem" className="see" onClick={() => { setDial(false); setListFocus(null); setMenu(true) }}><Icon n="inbox" size={15} />Xem góp ý
         {unread > 0 && <span className="fabcount" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}</button>

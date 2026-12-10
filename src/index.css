@@ -4870,6 +4870,12 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .gypanel header b{flex:1}.gypanel header{gap:8px}
 .gyaddo{border:1px solid #f3d3a0;background:#fffaf2;border-radius:6px;padding:4px 10px;font:inherit;font-weight:600;font-size:calc(12.5px * var(--fz,1));color:#7a4a00;cursor:pointer}
 .gyaddo:hover{background:#fff4e2;border-color:var(--orange)}
+.gypanel header{position:relative}
+.gyaddmenu{position:absolute;right:40px;top:calc(100% - 4px);z-index:2;width:260px;display:grid;padding:4px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(20,31,50,.22)}
+.gyaddmenu button{display:flex;align-items:flex-start;gap:8px;text-align:left;border:0;background:none;border-radius:6px;padding:8px 10px;font:inherit;font-size:calc(13.5px * var(--fz,1));cursor:pointer}
+.gyaddmenu button svg{margin-top:3px;flex:none;color:#b46a00}
+.gyaddmenu span{display:grid;gap:2px}.gyaddmenu small{color:var(--muted);font-size:calc(12px * var(--fz,1));font-weight:400}
+.gyaddmenu button:hover,.gyaddmenu button:focus-visible{background:#fff4e2}
 .gypbody{flex:1;min-height:0;overflow:auto;padding:8px 12px}
 @media (max-width:640px){.gypanel{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}
 .gypin.others{opacity:.55}.gypin.others:hover,.gypin.others.on{opacity:1}

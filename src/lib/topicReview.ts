@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { getPersona } from './persona'
 
 // Duyệt học liệu trước khi ban hành (198), theo chức vụ KDI (199). Bật / tắt, chức vụ duyệt: Quy trình phê duyệt của KDI (approvals/TopicReview.tsx)
 export type Person = { id: string; name: string }
@@ -13,5 +14,7 @@ export function useTopicReview(on = true) {
   const [info, setInfo] = useState<ReviewInfo | null>(null)
   const reload = () => supabase.rpc('topic_review_info').then(({ data }) => setInfo((data ?? null) as ReviewInfo | null))
   useEffect(() => { if (on) reload() }, [on])
-  return { info, reload, can: info?.can ?? true }
+  // Xem như Chuyên viên học liệu: đang bật duyệt thì không ban hành thẳng, chỉ Gửi duyệt
+  const soan = getPersona().kdi === 'soan' && !!info?.enabled
+  return { info, reload, can: soan ? false : info?.can ?? true }
 }

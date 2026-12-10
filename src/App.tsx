@@ -79,6 +79,7 @@ const DeptTargets = lazy(() => import('./pages/department/Governance').then(m =>
 import { DeptReports } from './pages/department/Reports'
 import { DeptAdmin } from './pages/department/Admin'
 import { ProDefault } from './components/ProTools'
+import { getPersona, patchPersona } from './lib/persona'
 // Kho học liệu dùng chung (023)
 const LibraryBrowse = lazy(() => import('./pages/library/Browse').then(m => ({ default: m.LibraryBrowse })))
 const LibraryPrograms = lazy(() => import('./pages/library/Programs').then(m => ({ default: m.LibraryPrograms })))
@@ -709,6 +710,15 @@ function Shell({ session }: { session: Session }) {
     if (access.profile?.org_id && access.portals.includes('student'))
       supabase.from('students').select('id, full_name, profile_id, classes(name)').order('student_code').then(({ data }) => setStudents((data as any) ?? []))
   }, [access.profile?.org_id, access.portals.length, role])   // role: đổi sang Giáo viên / Học sinh thì lấy lại danh sách vừa thêm
+  // Xem như (10/12): giáo viên / học sinh đã chọn ở menu tài khoản, nhớ qua lần tải lại trang
+  useEffect(() => {
+    const p = getPersona(), org = access.profile?.org_id
+    if (!org || p.org !== org) return
+    if (p.teacher && teachers.some(t => t.id === p.teacher)) setActingTeacher(p.teacher)
+    if (p.student && students.some(x => x.id === p.student)) setActingStudent(p.student)
+  }, [teachers, students, access.profile?.org_id])
+  const pickTeacher = (id: string) => { setActingTeacher(id); patchPersona({ org: access.profile?.org_id ?? undefined, teacher: id }) }
+  const pickStudent = (id: string) => { setActingStudent(id); patchPersona({ org: access.profile?.org_id ?? undefined, student: id }) }
 
   // Tự đăng xuất khi không thao tác (cài đặt ở Bảo mật tài khoản)
   useEffect(() => {
@@ -904,9 +914,14 @@ function Shell({ session }: { session: Session }) {
         {(() => {
           // Quản trị KDI đang xem như Sở / trường: một dải báo, bấm một lần là về lại KDI
           const at = access.orgs.find(o => o.active)
-          if (!home || !at || at.org_id === home) return null
-          return <div className="viewasbar" role="status"><span>Đang xem như <b>{ROLE_LABEL[role]} · {at.name}</b></span>
-            <button type="button" onClick={async () => { const e = await backToHome(home); if (e) alert(e) }}>Về Quản trị KDI</button></div>
+          if (!home || !at) return null
+          const kdi = getPersona().kdi
+          if (at.org_id === home) return kdi === 'soan' || kdi === 'duyet'
+            ? <div className="viewasbar" role="status"><span>Đang xem như <b>KDI · {kdi === 'soan' ? 'Chuyên viên học liệu' : 'Người duyệt học liệu'}</b></span>
+              <button type="button" onClick={() => { patchPersona({ kdi: 'admin' }); window.location.reload() }}>Về Quản trị viên KDI</button></div> : null
+          const who = role === 'teacher' ? teachers.find(t => t.id === teacherId)?.full_name : role === 'student' ? students.find(x => x.id === studentId)?.full_name : null
+          return <div className="viewasbar" role="status"><span>Đang xem như <b>{ROLE_LABEL[role]}{who ? ` · ${who}` : ''} · {at.name}</b></span>
+            <button type="button" onClick={async () => { patchPersona({ kdi: 'admin' }); const e = await backToHome(home); if (e) alert(e) }}>Về Quản trị KDI</button></div>
         })()}
         <header className="top">
           <button className="toggle" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Mở menu' : 'Ẩn menu'} title={collapsed ? 'Mở menu' : 'Ẩn menu'} aria-expanded={!collapsed}>
@@ -928,8 +943,10 @@ function Shell({ session }: { session: Session }) {
             <UserMenu name={access.profile.full_name} email={email}
               roleLabel={access.roles.map(r => r.name).join(', ') || ROLE_LABEL[role]}
               orgs={access.orgs} views={views.map(v => ({ key: v, label: ROLE_LABEL[v] }))} view={role} onView={k => changeRole(k as RoleKey)} home={home}
-              acting={access.isAdmin && role === 'teacher' ? { label: 'Xem với tư cách giáo viên', value: teacherId ?? '', options: teachers.map(t => ({ id: t.id, label: t.full_name })), onChange: setActingTeacher }
-                : access.isAdmin && role === 'student' ? { label: 'Xem với tư cách học sinh', value: studentId ?? '', options: students.map(s => ({ id: s.id, label: `${s.classes?.name ?? ''} · ${s.full_name}` })), onChange: setActingStudent }
+              cast={home ? { teachers: teachers.map(t => ({ id: t.id, label: t.full_name })), students: students.map(x => ({ id: x.id, label: `${x.full_name}${x.classes?.name ? ` · ${x.classes.name}` : ''}` })),
+                teacher: actingTeacher ?? teachers[0]?.id ?? null, student: actingStudent ?? students[0]?.id ?? null, onTeacher: pickTeacher, onStudent: pickStudent } : null}
+              acting={access.isAdmin && role === 'teacher' ? { label: 'Xem với tư cách giáo viên', value: teacherId ?? '', options: teachers.map(t => ({ id: t.id, label: t.full_name })), onChange: pickTeacher }
+                : access.isAdmin && role === 'student' ? { label: 'Xem với tư cách học sinh', value: studentId ?? '', options: students.map(s => ({ id: s.id, label: `${s.classes?.name ?? ''} · ${s.full_name}` })), onChange: pickStudent }
                 : null}
               onPassword={() => setChangingPw(true)} onSignOut={() => supabase.auth.signOut()} />
           </div>

@@ -1,16 +1,16 @@
 // Đầu trang gọn: ô tìm chức năng (Ctrl K) và menu tài khoản (chế độ xem, đơn vị đang làm việc, xem với tư cách, đổi mật khẩu, đăng xuất)
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { backToHome, enterOrg, enterSchool, switchOrg, type MyOrg } from '../lib/auth'
+import { getPersona, patchPersona, type KdiPersona } from '../lib/persona'
 import type { RoleKey } from '../lib/nav'
 import { supabase, fetchAll } from '../lib/supabase'
 import { norm } from '../lib/sheet'
 
 type School = { org_id: string; name: string; parent_name: string | null; k?: string }
 let allCache: School[] | null = null
-// Sở / Phòng cho ô "Xem với vai trò › Sở" của quản trị KDI (193)
-type Dept = { org_id: string; name: string; type: string; parent_name: string | null; schools: number; k?: string }
-let deptCache: Dept[] | null = null
-const SCHOOL_ROLES: [RoleKey, string][] = [['school_admin', 'Quản trị trường'], ['teacher', 'Giáo viên'], ['student', 'Học sinh']]
+// Xem như (10/12): thẻ KDI — vai trò quản trị, chức vụ soạn / duyệt học liệu
+const KDI_CARDS: [KdiPersona, string, string][] = [['admin', 'Quản trị viên KDI', 'Toàn quyền, thiết lập'], ['soan', 'KDI · Chuyên viên học liệu', 'Soạn chủ đề, gửi duyệt'], ['duyet', 'KDI · Người duyệt học liệu', 'Duyệt học liệu, gói, gán gói']]
+export type Cast = { teachers: { id: string; label: string }[]; students: { id: string; label: string }[]; teacher: string | null; student: string | null; onTeacher: (id: string) => void; onStudent: (id: string) => void }
 
 // ================= Tìm chức năng trong menu =================
 export function MenuSearch({ entries, onGo, beforeFocus }: { entries: { item: string; label: string; group: string }[]; onGo: (item: string) => void; beforeFocus?: () => void }) {
@@ -59,11 +59,12 @@ export function MenuSearch({ entries, onGo, beforeFocus }: { entries: { item: st
 
 // ================= Menu tài khoản =================
 type View = { key: string; label: string }
-export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, acting, home, onPassword, onSignOut }: {
+export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, acting, home, cast, onPassword, onSignOut }: {
   name: string; email: string; roleLabel: string; orgs: MyOrg[]
   home?: string | null   // đơn vị KDI: có thì hiện "Xem với vai trò" (Quản trị KDI · Sở · Trường) thay chế độ xem cũ
   views: View[]; view: string; onView: (k: string) => void
   acting?: { label: string; value: string; options: { id: string; label: string }[]; onChange: (id: string) => void } | null
+  cast?: Cast | null   // giáo viên / học sinh của trường đang xem, cho thẻ Xem như
   onPassword: () => void; onSignOut: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -99,25 +100,46 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
   const [chosen, setChosen] = useState('')
   const [going, setGoing] = useState(false)
   const [picking, setPicking] = useState(false)   // ô chọn trường thu gọn, bấm "Đổi" mới mở
-  useEffect(() => { if (!open) { setPicking(false); setSq(''); setChosen(''); setDq(''); setDchosen('') } }, [open])
-  // Quản trị KDI: Xem với vai trò (193). Chế độ theo đơn vị đang làm việc: KDI / Sở, Phòng / Trường
+  useEffect(() => { if (!open) { setPicking(false); setSq(''); setChosen('') } }, [open])
+  // Quản trị KDI: Xem như (193, làm lại 10/12). Chế độ theo đơn vị đang làm việc: KDI / Sở, Phòng / Trường
   const atType = active?.type ?? ''
   const curMode: 'kdi' | 'so' | 'truong' = !home || active?.org_id === home ? 'kdi' : atType === 'school' ? 'truong' : ['department', 'district', 'province'].includes(atType) ? 'so' : 'kdi'
-  const [mode, setMode] = useState(curMode)
-  useEffect(() => { if (open) { setMode(curMode); setSrole((SCHOOL_ROLES.some(r => r[0] === view) ? view : 'school_admin') as RoleKey) } }, [open])
-  const [srole, setSrole] = useState<RoleKey>('school_admin')
-  const [depts, setDepts] = useState<Dept[]>(deptCache ?? [])
-  const [dq, setDq] = useState('')
-  const [dchosen, setDchosen] = useState('')
+  const persona = getPersona()
+  // Trường đang test: trường đang làm việc, nếu không thì trường chọn lần trước
+  const testOrg = curMode === 'truong' ? active?.org_id ?? '' : persona.org ?? ''
+  const testName = curMode === 'truong' ? active?.name ?? '' : persona.orgName ?? ''
+  // Cấp trên của trường (Phòng, Sở) và tên ban giám hiệu, để hiện trên thẻ
+  const [ups, setUps] = useState<{ id: string; name: string }[]>([])
+  const [bgh, setBgh] = useState('')
   useEffect(() => {
-    if (!home || !open || mode !== 'so' || deptCache) return
-    supabase.rpc('platform_org_list').then(({ data, error }) => {
-      if (error) { setErr(/schema cache|does not exist/i.test(error.message) ? 'Hãy chạy migration 193 trên Supabase.' : error.message); return }
-      deptCache = ((data ?? []) as Dept[]).map(x => ({ ...x, k: norm(`${x.name} ${x.parent_name ?? ''}`) })); setDepts(deptCache)
-    })
-  }, [home, open, mode])
-  const dhits = useMemo(() => { const q = norm(dq.trim()); return q ? depts.filter(x => x.k!.includes(q)) : depts }, [depts, dq])
-  const goKdi = async () => { if (home && active?.org_id !== home) { setGoing(true); const e = await backToHome(home); if (e) { setErr(e); setGoing(false) } } }
+    if (!home || !open || !testOrg) return
+    let off = false
+    ;(async () => {
+      const out: { id: string; name: string }[] = []
+      let pid = (await supabase.from('organizations').select('parent_id').eq('id', testOrg).maybeSingle()).data?.parent_id as string | null
+      for (let i = 0; pid && i < 3; i++) {
+        const { data } = await supabase.from('organizations').select('id, name, type, parent_id').eq('id', pid).maybeSingle()
+        if (!data) break
+        if (['district', 'department'].includes(data.type)) out.push({ id: data.id, name: data.name })
+        pid = data.parent_id
+      }
+      const { data: m } = await supabase.from('memberships').select('profiles(full_name), roles!inner(key)').eq('org_id', testOrg).eq('roles.key', 'principal')
+      const names = ((m ?? []) as unknown as { profiles: { full_name: string } | null }[]).map(x => x.profiles?.full_name).filter((x): x is string => !!x && x !== name)
+      if (!off) { setUps(out); setBgh(names.join(', ')) }
+    })()
+    return () => { off = true }
+  }, [home, open, testOrg])   // eslint-disable-line react-hooks/exhaustive-deps
+  const goKdiAs = async (k: KdiPersona) => {
+    patchPersona({ kdi: k })
+    if (home && active?.org_id !== home) { setGoing(true); const e = await backToHome(home); if (e) { setErr(e); setGoing(false) } }
+    else window.location.reload()
+  }
+  const goSchool = async (id: string, nm: string, portal: RoleKey) => {
+    if (id !== persona.org) patchPersona({ org: id, orgName: nm, teacher: undefined, student: undefined })
+    else patchPersona({ orgName: nm })
+    setPicking(false)
+    await goOrg(id, portal)
+  }
   const goOrg = async (id: string, portal: RoleKey) => {
     if (id === active?.org_id) { onView(portal); setOpen(false); return }
     setGoing(true); setErr('')
@@ -158,51 +180,57 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
             <small>{email}</small>
           </div>
           {home && <div className="usersec">
-            <small className="ushead">Xem với vai trò</small>
-            <div className="userviews" role="radiogroup" aria-label="Xem với vai trò">
-              {([['kdi', 'Quản trị KDI'], ['so', 'Sở'], ['truong', 'Trường']] as const).map(([k, l]) => (
-                <button type="button" role="menuitemradio" aria-checked={mode === k} key={k} className={mode === k ? 'on' : ''} disabled={going}
-                  onClick={() => { setMode(k); setErr(''); if (k === 'kdi') goKdi() }}>{l}</button>
-              ))}
+            {/* Xem như (chốt 10/12/2026): KDI ở trên; chọn trường đang test rồi bấm một thẻ là chuyển ngay */}
+            <small className="ushead">KDI</small>
+            <div className="persona">
+              {KDI_CARDS.map(([k, l, d], i) => {
+                const on = curMode === 'kdi' && (persona.kdi ?? 'admin') === k
+                return <button type="button" key={k} className={'pcard kdi' + (on ? ' on' : '')} disabled={going} aria-pressed={on} onClick={() => goKdiAs(k)}>
+                  <span className="pnum">{i + 1}</span><span className="ptxt"><b>{l}</b><small>{d}</small></span>{on && <em>đang xem</em>}</button>
+              })}
             </div>
-            {mode === 'so' && <div className="schoolpick">
-              <input type="search" placeholder="Gõ tên Sở hoặc Phòng…" aria-label="Tìm Sở, Phòng" value={dq} autoFocus
-                onChange={e => { setDq(e.target.value); setDchosen('') }} />
-              <div className="schoolpicklist" role="listbox" aria-label="Chọn Sở, Phòng">
-                {!deptCache && !err ? <small className="sub">Đang tải danh sách Sở, Phòng…</small>
-                  : !dhits.length ? <small className="sub">Không có Sở, Phòng nào khớp “{dq}”.</small>
-                  : dhits.slice(0, SHOWN).map(o => {
-                    const cur = o.org_id === active?.org_id, on = o.org_id === dchosen
-                    return <div key={o.org_id} className={'spick' + (on ? ' on' : '') + (cur ? ' cur' : '')}>
-                      <button type="button" role="option" aria-selected={on} onClick={() => setDchosen(o.org_id)} onDoubleClick={() => goOrg(o.org_id, 'department')}>
-                        <span>{o.name}{cur && <em> · đang xem</em>}<br /><small>{[o.parent_name, `${o.schools} trường`].filter(Boolean).join(' · ')}</small></span></button>
-                      {on && !cur && <button type="button" className="primary spgo" disabled={going} onClick={() => goOrg(o.org_id, 'department')}>{going ? '…' : 'Vào'}</button>}
-                    </div>
-                  })}
-              </div>
-            </div>}
-            {mode === 'truong' && <div className="schoolpick">
+            <small className="ushead">Trường đang test</small>
+            <div className="ptest">
+              <span>{testName || 'Chưa chọn trường'}</span>
+              <button type="button" className="linkbtn" onClick={() => setPicking(!picking)}>{picking ? 'Đóng' : testOrg ? 'Đổi' : 'Chọn'}</button>
+            </div>
+            {(picking || !testOrg) && <div className="schoolpick">
               <input type="search" placeholder="Gõ tên trường…" aria-label="Tìm trường" value={sq} autoFocus
-                onChange={e => { setSq(e.target.value); setChosen('') }} />
+                onChange={e => setSq(e.target.value)} />
               <div className="schoolpicklist" role="listbox" aria-label="Chọn trường">
                 {total > 0 && !all.length ? <small className="sub">Đang tải danh sách trường…</small>
                   : !hits.length ? <small className="sub">Không có trường nào khớp “{sq}”.</small>
                   : hits.slice(0, SHOWN).map(o => {
-                    const cur = o.org_id === active?.org_id, on = o.org_id === (chosen || (curMode === 'truong' && !sq ? active?.org_id : ''))
-                    return <div key={o.org_id} className={'spick' + (on ? ' on' : '') + (cur ? ' cur' : '')}>
-                      <button type="button" role="option" aria-selected={on} onClick={() => setChosen(o.org_id)}>
-                        <span>{o.name}{cur && <em> · đang xem</em>}<br /><small>{o.parent_name}</small></span></button>
+                    const cur = o.org_id === testOrg
+                    return <div key={o.org_id} className={'spick' + (cur ? ' on cur' : '')}>
+                      <button type="button" role="option" aria-selected={cur} disabled={going} onClick={() => goSchool(o.org_id, o.name, 'school_admin')}>
+                        <span>{o.name}{cur && <em> · đang test</em>}<br /><small>{o.parent_name}</small></span></button>
                     </div>
                   })}
               </div>
-              <small className="ushead">Vai trò tại trường</small>
-              <div className="userchips" role="radiogroup" aria-label="Vai trò tại trường">
-                {SCHOOL_ROLES.map(([k, l]) => <button type="button" role="radio" aria-checked={srole === k} key={k} className={srole === k ? 'on' : ''} onClick={() => setSrole(k)}>{l}</button>)}
-              </div>
+            </div>}
+            {testOrg && !picking && <div className="persona">
               {(() => {
-                const id = chosen || (curMode === 'truong' ? active?.org_id ?? '' : ''), nm = list.find(o => o.org_id === id)?.name ?? active?.name
-                return <button type="button" className="primary" disabled={going || !id || (id === active?.org_id && view === srole)} onClick={() => goOrg(id, srole)}>
-                  {going ? 'Đang vào…' : id ? `Vào ${nm} · ${SCHOOL_ROLES.find(r => r[0] === srole)![1]}` : 'Chọn một trường'}</button>
+                const at = curMode === 'truong' && active?.org_id === testOrg
+                const card = (n: number, cls: string, title: string, sub: string, on: boolean, go: () => void, pickList?: { id: string; label: string }[], pickVal?: string | null, onPick?: (id: string) => void) =>
+                  <div key={title} className={'pcard ' + cls + (on ? ' on' : '')}>
+                    <button type="button" className="pmain" disabled={going} aria-pressed={on} onClick={go}>
+                      <span className="pnum">{n}</span><span className="ptxt"><b>{title}</b><small>{sub}</small></span>{on && !(pickList && pickList.length > 1) && <em>đang xem</em>}</button>
+                    {pickList && pickList.length > 1 && <select aria-label={`Đổi ${title.toLowerCase()}`} value="" disabled={going}
+                      onChange={e => { onPick?.(e.target.value); if (!on) go() }}>
+                      <option value="" disabled>Đổi người</option>
+                      {pickList.map(p => <option key={p.id} value={p.id}>{p.id === pickVal ? '✓ ' : ''}{p.label}</option>)}</select>}
+                  </div>
+                const tName = cast?.teachers.find(t => t.id === cast.teacher)?.label ?? cast?.teachers[0]?.label
+                const sName = cast?.students.find(t => t.id === cast.student)?.label ?? cast?.students[0]?.label
+                return <>
+                  {card(4, 'bgh', 'Ban giám hiệu', bgh || 'Quyền hiệu trưởng của trường', at && view === 'school_admin', () => goSchool(testOrg, testName, 'school_admin'))}
+                  {card(5, 'gv', 'Giáo viên', at && tName ? tName : 'Chọn người sau khi vào trường', at && view === 'teacher', () => goSchool(testOrg, testName, 'teacher'),
+                    at ? cast?.teachers : undefined, cast?.teacher, cast?.onTeacher)}
+                  {card(6, 'hs', 'Học sinh', at && sName ? sName : 'Chọn người sau khi vào trường', at && view === 'student', () => goSchool(testOrg, testName, 'student'),
+                    at ? cast?.students : undefined, cast?.student, cast?.onStudent)}
+                  {ups.map((u, i) => card(7 + i, 'so', u.name, 'Cấp trên của trường', curMode === 'so' && active?.org_id === u.id, () => goOrg(u.id, 'department')))}
+                </>
               })()}
             </div>}
             {err && <p className="msg" style={{ padding: '0 10px' }}>{err}</p>}

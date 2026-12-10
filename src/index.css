@@ -4997,3 +4997,16 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .main .pkgtabs button{min-height:0;height:auto;padding:7px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;margin-bottom:-1px;background:none;color:#475569;font-weight:400;font-size:calc(13.5px * var(--fz,1));box-shadow:none;display:inline-flex;align-items:center;gap:6px}
 .main .pkgtabs button.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
 .pkgtabs button span{min-width:20px;padding:0 6px;border-radius:999px;background:#eef2f7;font-size:calc(12px * var(--fz,1));text-align:center;font-weight:600}.pkgtabs button.on span{background:#dbeafe}
+/* Nút Năm học / Học kỳ trên thanh trên cùng (chốt 10/12): chỉ ở màn dùng; màn theo năm học chỉ chọn năm */
+.termchip{position:relative;margin-right:8px}
+.termchip-btn{display:inline-flex;align-items:center;gap:6px;height:calc(32px * var(--fz,1));min-height:0;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:var(--text);font:inherit;font-size:calc(13.5px * var(--fz,1));cursor:pointer;white-space:nowrap}
+.termchip-btn small{color:var(--muted);font-size:calc(12px * var(--fz,1))}.termchip-btn b{font-weight:700}
+.termchip-btn:hover,.termchip-btn.on{background:#eef4ff;border-color:#bfd3f5}
+.termchip-btn.off{background:#fff7e6;border-color:#f5d28a}.termchip-btn.off small{color:#8a5a00}
+.termchip-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:70;min-width:230px;display:grid;padding:4px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(20,31,50,.18)}
+.termchip-menu button{display:block;width:100%;text-align:left;min-height:0;height:auto;padding:7px 10px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;font-size:calc(13.5px * var(--fz,1));font-weight:400;cursor:pointer}
+.termchip-menu button:hover{background:var(--soft,#f1f5f9)}.termchip-menu button.sel{background:#eef4ff;font-weight:700}
+.termchip-menu small{color:var(--muted);font-weight:400}
+.termchip-sep{display:block;border-top:1px solid var(--line);margin:4px 0}
+.termchip-menu .termchip-manage{color:var(--primary)}.termchip-empty{padding:7px 10px;color:var(--muted);font-size:calc(13px * var(--fz,1))}
+@media (max-width:640px){.termchip-btn small{display:none}}

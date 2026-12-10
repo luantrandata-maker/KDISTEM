@@ -10,8 +10,9 @@ import { isStdPage } from './lib/uiStd'
 import { NAV, ROLE_LABEL, MODULE_OF, ENT_MODULE_OF, RoleKey, UPSELL_PORTALS, PHASE_OF, labelOf, renamedPage, ONLY_PH1 } from './lib/nav'
 import { LockedModule } from './components/LockedModule'
 import { useAccess, switchOrg, usePlatformHome, backToHome } from './lib/auth'
-import { useYears, yearLabel } from './lib/year'
+import { useYears, yearMode } from './lib/year'
 import FontSize from './components/FontSize'
+import { TermChip } from './components/TermChip'
 import Bell from './components/Bell'
 import { navigatePage, onHistoryPage } from './lib/history'
 import MfaGate from './components/MfaGate'
@@ -839,16 +840,6 @@ function Shell({ session }: { session: Session }) {
             onClick={() => { setCollapsed(false); setTimeout(() => (document.querySelector('.sidesearch input') as HTMLInputElement | null)?.focus(), 60) }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
         </div></div>
-        {role !== 'department' && role !== 'platform' && role !== 'parent' && <label className="yearpick">
-          <span>Năm học · học kỳ</span>
-          <select value={yrs.year?.id ?? ''} onChange={e => e.target.value === '__manage' ? (role === 'school_admin' ? show(role, 'Năm học & học kỳ') : null) : yrs.select(e.target.value)}
-            aria-label="Chọn năm học và học kỳ">
-            {yrs.years.length === 0 && <option value="">Chưa có năm học</option>}
-            {yrs.years.map(y => <option key={y.id} value={y.id}>{yearLabel(y)}{y.is_current ? ' (hiện tại)' : ''}</option>)}
-            {role === 'school_admin' && access.canView('periods') && <option value="__manage">Quản lý năm học…</option>}
-          </select>
-        </label>}
-        {role !== 'department' && role !== 'platform' && role !== 'parent' && yrs.year && !yrs.year.is_current && <p className="yearwarn">Đang xem học kỳ không phải hiện tại</p>}
         {blocks.map(b => {
           // Một nhóm thường, hoặc một phân hệ (cấp 1) chứa các nhóm con (cấp 2)
           const head = (key: string, title: string, items: string[], sub = false, label = title) => {
@@ -937,6 +928,9 @@ function Shell({ session }: { session: Session }) {
             </nav>
           })()}
           <span className="topgap" />
+          {/* Năm học / học kỳ (chốt 10/12): lên thanh trên cùng, chỉ hiện ở màn dùng; màn theo năm học chỉ chọn năm */}
+          {(() => { const m = yearMode(role, page); return m && <TermChip mode={m} years={yrs.years} year={yrs.year} onSelect={yrs.select}
+            onManage={role === 'school_admin' && access.canView('periods') ? () => show(role, 'Năm học & học kỳ') : undefined} /> })()}
           <div className="user">
             <FontSize />
             <Bell open={openFrom} portals={views} orgId={access.profile.org_id} />

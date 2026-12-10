@@ -39,3 +39,16 @@ export function useYears(orgId: string | null | undefined) {
   const year = years.find(y => y.id === selectedId) ?? null
   return { years, year, select, reload }
 }
+
+// Nút Năm học / Học kỳ trên thanh trên cùng (chốt 10/12): chỉ hiện ở màn dùng lựa chọn này.
+// 'year' = màn theo cả năm học (chọn năm học); 'term' = màn theo từng học kỳ; null = ẩn (phân hệ 1 và màn khác có bộ lọc riêng).
+const YEAR_PAGES = new Set(['Lớp học', 'Học sinh', 'Phân công giảng dạy'])
+const TERM_PAGES = new Set(['Thời khóa biểu', 'Kế hoạch giáo dục', 'Lịch học'])
+export function yearMode(role: string, page: string): 'year' | 'term' | null {
+  if (role === 'department' || role === 'platform' || role === 'parent') return null
+  if (YEAR_PAGES.has(page)) return 'year'
+  if (TERM_PAGES.has(page)) return 'term'
+  if (page === 'Tổng quan' && (role === 'teacher' || role === 'student')) return 'term'
+  if (page === 'Điểm danh' && role === 'student') return 'term'
+  return null
+}

@@ -68,6 +68,8 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
     ;((data as { id: string; ref_id: string | null }[]) ?? []).forEach(n => { const k = n.ref_id ?? ''; m.set(k, [...(m.get(k) ?? []), n.id]) })
     setUnread(m)
     // KDI trả lời / đổi trạng thái góp ý của tôi
+    // Góp ý chỉ có ở site xem thử: site chính không đếm
+    if (!fb) { setFbUnread(0); return }
     const f = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('kind', 'feedback').eq('page', 'Góp ý của tôi').is('read_at', null)
     setFbUnread(f.count ?? 0)
   }
@@ -83,6 +85,7 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
     // Bấm thông báo "KDI đã trả lời phiếu…" ở chuông → mở khung trợ giúp tại đúng phiếu
     const go = (e: Event) => {
       const d = (e as CustomEvent<{ ticket?: string; feedback?: string }>).detail ?? {}
+      if (d.feedback !== undefined && !fb) return
       setOpen(true); loadUnread()
       if (d.feedback !== undefined) { setTab('mine'); setFbFocus(d.feedback ?? null) } else { setTab('ticket'); setFocus(d.ticket ?? null) }
     }
@@ -104,7 +107,7 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
           <button className="xbtn" onClick={() => setOpen(false)} aria-label="Đóng trợ giúp">✕</button>
         </header>
         <nav className="helptabs" role="tablist">
-          {([['chat', 'Hỏi đáp'], ['faq', 'Thường gặp'], ['ticket', 'Yêu cầu của tôi'], ['mine', 'Góp ý']] as [Tab, string][]).map(([k, l]) => {
+          {([['chat', 'Hỏi đáp'], ['faq', 'Thường gặp'], ['ticket', 'Yêu cầu của tôi'], ...(fb ? [['mine', 'Góp ý']] : [])] as [Tab, string][]).map(([k, l]) => {
             const n = k === 'ticket' ? unreadCount - fbUnread : k === 'mine' ? fbUnread : 0
             return <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && <span className="tabdot">{n}</span>}</button>
           })}

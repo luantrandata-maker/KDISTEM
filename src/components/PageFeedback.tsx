@@ -313,11 +313,9 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
           onChanged={() => { load(); window.dispatchEvent(new Event('feedback-changed')) }} />}
     </div>}
     {menu && <div className={'gypanel gyui ' + dock} ref={panel} role="dialog" aria-label="Góp ý">
-      <header><b>Góp ý</b><button type="button" className="xbtn" onClick={() => setMenu(false)} aria-label="Đóng">✕</button></header>
-      <div className="gynew">
-        <button type="button" onClick={() => { setMenu(false); setMode(true) }}><b>Góp ý giao diện, từ ngữ</b><small>Bấm vào chỗ trên màn</small></button>
-        <button type="button" onClick={() => { setMenu(false); setOther(true) }}><b>Góp ý khác</b><small>Góp ý chung, kèm ảnh</small></button>
-      </div>
+      <header><b>Góp ý</b>
+        <button type="button" className="gyaddo" onClick={() => { setMenu(false); setOther(true) }} title="Góp ý chung, không gắn chỗ trên màn, kèm ảnh">+ Góp ý khác</button>
+        <button type="button" className="xbtn" onClick={() => setMenu(false)} aria-label="Đóng">✕</button></header>
       <div className="gypbody"><FeedbackList focus={listFocus} onOpen={() => setMenu(false)} page={page} /></div>
     </div>}
     {other && <OtherBox head={`${pageLabel}${contextNow() ? ' › ' + contextNow() : ''}`} onClose={() => setOther(false)}
@@ -326,12 +324,18 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
         if (error) return errText(error.message)
         setOther(false); window.dispatchEvent(new Event('feedback-changed')); return ''
       }} />}
-    <button type="button" className={'gyfab gyui ' + dock + (mode || menu ? ' on' : '')} aria-pressed={mode} aria-expanded={menu} onClick={e => {
-      e.currentTarget.blur(); setPending(null); setFocus(null)
-      if (mode) setMode(false); else { setListFocus(null); setMenu(!menu) }
-    }} title={mode ? 'Thoát chế độ góp ý (Esc)' : 'Gửi góp ý, xem các góp ý'}>
-      {!mode && !menu && unread > 0 && <span className="fabcount" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
-      <Icon n="pencil" size={14} /><span>Góp ý{count ? ` (${count})` : ''}</span></button>
+    {/* Nút Góp ý: bấm là vào chế độ góp ý ngay; nút danh sách bên cạnh mở khung các góp ý */}
+    <div className={'gyfab gyui ' + dock}>
+      <button type="button" className={'gygo' + (mode ? ' on' : '')} aria-pressed={mode} onClick={e => {
+        e.currentTarget.blur(); setPending(null); setFocus(null); setMenu(false); setMode(!mode)
+      }} title={mode ? 'Thoát chế độ góp ý (Esc)' : 'Bấm rồi chọn chỗ trên màn để góp ý hoặc sửa chữ'}>
+        <Icon n="pencil" size={14} /><span>{mode ? 'Thoát góp ý' : 'Góp ý'}</span></button>
+      <button type="button" className={'gylistbtn' + (menu ? ' on' : '')} aria-expanded={menu} onClick={e => {
+        e.currentTarget.blur(); setMode(false); setPending(null); setFocus(null); setListFocus(null); setMenu(!menu)
+      }} title="Xem các góp ý, góp ý khác" aria-label="Xem các góp ý">
+        {!menu && unread > 0 && <span className="fabcount" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
+        <Icon n="inbox" size={14} />{count > 0 && <span>{count}</span>}</button>
+    </div>
   </>
 }
 
@@ -487,7 +491,7 @@ export function FeedbackList({ focus, onOpen, page }: { focus: string | null; on
   const [rows, setRows] = useState<Feedback[] | null>(null)
   const [err, setErr] = useState('')
   const [kind, setKind] = useState<Kind>('all')
-  const [who, setWho] = useState<'all' | 'mine'>('all')
+  const [who, setWho] = useState<'all' | 'mine'>('mine')
   const [st, setSt] = useState<string[]>([])
   const [here, setHere] = useState(false)
   async function load() {
@@ -498,7 +502,7 @@ export function FeedbackList({ focus, onOpen, page }: { focus: string | null; on
   }
   useEffect(() => { load(); const f = () => load(); window.addEventListener('feedback-changed', f); return () => window.removeEventListener('feedback-changed', f) }, [])
   // Mở từ chuông: hiện đủ để thấy góp ý đó
-  useEffect(() => { if (focus) { setKind('all'); setWho('all'); setSt([]); setHere(false) } }, [focus])
+  useEffect(() => { if (focus) { setKind('all'); setWho('mine'); setSt([]); setHere(false) } }, [focus])
   const box = useRef<HTMLUListElement>(null)
   useEffect(() => { if (focus && rows) box.current?.querySelector(`[data-id="${focus}"]`)?.scrollIntoView({ block: 'nearest' }) }, [focus, rows])
   if (!rows) return <p className="sub">Đang tải…</p>
@@ -510,7 +514,7 @@ export function FeedbackList({ focus, onOpen, page }: { focus: string | null; on
     <div className="gychips" role="tablist">{(['all', 'ui', 'other'] as Kind[]).map(k =>
       <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k === 'all' ? 'Tất cả góp ý' : FB_KIND[k]} ({n(k)})</button>)}</div>
     <div className="gyfilters">
-      <div className="gyseg"><button type="button" className={who === 'all' ? 'on' : ''} onClick={() => setWho('all')}>Của mọi người</button><button type="button" className={who === 'mine' ? 'on' : ''} onClick={() => setWho('mine')}>Của tôi</button></div>
+      <div className="gyseg"><button type="button" className={who === 'mine' ? 'on' : ''} onClick={() => setWho('mine')}>Của tôi</button><button type="button" className={who === 'all' ? 'on' : ''} onClick={() => setWho('all')}>Của mọi người</button></div>
       <MultiSelect compact value={st} onChange={setSt} options={Object.entries(FB_STATUS)} placeholder="Mọi trạng thái" ariaLabel="Lọc trạng thái" />
       <label className="gyhere"><input type="checkbox" checked={here} onChange={e => setHere(e.target.checked)} /> Màn này</label>
       {shown.length > 0 && <button type="button" className="linkish gyexport" onClick={() => exportFeedback(shown)} title="Xuất các góp ý đang hiện ra Excel">Xuất Excel</button>}

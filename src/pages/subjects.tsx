@@ -1,11 +1,13 @@
 import { MultiSelect } from '../components/MultiSelect'
+import { TrackName } from '../components/TrackName'
+import { trackName } from '../lib/stemTracks'
 import { HeadAction } from '../components/PageFrame'
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DataTable, type Col } from '../components/DataTable'
 import { supabase } from '../lib/supabase'
 import { OrgPick, useAllMode } from '../components/OrgScope'
 import { norm } from '../lib/sheet'
-import { useStemTracks, TRACK_COLOR, trackLabel } from '../lib/stemTracks'
+import { useStemTracks } from '../lib/stemTracks'
 import { useEduLevels } from '../lib/eduLevels'
 import { ElView } from '../components/ElView'
 import { Icon } from '../components/Icon'
@@ -120,8 +122,8 @@ export function SubjectsCatalog({ orgId, mode = 'school' }: { orgId: string | nu
     { key: 'code', label: 'Mã môn', text: s => s.code ?? '', cell: s => s.code || <small className="sub">—</small> },
     { key: 'desc', label: 'Mô tả', off: true, text: s => s.description ?? '', cell: s => s.description ? <small>{s.description}</small> : <small className="sub">—</small> },
     { key: 'active', label: 'Trạng thái', off: true, text: s => s.active ? 'Đang dùng' : 'Ngừng dùng', cell: s => s.active ? 'Đang dùng' : <span className="pill">Ngừng dùng</span> },
-    { key: 'ct', label: 'Loại chương trình', values: s => s.ct_codes, text: s => s.ct_codes.join(' '),
-      cell: s => s.ct_codes.map(c => <span key={c} className="progchip" style={{ background: TRACK_COLOR[c], color: '#fff', marginRight: 4 }}>{trackLabel(c)}</span>) },
+    { key: 'ct', label: 'Loại chương trình', values: s => s.ct_codes.map(trackName), text: s => s.ct_codes.map(trackName).join(', '),
+      cell: s => s.ct_codes.length ? <span className="nw">{s.ct_codes.map((c, i) => <span key={c}>{i > 0 && ', '}<TrackName code={c} /></span>)}</span> : '—' },
     { key: 'scope', label: mine ? 'Phạm vi' : 'Đơn vị', text: s => mine ? (s.scope === 'children' ? 'Dùng chung cho đơn vị trực thuộc' : 'Chỉ đơn vị mình') + ' ' + (s.owner_name ?? '') : s.owner_name ?? '',
       cell: s => <>{mine ? (s.scope === 'children' ? 'Dùng chung cho đơn vị trực thuộc' : 'Chỉ đơn vị mình') : <small className="sub">{s.owner_name ?? '—'}</small>}
         {mine && every && <small className="sub"> · {s.owner_name ?? '—'}</small>}</> },
@@ -140,7 +142,7 @@ export function SubjectsCatalog({ orgId, mode = 'school' }: { orgId: string | nu
       {vtab === 'info' ? <section className="panel"><dl className="tpkv">
         <dt>Lĩnh vực</dt><dd>{view.domain ?? '—'}</dd>
         <dt>Cấp học</dt><dd>{view.levels.length ? view.levels.map(levelName).join(', ') : 'Tất cả cấp'}</dd>
-        <dt>Loại chương trình</dt><dd>{view.ct_codes.join(', ') || '—'}</dd>
+        <dt>Loại chương trình</dt><dd>{view.ct_codes.map(trackName).join(', ') || '—'}</dd>
         <dt>Mô tả</dt><dd>{view.description || '—'}</dd>
       </dl>{canEdit && (every || view.org_id === orgId) && <div className="formactions tools">
         <button type="button" onClick={() => { setMsg(null); setForm(view) }}>Sửa môn học</button>

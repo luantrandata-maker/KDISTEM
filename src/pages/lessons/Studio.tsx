@@ -1,4 +1,5 @@
 import { CoverPicker, coverStyle } from '../../components/Cover'
+import { TrackChip } from '../../components/TrackName'
 import { HeadAction } from '../../components/PageFrame'
 import { ElView, HeadSave } from '../../components/ElView'
 import { TrackSelect } from '../../components/TrackName'
@@ -16,7 +17,7 @@ import { PlanPreview } from './Admin'
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { TProps, NoTeacher, PROGRAM_COLOR, Tabs, handoff, useMyClasses } from '../teacher/common'
+import { TProps, NoTeacher, Tabs, handoff, useMyClasses } from '../teacher/common'
 import { SlideView, SlideStudio, newSlide, ago } from '../teacher/Lessons'
 import { useProgramOptions, unitTree, progLabel } from '../library/common'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
@@ -130,7 +131,7 @@ export function TeacherLessonStudio({ teacherId, orgId, go, goTab }: TProps & { 
           return (
             <div className="panel lessoncard lcpick" key={p.id} role="button" tabIndex={0} onClick={openIt} onKeyDown={e => { if (e.key === 'Enter') openIt() }}>
               <div className="lessoncover" style={coverStyle(p, true)}>
-                {p.program && <span className="progchip" style={{ background: PROGRAM_COLOR[p.program], color: '#fff' }}>{trackLabel(p.program)}</span>}
+                <TrackChip code={p.program} />
                 {p.library_item_id && <span className="progchip pkgchip" title={`Chép từ bài giảng KDI, phiên bản ${p.library_version ?? '?'}`}>Từ bài KDI</span>}
                 <span className="slidecount">{blocksOf(p) > 0 ? `${blocksOf(p)} khối · ${lessonStats(asLesson(p.lesson)).interactive} tương tác` : `${p.slides.length} slide`}</span>
               </div>

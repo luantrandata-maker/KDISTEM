@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { openFile } from '../../lib/files'
-import { useStemTracks, trackLabel } from '../../lib/stemTracks'
+import { useStemTracks } from '../../lib/stemTracks'
 import { trackName } from '../../lib/stemTracks'
-import { TrackName } from '../../components/TrackName'
+import { TrackName, TrackChip } from '../../components/TrackName'
 import { gradeName } from '../../lib/eduLevels'
 import type { ProgramTopic } from '../../lib/programFrame'
-import { PROGRAM_COLOR } from '../teacher/common'
 import { Drawer } from '../../components/Drawer'
 import { TOPIC_KINDS, TopicContents, Viewer, ExamView, Steps, type TopicItem } from '../topicContents'
 import { useLibFrame } from './ByPackage'
@@ -18,7 +17,6 @@ import { DataTable, type Col } from '../../components/DataTable'
 export type Kind = typeof TOPIC_KINDS[number]['key']
 export type Row = TopicItem & { updated_at: string | null }
 const PER: Record<string, string> = { product: 'sản phẩm', student: 'học sinh', group: 'nhóm', class: 'lớp' }
-const chip = (code: string) => <span className="progchip" style={{ background: PROGRAM_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
 const ext = (n: string | null) => (n ?? '').split('.').pop()!.toLowerCase()
 const form = (i: Row) => i.exam_id ? '📝 Đề' : i.file_path ? ({ docx: '📄 Word', doc: '📄 Word', pptx: '📊 PowerPoint', ppt: '📊 PowerPoint', pdf: '📕 PDF' } as Record<string, string>)[ext(i.file_name)] ?? '📎 Tệp'
   : i.url ? '🔗 Link' : i.content?.steps?.length ? '📋 Các hoạt động' : '—'
@@ -111,7 +109,7 @@ export function LibraryCatalog({ orgId }: { orgId: string | null }) {
       {view.content?.steps?.length ? <Steps steps={view.content.steps} /> : null}
       {view.exam_id ? <ExamView id={view.exam_id} /> : (view.file_path || view.url) ? <Viewer item={view} /> : null}
     </Drawer>}
-    {topic && <Drawer onClose={() => { setTopic(null); setRk(k => k + 1) }} title={<>{modOf.get(topic.module_id) && chip(modOf.get(topic.module_id)!.track_code)} {topic.title}</>}>
+    {topic && <Drawer onClose={() => { setTopic(null); setRk(k => k + 1) }} title={<><TrackChip code={modOf.get(topic.module_id)?.track_code} /> {topic.title}</>}>
       <TopicContents topic={topic} admin={admin} module={modOf.get(topic.module_id)} onTopicChanged={nt => { if (nt) { patchTopic(nt); setTopic(nt) } }} />
     </Drawer>}
   </>

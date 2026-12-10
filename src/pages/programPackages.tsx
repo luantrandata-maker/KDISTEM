@@ -1,4 +1,6 @@
 import { LevelTicks, GRADE_LEVELS, gradesLabel } from '../components/LevelTicks'
+import { TrackChip } from '../components/TrackName'
+import { trackName } from '../lib/stemTracks'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FitScreen } from '../components/FitScreen'
@@ -158,7 +160,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
     const its = items.filter(i => i.package_id === pkg && i.track_code === t.code)
     if (!its.length) return []
     const miss = activeGrades().filter(g => !its.some(i => i.grade === g))
-    return miss.length ? [`${trackLabel(t.code)}: ${fmtGrades(miss)}`] : []
+    return miss.length ? [`${trackName(t.code)}: ${fmtGrades(miss)}`] : []
   })
   async function setPkgLive(p: ProgramPackage) {
     const gaps = gapsOf(p.id)
@@ -411,7 +413,7 @@ function PackageDetail({ pkg, browse, color, onEdit, others, tracks, admin, item
       <span style={{ flex: 1 }} />
       {!edit && <span className="pkgdet-lv">{levelFilter}</span>}
       {!edit && !empty && <span className="pkgdet-tools">
-        <span className="lvgrp"><span className="lvlab">Loại CT</span><ColFilter pin label={tf.length ? tf.map(trackLabel).join(', ') : 'Tất cả'} value={tracks.filter(t => tf.includes(t.code)).map(tl)}
+        <span className="lvgrp"><span className="lvlab">Loại CT</span><ColFilter pin label={tf.length ? tf.map(trackName).join(', ') : 'Tất cả'} value={tracks.filter(t => tf.includes(t.code)).map(tl)}
           options={tracks.map(t => [tl(t), nTopics(mine.filter(i => i.track_code === t.code))] as [string, number])}
           onChange={v => { setSel(null); setTf(tracks.filter(t => v.includes(tl(t))).map(t => t.code)) }} /></span>
         <div className="seg frmode" role="group" aria-label="Kiểu xem">
@@ -426,7 +428,7 @@ function PackageDetail({ pkg, browse, color, onEdit, others, tracks, admin, item
         slots={slotsOf(track.code, [pkg.id])} diffKeys={new Set<string>()} onChanged={onChanged} onErr={setMsg} startEdit onDone={() => { setEdit(false); setCode('') }} />
       : <div className="pkgfit">{pv === 'grid' || empty ? <Overview /> : <PhanBo />}</div>}
     {browse && sel && selTrack && <Drawer closeOnOutside onClose={() => { setSel(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
-      title={openTopic ? <>{chip(selTrack.code)} {openTopic.title}</> : <>{chip(selTrack.code)} {selTrack.name} · {gradeName(sel.g)}{sel.sl > 0 && selIts[0] ? ` · HP${sel.sl}` : ''}</>}>
+      title={openTopic ? <><TrackChip code={selTrack.code} /> {openTopic.title}</> : <>{chip(selTrack.code)} {selTrack.name} · {gradeName(sel.g)}{sel.sl > 0 && selIts[0] ? ` · HP${sel.sl}` : ''}</>}>
       {openTopic ? <TopicView t={openTopic} admin={admin} onChanged={topicChanged} mod={selTrack.use_modules === false ? undefined : mod(openTopic.module_id)?.name} sgk={selTrack.schedule_mode === 'subject'} />
         : <>{(() => { const all = selIts.flatMap(i => topicsOfItem(i)); return <p className="sub" style={{ marginTop: 0 }}>{all.length} chủ đề · {all.reduce((x, t) => x + (t.periods || 0), 0)} tiết{full6(all)} · bấm vào chủ đề để xem nội dung</p> })()}
           {selIts.map(i => { const list = topicsOfItem(i); return <div key={i.slot} style={{ marginBottom: 14 }}>
@@ -440,7 +442,7 @@ function PackageDetail({ pkg, browse, color, onEdit, others, tracks, admin, item
       const ot = openTopic && ts.find(t => mine.some(i => i.track_code === t.code && i.grade === gsel && topicsOfItem(i).some(x => x.id === openTopic.id)))
       const all = ts.flatMap(t => mine.filter(i => i.track_code === t.code && i.grade === gsel).flatMap(i => topicsOfItem(i)))
       return <Drawer closeOnOutside onClose={() => { setGsel(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
-        title={openTopic && ot ? <>{chip(ot.code)} {openTopic.title}</> : <>{gradeName(gsel)} · mọi chủ đề trong gói</>}>
+        title={openTopic && ot ? <><TrackChip code={ot.code} /> {openTopic.title}</> : <>{gradeName(gsel)} · mọi chủ đề trong gói</>}>
         {openTopic && ot ? <TopicView t={openTopic} admin={admin} onChanged={topicChanged} mod={ot.use_modules === false ? undefined : mod(openTopic.module_id)?.name} sgk={ot.schedule_mode === 'subject'} />
           : <><p className="sub" style={{ marginTop: 0 }}>{all.length} chủ đề · {all.reduce((x, t) => x + (t.periods || 0), 0)} tiết{full6(all)} · bấm vào chủ đề để xem nội dung</p>
             {ts.map(t => <div key={t.code} style={{ marginBottom: 16 }}>
@@ -511,7 +513,7 @@ function FlatGrades({ pkg, track, items, modules, topics, onChanged, onErr }: {
     if (!data?.length) return onErr(frameErr('row-level'))
     onErr(''); onChanged()
   }
-  if (!gs.length) return <p className="sub">Khung chương trình chưa có chủ đề nào của {trackLabel(track.code)}. Soạn chủ đề ở tab "Loại chương trình" trước.</p>
+  if (!gs.length) return <p className="sub">Khung chương trình chưa có chủ đề nào của {trackName(track.code)}. Soạn chủ đề ở tab "Loại chương trình" trước.</p>
   return <>
     <p className="sub" style={{ marginTop: 0 }}>Tick khối để đưa vào gói. Chủ đề của khối lấy theo Khung chương trình.</p>
     <table className="table slt ttdense" style={{ width: '100%' }}><thead><tr><th style={{ width: 40 }} /><th>Khối</th><th>Số chủ đề</th><th>Số tiết</th></tr></thead>
@@ -786,12 +788,12 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     const missT = tracks.filter(t => gradesOf(t.code).some(g => !keysOf(t.code, g).some(k => draft[k])))
     if (missT.length) {
       setTab(missT[0].code)
-      return setErr(`Chưa chọn học phần: ${missT.flatMap(t => gradesOf(t.code).filter(g => !keysOf(t.code, g).some(k => draft[k])).map(g => `${trackLabel(t.code)} ${gradeName(g)}`)).join(', ')}. Chọn học phần hoặc bỏ tick khối.`)
+      return setErr(`Chưa chọn học phần: ${missT.flatMap(t => gradesOf(t.code).filter(g => !keysOf(t.code, g).some(k => draft[k])).map(g => `${trackName(t.code)} ${gradeName(g)}`)).join(', ')}. Chọn học phần hoặc bỏ tick khối.`)
     }
     const noTopic = tracks.flatMap(t => gradesOf(t.code).filter(g => pickTopics(t, g).length && !flatOn(t, g).length).map(g => ({ t, g })))
     if (noTopic.length) {
       setTab(noTopic[0].t.code)
-      return setErr(`Chưa chọn chủ đề nào: ${noTopic.map(x => `${trackLabel(x.t.code)} ${gradeName(x.g)}`).join(', ')}. Chọn ít nhất một chủ đề hoặc bỏ tick khối.`)
+      return setErr(`Chưa chọn chủ đề nào: ${noTopic.map(x => `${trackName(x.t.code)} ${gradeName(x.g)}`).join(', ')}. Chọn ít nhất một chủ đề hoặc bỏ tick khối.`)
     }
     setBusy(true); setErr('')
     const row = { code: f.code.trim(), name: f.name, description: f.description, sort: Number(f.sort) || 0, active: f.active, draft: !!f.draft,
@@ -901,7 +903,7 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     </aside>
     </div>
     {pick && (() => { const all = pickTopics(pick.t, pick.g), on = flatOn(pick.t, pick.g)
-      return <Drawer onClose={() => setPick(null)} title={<>{chip(pick.t.code)} Chủ đề {gradeName(pick.g)}</>}
+      return <Drawer onClose={() => setPick(null)} title={<><TrackChip code={pick.t.code} /> Chủ đề {gradeName(pick.g)}</>}
         actions={<button className="primary" onClick={() => setPick(null)}>Xong</button>}>
         <div className="pkfbar"><span className="sub">Đang chọn</span><b className={on.length < all.length ? 'pkfwarn' : undefined}>{on.length} / {all.length}</b>
           <span className="sub">· {on.reduce((x, t) => x + (t.periods || 0), 0)} tiết</span>

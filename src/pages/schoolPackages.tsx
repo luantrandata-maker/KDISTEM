@@ -1,4 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { TrackChip } from '../components/TrackName'
+import { trackName } from '../lib/stemTracks'
 import { fetchAll, supabase } from '../lib/supabase'
 import { TreeHead } from '../components/TreeHead'
 import { useStemTracks, type StemTrack, trackLabel, TRACK_COLOR } from '../lib/stemTracks'
@@ -335,7 +337,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
               <td><small>{[from ? `Nâng cấp từ ${pkgName(from.package_id)}` : '', r.note ?? ''].filter(Boolean).join(' · ')}</small></td></tr> })}</tbody>
         </table></div></>}
       {vt && vs && view && <Drawer closeOnOutside onClose={() => { setView(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
-        title={openTopic ? <>{tchip(vt.code)} {openTopic.title}</> : <>{tchip(vt.code)} {view.sl ? <>{modName(vs.slots.find(x => x.slot === view.sl)?.module_id ?? '')} · {gradeName(view.g)} · Học phần {view.sl}</> : <>{vt.name} · {gradeName(view.g)}</>}</>}>
+        title={openTopic ? <><TrackChip code={vt.code} /> {openTopic.title}</> : <>{tchip(vt.code)} {view.sl ? <>{modName(vs.slots.find(x => x.slot === view.sl)?.module_id ?? '')} · {gradeName(view.g)} · Học phần {view.sl}</> : <>{vt.name} · {gradeName(view.g)}</>}</>}>
         {openTopic ? <TopicContents topic={openTopic} admin={false} /> : <ScopeView admin={admin} s={vs} sl={view.sl} track={vt.name} modName={modName} onTopic={setOpenTopic} />}
       </Drawer>}
       {/* 184: nhật ký thay đổi gói */}
@@ -595,7 +597,7 @@ function SchoolCompare({ admin, ctx, schools, skips, packages, preset, modName, 
       let run: string[] = []; let firstRun = true
       const flush = (key: string) => { if (!run.length) return; const n = run.length; run = []
         cells.push(<td key={key} colSpan={n} style={{ background: '#fbfcfe', padding: '6px 12px' }}>{firstRun && <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <small className="sub">{ln.n} chủ đề {trackLabel(r.t.code)} · {gradeName(r.g)}</small>
+          <small className="sub">{ln.n} chủ đề {trackName(r.t.code)} · {gradeName(r.g)}</small>
           <span className="seg" style={{ marginLeft: 'auto' }}>
             <button type="button" className={open[r.key] ? 'on' : ''} onClick={() => setOpen(o => ({ ...o, [r.key]: true }))}>Chỉ chủ đề khác nhau</button>
             <button type="button" className={open[r.key] ? '' : 'on'} onClick={() => setOpen(o => ({ ...o, [r.key]: false }))}>Tất cả {ln.n}</button></span></span>}</td>); firstRun = false }
@@ -634,7 +636,7 @@ function SchoolCompare({ admin, ctx, schools, skips, packages, preset, modName, 
         {/* Ô tick đứng đầu, ngay trước Cấp / Khối */}
         <label className="field inline"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> Chỉ hiện điểm khác nhau</label>
         {grades.length > 1 && <LevelTicks value={gf} onChange={setGf} grades={grades} count={g => base.filter(r => r.g === g).length} />}
-      <span className="lvgrp"><span className="lvlab">Loại CT</span><ColFilter pin label={tf.length ? tf.map(trackLabel).join(', ') : 'Tất cả'} value={tracks.filter(t => tf.includes(t.code)).map(tl)}
+      <span className="lvgrp"><span className="lvlab">Loại CT</span><ColFilter pin label={tf.length ? tf.map(trackName).join(', ') : 'Tất cả'} value={tracks.filter(t => tf.includes(t.code)).map(tl)}
         options={tracks.map(t => [tl(t), base.filter(r => r.t.code === t.code).length] as [string, number])}
         onChange={v => setTf(tracks.filter(t => v.includes(tl(t))).map(t => t.code))} /></span>
         <ColMenu order={order} hidden={colCfg.hidden} label={colLabel} onChange={setColCfg} />
@@ -835,7 +837,7 @@ function UpgradeForm({ row, ctx, packages, pkgName, modName, onCancel, onSaved }
     return { t, add: [...b].filter(x => !a.has(x)).map(modName), del: [...a].filter(x => !b.has(x)).map(modName), text: '' }
   })
   const changed = diff.filter(d => d.add.length || d.del.length || d.text)
-  const same = diff.filter(d => !(d.add.length || d.del.length || d.text)).map(d => trackLabel(d.t.code))
+  const same = diff.filter(d => !(d.add.length || d.del.length || d.text)).map(d => trackName(d.t.code))
   const prevDay = (d: string) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10) }
   async function save() {
     if (!pkg) return setErr('Chọn gói mới.')
@@ -858,7 +860,7 @@ function UpgradeForm({ row, ctx, packages, pkgName, modName, onCancel, onSaved }
     <section className="panel" style={{ margin: 0, padding: 10, background: 'var(--soft)' }}>
       <b>Thay đổi khi nâng cấp</b>
       <ul style={{ margin: '6px 0 0', paddingLeft: 18, display: 'grid', gap: 2 }}>
-        {changed.map(d => <li key={d.t.code}><small>{trackLabel(d.t.code)}: {d.text}
+        {changed.map(d => <li key={d.t.code}><small>{trackName(d.t.code)}: {d.text}
           {d.add.length > 0 && <>thêm <b>{d.add.join(', ')}</b></>}{d.add.length > 0 && d.del.length > 0 && '; '}{d.del.length > 0 && <>bỏ <b>{d.del.join(', ')}</b></>}</small></li>)}
         {same.length > 0 && <li><small>{same.join(', ')} không đổi</small></li>}
         {from && <li><small>{pkgName(row.package_id)} kết thúc ngày {fmtDay(prevDay(from))} và được lưu vào lịch sử gói của trường</small></li>}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { TrackChip } from '../../components/TrackName'
 import { supabase } from '../../lib/supabase'
 import { loadFrame, type ProgramModule, type ProgramTopic, type ProgramPackage, type PackageItem, type PackageSkip } from '../../lib/programFrame'
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
@@ -323,7 +324,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
         </button> })}</div>
     </section>)}
     {open && (() => { const m = modOf.get(open.module_id)
-      return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<>{m && chip(m.track_code)} {open.title}</>}>
+      return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<><TrackChip code={m?.track_code} /> {open.title}</>}>
         <TopicContents topic={open} admin={admin} module={m} onTopicChanged={topicChanged} />
       </Drawer> })()}
   </>
@@ -357,7 +358,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
           </div> })}
       </nav> } }) as never} /></div>
     {open && (() => { const m = modOf.get(open.module_id)
-      return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<>{m && chip(m.track_code)} {open.title}</>}>
+      return <Drawer onClose={() => { setOpen(null); loadCounts() }} title={<><TrackChip code={m?.track_code} /> {open.title}</>}>
         <TopicContents topic={open} admin={admin} module={m} onTopicChanged={topicChanged} />
       </Drawer> })()}
     {view && <ItemDrawer item={view} topicTitle={topicAll.get(view.topic_id)?.title} onClose={() => setView(null)} />}

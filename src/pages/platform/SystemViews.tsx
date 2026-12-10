@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { trackName } from '../../lib/stemTracks'
 import { supabase, fetchAll as fetchAllRows } from '../../lib/supabase'
 import { useMultiFilters, MultiFilters, opts, type FilterDef } from '../../components/MultiFilters'
 import { downloadXlsx, norm } from '../../lib/sheet'
@@ -431,7 +432,7 @@ export const REGISTRATIONS: Spec = {
     { label: 'Ngày dạy', get: r => <><b>{fmtDate(r.on_date)}</b><br /><small>{r.period_configs?.name}</small></>, text: r => fmtDate(r.on_date) },
     { label: 'Giáo viên', get: r => r.teachers?.full_name ?? '' },
     { label: 'Lớp', get: r => r.classes?.name ?? '' },
-    { label: 'Chủ đề', get: r => <>{r.topic}{r.program && <><br /><small>{r.program}</small></>}</>, text: r => r.topic, wrap: true },
+    { label: 'Chủ đề', get: r => <>{r.topic}{r.program && <><br /><small>{trackName(r.program)}</small></>}</>, text: r => r.topic, wrap: true },
     { label: 'Phòng', get: r => r.stem_rooms?.name ?? '' },
     { label: 'Trạng thái', get: r => stPill(R_ST, AP_TONE)(r.status), text: r => R_ST[r.status] },
   ],
@@ -665,7 +666,7 @@ const LessonDetail = lazy(() => import('../library/LessonDetail').then(m => ({ d
 /** Chương trình · bài của một bài giảng: chưa gắn bài thì nhắc */
 const progUnit = (r: Row) => {
   const u = r.edu_program_units?.title
-  return u ? <>{r.program ? <small>{r.program} · </small> : null}{u}</> : <>{r.program ? <small>{r.program} </small> : null}{pill('Chưa gắn bài', 'maintenance')}</>
+  return u ? <>{r.program ? <small>{trackName(r.program)} · </small> : null}{u}</> : <>{r.program ? <small>{trackName(r.program)} </small> : null}{pill('Chưa gắn bài', 'maintenance')}</>
 }
 const ALL_LESSONS: Spec = {
   ...LESSONS,

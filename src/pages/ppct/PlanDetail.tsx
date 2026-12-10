@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { TrackName } from '../../components/TrackName'
 import { supabase } from '../../lib/supabase'
 import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramTopic } from '../../lib/programFrame'
@@ -309,7 +310,7 @@ export function ListView({ plan, items, restOf, title, q, edit, tracks, drag, se
         onDragStart={() => setDrag(k)} onDragOver={e => e.preventDefault()} onDrop={() => drop(k)} onDragEnd={() => setDrag(null)}>
         <td className="pp-hdl">{edit && !noReorder ? '⋮⋮' : ''}</td>
         <td><b>{wkLabel(i)}</b></td><td>{i.seq}</td><td>{t}</td>
-        <td>{chip(i.track_code)}{!noPick && isPick(tracks, i.track_code) && <span className="pp-pill warn">Trường chọn</span>}</td>
+        <td><TrackName code={i.track_code} />{!noPick && isPick(tracks, i.track_code) && <span className="pp-pill warn">Trường chọn</span>}</td>
         <td>{edit ? <select value={i.periods} aria-label="Số tiết" onChange={e => setPeriods(k, +e.target.value)}>
           {[...new Set([1, 2, 3, 4, 5, 6, 8, 10, 12, i.periods, topicById.get(i.topic_id)?.periods ?? 1])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}
         </select> : i.periods}</td>
@@ -318,7 +319,7 @@ export function ListView({ plan, items, restOf, title, q, edit, tracks, drag, se
     }
   }
   return <div className="tablewrap"><table className="table pp-list">
-    <thead><tr><th style={{ width: 28 }} /><th style={{ width: 110 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Loại</th><th style={{ width: 64 }}>Số tiết</th><th style={{ width: 1 }} /></tr></thead>
+    <thead><tr><th style={{ width: 28 }} /><th style={{ width: 110 }}>Tuần</th><th style={{ width: 40 }}>#</th><th>Chủ đề/ Dự án</th><th style={{ width: 190 }}>Loại CT</th><th style={{ width: 64 }}>Số tiết</th><th style={{ width: 1 }} /></tr></thead>
     <tbody>{rows}</tbody></table></div>
 }
 

@@ -4853,3 +4853,41 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .gypop textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .gypop .xbtn{border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px}
 .helptabs button{flex:auto;white-space:nowrap;padding-left:6px;padding-right:6px}
+/* Góp ý 2 loại (204) */
+.gymenu{position:fixed;right:150px;bottom:76px;z-index:61;width:250px;display:grid;padding:4px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(20,31,50,.22)}
+.gymenu.open{right:76px}.gymenu.mini{right:30px;bottom:136px}
+.content:has(.offlinebar) .gymenu{bottom:118px}
+.gymenu button{display:grid;gap:2px;text-align:left;border:0;background:none;border-radius:6px;padding:8px 10px;font:inherit;font-size:calc(13.5px * var(--fz,1));cursor:pointer}
+.gymenu button:hover,.gymenu button:focus-visible{background:#fff4e2}
+.gymenu small{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.gypin.others{opacity:.55}.gypin.others:hover,.gypin.others.on{opacity:1}
+.gyseg{display:inline-flex;width:max-content;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.gyseg button{border:0;background:#fff;padding:4px 10px;font:inherit;font-size:calc(12.5px * var(--fz,1));cursor:pointer;color:var(--ink,#0f172a)}
+.gyseg button+button{border-left:1px solid var(--line)}.gyseg button.on{background:var(--primary);color:#fff;font-weight:600}
+.gylbl{display:grid;gap:3px}.gylbl>span{font-size:calc(12px * var(--fz,1));font-weight:600}
+.gylbl textarea,.gylbl input,.gyreasonbox textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical}
+.gyreasonbox summary{cursor:pointer;color:var(--muted);font-size:calc(12px * var(--fz,1))}.gyreasonbox textarea{margin-top:4px}
+.gydel{color:#c02626}.gyins{color:#17803d;text-decoration:none;font-weight:600}
+.gyreason{display:block;color:var(--muted)}
+.gythumbs{display:flex;flex-wrap:wrap;gap:6px}
+.gythumbs img{width:72px;height:52px;object-fit:cover;border-radius:4px;border:1px solid var(--line);display:block}
+.gythumb{position:relative}.gythumb button{position:absolute;right:-6px;top:-6px;width:18px;height:18px;padding:0;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:10px;cursor:pointer}
+.gyaddimg{width:72px;height:52px;border:1px dashed #94a3b8;border-radius:4px;display:grid;place-items:center;color:var(--muted);font-size:20px;cursor:pointer}
+.gyshade{position:fixed;inset:0;z-index:9994;background:rgba(15,23,42,.35);display:grid;place-items:center}
+.gydlg{width:min(440px,calc(100vw - 24px));display:grid;gap:10px;padding:16px;background:var(--surface,#fff);border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-size:calc(13px * var(--fz,1))}
+.gydlgh{font-size:calc(15px * var(--fz,1))}
+.gydlg .gyacts button{height:calc(32px * var(--fz,1));padding:0 14px;border:1px solid var(--line);border-radius:6px;background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.gydlg .gyacts button.primary{background:var(--primary);border-color:var(--primary);color:#fff}.gydlg .gyacts button:disabled{opacity:.5;cursor:default}
+.gyfeed{display:grid;gap:8px}
+.gychips{display:flex;flex-wrap:wrap;gap:6px}
+.gychips button{border:1px solid var(--line);border-radius:999px;background:#fff;padding:3px 10px;font:inherit;font-size:calc(12.5px * var(--fz,1));cursor:pointer}
+.gychips button.on{background:#e8f0fc;border-color:var(--primary);color:var(--primary);font-weight:600}
+.gyfilters{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.gyhere{display:flex;align-items:center;gap:4px;font-size:calc(12.5px * var(--fz,1))}
+.gylist .gybody{margin:0}
+.gybanner{white-space:nowrap;max-width:calc(100vw - 24px)}
+.gyfilters .msel{width:150px;flex:none}
+.gychips button{white-space:nowrap}
+.gychips{flex-wrap:nowrap;gap:4px}.gychips button{padding:3px 8px;font-size:calc(12px * var(--fz,1))}
+.gyold{padding:6px 8px;border-radius:6px;background:#f3f5f8;color:var(--muted);white-space:pre-wrap}
+.gyexport{margin-left:auto;font-size:calc(12.5px * var(--fz,1))}

@@ -4,7 +4,7 @@ import { FAQ, searchFaq, type Faq } from '../lib/helpkb'
 import type { RoleKey } from '../lib/nav'
 import { md } from '../pages/ai'
 import { CATEGORY, PRIORITY, STATUS } from '../pages/support/Support'
-import { FeedbackLayer, MyFeedback } from './PageFeedback'
+import { FeedbackLayer, FeedbackList } from './PageFeedback'
 
 // Nút trợ giúp góc phải (055): hỏi đáp cách dùng hệ thống (AI nếu KDI đã bật, nếu không thì tra câu hỏi thường gặp),
 // câu hỏi thường gặp, gửi yêu cầu hỗ trợ cho KDI và theo dõi / trả lời phiếu của mình.
@@ -75,7 +75,7 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
           <button className="xbtn" onClick={() => setOpen(false)} aria-label="Đóng trợ giúp">✕</button>
         </header>
         <nav className="helptabs" role="tablist">
-          {([['chat', 'Hỏi đáp'], ['faq', 'Thường gặp'], ['ticket', 'Yêu cầu của tôi'], ['mine', 'Góp ý của tôi']] as [Tab, string][]).map(([k, l]) => {
+          {([['chat', 'Hỏi đáp'], ['faq', 'Thường gặp'], ['ticket', 'Yêu cầu của tôi'], ['mine', 'Góp ý']] as [Tab, string][]).map(([k, l]) => {
             const n = k === 'ticket' ? unreadCount - fbUnread : k === 'mine' ? fbUnread : 0
             return <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && <span className="tabdot">{n}</span>}</button>
           })}
@@ -83,7 +83,7 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
         <div className="helpbody">
           {tab === 'chat' ? <Chat role={role} page={page} menu={menu} toTicket={toTicket} brand={brand} />
             : tab === 'faq' ? <FaqList role={role} toTicket={toTicket} brand={brand} />
-            : tab === 'mine' ? <MyFeedback focus={fbFocus} onOpen={() => setOpen(false)} />
+            : tab === 'mine' ? <FeedbackList focus={fbFocus} onOpen={() => setOpen(false)} page={fb?.page ?? ''} />
             : <Tickets role={role} page={page} draft={draft} clearDraft={() => setDraft(null)} go={go} focus={focus} unread={unread} markRead={markRead} />}
         </div>
       </div>}

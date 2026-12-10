@@ -1,4 +1,5 @@
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { TrackChip } from '../components/TrackName'
 import { supabase } from '../lib/supabase'
 import { useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
 import { trackName } from '../lib/stemTracks'
@@ -116,7 +117,7 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
   const inlineMod = !!editMod?.id && editMod.id === openId   // sửa học phần đang xem: sửa tại chỗ, Huỷ · Lưu trên đầu
   if (editMod && !inlineMod) {
     drawer = <Drawer closeOnOutside={false} onClose={() => setEditMod(null)}
-      title={<>{chip(editMod.track_code)} {editMod.id ? 'Sửa học phần' : 'Thêm học phần'}</>}>
+      title={<><TrackChip code={editMod.track_code} /> {editMod.id ? 'Sửa học phần' : 'Thêm học phần'}</>}>
       <ModuleForm m={editMod} onCancel={() => { setEditMod(null); if (afterMod) { setEditTopic(afterMod); setAfterMod(null) } }}
         onSaved={async id => { const back = afterMod; setEditMod(null); setAfterMod(null); await reload(); if (back) setEditTopic({ ...back, module_id: id, seq: 1 }) }}
         onDelete={editMod.id ? () => { const m = editMod; setEditMod(null); delModule(m) } : undefined} />
@@ -126,7 +127,7 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
     // Loại CT của form: theo học phần, chưa có học phần thì theo loại đã chọn trong form (trống khi chưa chọn gì trên cây)
     const tc = m?.track_code ?? editTopic.track_code ?? '', ft = tracks.find(x => x.code === tc)
     drawer = <Drawer closeOnOutside={false} onClose={() => setEditTopic(null)} onBack={editTopic.id && viewId ? () => setEditTopic(null) : undefined}
-      title={<>{tc && chip(tc)} {editTopic.id ? 'Sửa chủ đề/ dự án' : 'Thêm chủ đề/ dự án'}</>}>
+      title={<><TrackChip code={tc} /> {editTopic.id ? 'Sửa chủ đề/ dự án' : 'Thêm chủ đề/ dự án'}</>}>
       <TopicForm key={editTopic.id ?? 'new-' + tc + '-' + editTopic.module_id} t={editTopic} track={ft} nextSeq={nextSeqOf}
         trackPick={{ tracks: active, value: tc, onChange: editTopic.id ? undefined : (code, draft) => pickTrack(code, draft) }}
         modules={!editTopic.id && ft && ft.use_modules !== false ? modules.filter(x => x.track_code === tc && x.active !== false).sort((a, b) => a.sort - b.sort) : undefined}
@@ -138,7 +139,7 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
     const acts: Act[] = admin ? [
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => delTopic(vt) },
     ] : []
-    drawer = <Drawer onClose={() => setViewId(null)} title={<>{m && chip(m.track_code)} {vt.title} <StatusPill t={vt} ver={admin} /></>}
+    drawer = <Drawer onClose={() => setViewId(null)} title={<><TrackChip code={m?.track_code} /> {vt.title} <StatusPill t={vt} ver={admin} /></>}
       actions={acts.length ? <ActionBar items={acts} /> : undefined}>
       <TopicContents topic={vt} admin={admin} onTopicChanged={reload} module={m} />
     </Drawer>
@@ -147,7 +148,7 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
   // ----- Chi tiết học phần: chủ đề theo khối -----
   const cur = openId ? modules.find(m => m.id === openId) : undefined
   if (cur && inlineMod && editMod) {
-    return <ElView back="Chi tiết học phần" onBack={() => setEditMod(null)} title={<>{chip(cur.track_code)} Sửa học phần</>}
+    return <ElView back="Chi tiết học phần" onBack={() => setEditMod(null)} title={<><TrackChip code={cur.track_code} /> Sửa học phần</>}
       actions={<HeadSave onCancel={() => setEditMod(null)} onSave={() => modSave.current?.()} />}>
       <ModuleForm key={editMod.id} m={editMod} saveRef={modSave} onCancel={() => setEditMod(null)} onSaved={async () => { setEditMod(null); await reload() }} />
     </ElView>
@@ -163,7 +164,7 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => delModule(cur) },
     ] : []
     return <>
-      <DetailHead back="Tất cả chủ đề" onBack={() => { setOpenId(null); setMsg('') }} title={<>{chip(cur.track_code)} {cur.name}</>} extra={pill(cur.active)} />
+      <DetailHead back="Tất cả chủ đề" onBack={() => { setOpenId(null); setMsg('') }} title={<><TrackChip code={cur.track_code} /> {cur.name}</>} extra={pill(cur.active)} />
       <div className="bar"><small className="sub">{ts.length} chủ đề · {sum(ts)} tiết · {gs.length ? fmtGrades(gs) : 'chưa có khối'}{cur.description ? ' · ' + cur.description : ''}</small>
         {acts.length > 0 && <div className="tools"><ActionBar items={acts} /></div>}</div>
       {msg && <p className="msg" role="status">{msg}</p>}
@@ -561,7 +562,7 @@ export function ModulesCatalog() {
     if (!data?.length) return setMsg(frameErr('row-level'))
     setEdit(null); setMsg(''); load()
   }
-  if (edit) return <ElView back="Học phần" onBack={() => setEdit(null)} title={<>{chip(edit.track_code)} {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}
+  if (edit) return <ElView back="Học phần" onBack={() => setEdit(null)} title={<><TrackChip code={edit.track_code} /> {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}
     actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => modSave.current?.()} />}>
     {!edit.id && <label className="field" style={{ maxWidth: 360, marginBottom: 12 }}><span>Loại chương trình *</span>
       <select value={edit.track_code} onChange={e => setEdit({ ...edit, track_code: e.target.value, sort: mods.filter(m => m.track_code === e.target.value).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })}>

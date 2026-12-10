@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { trackName } from '../../lib/stemTracks'
 import { supabase } from '../../lib/supabase'
 import { sessionState, STATE_LABEL, fmtDate, fmtTime, type SessionState } from '../../lib/time'
 import { NoTeacher, Tabs, PROGRAM_COLOR, type TProps } from './common'
@@ -119,7 +120,7 @@ export function TeacherTrainingSchedule({ teacherId }: TProps) {
             return (
               <tr key={s.id}>
                 <td>
-                  <b>{s.title}</b>{s.program && <span className="badge" style={{ background: PROGRAM_COLOR[s.program] ?? undefined, color: '#fff' }}>{s.program}</span>}
+                  <b>{s.title}</b>{s.program && <span className="badge" style={{ background: PROGRAM_COLOR[s.program] ?? undefined, color: '#fff' }} title={s.program}>{trackName(s.program)}</span>}
                   <br /><small>{s.plan_name ?? '—'}{s.org_name ? ` · ${s.org_name}` : ''}{s.provider ? ` · ${s.provider}` : ''}</small>
                 </td>
                 <td>{fmtDate(s.starts_at)}<br /><small>{fmtTime(s.starts_at)}–{fmtTime(s.ends_at)}</small></td>
@@ -180,7 +181,7 @@ export function TeacherTrainingLessons({ teacherId }: TProps) {
           {shown.map(l => (
             <tr key={l.id}>
               <td><b>{l.title}</b><br /><small>{[l.grades, l.subject].filter(Boolean).join(' · ') || '—'}</small></td>
-              <td>{l.plan_name}{l.program && <span className="badge" style={{ background: PROGRAM_COLOR[l.program] ?? undefined, color: '#fff' }}>{l.program}</span>}</td>
+              <td>{l.plan_name}{l.program && <span className="badge" style={{ background: PROGRAM_COLOR[l.program] ?? undefined, color: '#fff' }} title={l.program}>{trackName(l.program)}</span>}</td>
               <td>{l.blocks} khối · {l.materials} học liệu<br /><small>Video {l.videos} · Tài liệu {l.docs}</small></td>
               <td>{l.author ?? '—'}<br /><small>{fmtDate(l.created_on)}</small></td>
             </tr>

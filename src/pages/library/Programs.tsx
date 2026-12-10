@@ -1,4 +1,5 @@
 import { trackLabel } from '../../lib/stemTracks'
+import { trackName } from '../../lib/stemTracks'
 import { Icon } from '../../components/Icon'
 // Thư viện STEM theo chương trình (063): chương trình → học phần → buổi học (bài giảng tương tác), tài liệu, thiết bị, mục tiêu;
 // trình chiếu buổi học và đăng ký dạy STEM (phòng STEM → đăng ký phòng; lớp học → phiếu mượn thiết bị).
@@ -19,7 +20,7 @@ type Out = { id: string; unit_id: string | null; seq: number; code: string | nul
 
 const ART: Record<string, [string, string]> = { CT1: ['art1', 'microscope'], CT2: ['art5', 'puzzle'], CT3: ['art2', 'bulb'], CT4: ['art3', 'bot'], CT5: ['art4', 'flask'] }
 const art = (ct: string | null) => ART[ct ?? ''] ?? ['art0', 'book']
-const Chip = ({ ct }: { ct: string | null }) => ct ? <span className="progchip" style={{ background: PROGRAM_COLOR[ct] ?? '#64748b', color: '#fff' }}>{trackLabel(ct)}</span> : null
+const Chip = ({ ct }: { ct: string | null }) => ct ? <span className="progchip" style={{ background: PROGRAM_COLOR[ct] ?? '#64748b', color: '#fff' }} title={trackLabel(ct)}>{trackName(ct)}</span> : null
 const grades = (p: Prog) => progGrades(p)
 const sessMinutes = (u: Unit) => { const l = asLesson(u.lesson); const m = l ? lessonStats(l).minutes : 0; return m || (u.periods || 1) * 45 }
 // Các buổi dạy của một học phần: buổi học của từng bài; bài chưa chia buổi thì tính cả bài là một buổi
@@ -298,7 +299,7 @@ function RegisterModal({ prog, topic, sess, teacherId, onClose, onDone }: { prog
           {!teacherId && <p className="warnline">Chỉ giáo viên đăng ký dạy được. Tài khoản này chưa gắn với hồ sơ giáo viên.</p>}
           <div className="regcols">
             <div className="formgrid" style={{ gridTemplateColumns: '1fr', gap: 10, alignContent: 'start' }}>
-              <div className="panel" style={{ margin: 0, background: 'var(--soft)' }}><b>{sess.title}</b><br /><small className="sub">{topic.title} · {prog.ct_code} · {sess.periods || 1} tiết</small></div>
+              <div className="panel" style={{ margin: 0, background: 'var(--soft)' }}><b>{sess.title}</b><br /><small className="sub">{topic.title} · {trackName(prog.ct_code)} · {sess.periods || 1} tiết</small></div>
               <label className="field"><span>Lớp học (kế hoạch giáo dục lớp – môn)</span><select value={f.class_id} onChange={e => setF({ ...f, class_id: e.target.value })} disabled={!teacherId}>
                 {!classes.length && <option value="">Chưa có lớp được phân công</option>}
                 {classes.map(c => <option key={c.id} value={c.id}>{c.name} · {c.subjects.join(', ')}</option>)}</select></label>

@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
+import { TrackName } from '../../components/TrackName'
+import { trackName } from '../../lib/stemTracks'
+import { type StemTrack } from '../../lib/stemTracks'
 import { DataTable, type Col } from '../../components/DataTable'
 import { DetailHead } from '../../components/DetailHead'
 import type { PlanItem } from './lib'
@@ -12,7 +14,6 @@ import { fmtDay, type OrgPlan, type OrgVersion } from './org'
 export type VerSrc = { v: number; label: string; meta: Pick<OrgPlan, 'name' | 'weeks_hk1' | 'weeks_hk2' | 'periods_per_week' | 'rest_weeks' | 'note' | 'layout'>; items: PlanItem[] }
 export const verOf = (x: OrgVersion): VerSrc => ({ v: x.version, label: `Phiên bản ${x.version}`, meta: x.meta, items: x.items })
 
-const chip = (code: string) => <span className="progchip" style={{ background: TRACK_COLOR[code], color: '#fff' }}>{trackLabel(code)}</span>
 const wk = (i?: PlanItem) => !i ? '—' : i.week_from === i.week_to ? `Tuần ${i.week_from}` : `Tuần ${i.week_from}–${i.week_to}`
 
 /** Xem một phiên bản cũ: chỉ xem, cùng dạng Danh sách / Lịch như bản đang soạn */
@@ -69,7 +70,7 @@ export function VersionCompare({ grade, list, a0, b0, tracks, title, onBack }: {
   const sel = (v: number, set: (n: number) => void, label: string) => <select value={v} aria-label={label} onChange={e => set(+e.target.value)}>
     {list.map(x => <option key={x.v} value={x.v}>{x.label}</option>)}</select>
   const cols: Col<Row>[] = [
-    { key: 't', label: 'Loại', text: r => trackLabel(r.track), cell: r => chip(r.track) },
+    { key: 't', label: 'Loại CT', text: r => trackName(r.track), cell: r => <TrackName code={r.track} /> },
     { key: 'n', label: 'Chủ đề', fixed: true, text: r => r.name, cell: r => r.kind === 'del' ? <s className="sub">{r.name}</s> : r.name },
     { key: 'a', label: A.label, text: r => wk(r.a), cell: r => wk(r.a) },
     { key: 'b', label: B.label, text: r => wk(r.b), cell: r => r.kind === 'same' ? <span className="sub">{wk(r.b)}</span> : <b className="pp-cmp-b">{wk(r.b)}</b> },

@@ -2,12 +2,14 @@
 // các chủ đề trường được dạy năm học này theo gói đã gán (đã trừ phần không áp dụng), theo khối, loại chương trình, học phần.
 // Bấm một chủ đề mở xem nội dung, học liệu (chỉ xem). Chọn chủ đề / xếp tuần làm ở Phân phối chương trình.
 import { useEffect, useState } from 'react'
+import { TrackName } from '../../components/TrackName'
+import { trackName } from '../../lib/stemTracks'
 import { DataTable } from '../../components/DataTable'
 import { Drawer } from '../../components/Drawer'
 import { useGradeTree } from '../../components/GradeTree'
 import { loadFrame, loadPackages, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { currentYear, useYears, yearLabel } from '../../lib/schoolPackages'
-import { TRACK_COLOR, trackLabel, useStemTracks } from '../../lib/stemTracks'
+import { useStemTracks } from '../../lib/stemTracks'
 import { PubPill, pubText } from '../../lib/topicParts'
 import { loadSlots, orgTopics, type OrgSlot, type Skip } from '../ppct/org'
 import { TopicContents } from '../topicContents'
@@ -38,7 +40,7 @@ export function SchoolTopics({ orgId }: { orgId: string | null }) {
       cols={[
         { key: 'n', label: 'Chủ đề / Dự án', fixed: true, text: r => r.topic.title, cell: r => <b>{r.topic.title}</b> },
         { key: 'g', label: 'Khối', w: '7%', text: r => 'K' + r.grade, cell: r => 'K' + r.grade },
-        { key: 't', label: 'Loại chương trình', w: '16%', text: r => trackLabel(r.track_code), cell: r => <span style={{ color: TRACK_COLOR[r.track_code] }}>{trackLabel(r.track_code)}</span> },
+        { key: 't', label: 'Loại chương trình', w: '16%', text: r => trackName(r.track_code), cell: r => <TrackName code={r.track_code} /> },
         { key: 'm', label: 'Học phần', w: '18%', text: r => r.module, cell: r => r.module },
         { key: 'p', label: 'Gói', w: '8%', text: r => pkgName(r.package_id), cell: r => pkgName(r.package_id) },
         { key: 'h', label: 'Số tiết', w: '7%', text: r => String(r.topic.periods), cell: r => r.topic.periods },

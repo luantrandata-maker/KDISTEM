@@ -1,4 +1,6 @@
 import { RowMenu } from '../../components/ProTools'
+import { TrackName, TrackChip } from '../../components/TrackName'
+import { trackName } from '../../lib/stemTracks'
 import { HeadAction } from '../../components/PageFrame'
 import { coverStyle } from '../../components/Cover'
 import { NameLink } from '../../components/TableSel'
@@ -12,14 +14,14 @@ import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 // Hoạt động của tôi · Kho của trường (mẫu + đồng nghiệp đã xuất bản) · Bài giảng có thể giao học trước.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { TProps, NoTeacher, PROGRAM_COLOR, Tabs, handoff, useMyClasses } from './common'
+import { TProps, NoTeacher, Tabs, handoff, useMyClasses } from './common'
 import { ACT, ACT_KINDS, STARTER, ActivityPlayer, ContentEditor, countItems, unitOf, toPlayable, emptyAnswers, answered,
   ACT_GROUP, actGroup, activityToBlock, type ActGroup, type ActKind, type Activity, type Grade } from './activity'
 import { asLesson, lessonStats, LessonOutline, LessonPlayer, LessonShow, emptyLesson, INTERACTION, type ILesson } from '../../lib/lessonBlocks'
 import { SIMS, type SimModel } from '../../lib/sims'
 import { RaceGame } from '../../lib/games'
 import '../../styles/activities.css'
-import { useStemTracks, trackLabel } from '../../lib/stemTracks'
+import { useStemTracks } from '../../lib/stemTracks'
 
 type View = { mode: 'list' } | { mode: 'new' } | { mode: 'edit'; a: Activity } | { mode: 'play'; a: Activity; big: boolean }
 type T = 'mine' | 'school' | 'lessons'
@@ -104,7 +106,7 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
             <div className="panel lessoncard lcpick" key={a.id} role="button" tabIndex={0} onClick={() => setView({ mode: 'edit', a })} onKeyDown={e => { if (e.key === 'Enter') setView({ mode: 'edit', a }) }}>
               <div className="lessoncover actcover">
                 <span className="progchip pkgchip"><span aria-hidden="true"><Icon n={ACT[a.kind].icon} /></span> {ACT[a.kind].label}</span>
-                {a.program && <span className="progchip" style={{ background: PROGRAM_COLOR[a.program], color: '#fff' }}>{trackLabel(a.program)}</span>}
+                <TrackChip code={a.program} />
                 <span className="slidecount">{countItems(a.kind, a.content)} {unitOf(a.kind)}</span>
               </div>
               <b>{a.title}</b>
@@ -330,7 +332,7 @@ function ActivityBank({ rows, teacherId, orgId, go, onUse, onAssign }: {
             <div className="tilegrid" style={{ marginTop: 8 }}>
               {list.map(a => { const [icon, art] = artOf(a); return (
                 <button key={a.id} className="tile" onClick={() => setOpen(a)}>
-                  <div className={'tileart art' + art}>{a.program && <span className="progchip" style={{ background: PROGRAM_COLOR[a.program], color: '#fff' }}>{trackLabel(a.program)}</span>}<span aria-hidden="true"><Icon n={icon} size={36} /></span></div>
+                  <div className={'tileart art' + art}><TrackChip code={a.program} /><span aria-hidden="true"><Icon n={icon} size={36} /></span></div>
                   <div className="tilebody">
                     <b>{a.title}</b>
                     <small>{[a.subject, a.teachers?.full_name ?? (a.is_template ? (a.org_id !== orgId ? 'Mẫu của KDI' : 'Mẫu của trường') : '')].filter(Boolean).join(' · ')}</small>
@@ -414,7 +416,7 @@ function ActivityModal({ a, teacherId, orgId, go, onClose, onUse, onAssign }: {
           <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
             <span className="acthero-icon" aria-hidden="true"><Icon n={icon} size={40} /></span>
             <div style={{ flex: 1 }}>
-              <div className="tilemeta"><span className="herotag">{ACT_GROUP[g].label} — {ACT[a.kind].label}</span>{a.program && <span className="herotag">{a.program}</span>}</div>
+              <div className="tilemeta"><span className="herotag">{ACT_GROUP[g].label} — {ACT[a.kind].label}</span>{a.program && <span className="herotag">{trackName(a.program)}</span>}</div>
               <h3>{a.title}</h3>
             </div>
             <button className="x" onClick={onClose} aria-label="Đóng" style={{ color: '#fff' }}>×</button>
@@ -496,7 +498,7 @@ function LessonBank({ rows, teacherId, go, onAssign }: { rows: LessonLite[]; tea
           {shown.map((l, i) => { const st = stats.get(l.id)!; return (
             <button key={l.id} className="tile" onClick={() => setOpen(l)}>
               <div className={'tileart art' + (i % 6)} style={coverStyle(l)}>
-                {l.program && <span className="progchip" style={{ background: PROGRAM_COLOR[l.program], color: '#fff' }}>{trackLabel(l.program)}</span>}
+                <TrackChip code={l.program} />
 </div>
               <div className="tilebody">
                 <b>{l.title}</b><small>{l.subject}</small>
@@ -510,7 +512,7 @@ function LessonBank({ rows, teacherId, go, onAssign }: { rows: LessonLite[]; tea
         <div className="wrap"><table><thead><tr><th>Bài giảng</th><th>CT</th><th>Môn · khối</th><th>Khối nội dung</th><th>Tương tác</th></tr></thead>
           <tbody>{shown.map(l => { const st = stats.get(l.id)!; return (
             <tr key={l.id}><td><NameLink onClick={() => setOpen(l)} title="Xem chi tiết">{l.title}</NameLink><br /><small className="sub">{l.teachers?.full_name ?? (l.is_template ? 'Mẫu của trường' : '')}</small></td>
-              <td>{l.program && <span className="progchip" style={{ background: PROGRAM_COLOR[l.program], color: '#fff' }}>{trackLabel(l.program)}</span>}</td>
+              <td><TrackName code={l.program} /></td>
               <td>{[l.subject, l.grades && 'Khối ' + l.grades].filter(Boolean).join(' · ')}</td><td>{st.blocks || '—'}</td>
               <td>{st.kinds.map(k => <span key={k} title={INTERACTION[k]}><Icon n={KIND_ICON[k]} /> </span>)}</td></tr>) })}</tbody></table></div>
       )}
@@ -544,7 +546,7 @@ function LessonModal({ l, teacherId, go, onClose, onAssign }: { l: LessonLite; t
       <div className="modal wide" role="dialog" aria-modal="true" aria-label={l.title} onClick={e => e.stopPropagation()}>
         <div className="modalhero lessonhero" style={{ ...coverStyle(l), backgroundImage: `linear-gradient(rgba(15,23,42,.35),rgba(15,23,42,.85)),${coverStyle(l).backgroundImage}` }}>
           <div className="bar" style={{ margin: 0 }}>
-            <div className="tilemeta">{l.program && <span className="herotag">{l.program}</span>}{l.is_template && <span className="herotag">Mẫu</span>}
+            <div className="tilemeta">{l.program && <span className="herotag">{trackName(l.program)}</span>}{l.is_template && <span className="herotag">Mẫu</span>}
               {(levelOf(l.grades) || l.subject) && <span className="herotag">{[levelOf(l.grades) && `${levelOf(l.grades)} ${gradesOf(l.grades).join(',')}`, l.subject].filter(Boolean).join(' · ')}</span>}
               {st.minutes > 0 && <span className="herotag">{st.minutes} phút</span>}</div>
             <button className="x" onClick={onClose} aria-label="Đóng" style={{ color: '#fff' }}>×</button>

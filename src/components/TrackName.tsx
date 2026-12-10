@@ -1,10 +1,17 @@
-import { TRACK_COLOR, trackName, useStemTracks } from '../lib/stemTracks'
+import { TRACK_COLOR, trackLabel, trackName, useStemTracks } from '../lib/stemTracks'
 
 /** Ô "Loại CT" của bảng (chốt 08/12): chấm màu + tên loại chương trình, không hiện mã (KDI1…). Lọc theo cột dùng `trackName(code)`. */
 export function TrackName({ code }: { code: string | null | undefined }) {
   useStemTracks()   // vẽ lại khi danh mục loại chương trình tải xong
   if (!code) return <span className="sub">—</span>
   return <span className="nw" title={trackName(code)}><span className="progdot" style={{ background: TRACK_COLOR[code] }} />{trackName(code)}</span>
+}
+
+/** Nhãn màu loại chương trình đặt cạnh tên chủ đề / tiêu đề (chốt 10/12): hiện tên loại, mã chỉ hiện khi rê chuột. */
+export function TrackChip({ code, className = '' }: { code: string | null | undefined; className?: string }) {
+  useStemTracks()
+  if (!code) return null
+  return <span className={'progchip ' + className} style={{ background: TRACK_COLOR[code], color: '#fff' }} title={trackLabel(code)}>{trackName(code)}</span>
 }
 
 /** Ô chọn loại chương trình trong form: hiện tên loại (không hiện mã), chấm màu của loại đang chọn bên trái */

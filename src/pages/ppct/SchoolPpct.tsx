@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { TrackChip } from '../../components/TrackName'
 import { supabase } from '../../lib/supabase'
-import { useStemTracks, trackLabel, TRACK_COLOR } from '../../lib/stemTracks'
+import { useStemTracks } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
 import { YearSelect } from '../../components/YearSelect'
 import { schoolYear } from '../department/Governance'
@@ -159,7 +160,7 @@ function SchoolDetail({ b, topics, canEdit, now, pkg, onBack, onSaved }: {
         <td><b>{i.week_from === i.week_to ? `Tuần ${i.week_from}` : `Tuần ${i.week_from}–${i.week_to}`}</b>
           {shifted && <s className="sub"> Tuần {i.std_from}</s>}</td>
         <td>{k + 1}</td>
-        <td>{title(i.topic_id)} <span className="progchip" style={{ background: TRACK_COLOR[i.track_code], color: '#fff', marginLeft: 6 }}>{trackLabel(i.track_code)}</span>
+        <td>{title(i.topic_id)} <TrackChip code={i.track_code} />
           {pick(i.track_code) && <span className="pp-pill warn">Trường chọn</span>}</td>
         <td>{i.periods}</td>
         <td>{canEdit ? <select value={i.week_from} aria-label="Đổi tuần" title="Lùi chủ đề sang tuần sau, các chủ đề sau lùi theo" onChange={e => setMove(k, +e.target.value)}>

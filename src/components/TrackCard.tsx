@@ -18,8 +18,10 @@ export function TrackCover({ t }: { t: StemTrack }) {
   </div>
 }
 
-export function TrackCard({ t, size, schools, pkgs, onOpen }: {
+export function TrackCard({ t, size, schools, pkgs, onOpen, extra }: {
   t: StemTrack; size: React.ReactNode; schools: number; pkgs: string; onOpen: () => void
+  /** Dòng thêm dưới quy mô (KDI: tình hình học liệu đã ban hành) */
+  extra?: React.ReactNode
 }) {
   const on = t.active !== false
   return <button type="button" className={'trkcard' + (on ? '' : ' off')} style={{ '--c': colorOf(t) } as React.CSSProperties} onClick={onOpen}>
@@ -27,9 +29,10 @@ export function TrackCard({ t, size, schools, pkgs, onOpen }: {
     <i className="trkcard-line" aria-hidden="true" />
     <span className="trkcard-body">
       <span className="trkcard-desc" title={t.description}>{t.description || 'Chưa có mô tả.'}</span>
-      <span className="trkcard-meta">{size}<span><b>{schools}</b> trường</span></span>
+      <span className="trkcard-meta">{size}</span>
+      {extra}
       <span className="trkcard-st"><span className={'pill ' + (on ? 'good' : 'inactive')}>{on ? 'Đang dùng' : 'Ngừng dùng'}</span>
-        <small>{pkgs ? 'Trong ' + pkgs.replace(/^Cả /, 'cả ') : 'Chưa có gói nào'}</small></span>
+        <small>{pkgs ? 'Trong ' + pkgs.replace(/^Cả /, 'cả ') : 'Chưa có gói nào'}</small><span className="trkcard-sch"><b>{schools}</b> trường</span></span>
     </span>
   </button>
 }

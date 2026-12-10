@@ -4969,11 +4969,12 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .trkcover-name{font-size:calc(17px * var(--fz,1));font-weight:800;line-height:1.2;padding-right:56px;text-shadow:0 1px 2px rgba(2,6,23,.3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .trkcover-lv{background:rgba(2,6,23,.25);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:0 8px;font-size:calc(11px * var(--fz,1));font-weight:700}
 .trkcard-line{display:block;height:3px;background:linear-gradient(90deg,var(--c),transparent)}
-.trkcard-body{display:grid;gap:8px;padding:12px 14px 14px;align-content:start;flex:1}
+.trkcard-body{display:grid;gap:11px;padding:14px 16px 16px;align-content:start;flex:1}
 .trkcard-name{font-size:calc(14.5px * var(--fz,1))}
-.trkcard-desc{color:var(--muted);font-size:calc(13px * var(--fz,1));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em;line-height:1.3}
+.trkcard-desc{color:var(--muted);font-size:calc(13px * var(--fz,1));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em;line-height:1.45}
 .trkcard-meta{display:flex;gap:12px;font-size:calc(13px * var(--fz,1))}
-.trkcard-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.trkcard-st .pill{margin:0}.trkcard-st small{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.trkcard-pub{display:flex;align-items:center;gap:5px;font-size:calc(13px * var(--fz,1));color:#b45309;cursor:pointer;justify-self:start}.trkcard-pub b{color:inherit}.trkcard-pub:hover{text-decoration:underline}.trkcard-pub.ok{color:#15803d;cursor:default;text-decoration:none}
+.trkcard-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.trkcard-sch{margin-left:auto;font-size:calc(13px * var(--fz,1))}.trkcard-st .pill{margin:0}.trkcard-st small{color:var(--muted);font-size:calc(12px * var(--fz,1))}
 .bgpick .trkcover{width:280px;flex:none;border-radius:10px}
 /* Ảnh sản phẩm của chủ đề (206, chốt 10/12) */
 .pimg-gal{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}

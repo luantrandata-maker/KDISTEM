@@ -12,7 +12,7 @@ import { TopicContents, TOPIC_KINDS } from '../topicContents'
 import { itemCols, ItemDrawer, type Kind, type Row as Item } from './Catalog'
 import { DataTable, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
-import { LIB_OPEN, takeLibOpen } from '../ppct/openTarget'
+import { LIB_FILTER, LIB_OPEN, takeLibFilter, takeLibOpen } from '../ppct/openTarget'
 import { useTopicReview } from '../../lib/topicReview'
 import { PartChips, PartsCell, PubPill, pubText, STAGE_LABEL, STAGE_TONE, StatusPill, statusText, topicStage, useTopicParts, type TopicStage } from '../../lib/topicParts'
 import { currentYear, loadSchoolPkgs } from '../../lib/schoolPackages'
@@ -156,6 +156,12 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   }, [admin, loaded, usable])
   // KDI: hàng lọc theo trạng thái (chốt 08/12), chọn nhiều; Chờ duyệt gồm cả chủ đề đã ban hành đang chờ duyệt thay đổi
   const [stages, setStages] = useState<TopicStage[]>([])
+  // KDI: mở từ thẻ loại chương trình → chọn loại CT trên cây + lọc chủ đề chưa ban hành
+  useEffect(() => {
+    if (!admin || !loaded) return
+    const go = () => { const c = takeLibFilter(); if (c) { setSel('t:' + c); setStages(['empty', 'building', 'pending']) } }
+    go(); window.addEventListener(LIB_FILTER, go); return () => window.removeEventListener(LIB_FILTER, go)
+  }, [admin, loaded])
   const { info: review } = useTopicReview(admin)
   const stagesOf = (t: ProgramTopic): TopicStage[] => { const s = topicStage(t, tparts, true); return s === 'released' && t.review === 'pending' ? [s, 'pending'] : [s] }
   const inStage = (t: ProgramTopic) => !admin || !stages.length || stagesOf(t).some(s => stages.includes(s))

@@ -6,7 +6,7 @@ import { supabase } from './supabase'
 export type ProgramModule = { id: string; track_code: string; name: string; description: string; sort: number; active: boolean; periods?: number | null; updated_at?: string }
 export type ProgramTopic = {
   id: string; module_id: string; grade: number; seq: number; code: string | null; title: string; periods: number
-  objectives: string; main_subject: string | null; subjects: string[]; textbook_ref: string; product?: string; active: boolean; updated_at?: string
+  objectives: string; main_subject: string | null; subjects: string[]; textbook_ref: string; product?: string; /** 206: ảnh sản phẩm (đường dẫn learning-files), ảnh đầu là đại diện */ product_images?: string[]; active: boolean; updated_at?: string
   /** 160: chủ đề thuộc phần nào khi gói dùng học phần này ở nhiều vị trí (1 = HP1, 2 = HP2); trống = dùng chung */
   part?: number | null
   /** 181: nội dung đã ban hành (true) hay đang xây dựng; active = false là Ngừng dùng */

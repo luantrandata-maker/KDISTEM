@@ -19,14 +19,14 @@ export function IssuePills({ s, act }: { s: SchoolStatus; act: NeedAct }) {
       : <span key={i.text} className={'pill ' + i.tone}>{i.text}</span> })}</span>
 }
 
-/** Ngăn chi tiết của một mục: tiến độ dạy từng lớp hoặc chủ đề sắp dạy thiếu học liệu */
+/** Ngăn chi tiết của một mục: tiến độ dạy từng lớp hoặc chủ đề sắp dạy chưa ban hành học liệu */
 export function NeedDrawer({ s, view, year, topics, admin, onClose, onBack }: { s: SchoolStatus; view: NeedView; year: string; topics: ProgramTopic[]; admin: boolean; onClose: () => void; onBack?: () => void }) {
   return view === 'slow' ? <SlowClasses s={s} year={year} onClose={onClose} onBack={onBack} />
-    : <GradeTopics title={`${s.name} · thiếu học liệu ${SOON_WEEKS} tuần tới`} showGrade missing admin={admin} rows={s.gs.flatMap(g => missRows(g, topics, s.week ?? 1)).sort(byWeek)} onClose={onClose} />
+    : <GradeTopics title={`${s.name} · học liệu chưa ban hành ${SOON_WEEKS} tuần tới`} showGrade missing admin={admin} rows={s.gs.flatMap(g => missRows(g, topics, s.week ?? 1)).sort(byWeek)} onClose={onClose} />
 }
 
 /** Dải "Cần hỗ trợ" ở trang một trường (chốt 08/12): bấm từng mục để xem chi tiết hoặc tới đúng màn xử lý.
- *  Phân phối, lịch năm học → Phân phối của trường; chưa gán chủ đề → sửa gói; dạy chậm → tiến độ từng lớp; thiếu học liệu → chủ đề còn thiếu */
+ *  Phân phối, lịch năm học → Phân phối của trường; chưa gán chủ đề → sửa gói; dạy chậm → tiến độ từng lớp; chưa ban hành học liệu → chủ đề chưa ban hành */
 export function SchoolNeeds({ s, year, topics, admin, openPpct, onAssign }: { s: SchoolStatus; year: string; topics: ProgramTopic[]; admin: boolean; openPpct?: () => void; onAssign?: () => void }) {
   const [view, setView] = useState<NeedView | null>(null)
   if (!s.issues.length) return null

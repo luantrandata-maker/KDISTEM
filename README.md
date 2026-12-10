@@ -37,7 +37,7 @@ Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối �
 | 5. Tạo phân phối từ gói | Trường (KDI làm giúp được) | Phân phối chương trình | Theo **từng năm học**, mỗi khối một bản (`ppct_org_plans`, 176). Cần lịch năm học trước |
 | 6. Gửi duyệt, duyệt & ban hành | Trường gửi; người duyệt theo thiết lập (mặc định BGH, KDI duyệt thay được) | Phân phối chương trình | Chưa tạo · Đang soạn · Chờ duyệt (Chờ KDI duyệt) · Đã ban hành / Bị trả lại; sửa bản đã ban hành tạo phiên bản mới (179). Thiết lập ở Quy trình phê duyệt › Phân phối chương trình (200): KDI đặt mặc định (cần duyệt không; BGH · KDI · trường rồi KDI) và cho trường tự đặt hay không; không cần duyệt thì nút là **Ban hành** |
 | 7. Dạy, ghi nhận Đã dạy | Giáo viên | Lịch dạy STEM của tôi | `ppct_org_taught` (183). **Chưa nối với điểm danh phân hệ 4**, đã chốt làm sau (xem `docs/viec-de-sau.md`) |
-| 8. Theo dõi | KDI, Sở / Phòng, trường | Tổng quan chương trình | Cần hỗ trợ: chờ duyệt quá 5 ngày, chậm hơn kế hoạch trên 8%, chủ đề 4 tuần tới thiếu học liệu, còn 3 tuần vào năm học chưa tạo phân phối |
+| 8. Theo dõi | KDI, Sở / Phòng, trường | Tổng quan chương trình | Cần hỗ trợ: chờ duyệt quá 5 ngày, chậm hơn kế hoạch trên 8%, chủ đề 4 tuần tới chưa ban hành học liệu (theo trạng thái chủ đề, không theo số phần), còn 3 tuần vào năm học chưa tạo phân phối |
 
 Sở / Phòng chỉ xem. Việc đã bàn chưa làm: `docs/viec-de-sau.md`.
 

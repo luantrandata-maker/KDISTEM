@@ -11,7 +11,7 @@ import type { PlanItem } from './lib'
 import { InfoTip } from '../../components/InfoTip'
 import { DataTable } from '../../components/DataTable'
 import { Drawer } from '../../components/Drawer'
-import { PartsCell, useTopicParts } from '../../lib/topicParts'
+import { PubPill, pubText } from '../../lib/topicParts'
 import { TopicContents } from '../topicContents'
 import '../../styles/ppct.css'
 
@@ -34,7 +34,6 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
   const [week, setWeek] = useState(1)
   const [msg, setMsg] = useState('')
   const [me, setMe] = useState('')
-  const parts = useTopicParts()
   const [open, setOpen] = useState<ProgramTopic | null>(null)
 
   useEffect(() => {
@@ -109,7 +108,7 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
         { key: 'k', label: 'Loại CT', w: '12%', text: r => trackName(r.it.track_code), cell: r => <TrackName code={r.it.track_code} /> },
         { key: 'c', label: 'Lớp', w: '7%', text: r => r.c.name, cell: r => r.c.name },
         { key: 'p', label: 'Tiết', w: '5%', text: r => String(r.it.periods), cell: r => r.it.periods },
-        { key: 'h', label: 'Học liệu', w: '11%', text: r => String(parts?.get(r.it.topic_id)?.size ?? 0), cell: r => <PartsCell m={parts} topicId={r.it.topic_id} /> },
+        { key: 'h', label: 'Học liệu', w: '11%', text: r => pubText(topics.get(r.it.topic_id)), cell: r => <PubPill t={topics.get(r.it.topic_id)} /> },
         { key: 's', label: 'Trạng thái', w: '11%', text: r => stateOf(r)[0], cell: r => <span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span> },
         { key: 'g', label: 'Ghi nhận', w: '17%', text: r => isDone(r) ? 'Đã dạy' : '', cell: r => { const d = isDone(r)
           return d ? <span className="sub">{fmt(d.taught_at)} · {d.periods} tiết <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); toggle(r) }}>Bỏ</button></span>
@@ -120,10 +119,10 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
 }
 
 /** Tổng quan giáo viên › STEM tuần này (chốt 05/12): các bài STEM của lớp mình trong tuần này và 2 tuần trước,
- *  đã ghi nhận đã dạy hay chưa, học liệu đủ chưa. Đọc giống Lịch dạy STEM của tôi (bản phân phối đã ban hành). */
+ *  đã ghi nhận đã dạy hay chưa, học liệu đã ban hành chưa. Đọc giống Lịch dạy STEM của tôi (bản phân phối đã ban hành). */
 export function useStemWeek(orgId: string | null) {
   const year = schoolYear()
-  const [st, setSt] = useState<{ rows: { topic: string; topic_id: string; cls: string; week_from: number; week_to: number; done: boolean }[]; now: number; ready: boolean }>({ rows: [], now: 0, ready: false })
+  const [st, setSt] = useState<{ rows: { topic: string; topic_id: string; released: boolean; cls: string; week_from: number; week_to: number; done: boolean }[]; now: number; ready: boolean }>({ rows: [], now: 0, ready: false })
   useEffect(() => {
     if (!orgId) return
     let off = false
@@ -138,12 +137,12 @@ export function useStemWeek(orgId: string | null) {
       const now = Math.floor((Date.now() - st0.getTime()) / (7 * 86400000)) + 1
       const taught = await loadOrgTaught(lp.list.map(x => x.plan.id))
       const sched = new Map(lp.list.map(x => [x.plan.grade, x]))
-      const names = new Map(f.topics.map(x => [x.id, x.title]))
-      const rows: { topic: string; topic_id: string; cls: string; week_from: number; week_to: number; done: boolean }[] = []
+      const names = new Map(f.topics.map(x => [x.id, x.title])), rel = new Set(f.topics.filter(x => x.released).map(x => x.id))
+      const rows: { topic: string; topic_id: string; released: boolean; cls: string; week_from: number; week_to: number; done: boolean }[] = []
       for (const c of ((cl.data ?? []) as Cls[]).filter(c => sched.has(c.grade) && (!mine.size || mine.has(c.id)))) {
         const pl = sched.get(c.grade)!
         for (const it of pl.items) if (it.week_to >= now - 2 && it.week_from <= now)
-          rows.push({ topic: names.get(it.topic_id) ?? '(chủ đề)', topic_id: it.topic_id, cls: c.name, week_from: it.week_from, week_to: it.week_to,
+          rows.push({ topic: names.get(it.topic_id) ?? '(chủ đề)', topic_id: it.topic_id, released: rel.has(it.topic_id), cls: c.name, week_from: it.week_from, week_to: it.week_to,
             done: taught.some(x => x.plan_id === pl.plan.id && x.class_id === c.id && itemKey(x) === itemKey(it)) })
       }
       rows.sort((x, y) => x.week_from - y.week_from || x.cls.localeCompare(y.cls, 'vi'))

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStemWeek } from './ppct/TeacherPpct'
-import { PartsCell, useTopicParts } from '../lib/topicParts'
+import { PubPill } from '../lib/topicParts'
 import { supabase } from '../lib/supabase'
 import { TeacherBorrow } from './teacher/Borrow'
 import type { Year } from '../lib/year'
@@ -29,7 +29,6 @@ function useMySchedule(teacherId: string | null, year?: Year | null) {
 
 export function TeacherHome({ teacherId, orgId, go, year }: Props) {
   const stem = useStemWeek(orgId)
-  const parts = useTopicParts()
   const { entries, periods } = useMySchedule(teacherId, year)
   const [regs, setRegs] = useState<{ status: string }[]>([])
   const [todo, setTodo] = useState({ grade: 0, soon: 0, borrow: 0, live: 0 })
@@ -81,7 +80,7 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
         <h3>STEM tuần này <small className="sub">tuần {stem.now} · {stem.rows.filter(r => r.week_from <= stem.now && r.week_to >= stem.now).length} bài</small>
           <button type="button" className="linkbtn" onClick={() => go?.('Phân phối chương trình')}>Mở lịch dạy STEM ›</button></h3>
         {stem.rows.filter(r => !r.done || r.week_to >= stem.now).map(r => <button key={r.cls + r.topic_id} type="button" className="tstemrow" onClick={() => go?.('Phân phối chương trình')}>
-          <b>{r.cls}</b><span>{r.topic}</span><PartsCell m={parts} topicId={r.topic_id} />
+          <b>{r.cls}</b><span>{r.topic}</span><PubPill t={r} />
           <span className={'pp-pill ' + (r.done ? 'ok' : r.week_to < stem.now ? 'warn' : 'info')}>{r.done ? 'Đã dạy' : r.week_to < stem.now ? 'Chưa ghi nhận' : 'Tuần này'}</span>
         </button>)}
       </div>}

@@ -24,7 +24,7 @@ import { Drawer, FormActions } from '../components/Drawer'
 import { MultiSelect } from '../components/MultiSelect'
 import { FitScreen } from '../components/FitScreen'
 import { TopicContents } from './topicContents'
-import { PartsCell, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
+import { PartsCell, PubPill, StatusPill, fullCount, useTopicParts } from '../lib/topicParts'
 import { SchoolNeeds } from './ph1/SchoolNeeds'
 import { pct, teachState, useSchoolStatus } from './ph1/status'
 import { Progress, type Tone } from '../components/Dash'
@@ -336,7 +336,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
         </table></div></>}
       {vt && vs && view && <Drawer closeOnOutside onClose={() => { setView(null); setOpenTopic(null) }} onBack={openTopic ? () => setOpenTopic(null) : undefined}
         title={openTopic ? <>{tchip(vt.code)} {openTopic.title}</> : <>{tchip(vt.code)} {view.sl ? <>{modName(vs.slots.find(x => x.slot === view.sl)?.module_id ?? '')} · {gradeName(view.g)} · Học phần {view.sl}</> : <>{vt.name} · {gradeName(view.g)}</>}</>}>
-        {openTopic ? <TopicContents topic={openTopic} admin={false} /> : <ScopeView s={vs} sl={view.sl} track={vt.name} modName={modName} onTopic={setOpenTopic} />}
+        {openTopic ? <TopicContents topic={openTopic} admin={false} /> : <ScopeView admin={admin} s={vs} sl={view.sl} track={vt.name} modName={modName} onTopic={setOpenTopic} />}
       </Drawer>}
       {/* 184: nhật ký thay đổi gói */}
       <section className="panel pdcard spcard"><h4>Nhật ký thay đổi gói</h4><PkgLog org={cur.org_id} reloadKey={logKey + rows.length} /></section>
@@ -663,19 +663,20 @@ function SchoolCompare({ admin, ctx, schools, skips, packages, preset, modName, 
   </div>
 }
 
-/** Chủ đề trường áp dụng ở một loại CT × khối (hoặc một học phần): cùng kiểu bảng như khi xem từ gói, thêm cột Áp dụng */
-function ScopeView({ s, sl, track, modName, onTopic }: { s: ReturnType<typeof scopeAt>; sl?: number; track: string; modName: (id: string) => string; onTopic: (t: ProgramTopic) => void }) {
+/** Chủ đề trường áp dụng ở một loại CT × khối (hoặc một học phần): cùng kiểu bảng như khi xem từ gói, thêm cột Áp dụng.
+ *  KDI xem số phần + trạng thái soạn; trường, Sở chỉ xem học liệu đã ban hành chưa */
+function ScopeView({ admin, s, sl, track, modName, onTopic }: { admin: boolean; s: ReturnType<typeof scopeAt>; sl?: number; track: string; modName: (id: string) => string; onTopic: (t: ProgramTopic) => void }) {
   const tag = (on: boolean) => <ApplyTag on={on} />
   const parts = useTopicParts()
   const tbl = (list: TopicState[]) => list.length
-    ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th><th style={{ width: 120 }}>Nội dung</th><th style={{ width: 120 }}>Trạng thái</th><th>Môn chủ trì</th><th style={{ width: 150 }}>Áp dụng</th></tr></thead>
+    ? <table className="table slt ttdense"><thead><tr><th className="c-no">TT</th><th>Chủ đề/ Dự án</th><th style={{ width: 70 }}>Số tiết</th>{admin && <th style={{ width: 120 }}>Nội dung</th>}<th style={{ width: 120 }}>{admin ? 'Trạng thái' : 'Học liệu'}</th><th>Môn chủ trì</th><th style={{ width: 150 }}>Áp dụng</th></tr></thead>
       <tbody>{list.map(({ topic, on }, k) => <tr key={topic.id} className="clickrow" onClick={() => onTopic(topic)} style={on ? undefined : { background: 'var(--soft, #f8fafc)' }}>
         <td style={on ? undefined : { color: 'var(--muted)' }}>{k + 1}</td>
         <td>{on ? <b>{topic.title}</b> : <span style={{ ...OFF, textDecorationColor: 'var(--danger, #b42318)' }}>{topic.title}</span>}</td>
-        <td style={on ? undefined : { color: 'var(--muted)' }}>{topic.periods}</td><td><PartsCell m={parts} topicId={topic.id} /></td><td><StatusPill t={topic} /></td><td style={on ? undefined : { color: 'var(--muted)' }}>{topic.main_subject || <small className="sub">—</small>}</td><td>{tag(on)}</td></tr>)}</tbody></table>
+        <td style={on ? undefined : { color: 'var(--muted)' }}>{topic.periods}</td>{admin && <td><PartsCell m={parts} topicId={topic.id} /></td>}<td>{admin ? <StatusPill t={topic} /> : <PubPill t={topic} />}</td><td style={on ? undefined : { color: 'var(--muted)' }}>{topic.main_subject || <small className="sub">—</small>}</td><td>{tag(on)}</td></tr>)}</tbody></table>
     : null
   const sum = (list: TopicState[]) => { const on = list.filter(x => x.on).length
-    return <>{list.length} chủ đề · {list.reduce((x, y) => x + (y.topic.periods || 0), 0)} tiết{list.length ? <> · <b>trường áp dụng {on === list.length ? 'đủ' : `${on}/${list.length}`}</b></> : ''}{list.length && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(x => x.topic.id))}/{list.length} chủ đề</b></> : null}</> }
+    return <>{list.length} chủ đề · {list.reduce((x, y) => x + (y.topic.periods || 0), 0)} tiết{list.length ? <> · <b>trường áp dụng {on === list.length ? 'đủ' : `${on}/${list.length}`}</b></> : ''}{admin && list.length && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(x => x.topic.id))}/{list.length} chủ đề</b></> : null}</> }
   if (!s.mods) return s.topics.length
     ? <><p className="sub" style={{ marginTop: 0 }}>{sum(s.topics)} · bấm vào chủ đề để xem nội dung</p>{tbl(s.topics)}</>
     : <p className="sub">Có trong gói, khung chương trình chưa có chủ đề ở khối này.</p>

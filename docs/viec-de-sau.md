@@ -45,7 +45,9 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Phân hệ 3: chuyển **danh mục vật tư có mã, đơn giá** (`material_catalog`) sang; nối vật tư của chủ đề với danh mục.
 - [ ] Màn định mức cũ (`materialNorms.tsx`, bảng `material_norms*`) đã bỏ khỏi menu phân hệ 1; xoá hẳn khi phân hệ 3 xong.
 
-## "Đã dạy" và điểm danh (chốt 09/12/2026)
+## "Đã dạy" và điểm danh (chốt 09/12/2026, xác nhận 10/12/2026)
+
+10/12: vẫn giữ hướng nối điểm danh, nhưng **chưa làm**; hiện tại chỉ cần nút "Đã dạy".
 
 **Hiện trạng**
 - Tiến độ dạy phân hệ 1 tính từ `ppct_org_taught` (183): giáo viên / BGH bấm "✓ Đã dạy" ở *Lịch dạy STEM của tôi*.

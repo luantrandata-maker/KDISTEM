@@ -4191,8 +4191,9 @@ main.main .pfhead>.pfact .yearseg button{height:28px;padding:0 10px}
 .helphide{position:fixed;right:16px;bottom:62px;z-index:61;width:22px;height:22px;padding:0;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--muted);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .15s;box-shadow:0 2px 6px rgba(15,23,42,.18)}
 .helpfab:hover~.helphide,.helphide:hover,.helphide:focus-visible,.helpfab:focus-visible~.helphide{opacity:1}
 .helphide:hover{color:var(--ink,#0f172a)}
-.helptab{position:fixed;right:0;bottom:90px;z-index:60;width:28px;height:40px;padding:0;border:0;border-radius:10px 0 0 10px;background:var(--navy);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer;opacity:.75;box-shadow:0 4px 12px rgba(21,46,93,.3)}
-.helptab:hover,.helptab:focus-visible{opacity:1;width:34px}
+.helptab{position:fixed;right:0;bottom:var(--helpy,90px);touch-action:none;user-select:none;z-index:60;width:28px;height:40px;padding:0;border:0;border-radius:10px 0 0 10px;background:var(--navy);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer;opacity:.75;box-shadow:0 4px 12px rgba(21,46,93,.3)}
+.helptab:hover,.helptab:focus-visible,.helptab.drag{opacity:1;width:34px}.helptab.drag{cursor:grabbing;box-shadow:0 6px 18px rgba(21,46,93,.45)}
+.helptab::before{content:'';position:absolute;left:4px;top:50%;width:3px;height:14px;margin-top:-7px;opacity:0;background:radial-gradient(circle,#fff 1px,transparent 1.3px) 0 0/3px 4px;transition:opacity .15s}.helptab:hover::before,.helptab.drag::before{opacity:.8}
 .helptab .fabcount{position:absolute;top:-6px;left:-6px}
 .content:has(.offlinebar) .helphide{bottom:104px}
 @media print{.helphide,.helptab{display:none}}
@@ -4819,7 +4820,7 @@ main.main[data-ui="std"] .pfact .headmore>button.trowmenu svg{width:18px;height:
 /* ===== Góp ý ngay trên trang (PageFeedback.tsx, 203) ===== */
 .gyfab{position:fixed;right:160px;bottom:28px;z-index:60;display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--orange);color:#3d2600;font:inherit;font-weight:700;font-size:calc(13.5px * var(--fz,1));cursor:pointer;box-shadow:0 6px 18px rgba(170,100,0,.3)}
 .gyfab:hover{filter:brightness(1.04);transform:translateY(-1px)}.gyfab.on{background:#e8890c;color:#fff}
-.gyfab.open{right:86px}.gyfab.mini{right:40px;bottom:88px}
+.gyfab.open{right:86px}.gyfab.mini{right:40px;bottom:calc(var(--helpy,90px) - 2px)}
 .content:has(.offlinebar) .gyfab{bottom:70px}
 @media (max-width:640px){.gyfab{right:84px}.gyfab span{display:none}.gyfab{width:40px;padding:0;justify-content:center}}
 @media print{.gyfab,.gyui{display:none}}
@@ -4855,7 +4856,7 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .helptabs button{flex:auto;white-space:nowrap;padding-left:6px;padding-right:6px}
 /* Góp ý 2 loại (204) */
 .gymenu{position:fixed;right:150px;bottom:76px;z-index:61;width:250px;display:grid;padding:4px;background:var(--surface,#fff);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(20,31,50,.22)}
-.gymenu.open{right:76px}.gymenu.mini{right:30px;bottom:136px}
+.gymenu.open{right:76px}.gymenu.mini{right:30px;bottom:calc(var(--helpy,90px) + 46px)}
 .content:has(.offlinebar) .gymenu{bottom:118px}
 .gymenu button{display:grid;gap:2px;text-align:left;border:0;background:none;border-radius:6px;padding:8px 10px;font:inherit;font-size:calc(13.5px * var(--fz,1));cursor:pointer}
 .gymenu button:hover,.gymenu button:focus-visible{background:#fff4e2}

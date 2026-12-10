@@ -4892,3 +4892,23 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .gychips{flex-wrap:nowrap;gap:4px}.gychips button{padding:3px 8px;font-size:calc(12px * var(--fz,1))}
 .gyold{padding:6px 8px;border-radius:6px;background:#f3f5f8;color:var(--muted);white-space:pre-wrap}
 .gyexport{margin-left:auto;font-size:calc(12.5px * var(--fz,1))}
+/* Xem như của quản trị KDI (10/12/2026): thẻ vai trò, bấm là chuyển ngay */
+.persona{display:grid;gap:6px;padding:6px;margin:0 10px 4px;background:#eef0f6;border-radius:10px}
+.pcard{display:flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.user .usersec .pcard>button,.user .usersec button.pcard,.user .usersec .pcard .pmain{display:flex;align-items:center;gap:10px;width:100%;min-width:0;flex:1;padding:7px 10px;text-align:left;border:0;background:transparent}
+.user .usersec button.pcard{border:1px solid var(--line);background:#fff}
+.pnum{flex:none;width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(12px * var(--fz,1));background:var(--pc-soft,#eef2ff);color:var(--pc,#4f46e5)}
+.ptxt{display:flex;flex-direction:column;min-width:0;flex:1}
+.ptxt b{color:var(--pc,#4f46e5);font-size:calc(13.5px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptxt small{color:var(--muted);font-size:calc(12px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard em{font-style:normal;font-size:calc(11.5px * var(--fz,1));color:var(--muted);flex:none}
+.pcard select{flex:none;width:92px;margin-right:8px;padding:3px 4px;font:inherit;font-size:calc(12px * var(--fz,1));color:var(--muted);border:1px solid var(--line);border-radius:5px;background:#fff}
+.pcard.on,.user .usersec button.pcard.on{box-shadow:0 0 0 2px var(--pc,#4f46e5);border-color:transparent}
+.pcard.kdi{--pc:#4f46e5;--pc-soft:#eef2ff}
+.pcard.bgh{--pc:#2563eb;--pc-soft:#eff6ff}
+.pcard.gv{--pc:#0891b2;--pc-soft:#ecfeff}
+.pcard.hs{--pc:#16a34a;--pc-soft:#f0fdf4}
+.pcard.so{--pc:#9333ea;--pc-soft:#faf5ff}
+.ptest{display:flex;align-items:center;gap:8px;margin:0 10px 4px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent);border-radius:6px;font-size:calc(13px * var(--fz,1))}
+.ptest>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.user .usersec .ptest .linkbtn{width:auto;padding:0;color:var(--primary);font-size:calc(12.5px * var(--fz,1))}

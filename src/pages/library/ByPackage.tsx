@@ -20,6 +20,7 @@ import { contentItems } from '../../lib/packageContent'
 import { Icon } from '../../components/Icon'
 import { Tabs } from '../teacher/common'
 import { orgWeek1 } from '../ppct/org'
+import { myTeacherId } from '../../lib/persona'
 
 // Học liệu theo chương trình (khung mới, thay tab cũ theo Chương trình giáo dục): Loại CT › Khối › Học phần → chủ đề,
 // mỗi chủ đề có 6 nội dung (164–165). Cột cho biết chủ đề đã có kế hoạch giảng dạy, bài giảng chưa và số phiếu, bài kiểm tra, vật tư, học liệu.
@@ -69,7 +70,7 @@ export function useLibFrame(orgId: string | null) {
   return { admin, multi, modules, modOf, usable, allowed, msg, loaded, patchTopic }
 }
 
-export function LibraryByPackage({ orgId }: { orgId: string | null }) {
+export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; teacherId?: string | null }) {
   const { tracks } = useStemTracks()
   const { admin, multi, modules, modOf, usable, allowed, msg, loaded, patchTopic } = useLibFrame(orgId)
   const [counts, setCounts] = useState<Map<string, Count>>(new Map())
@@ -133,15 +134,15 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
   // Giáo viên (chốt 05/12): mở sẵn khối mình dạy và bật Tuần này
   useEffect(() => {
     if (admin || !orgId) return
-    supabase.rpc('my_teacher_id').then(async ({ data }) => {
-      const tid = data as string | null; if (!tid) return
+    myTeacherId(teacherId).then(async tid => {
+      if (!tid) return
       const [a, b] = await Promise.all([supabase.from('timetable_entries').select('classes(grade)').eq('teacher_id', tid).eq('kind', 'stem'),
         supabase.from('teaching_assignments').select('classes(grade)').eq('teacher_id', tid)])
       const gs = [...(a.data ?? []), ...(b.data ?? [])].map(x => (x as unknown as { classes: { grade: number } | null }).classes?.grade).filter((g): g is number => g != null)
       if (gs.length) setCg(Math.min(...gs))
       setThisWeek(true)
     })
-  }, [admin, orgId])
+  }, [admin, orgId, teacherId])
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
   const [open, setOpen] = useState<ProgramTopic | null>(null)
   // Đổi trạng thái chủ đề trong ngăn chi tiết (Ban hành, Ngừng dùng, Dùng lại): sửa luôn dòng trong bảng và chủ đề đang mở

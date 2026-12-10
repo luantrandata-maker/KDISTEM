@@ -28,7 +28,7 @@ function useMySchedule(teacherId: string | null, year?: Year | null) {
 }
 
 export function TeacherHome({ teacherId, orgId, go, year }: Props) {
-  const stem = useStemWeek(orgId)
+  const stem = useStemWeek(orgId, teacherId)
   const { entries, periods } = useMySchedule(teacherId, year)
   const [regs, setRegs] = useState<{ status: string }[]>([])
   const [todo, setTodo] = useState({ grade: 0, soon: 0, borrow: 0, live: 0 })

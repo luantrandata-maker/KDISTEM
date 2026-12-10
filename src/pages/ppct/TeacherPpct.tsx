@@ -14,6 +14,7 @@ import { Drawer } from '../../components/Drawer'
 import { PubPill, pubText } from '../../lib/topicParts'
 import { TopicContents } from '../topicContents'
 import '../../styles/ppct.css'
+import { myTeacherId } from '../../lib/persona'
 
 // Màn giáo viên (v251, bản đơn giản): lịch dạy STEM theo tuần lấy từ bản phân phối của trường, cho các lớp của giáo viên.
 // Giáo viên chỉ xem và bấm "✓ Đã dạy" (bấm lại để bỏ). Số liệu dùng cho màn Tiến độ; ghi nhận gắn với chủ đề nên giữ khi trường dời tuần.
@@ -21,7 +22,7 @@ import '../../styles/ppct.css'
 
 type Cls = { id: string; name: string; grade: number }
 
-export function TeacherPpct({ orgId }: { orgId: string | null }) {
+export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teacherId?: string | null }) {
   const year = schoolYear()
   const [list, setList] = useState<LivePlan[]>([])
   const [taught, setTaught] = useState<OrgTaught[]>([])
@@ -46,8 +47,7 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
       setNow(w); setWeek(Math.max(1, w)); setStart(st)
     })
     loadLivePlans(year, orgId).then(async r => { setList(r.list); if (r.error) setMsg(r.error); setTaught(await loadOrgTaught(r.list.map(b => b.plan.id))) })
-    supabase.rpc('my_teacher_id').then(async ({ data }) => {
-      const tid = data as string | null
+    myTeacherId(teacherId).then(async tid => {
       if (!tid) { setOnlyMine(false); return }
       setMe(tid)
       const [a, b] = await Promise.all([
@@ -57,7 +57,7 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
       const ids = new Set([...(a.data ?? []), ...(b.data ?? [])].map((x: { class_id: string }) => x.class_id))
       setMine(ids); if (!ids.size) setOnlyMine(false)
     })
-  }, [orgId])
+  }, [orgId, teacherId])
 
   // Mỗi khối một bản (trường dùng nhiều gói thì khối nào theo gói đó)
   const sched = useMemo(() => new Map(list.map(b => [b.plan.grade, b])), [list])
@@ -120,7 +120,7 @@ export function TeacherPpct({ orgId }: { orgId: string | null }) {
 
 /** Tổng quan giáo viên › STEM tuần này (chốt 05/12): các bài STEM của lớp mình trong tuần này và 2 tuần trước,
  *  đã ghi nhận đã dạy hay chưa, học liệu đã ban hành chưa. Đọc giống Lịch dạy STEM của tôi (bản phân phối đã ban hành). */
-export function useStemWeek(orgId: string | null) {
+export function useStemWeek(orgId: string | null, teacherId?: string | null) {
   const year = schoolYear()
   const [st, setSt] = useState<{ rows: { topic: string; topic_id: string; released: boolean; cls: string; week_from: number; week_to: number; done: boolean }[]; now: number; ready: boolean }>({ rows: [], now: 0, ready: false })
   useEffect(() => {
@@ -128,8 +128,8 @@ export function useStemWeek(orgId: string | null) {
     let off = false
     ;(async () => {
       const [f, cl, w1, lp, tid] = await Promise.all([loadFrame(), supabase.from('classes').select('id, name, grade').eq('org_id', orgId),
-        orgWeek1(orgId, year), loadLivePlans(year, orgId), supabase.rpc('my_teacher_id')])
-      const t = tid.data as string | null
+        orgWeek1(orgId, year), loadLivePlans(year, orgId), myTeacherId(teacherId)])
+      const t = tid
       const [a, b] = t ? await Promise.all([supabase.from('timetable_entries').select('class_id').eq('teacher_id', t).eq('kind', 'stem'),
         supabase.from('teaching_assignments').select('class_id').eq('teacher_id', t)]) : [{ data: [] }, { data: [] }]
       const mine = new Set([...(a.data ?? []), ...(b.data ?? [])].map((x: { class_id: string }) => x.class_id))
@@ -149,6 +149,6 @@ export function useStemWeek(orgId: string | null) {
       if (!off) setSt({ rows, now, ready: true })
     })()
     return () => { off = true }
-  }, [orgId])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [orgId, teacherId])   // eslint-disable-line react-hooks/exhaustive-deps
   return st
 }

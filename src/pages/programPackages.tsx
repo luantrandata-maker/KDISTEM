@@ -1,4 +1,5 @@
 import { LevelTicks, GRADE_LEVELS, gradesLabel } from '../components/LevelTicks'
+import { BgPicker, TechChip, techBg } from '../components/TechCover'
 import { TrackChip } from '../components/TrackName'
 import { trackName } from '../lib/stemTracks'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -49,7 +50,7 @@ const hasCard = (p: ProgramPackage) => !!(p.card_tagline?.trim() || p.card_highl
 
 /** Thẻ gói: đầu thẻ theo màu gói; thân thẻ giống nhau ở mọi gói. KDI đã soạn thẻ (169) thì hiện câu giới thiệu, các dòng nổi bật, dòng cuối;
  *  chưa soạn thì hiện nội dung tự động (`auto`). Dùng ở trang Gói STEM và phần xem trước khi sửa gói. */
-function PkgCard({ p, color, auto, selected, onOpen, menu, schools, badge, act, faded, dim }: {
+export function PkgCard({ p, color, auto, selected, onOpen, menu, schools, badge, act, faded, dim }: {
   p: ProgramPackage; color: string; auto: React.ReactNode; selected?: boolean; onOpen?: () => void; menu?: React.ReactNode
   /** 183: số trường đang dùng gói (KDI: mọi trường; Sở: trường thuộc Sở, bấm xem danh sách) */
   schools?: React.ReactNode
@@ -63,12 +64,15 @@ function PkgCard({ p, color, auto, selected, onOpen, menu, schools, badge, act, 
     role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined} aria-pressed={onOpen ? !!selected : undefined}
     title={onOpen ? (selected ? 'Bấm để ẩn chi tiết gói' : 'Bấm để xem chi tiết gói ở bên dưới') : undefined}
     onClick={onOpen} onKeyDown={e => { if (onOpen && e.key === 'Enter' && e.target === e.currentTarget) onOpen() }}>
-    <div className="pkgc-head" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${color} 82%, #000), ${color})` }}>
+    {/* Đầu thẻ kiểu công nghệ (chốt 10/12): ảnh nền tải lên, hoặc màu gói + hoa văn mạch + chip */}
+    <div className={'pkgc-head' + (p.bg_url ? ' img' : '')} style={{ backgroundColor: color, backgroundImage: techBg(color, p.bg_url) }}>
+      {!p.bg_url && <TechChip />}
       <div className="bar" style={{ margin: 0, gap: 6 }}><b className="pkgc-name">{p.name || 'Gói mới'}</b>
         <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', marginLeft: 'auto' }} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-          {badge ? <span className="pill pkgc-mine">{badge}</span> : (menu || !p.active) && <span className={'pill ' + (p.draft ? 'warn' : p.active ? 'active' : 'inactive')}>{PKG_STATE[pkgState(p)]}</span>}{menu}</span></div>
+          {badge ? <span className="pill pkgc-mine">{badge}</span> : (menu || !p.active) && <span className={'pill pkgc-st ' + pkgState(p)}>{PKG_STATE[pkgState(p)]}</span>}{menu}</span></div>
       <small title={p.description} className="pkgc-desc">{p.description || 'Chưa có mô tả.'}</small>
     </div>
+    <i className="pkgc-line" aria-hidden="true" />
     <div className="pkgc-body">
       {card ? <>
         {p.card_tagline?.trim() && <div className="pkgc-tg">{p.card_tagline}</div>}
@@ -192,9 +196,13 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   // Trường: gói đang dùng lên đầu hàng (kể cả gói KDI đã ngừng bán)
   const shownPkgs = packages.filter(p => p.active || pkgSchools.has(p.id) || (admin && (p.draft || showOff)))
     .sort((a, b) => school ? Number(pkgSchools.has(b.id)) - Number(pkgSchools.has(a.id)) : 0)
-  const cntOf = (p: ProgramPackage): React.ReactNode => { const k = pkgSchools.get(p.id)?.length ?? 0
-    return admin ? (p.draft ? <span className="pkgc-draftnote">Chưa gán được cho trường</span> : <><b>{k}</b> trường đang dùng</>) : !dept ? undefined
-      : k ? <button type="button" className="linkbtn pkgc-cntb" onClick={e => { e.stopPropagation(); setListOf(p) }}><b>{k}</b> trường của Sở ›</button> : <><b>0</b> trường của Sở</> }
+  // Số trường x/tổng (chốt 10/12): tổng = số trường đang dùng gói STEM (KDI: mọi trường; Sở: trường của Sở), kèm %
+  const totSchools = new Set(schoolRows.filter(s => s.package_id).map(s => s.org_id)).size
+  const ofTot = (k: number) => <><b>{k}<span className="pkgc-tot">/{totSchools}</span></b></>
+  const pct = (k: number) => totSchools ? <span className="pkgc-pct">{Math.round(100 * k / totSchools)}%</span> : null
+  const cntOf = (p: ProgramPackage): React.ReactNode => { const k = new Set((pkgSchools.get(p.id) ?? []).map(s => s.org_id)).size
+    return admin ? (p.draft ? <span className="pkgc-draftnote">Chưa gán được cho trường</span> : <>{ofTot(k)} trường đang dùng{pct(k)}</>) : !dept ? undefined
+      : k ? <><button type="button" className="linkbtn pkgc-cntb" onClick={e => { e.stopPropagation(); setListOf(p) }}>{ofTot(k)} trường của Sở ›</button>{pct(k)}</> : <>{ofTot(0)} trường của Sở{pct(0)}</> }
   const mineOf = (p: ProgramPackage) => { if (!school) return undefined
     const gs = [...new Set((pkgSchools.get(p.id) ?? []).flatMap(s => s.grades ?? []))].sort((a, b) => a - b)
     return pkgSchools.has(p.id) ? 'Trường đang dùng' + (gs.length ? ' · ' + fmtGrades(gs, 'K') : '') : undefined }
@@ -264,10 +272,11 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
             act={school && !mine && p.active && go ? <button type="button" className="linkbtn" onClick={() => go('Đề xuất mua gói')}>Đề xuất mua gói ›</button> : undefined}
             menu={admin ? <RowMenu items={pkgMenu(p)} label={p.name} /> : undefined} />
         })}
-        {admin && offs.length > 0 && <button type="button" className="pkgc-off" aria-pressed={showOff} onClick={() => setShowOff(!showOff)}>
-          <b>Ngừng dùng ({offs.length})</b>{!showOff && <span className="sub">{offs.slice(0, 2).map(p => p.name).join(', ')}{offs.length > 2 ? ` và ${offs.length - 2} gói khác` : ''}</span>}<span className="pkgc-more">{showOff ? 'Ẩn ▴' : 'Hiện ▾'}</span></button>}
       </div>
       </div>
+      {/* Gói ngừng dùng: nút nhỏ dưới hàng thẻ (chốt 10/12), bấm Hiện thì các gói này hiện mờ trong hàng */}
+      {admin && offs.length > 0 && <button type="button" className="pkgc-off" aria-pressed={showOff} onClick={() => setShowOff(!showOff)}>
+        <b>Ngừng dùng ({offs.length})</b>{!showOff && <span>{offs.slice(0, 2).map(p => p.name).join(', ')}{offs.length > 2 ? ` và ${offs.length - 2} gói khác` : ''}</span>}<span className="pkgc-more">{showOff ? 'Ẩn ▴' : 'Hiện ▾'}</span></button>}
       {cur && <PackageDetail key={cur.id} pkg={cur} browse={admin || pkgSchools.has(cur.id)} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}
         slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]}
         onChanged={reload} onLevel={k => setFGs([...(LEVELS.find(l => l.k === k)?.grades ?? [])])} inGrades={selGrades} levelFilter={gtree} onEdit={tab => setEditPkg({ ...cur, tab })} />}
@@ -797,10 +806,11 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     }
     setBusy(true); setErr('')
     const row = { code: f.code.trim(), name: f.name, description: f.description, sort: Number(f.sort) || 0, active: f.active, draft: !!f.draft,
-      color: f.color || null, card_tagline: f.card_tagline.trim(), card_highlights: hl.map(x => x.trim()).filter(Boolean), card_footer: f.card_footer.trim() }
+      color: f.color || null, bg_url: f.bg_url || null, card_tagline: f.card_tagline.trim(), card_highlights: hl.map(x => x.trim()).filter(Boolean), card_footer: f.card_footer.trim() }
     const { data, error } = f.id ? await supabase.from('program_packages').update(row).eq('id', f.id).select('id')
       : await supabase.from('program_packages').insert(row).select('id')
     if (error && /draft/.test(error.message)) { setBusy(false); return setErr('Hãy chạy migration 202 trên Supabase để dùng trạng thái Đang tạo.') }
+    if (error && /bg_url/.test(error.message)) { setBusy(false); return setErr('Hãy chạy migration 205 trên Supabase để lưu hình nền của gói.') }
     if (error && /card_|'color'/.test(error.message)) { setBusy(false); return setErr('Hãy chạy migration 169 trên Supabase để lưu thẻ giới thiệu và màu gói.') }
     if (error || !data?.length) { setBusy(false); return setErr(frameErr(error ? error.message + ' ' + (error.code ?? '') : 'row-level')) }
     const id = data[0].id as string
@@ -872,13 +882,9 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     </div>
     <aside className="panel pkfpanel pdcard pkfside">
       <h4 className="pkfh">Thẻ giới thiệu</h4>
-      <div className="pkfpvl">Màu hiển thị</div>
-          <div className="pkfsws" role="radiogroup" aria-label="Màu hiển thị" title="Màu đầu thẻ, cột gói khi so sánh, viền chi tiết">
-            {SWATCH.map(c => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} className={'pkfsw' + (color === c ? ' on' : '')} style={{ background: c }} onClick={() => setF({ ...f, color: c })} />)}
-            <label className={'pkfswc' + (!SWATCH.includes(color) ? ' on' : '')}>{!SWATCH.includes(color) && <i style={{ background: color }} />}Màu khác…
-              <input type="color" value={color} onChange={e => setF({ ...f, color: e.target.value })} /></label>
-            {f.color && <button type="button" className="linkbtn" onClick={() => setF({ ...f, color: null })}>Màu mặc định</button>}
-          </div>
+      {/* Hình nền (chốt 10/12): chọn màu hoặc tải ảnh lên; thẻ xem trước bên dưới đổi theo */}
+      <div className="pkfpvl">Hình nền</div>
+      <BgPicker color={f.color} defColor={defColor} url={f.bg_url} onColor={c => setF({ ...f, color: c })} onUrl={u => setF({ ...f, bg_url: u })} swatches={SWATCH} />
       <div className="pkfpvl pkfpvl2">Xem trước thẻ</div>
       <PkgCard p={f} color={color} auto={auto(f, color)} />
       <div className="pkfsep">

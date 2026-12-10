@@ -308,38 +308,32 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   </>
 }
 
-/** Ô góp ý mới tại chỗ: bấm trúng chữ thì mặc định "Sửa chữ" (chữ hiện tại → sửa thành), không thì "Góp ý" */
+/** Ô góp ý mới tại chỗ (một form): bấm trúng chữ thì có "Chữ hiện tại → Sửa thành" (không bắt buộc), luôn có ô Góp ý.
+ *  Đổi chữ → góp ý sửa chữ (ô Góp ý thành lý do); không đổi chữ → góp ý thường. */
 function NewBox({ boxRef, head, oldText, msg, onCancel, onSend }: { boxRef: React.RefObject<HTMLDivElement>; head: string; oldText: string | null; msg: string; onCancel: () => void
   onSend: (v: { body: string; old_text?: string; new_text?: string; reason?: string }) => Promise<void> }) {
-  const [tab, setTab] = useState<'text' | 'note'>(oldText ? 'text' : 'note')
   const [body, setBody] = useState('')
-  const [from, setFrom] = useState(oldText ?? '')
   const [to, setTo] = useState(oldText ?? '')
-  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const ta = useRef<HTMLTextAreaElement>(null), toRef = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => { const t = setTimeout(() => { if (tab === 'text') { toRef.current?.focus(); toRef.current?.select() } else ta.current?.focus() }, 30); return () => clearTimeout(t) }, [tab])
-  const ok = tab === 'note' ? !!body.trim() : !!from.trim() && to.trim() !== from.trim()
+  useEffect(() => { const t = setTimeout(() => { if (oldText) { toRef.current?.focus(); toRef.current?.select() } else ta.current?.focus() }, 30); return () => clearTimeout(t) }, [])
+  const fix = !!oldText && to.trim() !== oldText.trim()
+  const ok = fix || !!body.trim()
   const go = async () => {
     if (!ok || busy) return; setBusy(true)
-    await onSend(tab === 'note' ? { body: body.trim() } : { old_text: from.trim(), new_text: to.trim(), reason: reason.trim() || undefined,
-      body: `Sửa “${from.trim()}” thành “${to.trim()}”${reason.trim() ? '. Lý do: ' + reason.trim() : ''}` })
+    await onSend(fix ? { old_text: oldText!.trim(), new_text: to.trim(), reason: body.trim() || undefined,
+      body: `Sửa “${oldText!.trim()}” thành “${to.trim()}”${body.trim() ? '. ' + body.trim() : ''}` } : { body: body.trim() })
     setBusy(false)
   }
   const key = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go() }
   return <div className="gypop" ref={boxRef} role="dialog" aria-label="Góp ý mới">
     <small className="gyhead">Góp ý mới · {head}</small>
-    <div className="gyseg" role="tablist">
-      <button type="button" role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}>Sửa chữ</button>
-      <button type="button" role="tab" aria-selected={tab === 'note'} className={tab === 'note' ? 'on' : ''} onClick={() => setTab('note')}>Góp ý</button>
-    </div>
-    {tab === 'note' ? <textarea rows={3} ref={ta} value={body} onChange={e => setBody(e.target.value)} maxLength={4000} placeholder="Nội dung góp ý…" aria-label="Nội dung góp ý" onKeyDown={key} />
-      : <>
-        <label className="gylbl"><span>Chữ hiện tại</span><textarea rows={1} value={from} onChange={e => setFrom(e.target.value)} maxLength={500} onKeyDown={key} /></label>
-        <label className="gylbl"><span>Sửa thành</span><textarea rows={1} ref={toRef} value={to} onChange={e => setTo(e.target.value)} maxLength={500} onKeyDown={key} /></label>
-        <details className="gyreasonbox"><summary>Thêm lý do (không bắt buộc)</summary>
-          <textarea rows={2} value={reason} onChange={e => setReason(e.target.value)} maxLength={1000} aria-label="Lý do" onKeyDown={key} /></details>
-      </>}
+    {oldText && <>
+      <div className="gylbl"><span>Chữ hiện tại</span><div className="gyold">{oldText}</div></div>
+      <label className="gylbl"><span>Sửa thành <small className="sub">(không bắt buộc)</small></span><textarea rows={1} ref={toRef} value={to} onChange={e => setTo(e.target.value)} maxLength={500} onKeyDown={key} /></label>
+    </>}
+    <label className="gylbl"><span>{oldText ? 'Góp ý / lý do' : 'Góp ý'}</span>
+      <textarea rows={oldText ? 2 : 3} ref={ta} value={body} onChange={e => setBody(e.target.value)} maxLength={4000} placeholder="Nội dung góp ý…" onKeyDown={key} /></label>
     {msg && <p className="msg">{msg}</p>}
     <div className="gyacts"><button type="button" onClick={onCancel}>Huỷ</button><button type="button" className="primary" disabled={!ok || busy} onClick={go}>{busy ? 'Đang gửi…' : 'Gửi góp ý'}</button></div>
   </div>

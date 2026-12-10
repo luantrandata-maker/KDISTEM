@@ -4889,3 +4889,4 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .gyfilters .msel{width:150px;flex:none}
 .gychips button{white-space:nowrap}
 .gychips{flex-wrap:nowrap;gap:4px}.gychips button{padding:3px 8px;font-size:calc(12px * var(--fz,1))}
+.gyold{padding:6px 8px;border-radius:6px;background:#f3f5f8;color:var(--muted);white-space:pre-wrap}

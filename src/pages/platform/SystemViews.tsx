@@ -33,7 +33,7 @@ export type Spec = {
   /** Thẻ tổng số riêng (thay cho hàng thẻ mặc định): items tính trên các dòng đã lọc; thẻ có k lọc danh sách theo fit[k].
    *  extra: dữ liệu phụ nạp một lần (vd. hoạt động nào đã được dùng trong bài giảng) */
   cards?: { items: (rows: Row[], extra: any) => CardStat[]; fit: Record<string, (r: Row, extra: any) => boolean>; extra?: () => Promise<any> }
-  /** Khối của dòng: có thì danh sách có cây Cấp → Khối bên trái */
+  /** Khối của dòng: có thì danh sách có cây Khối bên trái */
   grades?: (r: Row) => number[]
   /** Dòng nạp thêm từ bảng khác (vd. bài giảng KDI trong kho học liệu), lọc theo đơn vị như dòng chính */
   more?: () => Promise<Row[]>
@@ -139,8 +139,8 @@ export function SystemList({ spec, onOpen, actions, reloadKey = 0, listFirst, ro
   const base = fitted.filter(r => st === 'all' || spec.status?.get(r) === st)
   const cardFit = card ? spec.cards?.fit[card] : undefined
   const shown0 = cardFit ? base.filter(r => cardFit(r, extra)) : base
-  // Cây Cấp → Khối (spec.grades) lọc thêm danh sách chi tiết
-  const gt = useGradeTree('sys-' + spec.file, shown0, spec.grades ?? (() => []))
+  // Cây Khối (spec.grades, 09/12 bỏ tầng Cấp) lọc thêm danh sách chi tiết; trong bảng cây chạy theo Lọc theo cột / ô tìm (tree)
+  const gt = useGradeTree('sys-' + spec.file, shown0, spec.grades ?? (() => []), undefined, true)
   const shown = spec.grades ? gt.filter(shown0) : shown0
   const groups = [...shown.reduce((m, r) => m.set(r.org_id, [...(m.get(r.org_id) ?? []), r]), new Map<string, Row[]>())]
     .sort((a, b) => b[1].length - a[1].length || nameOf(a[0]).localeCompare(nameOf(b[0]), 'vi'))
@@ -232,8 +232,8 @@ export function SystemList({ spec, onOpen, actions, reloadKey = 0, listFirst, ro
           ...spec.stats.map(st => ({ key: 's_' + st.label, label: st.label, cell: (r: { id: string; list: Row[] | null }) => { if (!r.list) return '—'; const v = st.get(r.list); return typeof v === 'number' ? v.toLocaleString('vi-VN') : v } })),
         ] as DCol<{ id: string; list: Row[] | null }>[]} />}
 
-      {(org || view === 'list') && !spec.detail && <DataTable id={'sys-' + spec.file} rows={busy ? [] : shown.slice(0, SHOW)} rowKey={r => r.id} onRow={onOpen} rowMenu={rowMenu} left={tLeft} right={tRight}
-        aside={spec.grades && shown0.length ? gt.tree : undefined} empty={busy ? 'Đang tải…' : rows.length ? 'Không có dòng phù hợp bộ lọc.' : spec.empty}
+      {(org || view === 'list') && !spec.detail && <DataTable id={'sys-' + spec.file} rows={busy ? [] : spec.grades ? shown0 : shown.slice(0, SHOW)} rowKey={r => r.id} onRow={onOpen} rowMenu={rowMenu} left={tLeft} right={tRight}
+        tree={spec.grades && shown0.length ? gt.table : undefined} empty={busy ? 'Đang tải…' : rows.length ? 'Không có dòng phù hợp bộ lọc.' : spec.empty}
         cols={[...(!org && !listFirst ? [orgCol] : []),
           ...spec.cols.map((c, i) => {
             // Cột chỉ có nội dung dựng sẵn (không phải chữ) thì không có ô lọc
@@ -241,7 +241,7 @@ export function SystemList({ spec, onOpen, actions, reloadKey = 0, listFirst, ro
             return { key: 'c_' + c.label, label: c.label, fixed: i === 0, cell: c.get,
               text: plain ? (r: Row) => { const v = c.text ? c.text(r) : c.get(r); return typeof v === 'string' || typeof v === 'number' ? String(v) : '' } : undefined }
           }), ...(!org && listFirst ? [orgCol] : [])] as DCol<Row>[]} />}
-      {!busy && (org || view === 'list') && !spec.detail && shown.length > SHOW && <p className="sub">Hiện {SHOW}/{shown.length.toLocaleString('vi-VN')} dòng. Xuất Excel để có đủ, hoặc lọc thêm.</p>}
+      {!busy && (org || view === 'list') && !spec.detail && !spec.grades && shown.length > SHOW && <p className="sub">Hiện {SHOW}/{shown.length.toLocaleString('vi-VN')} dòng. Xuất Excel để có đủ, hoặc lọc thêm.</p>}
       {!busy && (org || view === 'list') && spec.detail && <>
         <div className="wrap"><table className="systable">
           <thead><tr>{!org && <th>Đơn vị</th>}{spec.cols.map(c => <th key={c.label}>{c.label}</th>)}</tr></thead>

@@ -32,6 +32,7 @@ import '../../styles/ppct.css'
 // Phương án 1 · Phân phối theo trường (thiết kế pa1-moi-*): KDI xem danh sách trường đã gán gói → bấm trường xem từng khối
 // → bấm khối xem lịch theo tuần (bố cục như màn gói). Trường tự tạo phân phối từ gói, KDI tạo giúp được.
 // Mỗi khối: Tạo từ gói → sửa tuần / tiết / tuần nghỉ → Gửi duyệt → Ban giám hiệu trường Duyệt & ban hành (báo giáo viên) hoặc Trả lại.
+// 200: cần duyệt hay không, ai duyệt (BGH · KDI · trường rồi KDI) theo thiết lập ở Quy trình phê duyệt; không cần duyệt thì nút là Ban hành.
 
 type Frame = { topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[]; modules: ProgramModule[] }
 type Data = { slots: OrgSlot[]; skips: Skip[]; plans: OrgPlan[]; names: Map<string, string> }
@@ -237,7 +238,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
         { key: 'by', label: 'Người soạn', w: '15%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
         { key: 'st', label: 'Trạng thái', w: '15%', text: r => !r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0], cell: ({ plan, s: sl }) => { const st = stOf(plan)
           if (!plan && slotBlock(sl)) return <span className="pp-pill muted pp-none" title="Chưa tạo được phân phối">{slotBlock(sl)}</span>
-          return <><Pill s={st}>{ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
+          return <><Pill s={st}>{st === 'pending' && plan?.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
             {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
         { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = r.plan && prog.get(r.plan.id); return x && x.total ? String(pct(x.taught, x.total)) : '' },
           cell: r => { const x = r.plan && prog.get(r.plan.id); return <Progress pct={x && x.total ? pct(x.taught, x.total) : null} plan={x && x.total ? pct(x.planned, x.total) : null} /> } },
@@ -338,6 +339,12 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   // Trường chưa có lịch riêng thì curriculum_calendar tự lấy lịch chung của KDI; chỉ chặn khi cả hai đều chưa có năm học này
   const [noCal, setNoCal] = useState(false)
   const parts = useTopicParts()
+  // 200: thiết lập duyệt của trường (đang tắt thì Gửi duyệt thành Ban hành) và việc người đang xem làm được với bản chờ duyệt
+  const [needReview, setNeedReview] = useState(true)
+  const [mode, setMode] = useState<'publish' | 'forward' | null>(null)
+  useEffect(() => { if (plan?.org_id) supabase.rpc('ppct_review_get', { p_org: plan.org_id }).then(({ data }) => setNeedReview((data as { effective?: { enabled: boolean } } | null)?.effective?.enabled ?? true)) }, [plan?.org_id])
+  useEffect(() => { if (isNew || plan?.status !== 'pending') { setMode(null); return }
+    supabase.rpc('ppct_org_review_mode', { p_plan: plan.id }).then(({ data }) => setMode((data as 'publish' | 'forward' | null) ?? null)) }, [plan?.id, plan?.status, plan?.review_step])
   // 184: bản phân phối năm học trước của cùng khối (phiên bản đang dùng, hoặc bản đang soạn) để "Lấy từ năm trước"
   const [prevSrc, setPrevSrc] = useState<{ year: string; label: string; layout: unknown; items: PlanItem[] } | null>(null)
   // Sau khi chép từ năm trước: chủ đề cần trường xếp lại (thẻ "Cần xếp lại" ở cột phải)
@@ -617,6 +624,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const schoolName = d.names.get(plan.org_id) ?? '(trường)'
   const pkg = fr.packages.find(p => p.id === plan.package_id)
   const lastSubmit = log.find(l => l.action === 'submit')
+  const atKdi = st === 'pending' && plan.review_step === 'kdi'
+  const canReview = st === 'pending' && !!mode
 
   async function startEdit() {
     if (st === 'approved' && !confirm(`Sửa sẽ tạo Phiên bản ${ver + 1} (đang soạn). Giáo viên vẫn dạy theo Phiên bản ${ver} cho tới khi bản mới được duyệt. Tiếp tục?`)) return
@@ -717,7 +726,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
           {isNew ? <span className="pp-pill muted">Tạo mới</span> : <span className={'pp-pill ' + ORG_STATUS[st][1]}>{live != null ? `Phiên bản ${ver} · ` : ''}{ORG_STATUS[st][0]}</span>}
           {items.length > 0 && (valid ? <span className="pp-pill ok">✓ Hợp lệ</span> : <span className="pp-pill bad">Chưa hợp lệ</span>)}</div>
         <div className="sub pp-hsub">{plan.name} · Năm học {plan.school_year}{isNew ? ' · Chọn chủ đề hoặc học phần của gói, lịch tự xếp' : <> · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
-          : st === 'pending' && lastSubmit ? `${lastSubmit.by_name || 'Trường'} gửi duyệt lúc ${fmtAt(lastSubmit.at)}`
+          : st === 'pending' && lastSubmit ? `${lastSubmit.by_name || 'Trường'} gửi duyệt lúc ${fmtAt(lastSubmit.at)}${atKdi ? ' · trường đã duyệt, chờ KDI duyệt' : ''}`
           : st === 'rejected' && log[0]?.action === 'reject' ? <span className="pp-unsaved">Bị trả lại: {log[0].note}</span>
           : st === 'approved' ? `Ban hành lúc ${fmtAt(plan.approved_at)}` : `Lưu lúc ${fmtAt(plan.updated_at)}`}</>}</div>
       </div>
@@ -733,11 +742,12 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
           <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
         </> : <>
           <ActionBar items={[
-            approver && st === 'pending' && { key: 'rej', label: 'Trả lại', disabled: busy, onClick: () => setRej(true) },
-            approver && st === 'pending' && { key: 'ok', label: 'Duyệt & ban hành', kind: 'primary', disabled: busy || !valid, title: valid ? undefined : 'Bản chưa hợp lệ',
-              onClick: () => act('ppct_org_review', { p_plan: plan.id, p_ok: true, p_note: '' }, `Đã duyệt và ban hành. ${teachers} giáo viên nhận thông báo.`) },
-            mayEdit && (st === 'draft' || st === 'rejected') && { key: 'sub', label: 'Gửi duyệt', kind: 'primary', disabled: busy || !valid, title: valid ? undefined : 'Bản chưa hợp lệ, xem mục Kiểm tra',
-              onClick: () => act('ppct_org_submit', { p_plan: plan.id, p_note: '' }, 'Đã gửi ban giám hiệu duyệt.') },
+            canReview && { key: 'rej', label: 'Trả lại', disabled: busy, onClick: () => setRej(true) },
+            canReview && { key: 'ok', label: mode === 'forward' ? 'Duyệt, chuyển KDI' : 'Duyệt & ban hành', kind: 'primary', disabled: busy || !valid, title: valid ? undefined : 'Bản chưa hợp lệ',
+              onClick: () => act('ppct_org_review', { p_plan: plan.id, p_ok: true, p_note: '' }, mode === 'forward' ? 'Đã duyệt, chuyển KDI duyệt.' : `Đã duyệt và ban hành. ${teachers} giáo viên nhận thông báo.`) },
+            mayEdit && (st === 'draft' || st === 'rejected') && { key: 'sub', label: needReview ? 'Gửi duyệt' : 'Ban hành', kind: 'primary', disabled: busy || !valid, title: valid ? undefined : 'Bản chưa hợp lệ, xem mục Kiểm tra',
+              onClick: () => (needReview || confirm(`Ban hành phân phối khối ${plan.grade}? Giáo viên của khối nhận thông báo.`))
+                && act('ppct_org_submit', { p_plan: plan.id, p_note: '' }, needReview ? 'Đã gửi duyệt.' : `Đã ban hành. ${teachers} giáo viên nhận thông báo.`) },
             mayEdit && { key: 'edit', label: 'Sửa', icon: 'pencil', disabled: busy, onClick: startEdit },
             mayEdit && st !== 'approved' && { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', disabled: busy,
               title: drafting ? `Bỏ Phiên bản ${ver}, quay về Phiên bản ${live}` : undefined,
@@ -781,7 +791,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <aside className="pp-side pp-side3">
         <div className="pp-col">
         {isNew && redo && <RedoCard r={redo} weekOf={id => sorted.find(i => i.topic_id === id)?.week_from} goWeek={goWeek} />}
-        <section className="panel pp-checks"><div className="pp-chk-h"><h4>Kiểm tra trước khi {approver && st === 'pending' ? 'duyệt' : 'gửi duyệt'}</h4>
+        <section className="panel pp-checks"><div className="pp-chk-h"><h4>Kiểm tra trước khi {canReview ? 'duyệt' : needReview ? 'gửi duyệt' : 'ban hành'}</h4>
           {nErr > 0 && <span className="pp-pill bad">{nErr} lỗi</span>}{nWarn > 0 && <span className="pp-pill warn">{nWarn} cảnh báo</span>}</div>
           {checks.map((c, k) => <div key={k} className={'pp-ck ' + c.lv}><span className="i">{c.lv === 'ok' ? '✓' : '!'}</span>
             <div className="pp-ckt"><b>{c.label}</b>{(c.note || (c.week && c.lv !== 'ok')) && <div>{c.note}{c.week && c.lv !== 'ok' ? <> <button type="button" className="linkbtn" onClick={() => goWeek(c.week!)}>Xem Tuần {c.week}</button></> : null}</div>}</div>

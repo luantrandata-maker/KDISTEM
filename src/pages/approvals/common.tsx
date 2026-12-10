@@ -1,4 +1,5 @@
 import { Icon } from '../../components/Icon'
+import { ONLY_PH1 } from '../../lib/nav'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
@@ -16,6 +17,14 @@ export const KINDS: [string, string][] = [
   ['curriculum_plan', 'Phân phối chương trình'], ['edu_program', 'Chương trình giáo dục'], ['lesson_plan', 'Giáo án'],
 ]
 export const KIND_LABEL = Object.fromEntries(KINDS) as Record<string, string>
+// Site xem thử chỉ phân hệ 1 (VITE_ONLY_PH1): hộp và quy trình phê duyệt chỉ có hồ sơ của phân hệ 1
+// PPCT mới có thẻ thiết lập riêng (PpctReview, 200), đề xuất mua gói duyệt qua Hộp phê duyệt (đã ẩn): không hiện
+const PH1_KINDS = new Set(['lesson_plan'])
+export const kindShown = (k: string) => !ONLY_PH1 || PH1_KINDS.has(k)
+export const KINDS_SHOWN = KINDS.filter(([k]) => kindShown(k))
+/** Quy trình phê duyệt: bỏ thẻ phân phối / chương trình giáo dục kiểu cũ (mô hình 057–059), PPCT mới dùng thẻ PpctReview (200) */
+const OLD_KINDS = new Set(['curriculum_plan', 'edu_program'])
+export const WF_KINDS = KINDS_SHOWN.filter(([k]) => !OLD_KINDS.has(k))
 export const STATUS: Record<string, [string, string, string]> = {
   pending: ['hourglass', 'Chờ duyệt', 'warn'], approved: ['✓', 'Đã duyệt', 'good'], rejected: ['✕', 'Từ chối', 'bad'], cancelled: ['−', 'Đã rút', ''],
   draft: ['✎', 'Nháp', ''],

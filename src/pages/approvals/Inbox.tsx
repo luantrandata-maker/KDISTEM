@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Tabs } from '../teacher/common'
-import { KIND_LABEL, KINDS, StepTrail, StatusPill, fmt, decideText, approvalError, type Req, type Action } from './common'
+import { KIND_LABEL, KINDS_SHOWN, kindShown, StepTrail, StatusPill, fmt, decideText, approvalError, type Req, type Action } from './common'
 
 type T = 'mine' | 'sent' | 'open' | 'done'
 const DECISION: Record<string, string> = { approve: 'Duyệt', reject: 'Từ chối', comment: 'Ghi chú', cancel: 'Rút hồ sơ' }
@@ -60,7 +60,7 @@ export function ApprovalInbox({ orgId }: { orgId: string | null }) {
   }
 
   if (err) return <p className="msg">{err}</p>
-  const rows = lists[tab].filter(r => !kind || r.kind === kind)
+  const rows = lists[tab].filter(r => kindShown(r.kind) && (!kind || r.kind === kind))
   const mineIds = new Set(lists.mine.map(r => r.id))
   return (
     <>
@@ -68,7 +68,7 @@ export function ApprovalInbox({ orgId }: { orgId: string | null }) {
         <Tabs items={[['mine', 'Chờ tôi duyệt', lists.mine.length], ['sent', 'Tôi đã gửi', lists.sent.length],
           ['open', 'Đang xử lý', lists.open.length], ['done', 'Đã xong']]} value={tab} onChange={t => { setTab(t); setOpen(null) }} />
         <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Loại hồ sơ">
-          <option value="">Tất cả loại hồ sơ</option>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          <option value="">Tất cả loại hồ sơ</option>{KINDS_SHOWN.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
       {msg && <p className="msg">{msg}</p>}

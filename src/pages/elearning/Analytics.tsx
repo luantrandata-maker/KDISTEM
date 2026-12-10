@@ -44,8 +44,8 @@ export default function Analytics({ orgId, kind }: { orgId: string | null; kind:
       topics.map(t => [t.subject, t.grade, t.topic, LEVEL[t.level] ?? t.level, t.questions, t.answers, t.rate, t.students, t.weak_students]), 'Nội dung cần ôn')
   }
   const rows = kind === 'hard' ? hard : topics
-  const gHard = useGradeTree('el-hard', hard ?? [], h => h.grade ? [h.grade] : [], 'câu hỏi')
-  const gTopic = useGradeTree('el-review', topics ?? [], t => t.grade ? [t.grade] : [], 'chủ đề')
+  const gHard = useGradeTree('el-hard', hard ?? [], h => h.grade ? [h.grade] : [], 'câu hỏi', true)
+  const gTopic = useGradeTree('el-review', topics ?? [], t => t.grade ? [t.grade] : [], 'chủ đề', true)
   const left = <>
     <span className="elms"><MultiSelect compact value={f.exams} onChange={v => setF({ ...f, exams: v })} options={exams.map(x => [x.id, x.title] as MsOption)} placeholder="Tất cả đề" ariaLabel="Đề luyện" /></span>
     {classes.length > 0 && <span className="elms"><MultiSelect compact value={f.cls} onChange={v => setF({ ...f, cls: v })} options={classes.map(c => [c.id, c.name] as MsOption)} placeholder="Tất cả lớp" ariaLabel="Lớp" /></span>}

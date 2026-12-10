@@ -27,7 +27,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
   platform: [
     { title: 'Tổng quan', items: ['Tổng quan hệ thống', 'Thiết lập chung', 'Phân hệ & mức sử dụng', 'Sơ đồ hệ thống', 'Thuật ngữ chuẩn'] },
     { title: 'Vận hành KDI', items: ['Thông tin khách hàng', 'Gói dịch vụ & hợp đồng', 'Đơn đặt gói STEM', 'Triển khai khách hàng', 'Vấn đề & phản hồi', 'Nghiệm thu & doanh thu'] },
-    { title: 'Lõi · Tổ chức & quy trình', items: ['Cây tổ chức', 'Cơ sở triển khai', 'Người dùng & vai trò', 'Vai trò & quyền mặc định', 'Lời mời', 'Hộp phê duyệt', 'Quy trình phê duyệt', 'Thông báo'] },
+    { title: 'Tổ chức & quy trình', items: ['Cây tổ chức', 'Cơ sở triển khai', 'Người dùng & vai trò', 'Vai trò & quyền mặc định', 'Lời mời', 'Hộp phê duyệt', 'Quy trình phê duyệt', 'Thông báo'] },
     { title: 'Quản trị chung · Kỹ thuật & bảo mật', items: ['Tích hợp & dữ liệu', 'Ứng dụng di động & ngoại tuyến', 'Sao lưu & xuất dữ liệu', 'Bảo mật tài khoản', 'Điều khoản & dữ liệu cá nhân', 'Nhật ký hệ thống', 'Cấu hình chung (năm học)', 'Giao diện & thương hiệu', 'Trợ lý AI'] },
     // 5 phân hệ nghiệp vụ theo file rà soát menu (16/10, "Menu_STEM_ra_soat_chinh_sua.xlsx")
     { title: '1. Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
@@ -86,14 +86,15 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
 }
 
 // Site xem thử chỉ phân hệ 1 (biến build VITE_ONLY_PH1=1, đặt ở Worker xem thử, không đặt ở site chính):
-// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu" và Hộp phê duyệt (để thử luồng duyệt).
+// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu"; ẩn cả Tổ chức & quy trình (Quy trình phê duyệt).
+// Duyệt PPCT, học liệu làm ngay tại trang của nó nên không cần Hộp phê duyệt.
 // Cổng không có mục nào của phân hệ 1 (phụ huynh, giám khảo) giữ nguyên menu.
 export const ONLY_PH1 = import.meta.env.VITE_ONLY_PH1 === '1'
 if (ONLY_PH1) {
-  const keep = new Set(['Hộp phê duyệt', ...Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items)])
+  const keep = new Set(Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items))
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keep.has(i)) })).filter(g => g.items.length)
-    if (gs.some(g => g.items.some(i => i !== 'Hộp phê duyệt'))) NAV[r] = gs
+    if (gs.length) NAV[r] = gs
   })
 }
 

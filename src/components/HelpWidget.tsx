@@ -25,6 +25,35 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
   // Ẩn nút Trợ giúp khi nó che nội dung: thu thành thẻ nhỏ sát mép phải, nhớ trên máy
   const [mini, setMini] = useState(() => { try { return localStorage.getItem('help.mini') === '1' } catch { return false } })
   const setMiniSave = (v: boolean) => { setMini(v); try { localStorage.setItem('help.mini', v ? '1' : '0') } catch { /* bỏ qua */ } }
+  // Thẻ nhỏ kéo lên xuống dọc mép phải (như nút eJOY): bấm = hiện nút Trợ giúp, kéo = dời chỗ; nhớ vị trí trên máy.
+  // Vị trí đặt vào biến CSS --helpy (khoảng cách tới đáy) để nút Góp ý đi kèm cùng dời theo.
+  const [y, setY] = useState(() => { try { return Number(localStorage.getItem('help.y')) || 90 } catch { return 90 } })
+  const drag = useRef<{ y0: number; b0: number; moved: boolean } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const clampY = (b: number) => Math.max(8, Math.min(window.innerHeight - 56, b))
+  useEffect(() => {
+    const put = () => document.documentElement.style.setProperty('--helpy', clampY(y) + 'px')
+    put(); window.addEventListener('resize', put); return () => window.removeEventListener('resize', put)
+  }, [y])
+  const tabDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return
+    drag.current = { y0: e.clientY, b0: clampY(y), moved: false }; e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const tabMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current; if (!d) return
+    if (!d.moved && Math.abs(e.clientY - d.y0) < 4) return
+    if (!d.moved) setDragging(true)
+    d.moved = true; setY(clampY(d.b0 - (e.clientY - d.y0)))
+  }
+  const tabUp = () => {
+    const d = drag.current; drag.current = null; setDragging(false); if (!d) return
+    if (d.moved) { try { localStorage.setItem('help.y', String(Math.round(clampY(y)))) } catch { /* bỏ qua */ } } else setMiniSave(false)
+  }
+  const tabKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    e.preventDefault(); const v = clampY(y + (e.key === 'ArrowUp' ? 20 : -20)); setY(v)
+    try { localStorage.setItem('help.y', String(Math.round(v))) } catch { /* bỏ qua */ }
+  }
   const [tab, setTab] = useState<Tab>('chat')
   const [draft, setDraft] = useState<{ subject: string; description: string } | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
@@ -87,7 +116,8 @@ export default function HelpWidget({ role, page, menu, go, brand, fb }: { role: 
             : <Tickets role={role} page={page} draft={draft} clearDraft={() => setDraft(null)} go={go} focus={focus} unread={unread} markRead={markRead} />}
         </div>
       </div>}
-      {mini && !open ? <button type="button" className="helptab" onClick={() => setMiniSave(false)} title="Hiện nút Trợ giúp" aria-label="Hiện nút Trợ giúp">
+      {mini && !open ? <button type="button" className={'helptab' + (dragging ? ' drag' : '')} onPointerDown={tabDown} onPointerMove={tabMove} onPointerUp={tabUp} onPointerCancel={() => { drag.current = null; setDragging(false) }}
+        onKeyDown={tabKey} onClick={e => { if (e.detail === 0) setMiniSave(false) }} title="Bấm để hiện Trợ giúp · kéo lên xuống để dời chỗ" aria-label="Hiện nút Trợ giúp (mũi tên lên xuống để dời chỗ)">
         {unreadCount > 0 && <span className="fabcount" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}?</button> : <>
       <button className={'helpfab' + (open ? ' on' : '')} onClick={() => { if (!open && unreadCount) setTab(unreadCount === fbUnread ? 'mine' : 'ticket'); setOpen(!open) }} aria-expanded={open}
         aria-label={open ? 'Đóng trợ giúp' : unreadCount ? `Mở trợ giúp — ${unreadCount} phản hồi mới từ KDI` : 'Mở trợ giúp'}>

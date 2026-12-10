@@ -5010,3 +5010,5 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .termchip-sep{display:block;border-top:1px solid var(--line);margin:4px 0}
 .termchip-menu .termchip-manage{color:var(--primary)}.termchip-empty{padding:7px 10px;color:var(--muted);font-size:calc(13px * var(--fz,1))}
 @media (max-width:640px){.termchip-btn small{display:none}}
+/* Ít gói (vd tab Ngừng dùng chỉ 1 gói): thẻ giữ cỡ thường, không kéo hết bề ngang */
+.pkgcards>.pkgc{max-width:440px;width:100%}

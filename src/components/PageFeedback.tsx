@@ -1,17 +1,21 @@
-// Góp ý ngay trên trang (migration 203).
+// Góp ý ngay trên trang (migration 203, 204).
+//  • Hai loại: "Góp ý giao diện, từ ngữ" (kind 'ui': gắn chỗ trên màn; bấm trúng chữ thì có Sửa chữ: chữ hiện tại → sửa thành)
+//    và "Góp ý khác" (kind 'other': góp ý chung, tiêu đề + nội dung + tối đa 3 ảnh).
+//  • Người cùng đơn vị thấy góp ý của nhau (ghim của người khác mờ hơn), KDI thấy tất cả.
 //  • Nút "Góp ý (n)" cạnh nút Trợ giúp: bấm để vào chế độ góp ý (viền cam, Esc thoát), bấm vào chỗ muốn góp ý → ghim đánh số + ô nhập → "Gửi góp ý".
 //    Trong chế độ góp ý, các ghim đã gửi trên màn này hiện lại; bấm ghim để xem nội dung, trạng thái, KDI trả lời.
 //  • Lưu: màn (portal + mục menu), trang con đang mở, chỗ (đường dẫn phần tử + chữ trong phần tử + vị trí bấm), vai trò đang xem.
-//  • MyFeedback: tab "Góp ý của tôi" trong khung Trợ giúp. FeedbackAdmin: tab "Góp ý trang thử" của KDI (Vấn đề & phản hồi).
+//  • FeedbackList: tab "Góp ý" trong khung Trợ giúp (Tất cả / 2 loại, lọc người, trạng thái, màn). FeedbackAdmin: tab "Góp ý trang thử" của KDI (Vấn đề & phản hồi).
 //  • "Mở đúng chỗ": phát sự kiện 'feedback-open' { id } → lớp góp ý mở đúng màn và hiện ghim.
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { RoleKey } from '../lib/nav'
 import { DataTable, type Col } from './DataTable'
 import { Icon } from './Icon'
+import { MultiSelect } from './MultiSelect'
 
 export type Feedback = {
-  id: string; no: number; org_id: string | null; author: string | null; portal: string; page: string; page_label: string | null
+  id: string; no: number; kind: 'ui' | 'other'; title: string | null; old_text: string | null; new_text: string | null; reason: string | null; images: string[] | null; org_id: string | null; author: string | null; portal: string; page: string; page_label: string | null
   context: string | null; target: string | null; locator: Loc; body: string; acting_role: string | null
   status: 'new' | 'in_progress' | 'done'; reply: string | null; replied_at: string | null; created_at: string
   org_name?: string | null; author_name?: string | null
@@ -24,6 +28,38 @@ export const FbPill = ({ s }: { s: Feedback['status'] }) => <span className={'pi
 const fmt = (iso: string | null) => iso ? new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'
 const errText = (m: string) => /schema cache|does not exist|relation/i.test(m) ? 'Chức năng góp ý cần chạy migration 203_page_feedback.sql.' : m
 const where = (f: Pick<Feedback, 'page_label' | 'page' | 'context' | 'target'>) => [f.context, f.target].filter(Boolean).join(' · ')
+export const FB_KIND: Record<Feedback['kind'], string> = { ui: 'Giao diện, từ ngữ', other: 'Góp ý khác' }
+/** Tiêu đề một góp ý: góp ý khác dùng tiêu đề người gửi đặt, góp ý giao diện dùng tên màn */
+const headOf = (f: Feedback) => f.kind === 'other' ? f.title || 'Góp ý khác' : f.page_label ?? f.page
+/** Nội dung: sửa chữ hiện ~~cũ~~ → mới (kèm lý do nếu có), còn lại là nội dung góp ý */
+export function FbBody({ f }: { f: Feedback }) {
+  if (f.old_text != null) return <div className="gybody"><del className="gydel">{f.old_text}</del> → <ins className="gyins">{f.new_text || '(bỏ chữ này)'}</ins>
+    {f.reason && <small className="gyreason">Lý do: {f.reason}</small>}</div>
+  return <p className="gybody">{f.body}</p>
+}
+const textOfFb = (f: Feedback) => f.old_text != null ? `${f.old_text} → ${f.new_text ?? ''}${f.reason ? ' · ' + f.reason : ''}` : f.body
+const loadFeed = async () => {
+  const { data, error } = await supabase.rpc('page_feedback_feed')
+  return { rows: ((data as Feedback[]) ?? []).map(f => ({ ...f, kind: f.kind ?? 'ui' })), error: error ? errText(error.message) : '' }
+}
+let meId: string | null | undefined
+const useMe = () => {
+  const [me, setMe] = useState<string | null>(meId ?? null)
+  useEffect(() => { if (meId === undefined) supabase.auth.getUser().then(({ data }) => { meId = data.user?.id ?? null; setMe(meId) }) }, [])
+  return me
+}
+
+// ================= Ảnh góp ý (bucket "feedback-images", 204) =================
+const IMG_BUCKET = 'feedback-images'
+export function FbImages({ paths }: { paths: string[] | null }) {
+  const [urls, setUrls] = useState<string[]>([])
+  useEffect(() => {
+    if (!paths?.length) return
+    supabase.storage.from(IMG_BUCKET).createSignedUrls(paths, 3600).then(({ data }) => setUrls((data ?? []).map(d => d.signedUrl).filter(Boolean) as string[]))
+  }, [paths?.join('|')])
+  if (!paths?.length) return null
+  return <div className="gythumbs">{urls.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`Ảnh ${i + 1}`} /></a>)}</div>
+}
 
 // ================= Định vị phần tử =================
 const clean = (s: string | null | undefined, n = 80) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -78,7 +114,20 @@ function findEl(loc: Loc): Element | null {
 }
 
 // ================= Lớp góp ý trên trang =================
-type Pending = { el: Element; loc: Loc; target: string; context: string | null }
+type Pending = { el: Element; loc: Loc; target: string; context: string | null; oldText: string | null }
+/** Chữ của phần tử nhỏ nhất dưới chuột (để Sửa chữ): có chữ trực tiếp, không quá dài */
+function leafText(t: Element | null): string | null {
+  let e: Element | null = t
+  while (e && !e.matches(BIG)) {
+    const own = Array.from(e.childNodes).some(n => n.nodeType === 3 && (n.textContent ?? '').trim())
+    if (own || e.matches('input, textarea')) {
+      const s = e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement ? (e.value || e.placeholder) : clean((e as HTMLElement).innerText, 300)
+      return s && s.length <= 200 ? s.trim() : null
+    }
+    e = e.parentElement
+  }
+  return null
+}
 export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   portal: RoleKey; page: string; pageLabel: string; acting: string
   /** Mở màn của góp ý; false nếu tài khoản này không có màn đó */
@@ -87,6 +136,9 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   dock: 'fab' | 'open' | 'mini'
 }) {
   const [mode, setMode] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [other, setOther] = useState(false)
+  const me = useMe()
   const [items, setItems] = useState<Feedback[]>([])
   const [kdi, setKdi] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
@@ -98,12 +150,10 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   const showPins = mode || !!focus
 
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setKdi(!!data)) }, [])
-  // KDI thấy góp ý của mọi người (kèm tên người gửi), người khác chỉ thấy của mình (RLS)
+  // Góp ý giao diện trên màn này: của mình, của người cùng đơn vị; KDI thấy tất cả (page_feedback_feed, 204)
   async function load() {
-    const { data, error } = kdi ? await supabase.rpc('page_feedback_list')
-      : await supabase.from('page_feedback').select('*').eq('portal', portal).eq('page', page).order('no')
-    if (error) { setItems([]); return }
-    setItems(((data as Feedback[]) ?? []).filter(f => f.portal === portal && f.page === page).sort((a, b) => a.no - b.no)); els.current.clear()
+    const { rows } = await loadFeed()
+    setItems(rows.filter(f => f.kind === 'ui' && f.portal === portal && f.page === page).sort((a, b) => a.no - b.no)); els.current.clear()
   }
   useEffect(() => { setPending(null) }, [portal, page])
   useEffect(() => { load(); const f = () => load(); window.addEventListener('feedback-changed', f); return () => window.removeEventListener('feedback-changed', f) }, [portal, page, kdi])
@@ -113,9 +163,10 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   useEffect(() => {
     const h = async (e: Event) => {
       const id = (e as CustomEvent<{ id: string }>).detail?.id; if (!id) return
-      const { data } = await supabase.from('page_feedback').select('*').eq('id', id).maybeSingle()
-      const f = data as Feedback | null; if (!f) return
-      setMode(false); setPending(null)
+      const f = (await loadFeed()).rows.find(x => x.id === id); if (!f) return
+      setMode(false); setPending(null); setMenu(false)
+      // Góp ý khác không gắn chỗ: mở màn đã gửi (nếu được) và hiện ô góp ý giữa màn
+      if (f.kind === 'other') { if (!(f.portal === portal && f.page === page)) goRef.current(f.portal, f.page); return setFocus({ id, row: f }) }
       const here = f.portal === portal && f.page === page
       if (!here && !goRef.current(f.portal, f.page))
         return setFocus({ id, row: f, note: `Màn “${f.page_label ?? f.page}” thuộc giao diện ${f.acting_role ?? f.portal}, tài khoản này không mở được. Dùng “Xem như” để mở đúng màn.` })
@@ -148,7 +199,7 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
       const el = pick(e.target); if (!el) return
       e.preventDefault(); e.stopPropagation()
       const r = el.getBoundingClientRect()
-      setPending({ el, target: labelOf(el), context: contextNow(), loc: { path: pathOf(el), tag: el.tagName.toLowerCase(), text: textOf(el),
+      setPending({ el, oldText: leafText(e.target as Element), target: labelOf(el), context: contextNow(), loc: { path: pathOf(el), tag: el.tagName.toLowerCase(), text: textOf(el),
         rx: r.width ? +((e.clientX - r.left) / r.width).toFixed(3) : 0, ry: r.height ? +((e.clientY - r.top) / r.height).toFixed(3) : 0,
         vx: +(e.clientX / innerWidth).toFixed(3), vy: +(e.clientY / innerHeight).toFixed(3) } })
       setFocus(null)
@@ -166,14 +217,14 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
 
   // Esc: đóng ô đang mở trước, rồi thoát chế độ góp ý (chặn Esc "quay lại" của trang chi tiết)
   useEffect(() => {
-    if (!mode && !focus && !pending) return
+    if (!mode && !focus && !pending && !menu) return
     const k = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.preventDefault(); e.stopPropagation()
-      if (pending) setPending(null); else if (focus) setFocus(null); else setMode(false)
+      if (menu) setMenu(false); else if (pending) setPending(null); else if (focus) setFocus(null); else setMode(false)
     }
     document.addEventListener('keydown', k, true); return () => document.removeEventListener('keydown', k, true)
-  }, [mode, focus, pending])
+  }, [mode, focus, pending, menu])
 
   // Ghim bám theo phần tử khi cuộn / đổi cỡ: cập nhật vị trí mỗi khung hình (chỉ khi đang hiện ghim)
   useEffect(() => {
@@ -214,10 +265,10 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
     return () => cancelAnimationFrame(raf)
   }, [showPins, pending, items, focus])
 
-  async function send(body: string) {
+  async function send(v: { body: string; old_text?: string; new_text?: string; reason?: string }) {
     if (!pending) return
-    const { error } = await supabase.from('page_feedback').insert({ portal, page, page_label: pageLabel, context: pending.context, target: pending.target,
-      locator: pending.loc, body: body.trim(), acting_role: acting })
+    const { error } = await supabase.from('page_feedback').insert({ kind: 'ui', portal, page, page_label: pageLabel, context: pending.context, target: pending.target,
+      locator: pending.loc, acting_role: acting, ...v })
     if (error) return setMsg(errText(error.message))
     setMsg(''); setPending(null); await load(); window.dispatchEvent(new Event('feedback-changed'))
   }
@@ -227,42 +278,130 @@ export function FeedbackLayer({ portal, page, pageLabel, acting, go, dock }: {
   return <>
     {(mode || pending || focus) && <div className="gyui">
       {mode && <div className="gyframe" aria-hidden="true" />}
-      {mode && <div className="gybanner" role="status">Đang góp ý: bấm vào chỗ muốn góp ý trên màn
+      {mode && <div className="gybanner" role="status">Đang góp ý: bấm vào chỗ hoặc chữ muốn góp ý · nút và menu tạm không hoạt động
         <button type="button" onClick={() => { setMode(false); setPending(null) }}>Thoát (Esc)</button></div>}
       <div className="gyhover" ref={hover} />
       {pending && !pending.el.matches(BIG) && <div className="gysel" ref={sel} />}
-      {showPins && items.map(f => <button key={f.id} type="button" className={'gypin ' + f.status + (focus?.id === f.id ? ' on' : '')} ref={n => { if (n) pins.current.set(f.id, n); else pins.current.delete(f.id) }}
-        onClick={() => { setPending(null); setFocus(focus?.id === f.id ? null : { id: f.id }) }} title={`#${f.no} · ${clean(f.body, 80)}`} aria-label={`Góp ý #${f.no}`}>{f.no}</button>)}
+      {showPins && items.map(f => <button key={f.id} type="button" className={'gypin ' + f.status + (focus?.id === f.id ? ' on' : '') + (me && f.author !== me ? ' others' : '')} ref={n => { if (n) pins.current.set(f.id, n); else pins.current.delete(f.id) }}
+        onClick={() => { setPending(null); setFocus(focus?.id === f.id ? null : { id: f.id }) }} title={`#${f.no} · ${clean(textOfFb(f), 80)}${f.author_name ? ' · ' + f.author_name : ''}`} aria-label={`Góp ý #${f.no}`}>{f.no}</button>)}
       {pending && <span className="gypin pend" ref={n => { if (n) pins.current.set('new', n); else pins.current.delete('new') }}>+</span>}
       {pending ? <NewBox key={pending.loc.path} boxRef={pop} head={`${pageLabel}${pending.context ? ' › ' + pending.context : ''} · ${pending.target} · đang xem như ${acting}`}
-        msg={msg} onCancel={() => { setPending(null); setMsg('') }} onSend={send} />
+        oldText={pending.oldText} msg={msg} onCancel={() => { setPending(null); setMsg('') }} onSend={send} />
         : cur && <ViewBox key={cur.id} boxRef={pop} f={cur} note={focus?.note} kdi={kdi} onClose={() => setFocus(null)}
           onChanged={() => { load(); window.dispatchEvent(new Event('feedback-changed')) }} />}
     </div>}
-    <button type="button" className={'gyfab gyui ' + dock + (mode ? ' on' : '')} aria-pressed={mode} onClick={e => { e.currentTarget.blur(); setMode(!mode); setPending(null); setFocus(null) }}
-      title={mode ? 'Thoát chế độ góp ý (Esc)' : 'Góp ý ngay trên màn này'}>
+    {menu && <div className={'gymenu gyui ' + dock} role="menu">
+      <button type="button" role="menuitem" onClick={() => { setMenu(false); setMode(true) }}><b>Góp ý giao diện, từ ngữ</b><small>Bấm vào chỗ trên màn để góp ý hoặc sửa chữ</small></button>
+      <button type="button" role="menuitem" onClick={() => { setMenu(false); setOther(true) }}><b>Góp ý khác</b><small>Góp ý chung, kèm ảnh</small></button>
+    </div>}
+    {other && <OtherBox head={`${pageLabel}${contextNow() ? ' › ' + contextNow() : ''}`} onClose={() => setOther(false)}
+      onSend={async v => {
+        const { error } = await supabase.from('page_feedback').insert({ kind: 'other', portal, page, page_label: pageLabel, context: contextNow(), acting_role: acting, ...v })
+        if (error) return errText(error.message)
+        setOther(false); window.dispatchEvent(new Event('feedback-changed')); return ''
+      }} />}
+    <button type="button" className={'gyfab gyui ' + dock + (mode || menu ? ' on' : '')} aria-pressed={mode} aria-expanded={menu} onClick={e => {
+      e.currentTarget.blur(); setPending(null); setFocus(null)
+      if (mode) setMode(false); else setMenu(!menu)
+    }} title={mode ? 'Thoát chế độ góp ý (Esc)' : 'Góp ý giao diện, từ ngữ hoặc góp ý khác'}>
       <Icon n="pencil" size={14} /><span>Góp ý{count ? ` (${count})` : ''}</span></button>
   </>
 }
 
-function NewBox({ boxRef, head, msg, onCancel, onSend }: { boxRef: React.RefObject<HTMLDivElement>; head: string; msg: string; onCancel: () => void; onSend: (b: string) => Promise<void> }) {
+/** Ô góp ý mới tại chỗ: bấm trúng chữ thì mặc định "Sửa chữ" (chữ hiện tại → sửa thành), không thì "Góp ý" */
+function NewBox({ boxRef, head, oldText, msg, onCancel, onSend }: { boxRef: React.RefObject<HTMLDivElement>; head: string; oldText: string | null; msg: string; onCancel: () => void
+  onSend: (v: { body: string; old_text?: string; new_text?: string; reason?: string }) => Promise<void> }) {
+  const [tab, setTab] = useState<'text' | 'note'>(oldText ? 'text' : 'note')
   const [body, setBody] = useState('')
+  const [from, setFrom] = useState(oldText ?? '')
+  const [to, setTo] = useState(oldText ?? '')
+  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const ta = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => { const t = setTimeout(() => ta.current?.focus(), 30); return () => clearTimeout(t) }, [])
-  const go = async () => { if (!body.trim() || busy) return; setBusy(true); await onSend(body); setBusy(false) }
+  const ta = useRef<HTMLTextAreaElement>(null), toRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { const t = setTimeout(() => { if (tab === 'text') { toRef.current?.focus(); toRef.current?.select() } else ta.current?.focus() }, 30); return () => clearTimeout(t) }, [tab])
+  const ok = tab === 'note' ? !!body.trim() : !!from.trim() && to.trim() !== from.trim()
+  const go = async () => {
+    if (!ok || busy) return; setBusy(true)
+    await onSend(tab === 'note' ? { body: body.trim() } : { old_text: from.trim(), new_text: to.trim(), reason: reason.trim() || undefined,
+      body: `Sửa “${from.trim()}” thành “${to.trim()}”${reason.trim() ? '. Lý do: ' + reason.trim() : ''}` })
+    setBusy(false)
+  }
+  const key = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go() }
   return <div className="gypop" ref={boxRef} role="dialog" aria-label="Góp ý mới">
     <small className="gyhead">Góp ý mới · {head}</small>
-    <textarea rows={3} ref={ta} value={body} onChange={e => setBody(e.target.value)} maxLength={4000} placeholder="Nội dung góp ý…" aria-label="Nội dung góp ý"
-      onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go() }} />
+    <div className="gyseg" role="tablist">
+      <button type="button" role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}>Sửa chữ</button>
+      <button type="button" role="tab" aria-selected={tab === 'note'} className={tab === 'note' ? 'on' : ''} onClick={() => setTab('note')}>Góp ý</button>
+    </div>
+    {tab === 'note' ? <textarea rows={3} ref={ta} value={body} onChange={e => setBody(e.target.value)} maxLength={4000} placeholder="Nội dung góp ý…" aria-label="Nội dung góp ý" onKeyDown={key} />
+      : <>
+        <label className="gylbl"><span>Chữ hiện tại</span><textarea rows={1} value={from} onChange={e => setFrom(e.target.value)} maxLength={500} onKeyDown={key} /></label>
+        <label className="gylbl"><span>Sửa thành</span><textarea rows={1} ref={toRef} value={to} onChange={e => setTo(e.target.value)} maxLength={500} onKeyDown={key} /></label>
+        <details className="gyreasonbox"><summary>Thêm lý do (không bắt buộc)</summary>
+          <textarea rows={2} value={reason} onChange={e => setReason(e.target.value)} maxLength={1000} aria-label="Lý do" onKeyDown={key} /></details>
+      </>}
     {msg && <p className="msg">{msg}</p>}
-    <div className="gyacts"><button type="button" onClick={onCancel}>Huỷ</button><button type="button" className="primary" disabled={!body.trim() || busy} onClick={go}>{busy ? 'Đang gửi…' : 'Gửi góp ý'}</button></div>
+    <div className="gyacts"><button type="button" onClick={onCancel}>Huỷ</button><button type="button" className="primary" disabled={!ok || busy} onClick={go}>{busy ? 'Đang gửi…' : 'Gửi góp ý'}</button></div>
+  </div>
+}
+
+/** Góp ý khác: hộp thoại giữa màn, tiêu đề + nội dung + tối đa 3 ảnh (chọn tệp hoặc dán Ctrl V) */
+function OtherBox({ head, onClose, onSend }: { head: string; onClose: () => void; onSend: (v: { title: string; body: string; images: string[] }) => Promise<string> }) {
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [files, setFiles] = useState<File[]>([])
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const previews = files.map(f => URL.createObjectURL(f))
+  useEffect(() => () => previews.forEach(u => URL.revokeObjectURL(u)), [files])
+  const add = (list: File[]) => {
+    const imgs = list.filter(f => f.type.startsWith('image/'))
+    const big = imgs.find(f => f.size > 3 * 1024 * 1024)
+    if (big) setErr(`Ảnh “${big.name}” lớn hơn 3 MB.`); else setErr('')
+    setFiles(x => [...x, ...imgs.filter(f => f.size <= 3 * 1024 * 1024)].slice(0, 3))
+  }
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => { const f = Array.from(e.clipboardData?.files ?? []); if (f.length) { e.preventDefault(); add(f) } }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }
+    document.addEventListener('paste', paste); document.addEventListener('keydown', esc, true)
+    return () => { document.removeEventListener('paste', paste); document.removeEventListener('keydown', esc, true) }
+  }, [])
+  async function go() {
+    if (!title.trim() || !body.trim() || busy) return
+    setBusy(true); setErr('')
+    const uid = meId ?? (await supabase.auth.getUser()).data.user?.id
+    const paths: string[] = []
+    for (const f of files) {
+      const ext = (f.name.split('.').pop() || f.type.split('/')[1] || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const path = `${uid}/${crypto.randomUUID()}.${ext}`
+      const { error } = await supabase.storage.from(IMG_BUCKET).upload(path, f, { contentType: f.type })
+      if (error) { setBusy(false); return setErr(/bucket|not found/i.test(error.message) ? 'Kho ảnh góp ý chưa sẵn sàng (migration 204).' : error.message) }
+      paths.push(path)
+    }
+    const e = await onSend({ title: title.trim(), body: body.trim(), images: paths })
+    setBusy(false); if (e) setErr(e)
+  }
+  return <div className="gyshade" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="gydlg" role="dialog" aria-label="Góp ý khác">
+      <b className="gydlgh">Góp ý khác</b>
+      <small className="gyhead">Góp ý về chức năng, giao diện, quy trình… Màn đang xem được ghi kèm: {head}</small>
+      <label className="gylbl"><span>Tiêu đề *</span><input autoFocus value={title} onChange={e => setTitle(e.target.value)} maxLength={200} placeholder="VD: Nên có nút in lịch theo tuần" /></label>
+      <label className="gylbl"><span>Nội dung *</span><textarea rows={4} value={body} onChange={e => setBody(e.target.value)} maxLength={4000} placeholder="Mô tả vấn đề và đề xuất…" /></label>
+      <div className="gylbl"><span>Hình ảnh (tối đa 3 ảnh, mỗi ảnh ≤ 3 MB, dán Ctrl V được)</span>
+        <div className="gythumbs">
+          {previews.map((u, i) => <span key={u} className="gythumb"><img src={u} alt={`Ảnh ${i + 1}`} />
+            <button type="button" aria-label="Bỏ ảnh" onClick={() => setFiles(files.filter((_, k) => k !== i))}>✕</button></span>)}
+          {files.length < 3 && <label className="gyaddimg" title="Thêm ảnh">+<input type="file" accept="image/*" multiple hidden onChange={e => { add(Array.from(e.target.files ?? [])); e.target.value = '' }} /></label>}
+        </div></div>
+      {err && <p className="msg">{err}</p>}
+      <div className="gyacts"><button type="button" onClick={onClose}>Huỷ</button>
+        <button type="button" className="primary" disabled={!title.trim() || !body.trim() || busy} onClick={go}>{busy ? 'Đang gửi…' : 'Gửi góp ý'}</button></div>
+    </div>
   </div>
 }
 
 function ViewBox({ boxRef, f, note, kdi, onClose, onChanged }: { boxRef: React.RefObject<HTMLDivElement>; f: Feedback; note?: string; kdi: boolean; onClose: () => void; onChanged: () => void }) {
-  const [me, setMe] = useState<string | null>(null)
-  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)) }, [])
+  const me = useMe()
   const [err, setErr] = useState('')
   const mine = me && f.author === me
   async function del() {
@@ -272,12 +411,12 @@ function ViewBox({ boxRef, f, note, kdi, onClose, onChanged }: { boxRef: React.R
     onClose(); onChanged()
   }
   return <div className="gypop" ref={boxRef} role="dialog" aria-label={`Góp ý #${f.no}`}>
-    <div className="gytop"><b>#{f.no} · {f.page_label ?? f.page}</b><FbPill s={f.status} />
+    <div className="gytop"><b>#{f.no} · {headOf(f)}</b><FbPill s={f.status} />
       {mine && f.status === 'new' && <button type="button" className="xbtn" onClick={del} title="Xoá góp ý" aria-label="Xoá góp ý"><Icon n="trash" size={14} /></button>}
       <button type="button" className="xbtn" onClick={onClose} aria-label="Đóng">✕</button></div>
-    <small className="gyhead">{[where(f), f.author_name, f.acting_role && 'đang xem như ' + f.acting_role, fmt(f.created_at)].filter(Boolean).join(' · ')}</small>
+    <small className="gyhead">{[f.kind === 'other' ? 'Góp ý khác · ' + (f.page_label ?? f.page) : where(f), f.author_name, f.acting_role && 'đang xem như ' + f.acting_role, fmt(f.created_at)].filter(Boolean).join(' · ')}</small>
     {note && <p className="gynote">{note}</p>}
-    <p className="gybody">{f.body}</p>
+    <FbBody f={f} /><FbImages paths={f.images} />
     {kdi ? <KdiReply f={f} onChanged={onChanged} /> : f.reply && <div className="gyreply"><b>KDI trả lời:</b> {f.reply}</div>}
     {err && <p className="msg">{err}</p>}
   </div>
@@ -304,33 +443,48 @@ function KdiReply({ f, onChanged }: { f: Feedback; onChanged: () => void }) {
 
 const openAt = (id: string) => window.dispatchEvent(new CustomEvent('feedback-open', { detail: { id } }))
 
-// ================= Trợ giúp › Góp ý của tôi =================
-export function MyFeedback({ focus, onOpen }: { focus: string | null; onOpen: () => void }) {
+// ================= Trợ giúp › Góp ý =================
+type Kind = 'all' | Feedback['kind']
+/** Tab "Góp ý" trong khung Trợ giúp: Tất cả / Giao diện, từ ngữ / Góp ý khác; lọc Của tôi / Của mọi người, trạng thái, màn này */
+export function FeedbackList({ focus, onOpen, page }: { focus: string | null; onOpen: () => void; page: string }) {
+  const me = useMe()
   const [rows, setRows] = useState<Feedback[] | null>(null)
   const [err, setErr] = useState('')
+  const [kind, setKind] = useState<Kind>('all')
+  const [who, setWho] = useState<'all' | 'mine'>('all')
+  const [st, setSt] = useState<string[]>([])
+  const [here, setHere] = useState(false)
   async function load() {
-    const { data: u } = await supabase.auth.getUser(); const uid = u.user?.id
-    if (!uid) return setRows([])
-    const { data, error } = await supabase.from('page_feedback').select('*').eq('author', uid).order('created_at', { ascending: false }).limit(100)
-    if (error) { setErr(errText(error.message)); return setRows([]) }
-    setRows((data as Feedback[]) ?? [])
+    const r = await loadFeed(); setErr(r.error); setRows(r.rows)
     // Đã xem phản hồi của KDI → tắt số trên chuông và trên tab
     const n = await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('kind', 'feedback').eq('page', 'Góp ý của tôi').is('read_at', null).select('id')
     if (n.data?.length) window.dispatchEvent(new Event('notifications-changed'))
   }
   useEffect(() => { load(); const f = () => load(); window.addEventListener('feedback-changed', f); return () => window.removeEventListener('feedback-changed', f) }, [])
+  // Mở từ chuông: hiện đủ để thấy góp ý đó
+  useEffect(() => { if (focus) { setKind('all'); setWho('all'); setSt([]); setHere(false) } }, [focus])
   const box = useRef<HTMLUListElement>(null)
   useEffect(() => { if (focus && rows) box.current?.querySelector(`[data-id="${focus}"]`)?.scrollIntoView({ block: 'nearest' }) }, [focus, rows])
   if (!rows) return <p className="sub">Đang tải…</p>
-  return <div className="helptickets">
+  const base = rows.filter(f => (who === 'all' || f.author === me) && (!st.length || st.includes(f.status)) && (!here || f.page === page))
+  const n = (k: Kind) => base.filter(f => k === 'all' || f.kind === k).length
+  const shown = base.filter(f => kind === 'all' || f.kind === kind)
+  return <div className="helptickets gyfeed">
     {err && <p className="msg">{err}</p>}
-    {!rows.length ? <p className="sub">Bạn chưa gửi góp ý nào. Bấm nút <b>Góp ý</b> cạnh nút Trợ giúp, rồi bấm vào chỗ muốn góp ý trên màn.</p>
-      : <ul className="gylist" ref={box}>{rows.map(f => <li key={f.id} data-id={f.id} className={focus === f.id ? 'on' : ''}>
-        <div className="gytop"><b>#{f.no} · {f.page_label ?? f.page}</b><FbPill s={f.status} /></div>
-        <small>{[where(f), fmt(f.created_at)].filter(Boolean).join(' · ')}</small>
-        <p>{f.body}</p>
+    <div className="gychips" role="tablist">{(['all', 'ui', 'other'] as Kind[]).map(k =>
+      <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k === 'all' ? 'Tất cả góp ý' : FB_KIND[k]} ({n(k)})</button>)}</div>
+    <div className="gyfilters">
+      <div className="gyseg"><button type="button" className={who === 'all' ? 'on' : ''} onClick={() => setWho('all')}>Của mọi người</button><button type="button" className={who === 'mine' ? 'on' : ''} onClick={() => setWho('mine')}>Của tôi</button></div>
+      <MultiSelect compact value={st} onChange={setSt} options={Object.entries(FB_STATUS)} placeholder="Mọi trạng thái" ariaLabel="Lọc trạng thái" />
+      <label className="gyhere"><input type="checkbox" checked={here} onChange={e => setHere(e.target.checked)} /> Màn này</label>
+    </div>
+    {!shown.length ? <p className="sub">{rows.length ? 'Không có góp ý nào theo bộ lọc này.' : <>Chưa có góp ý nào. Bấm nút <b>Góp ý</b> cạnh nút Trợ giúp để góp ý.</>}</p>
+      : <ul className="gylist" ref={box}>{shown.map(f => <li key={f.id} data-id={f.id} className={focus === f.id ? 'on' : ''}>
+        <div className="gytop"><b>#{f.no} · {headOf(f)}</b><FbPill s={f.status} /></div>
+        <small>{[f.kind === 'other' ? 'Góp ý khác · ' + (f.page_label ?? f.page) : where(f), f.author === me ? 'Bạn' : f.author_name, fmt(f.created_at)].filter(Boolean).join(' · ')}</small>
+        <FbBody f={f} /><FbImages paths={f.images} />
         {f.reply && <div className="gyreply"><b>KDI trả lời:</b> {f.reply}</div>}
-        <button type="button" className="linkish" onClick={() => { onOpen(); openAt(f.id) }}>Mở đúng chỗ ›</button>
+        {f.kind === 'ui' && <button type="button" className="linkish" onClick={() => { onOpen(); openAt(f.id) }}>Mở đúng chỗ ›</button>}
       </li>)}</ul>}
   </div>
 }
@@ -339,13 +493,17 @@ export function MyFeedback({ focus, onOpen }: { focus: string | null; onOpen: ()
 export function FeedbackAdmin() {
   const [rows, setRows] = useState<Feedback[]>([])
   const [err, setErr] = useState('')
-  const load = () => supabase.rpc('page_feedback_list').then(({ data, error }) => error ? setErr(errText(error.message)) : (setErr(''), setRows((data as Feedback[]) ?? [])))
+  const load = () => loadFeed().then(r => { setErr(r.error); setRows(r.rows) })
   useEffect(() => { load(); const f = () => load(); window.addEventListener('feedback-changed', f); return () => window.removeEventListener('feedback-changed', f) }, [])
   const cols: Col<Feedback>[] = [
     { key: 'no', label: '#', text: r => String(r.no), cell: r => r.no },
+    { key: 'kind', label: 'Loại', text: r => r.kind === 'ui' && r.old_text != null ? 'Sửa chữ' : FB_KIND[r.kind], cell: r => r.kind === 'ui' && r.old_text != null ? 'Sửa chữ' : FB_KIND[r.kind] },
     { key: 'page', label: 'Màn', text: r => r.page_label ?? r.page, cell: r => r.page_label ?? r.page },
-    { key: 'where', label: 'Chỗ góp ý', text: r => where(r) || '—', cell: r => where(r) || '—' },
-    { key: 'body', label: 'Nội dung', fixed: true, text: r => r.body, cell: r => <span title={r.body}>{r.body}</span> },
+    { key: 'where', label: 'Chỗ góp ý', text: r => r.kind === 'other' ? '' : where(r), cell: r => r.kind === 'other' ? '—' : where(r) || '—' },
+    { key: 'body', label: 'Nội dung', fixed: true, text: r => (r.title ? r.title + ' · ' : '') + textOfFb(r), cell: r => r.old_text != null
+      ? <span title={textOfFb(r)}><del className="gydel">{r.old_text}</del> → <ins className="gyins">{r.new_text}</ins></span>
+      : <span title={r.body}>{r.title && <b>{r.title} · </b>}{r.body}</span> },
+    { key: 'img', label: 'Ảnh', off: true, text: r => String(r.images?.length ?? 0), cell: r => r.images?.length ? r.images.length : '—' },
     { key: 'author', label: 'Người gửi', text: r => r.author_name ?? '—', cell: r => r.author_name ?? '—' },
     { key: 'org', label: 'Đơn vị', text: r => r.org_name ?? '—', cell: r => r.org_name ?? '—' },
     { key: 'role', label: 'Vai trò khi gửi', text: r => r.acting_role ?? '—', cell: r => r.acting_role ?? '—' },

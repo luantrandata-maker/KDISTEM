@@ -197,6 +197,10 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
           <label className="field s2"><span>Đối tượng học sinh</span><input value={f.audience ?? ''} onChange={e => setF({ ...f, audience: e.target.value })} /></label>
           <label className="field"><span>Thời lượng</span><textarea rows={2} value={f.duration ?? ''} onChange={e => setF({ ...f, duration: e.target.value })} /></label>
           <label className="field s2"><span>Ghi chú, căn cứ</span><textarea rows={2} value={f.notes ?? ''} onChange={e => setF({ ...f, notes: e.target.value })} /></label>
+          {/* Hình nền thẻ loại (205): cuối cột trái, đầu thẻ xem trước bên trái, màu + ảnh bên phải (chốt 10/12) */}
+          <div className="field wide"><span>Hình nền</span>
+            <BgPicker color={f.color} defColor={defTrackColor(f.code)} url={f.bg_url} onColor={c => setF({ ...f, color: c })} onUrl={u => setF({ ...f, bg_url: u })}
+              preview={<TrackCover t={f} />} /></div>
         </div>
         {err && <p className="warnline">{err}</p>}
         {!saveRef && <div className="actions">
@@ -205,10 +209,6 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
         </div>}
       </section>
       <aside className="panel pdcard">
-        {/* Hình nền thẻ loại (205): đầu cột phải, giống form gói (chốt 10/12); đầu thẻ xem trước ở trên, màu + ảnh ở dưới */}
-        <p className="pdsec">Hình nền</p>
-        <div className="trkbg"><BgPicker color={f.color} defColor={defTrackColor(f.code)} url={f.bg_url} onColor={c => setF({ ...f, color: c })} onUrl={u => setF({ ...f, bg_url: u })}
-          preview={<TrackCover t={f} />} /></div>
         <p className="pdsec">Phạm vi</p>
         <div className="formgrid">
           <div className="field"><span>Cấp học áp dụng</span>

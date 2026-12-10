@@ -5013,3 +5013,5 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 @media (max-width:640px){.termchip-btn small{display:none}}
 /* Ít gói (vd tab Ngừng dùng chỉ 1 gói): thẻ giữ cỡ thường, không kéo hết bề ngang */
 .pkgcards>.pkgc{max-width:440px;width:100%}
+/* Form loại chương trình: Hình nền ở đầu cột phải (chốt 10/12) */
+.trkbg{margin:0 0 14px}.trkbg .bgpick{display:grid;gap:10px}.trkbg .bgpick .trkcover{width:100%}

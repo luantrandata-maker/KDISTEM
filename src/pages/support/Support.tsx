@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Tabs } from '../teacher/common'
 import { Tiles } from '../department/charts'
+import { FeedbackAdmin } from '../../components/PageFeedback'
 
 // Hỗ trợ khách hàng (migration 024)
 //  • mode 'platform': KDI xem tất cả phiếu, đổi trạng thái / mức ưu tiên / người xử lý, ghi chú nội bộ, xử lý phiếu bảo hành thiết bị.
@@ -42,13 +43,14 @@ function errText(m: string) {
   return m
 }
 
-type F = 'open' | 'overdue' | 'done' | 'warranty'
+type F = 'open' | 'overdue' | 'done' | 'warranty' | 'feedback'
 
 export function SupportPage({ mode, orgId }: { mode: 'platform' | 'customer'; orgId: string | null }) {
   const kdi = mode === 'platform'
   const [rows, setRows] = useState<Ticket[]>([])
   const [staff, setStaff] = useState<Person[]>([])
-  const [f, setF] = useState<F>('open')
+  // Bấm thông báo "Góp ý mới" ở chuông → mở thẳng tab Góp ý trang thử
+  const [f, setF] = useState<F>(() => { try { const t = sessionStorage.getItem('support.tab'); sessionStorage.removeItem('support.tab'); return kdi && t === 'feedback' ? 'feedback' : 'open' } catch { return 'open' } })
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -104,9 +106,9 @@ export function SupportPage({ mode, orgId }: { mode: 'platform' | 'customer'; or
       ]} />}
       <div className="bar">
         <Tabs items={[['open', 'Đang mở', openRows.length], ['overdue', 'Quá hạn', rows.filter(overdue).length], ['done', 'Đã xử lý / đóng', rows.length - openRows.length],
-          ...(kdi ? [['warranty', 'Bảo hành thiết bị'] as [F, string]] : [])]} value={f} onChange={v => { setF(v); setOpen(null) }} />
+          ...(kdi ? [['warranty', 'Bảo hành thiết bị'] as [F, string], ['feedback', 'Góp ý trang thử'] as [F, string]] : [])]} value={f} onChange={v => { setF(v); setOpen(null) }} />
         <div className="plactions">
-          {f !== 'warranty' && <input className="search" type="search" placeholder="Tìm mã, tiêu đề, đơn vị…" aria-label="Tìm phiếu" value={q} onChange={e => setQ(e.target.value)} />}
+          {f !== 'warranty' && f !== 'feedback' && <input className="search" type="search" placeholder="Tìm mã, tiêu đề, đơn vị…" aria-label="Tìm phiếu" value={q} onChange={e => setQ(e.target.value)} />}
           {!kdi && <button className="primary" type="button" onClick={() => setCreating(true)}>+ Gửi yêu cầu hỗ trợ</button>}
         </div>
       </div>
@@ -123,7 +125,7 @@ export function SupportPage({ mode, orgId }: { mode: 'platform' | 'customer'; or
         </form>
       )}
 
-      {f === 'warranty' ? <WarrantyList /> : (
+      {f === 'feedback' ? <FeedbackAdmin /> : f === 'warranty' ? <WarrantyList /> : (
         <div className={cur ? 'supgrid' : ''}>
           <div className="wrap">
             <table>

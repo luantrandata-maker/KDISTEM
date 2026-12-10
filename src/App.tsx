@@ -805,6 +805,12 @@ function Shell({ session }: { session: Session }) {
   const Page: ComponentType<any> | undefined = PAGES[role]?.[page] ?? (role === 'platform' ? PlannedPage : undefined)
   const goPage = (p: string) => show(role, role === 'platform' ? PLATFORM_ALIAS[p] ?? p : p)
   goRef.current = goPage
+  // Vai trò đang xem, ghi kèm góp ý trên trang (203): "Ban giám hiệu · Trường X", "Giáo viên · Nguyễn A"
+  const actingLabel = (() => {
+    const at = access.orgs.find(o => o.active)
+    const who = role === 'teacher' && access.isAdmin ? teachers.find(t => t.id === teacherId)?.full_name : role === 'student' && access.isAdmin ? students.find(s => s.id === studentId)?.full_name : null
+    return [ROLE_LABEL[role], home && at && at.org_id !== home ? at.name : role !== 'platform' ? at?.name : null, who].filter(Boolean).join(' · ')
+  })()
   // Tài khoản mã: hiện tên đăng nhập thay cho email nội bộ
   const email = (session.user.user_metadata?.login as string | undefined) ?? session.user.email ?? ''
 
@@ -936,7 +942,10 @@ function Shell({ session }: { session: Session }) {
         </PageCtx.Provider></ProDefault.Provider></main>
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />
         <HelpWidget role={role} page={lab(page)} brand={{ name: brand?.display_name ?? null, support: brand?.support_text ?? null }} go={groups.some(g => g.items.includes('Hỗ trợ từ KDI')) ? (p: string) => show(role, p) : undefined}
-          menu={groups.flatMap(g => g.items.map(i => `${g.section ? g.section + ' › ' : ''}${g.label} › ${lab(i)}`))} />
+          menu={groups.flatMap(g => g.items.map(i => `${g.section ? g.section + ' › ' : ''}${g.label} › ${lab(i)}`))}
+          fb={{ page, acting: actingLabel, open: (portal, p) => { const r = portal as RoleKey
+            if (!views.includes(r) || !NAV[r].some(g => g.items.includes(p))) return false
+            if (r !== role || p !== page) show(r, p); return true } }} />
       </div>
     </div>
   )

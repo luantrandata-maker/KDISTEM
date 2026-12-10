@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { BgPicker } from '../components/TechCover'
+import { TrackCover } from '../components/TrackCard'
 import { MultiSelect } from '../components/MultiSelect'
 import { SubjectMulti } from '../components/Pickers'
 import { supabase } from '../lib/supabase'
@@ -10,13 +12,14 @@ import { HeadAction } from '../components/PageFrame'
 import { DetailHead } from '../components/DetailHead'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { EDU_ACTIVITIES, EDU_ACTIVITY_NAME, ORDER_MODES, PICK_MODES, SCHEDULE_MODES, SCHEDULE_MODE_NAME, STEM_LEVELS, STEM_LEVEL_NAME, WEEK_MODES, orderModeOf, pickModeOf, schoolRules, useStemTracks, weekModeOf,
-  type EduActivity, type OrderMode, type PickMode, type ScheduleMode, type StemLevel, type StemTrack, type WeekMode, trackLabel } from '../lib/stemTracks'
+  type EduActivity, type OrderMode, type PickMode, type ScheduleMode, type StemLevel, type StemTrack, type WeekMode, trackLabel, defTrackColor } from '../lib/stemTracks'
 
 // Danh mục loại chương trình (migration 062, 064, 147): CT1–CT4; KDI thêm loại mới, sửa tên, mô tả, môn học,
 // cấp học áp dụng, ngừng dùng hoặc xoá loại chưa được dùng; đơn vị khác xem. Kèm các chương trình giáo dục đang ban hành của từng loại.
 type Prog = { id: string; code: string | null; title: string; ct_code: string; level: string; version_no: number }
 export const trackErr = (m: string) => (/stem_tracks_label_uq|duplicate key.*label/i.test(m) ? 'Mã hiển thị này đã có loại chương trình khác dùng.'
   : /stem_tracks_label_check/i.test(m) ? 'Mã hiển thị tối đa 12 ký tự.'
+  : /column .*(color|bg_url)/i.test(m) ? 'Hãy chạy migration 205 trên Supabase để lưu hình nền.'
   : /schema cache|does not exist|column .*(sort|active|form|schedule_mode|school_|label|pick_mode|order_mode|week_mode|min_)/i.test(m) ? 'Hãy chạy migration 147–182 trên Supabase.'
   : /row-level|42501|permission/i.test(m) ? 'Chỉ quản trị nền tảng KDI sửa được danh mục này.'
   : /23503|foreign key/i.test(m) ? 'Loại này đang được chương trình, bài giảng, học liệu hoặc lớp dùng — hãy chuyển sang "Ngừng dùng".'
@@ -160,7 +163,7 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
     setBusy(true); setErr('')
     const row = { label: (f.label ?? '').trim(), name: f.name, title: f.title, description: f.description, subjects: f.subjects, levels: f.levels, sort: Number(f.sort) || 0, active: f.active !== false,
       form: f.form ?? '', edu_activity: f.edu_activity ?? '', teachers: f.teachers ?? '', audience: f.audience ?? '', duration: f.duration ?? '', notes: f.notes ?? '',
-      use_modules: f.use_modules !== false, schedule_mode: f.schedule_mode ?? 'timetable',
+      use_modules: f.use_modules !== false, schedule_mode: f.schedule_mode ?? 'timetable', color: f.color || null, bg_url: f.bg_url || null,
       pick_mode: pickModeOf(f), order_mode: orderModeOf(f), week_mode: weekModeOf(f), min_per_module: pickModeOf(f) === 'topic' ? f.min_per_module ?? null : null, min_total: pickModeOf(f) === 'all' ? null : f.min_total ?? null }
     const { data, error } = isNew
       ? await supabase.from('stem_tracks').insert({ ...row, code }).select('code')
@@ -190,6 +193,10 @@ export function TrackForm({ t, isNew = false, onCancel, onSaved, saveRef }: { t:
           <label className="field"><span>Hoạt động giáo dục</span><select value={f.edu_activity ?? ''} onChange={e => setF({ ...f, edu_activity: e.target.value as EduActivity })}>
             {EDU_ACTIVITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label className="field wide"><span>Mô tả</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
+          {/* Hình nền thẻ loại (205, chốt 10/12): màu hoặc ảnh tải lên; khung bên trái là đầu thẻ xem trước */}
+          <div className="field wide"><span>Hình nền</span>
+            <BgPicker color={f.color} defColor={defTrackColor(f.code)} url={f.bg_url} onColor={c => setF({ ...f, color: c })} onUrl={u => setF({ ...f, bg_url: u })}
+              preview={<TrackCover t={f} />} /></div>
           <label className="field"><span>Giáo viên dạy</span><input value={f.teachers ?? ''} onChange={e => setF({ ...f, teachers: e.target.value })} /></label>
           <label className="field s2"><span>Đối tượng học sinh</span><input value={f.audience ?? ''} onChange={e => setF({ ...f, audience: e.target.value })} /></label>
           <label className="field"><span>Thời lượng</span><textarea rows={2} value={f.duration ?? ''} onChange={e => setF({ ...f, duration: e.target.value })} /></label>

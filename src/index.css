@@ -4216,7 +4216,23 @@ main.main .pfhead>.pfact .yearseg button{height:28px;padding:0 10px}
 .pkgc.dim{opacity:.5}.pkgc.dim:hover,.pkgc.dim.on{opacity:1}
 .main .pkgdet.view .pkggrid button.gc{cursor:default}.main .pkgdet.view .pkggrid button.gc:hover{background:inherit}
 .pkgc-act{padding-top:6px}.main .pkgc-cntb{padding:0;min-height:0;height:auto;font-size:inherit}
-.main button.pkgc-off{display:grid;place-content:center;gap:6px;min-height:120px;height:auto;border:2px dashed var(--line);border-radius:12px;background:var(--soft,#f8fafc);color:var(--muted);font-weight:400;text-align:center;box-shadow:none}.main button.pkgc-off b{color:var(--text)}.pkgcards.mini .pkgc-off{min-height:0;padding:8px}
+.main button.pkgc-off{display:inline-flex;align-items:center;gap:6px;margin-top:10px;justify-self:start;align-self:flex-start;width:max-content;max-width:100%;min-height:0;height:calc(30px * var(--fz,1));padding:0 12px;border:1.5px dashed var(--line);border-radius:999px;background:var(--soft,#f8fafc);color:var(--muted);font-weight:400;font-size:calc(13px * var(--fz,1));box-shadow:none}
+.main button.pkgc-off b{color:var(--text)}.main button.pkgc-off>span:not(.pkgc-more)::before,.main button.pkgc-off .pkgc-more::before{content:'·';margin-right:6px;color:var(--muted)}.main button.pkgc-off .pkgc-more{color:var(--primary)}
+/* Thẻ gói kiểu công nghệ (chốt 10/12): đầu thẻ ảnh nền hoặc màu + hoa văn mạch + chip; vạch màu dưới đầu thẻ; tick một màu xanh; số trường x/tổng */
+.pkgc{border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 8px 22px -14px var(--c)}
+.pkgc-head{position:relative;overflow:hidden;min-height:calc(92px * var(--fz,1));padding:12px 14px 12px 16px;border-radius:13px 13px 0 0;align-content:space-between;background-size:cover;background-position:center}
+.pkgc-head>*{position:relative}.pkgc-head>.techchip,.pkgc.draft .pkgc-head>.techchip{position:absolute;right:12px;bottom:-6px;opacity:.5;pointer-events:none;z-index:0}
+.pkgc-name{font-size:calc(22px * var(--fz,1));font-weight:800;letter-spacing:.3px;line-height:1.15}
+.pkgc-desc{font-size:calc(12.5px * var(--fz,1));font-weight:700;letter-spacing:.6px;text-transform:uppercase;opacity:1;margin-top:10px;text-shadow:0 1px 2px rgba(2,6,23,.25)}
+.main .pkgc-head .pill.pkgc-st{display:inline-flex;align-items:center;gap:5px;background:rgba(2,6,23,.28);color:#fff;border:1px solid rgba(255,255,255,.45);font-weight:700}
+.pkgc-head .pill.pkgc-st::before{content:'';width:6px;height:6px;border-radius:3px;background:#4ade80;box-shadow:0 0 6px #4ade80}
+.pkgc-head .pill.pkgc-st.draft::before{background:#fbbf24;box-shadow:0 0 6px #fbbf24}.pkgc-head .pill.pkgc-st.off::before{background:#cbd5e1;box-shadow:none}
+.pkgc-line{display:block;height:3px;background:linear-gradient(90deg,var(--c),transparent)}
+.pkgc-body{padding:12px 16px}
+.pkgc-cnt{display:flex;align-items:baseline;gap:5px;padding-top:9px;margin-top:auto;border-top:1px dashed var(--line)}.pkgc-cnt b{font-size:calc(15px * var(--fz,1))}
+.pkgc-tot{color:var(--muted);font-weight:600}.pkgc-pct{margin-left:auto;font-size:calc(12px * var(--fz,1));color:var(--muted)}
+.pkgc-cnt+.pkgc-foot{border-top:0;padding-top:2px}
+.pkgcards.mini .pkgc-head{min-height:0}.pkgcards.mini .pkgc-head>.techchip{display:none}.pkgcards.mini .pkgc-desc{margin-top:2px}.pkgcards.mini .pkgc-line{display:none}
 .pkgc-more{color:var(--primary);font-weight:600;white-space:nowrap;margin-left:auto}
 .pkgdet{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:11px;padding:10px 14px 8px}
 .pkgdet-h{display:flex;align-items:center;gap:14px;margin-bottom:8px;min-width:0}
@@ -4930,3 +4946,31 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .ptest{display:flex;align-items:center;gap:8px;margin:0 10px 4px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent);border-radius:6px;font-size:calc(13px * var(--fz,1))}
 .ptest>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .user .usersec .ptest .linkbtn{width:auto;padding:0;color:var(--primary);font-size:calc(12.5px * var(--fz,1))}
+/* Ô Hình nền trong form gói / loại chương trình (205, chốt 10/12): màu + tải ảnh lên */
+.bgpick{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.bgpick-opts{display:grid;gap:10px;min-width:0}
+.bgpick-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bgpick-row>small:first-child{width:32px;color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.bgpick-sws{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.main .bgpick-sw{width:24px;height:24px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;position:relative;overflow:hidden}
+.main .bgpick-sw.on{box-shadow:0 0 0 2px var(--text)}
+.bgpick-sw.custom{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}.bgpick-sw.custom input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.bgpick-file{display:inline-flex;align-items:center;gap:6px;max-width:220px;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:calc(12.5px * var(--fz,1));overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bgpick-file i{flex:none;width:34px;height:22px;border-radius:4px;background-size:cover;background-position:center}
+.main .bgpick-up{height:calc(30px * var(--fz,1));min-height:0;padding:0 10px}.main .bgpick-del{color:var(--danger,#dc2626)}
+.pkfside .bgpick-row>small:first-child{width:28px}
+/* Thẻ loại chương trình (chốt 10/12): cùng kiểu đầu thẻ với thẻ gói STEM */
+.trkcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.main button.trkcard{display:flex;flex-direction:column;align-items:stretch;padding:0;min-height:0;height:auto;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);color:inherit;font:inherit;font-weight:400;text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.05),0 8px 22px -14px var(--c);transition:box-shadow .15s,transform .15s}
+.main button.trkcard:hover,.main button.trkcard:focus-visible{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.12);outline:none}
+.main button.trkcard.off{opacity:.7}
+.trkcover{position:relative;overflow:hidden;height:calc(96px * var(--fz,1));padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;background-size:cover;background-position:center}
+.trkcover>*{position:relative}.trkcover>.techchip{position:absolute;right:12px;top:50%;transform:translateY(-50%);opacity:.5}
+.trkcover>b{font-size:calc(28px * var(--fz,1));font-weight:800;letter-spacing:.5px;line-height:1;text-shadow:0 1px 2px rgba(2,6,23,.25)}
+.trkcover-lv{align-self:flex-start;background:rgba(2,6,23,.25);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:1px 10px;font-size:calc(12px * var(--fz,1));font-weight:700}
+.trkcard-line{display:block;height:3px;background:linear-gradient(90deg,var(--c),transparent)}
+.trkcard-body{display:grid;gap:6px;padding:10px 14px 12px;align-content:start;flex:1}
+.trkcard-name{font-size:calc(14.5px * var(--fz,1))}
+.trkcard-desc{color:var(--muted);font-size:calc(12.5px * var(--fz,1));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em;line-height:1.3}
+.trkcard-meta{display:flex;gap:12px;font-size:calc(12.5px * var(--fz,1))}
+.trkcard-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.trkcard-st .pill{margin:0}.trkcard-st small{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.bgpick .trkcover{width:260px;flex:none;border-radius:10px;height:92px}

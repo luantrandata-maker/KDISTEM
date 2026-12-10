@@ -11,6 +11,8 @@ import { ElView, HeadSave } from '../components/ElView'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { RowMenu } from '../components/ProTools'
+import { ViewToggle, type ViewMode } from '../components/ViewToggle'
+import { TrackCard } from '../components/TrackCard'
 import { Icon } from '../components/Icon'
 import { TabbedPages } from '../components/TabbedPages'
 import { ProgramFrame } from './programFrame'
@@ -38,6 +40,9 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
   const [edit, setEdit] = useState<string | null>(null)   // '' = thêm loại mới
   const [msg, setMsg] = useState('')
   const trackSave = useRef<(() => void) | null>(null)
+  // Kiểu xem Thẻ | Danh sách (chốt 10/12): mặc định Thẻ, nhớ theo máy
+  const [mode, setModeS] = useState<ViewMode>(() => { try { return localStorage.getItem('kdi-view-loai-ct') === 'list' ? 'list' : 'cards' } catch { return 'cards' } })
+  const setMode = (v: ViewMode) => { setModeS(v); try { localStorage.setItem('kdi-view-loai-ct', v) } catch { /* bỏ qua */ } }
   const topicAdd = useRef<(() => void) | null>(null)   // nút "+ Thêm chủ đề/ dự án" ở đầu trang Tất cả chủ đề
   const reload = () => {
     loadFrame().then(r => { setModules(r.modules); setTopics(r.topics) })
@@ -125,6 +130,8 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
     { key: 'pkg', label: 'Trong gói', text: r => pkgText(r.t.code), values: r => pkgsOf(r.t.code).map(p => p.name), cell: r => pkgText(r.t.code) || <small className="sub">Chưa có gói nào</small> },
     { key: 'st', label: 'Trạng thái', text: r => r.t.active === false ? 'Ngừng dùng' : 'Đang dùng', values: r => [r.t.active === false ? 'Ngừng dùng' : 'Đang dùng'], cell: r => onPill(r.t) },
   ]
+  const open = (r: R) => { setMsg(''); setView({ k: 'track', code: r.t.code }) }
+  const toggle = <ViewToggle value={mode} onChange={setMode} />
   const menu = [{ label: 'Tất cả chủ đề', onClick: () => setView({ k: 'all' }) },
     ...catalogs.map(([l]) => ({ label: l, group: 'Danh mục', onClick: () => setView({ k: 'cat', tab: l }) }))]
   return <>
@@ -133,8 +140,13 @@ export function ProgramTypes({ catalogs = [] }: { catalogs?: [string, ComponentT
       <span className="headmore"><RowMenu items={menu} label="Loại chương trình" /></span>
     </HeadAction>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
-      onRow={r => { setMsg(''); setView({ k: 'track', code: r.t.code }) }} empty="Chưa có loại chương trình nào." />
+    {mode === 'cards' ? <>
+      <div className="tttools"><div className="ttleft" />{toggle}</div>
+      {rows.length ? <div className="trkcards">{rows.map(r => <TrackCard key={r.t.code} t={r.t} schools={schoolsOf(r.t.code)} pkgs={pkgText(r.t.code)} onOpen={() => open(r)}
+        size={r.ts.length ? <span>{r.t.use_modules === false ? '' : `${r.nm} HP · `}{r.ts.length} CĐ</span> : <span className="sub">Chưa có chủ đề</span>} />)}</div>
+        : <p className="sub">Chưa có loại chương trình nào.</p>}
+    </> : <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
+      right={toggle} onRow={open} empty="Chưa có loại chương trình nào." />}
   </>
 }
 

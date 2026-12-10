@@ -18,6 +18,8 @@ export type StemTrack = {
   label?: string
   // 182: thiết lập cho trường (thay school_pick_topics / school_arrange_ppct, hai cột cũ tự đồng bộ)
   pick_mode?: PickMode; min_per_module?: number | null; min_total?: number | null; order_mode?: OrderMode; week_mode?: WeekMode
+  // 205: hình nền thẻ loại: màu (null = theo mã) và ảnh tải lên
+  color?: string | null; bg_url?: string | null
 }
 export type PickMode = 'all' | 'module' | 'topic'
 export type OrderMode = 'fixed' | 'in_module' | 'free'
@@ -79,7 +81,17 @@ function fetchTracks(force = false): Promise<StemTrack[]> {
 // Màu của từng loại: CT1–CT4 giữ màu cũ (CT5 cũ để màu cho dữ liệu chưa chuyển), loại thêm sau lấy màu theo mã (ổn định giữa các lần mở)
 const BASE_COLOR: Record<string, string> = { CT1: '#64748b', CT2: '#2e95f2', CT3: '#7c3aed', CT4: '#dc2626', CT5: '#16a34a' }
 const EXTRA_COLOR = ['#0f766e', '#b45309', '#be185d', '#4338ca', '#15803d', '#a21caf', '#0369a1', '#9a3412']
+/** Màu mặc định theo mã (chưa tính màu KDI chọn) */
+export function defTrackColor(code: string): string {
+  if (BASE_COLOR[code]) return BASE_COLOR[code]
+  let h = 0
+  for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  return EXTRA_COLOR[h % EXTRA_COLOR.length]
+}
 export function trackColor(code: string): string {
+  // 205: KDI chọn màu cho loại ở form (Hình nền); chưa chọn thì màu mặc định theo mã
+  const own = (cache ?? []).find(t => t.code === code)?.color
+  if (own) return own
   if (BASE_COLOR[code]) return BASE_COLOR[code]
   let h = 0
   for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0

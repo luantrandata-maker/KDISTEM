@@ -42,7 +42,10 @@ export type ProgramPackage = {
   /** 202: Đang tạo (chỉ KDI thấy, chưa gán cho trường); Đưa vào dùng thì thành false. Chưa chạy migration thì không có */
   draft?: boolean
   /** 169: thẻ giới thiệu KDI tự soạn; chưa chạy migration thì các trường này không có */
-  color?: string | null; card_tagline?: string; card_highlights?: string[]; card_footer?: string
+  color?: string | null; card_tagline?: string;
+  /** 205: ảnh nền đầu thẻ (null = màu + hoa văn) */
+  bg_url?: string | null;
+  card_highlights?: string[]; card_footer?: string
 }
 export type PackageItem = { package_id: string; track_code: string; grade: number; slot: number; module_id: string; note: string
   /** 197: nội dung đã chốt (gói của trường, lịch sử gói) ghi rõ từng chủ đề; gói hiện tại thì không có, lấy theo khung */

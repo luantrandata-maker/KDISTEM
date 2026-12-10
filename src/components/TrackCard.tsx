@@ -1,0 +1,34 @@
+import { STEM_LEVEL_NAME, defTrackColor, trackLabel, type StemTrack } from '../lib/stemTracks'
+import { TechChip, techBg } from './TechCover'
+
+// Thẻ loại chương trình (chốt 10/12): đầu thẻ cùng kiểu thẻ gói STEM (ảnh nền hoặc màu + hoa văn mạch + chip),
+// mã và cấp học trên đầu thẻ; tên, mô tả 2 dòng, quy mô, số trường, trạng thái, gói ở thân thẻ.
+
+const colorOf = (t: Pick<StemTrack, 'code' | 'color'>) => t.color || defTrackColor(t.code)
+
+/** Đầu thẻ loại chương trình; dùng ở thẻ và ở khung xem trước Hình nền trong form */
+export function TrackCover({ t }: { t: StemTrack }) {
+  const c = colorOf(t), lv = t.levels.map(l => STEM_LEVEL_NAME[l]).filter(Boolean).join(', ')
+  return <div className="trkcover" style={{ backgroundColor: c, backgroundImage: techBg(c, t.bg_url) }}>
+    {!t.bg_url && <TechChip />}
+    <b>{(t.code && trackLabel(t.code)) || t.label || t.code || 'Mã loại'}</b>
+    {lv ? <span className="trkcover-lv">{lv}</span> : <span />}
+  </div>
+}
+
+export function TrackCard({ t, size, schools, pkgs, onOpen }: {
+  t: StemTrack; size: React.ReactNode; schools: number; pkgs: string; onOpen: () => void
+}) {
+  const on = t.active !== false
+  return <button type="button" className={'trkcard' + (on ? '' : ' off')} style={{ '--c': colorOf(t) } as React.CSSProperties} onClick={onOpen}>
+    <TrackCover t={t} />
+    <i className="trkcard-line" aria-hidden="true" />
+    <span className="trkcard-body">
+      <b className="trkcard-name">{t.title || t.name}</b>
+      <span className="trkcard-desc" title={t.description}>{t.description || 'Chưa có mô tả.'}</span>
+      <span className="trkcard-meta">{size}<span><b>{schools}</b> trường</span></span>
+      <span className="trkcard-st"><span className={'pill ' + (on ? 'good' : 'inactive')}>{on ? 'Đang dùng' : 'Ngừng dùng'}</span>
+        <small>{pkgs ? 'Trong ' + pkgs : 'Chưa có gói nào'}</small></span>
+    </span>
+  </button>
+}

@@ -115,7 +115,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const reloadSchools = (y = year) => loadSchoolPkgs(y).then(r => { setRows(r.rows); setSkips(r.skips); setMsg(r.error); setLoaded(true) })
   useEffect(() => {
     supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data))
-    Promise.all([loadPackages(), loadFrame()]).then(([p, f]) => { setPackages(p.packages); setItems(p.items); setModules(f.modules); setTopics(f.topics); if (p.error || f.error) setMsg(p.error || f.error) })
+    Promise.all([loadPackages(), loadFrame()]).then(([p, f]) => { setPackages(p.packages.filter(x => !x.draft)); setItems(p.items); setModules(f.modules); setTopics(f.topics); if (p.error || f.error) setMsg(p.error || f.error) })
   }, [])
   useEffect(() => { setLoaded(false); reloadSchools(year) }, [year])
   // Phân phối chương trình của từng trường trong năm học: mỗi khối được gán gói và trạng thái bản phân phối của khối đó

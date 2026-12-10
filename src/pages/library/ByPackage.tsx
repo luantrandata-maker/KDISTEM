@@ -13,7 +13,7 @@ import { DataTable, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
 import { LIB_OPEN, takeLibOpen } from '../ppct/openTarget'
 import { useTopicReview } from '../../lib/topicReview'
-import { PartsCell, STAGE_LABEL, STAGE_TONE, StatusPill, statusText, topicStage, useTopicParts, type TopicStage } from '../../lib/topicParts'
+import { PartChips, PartsCell, PubPill, pubText, STAGE_LABEL, STAGE_TONE, StatusPill, statusText, topicStage, useTopicParts, type TopicStage } from '../../lib/topicParts'
 import { currentYear, loadSchoolPkgs } from '../../lib/schoolPackages'
 import { contentItems } from '../../lib/packageContent'
 import { Icon } from '../../components/Icon'
@@ -262,8 +262,9 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     { key: 'track', label: 'Loại CT', thClass: 'c-fit', text: t => tracks.find(x => x.code === modOf.get(t.module_id)!.track_code)?.name ?? trackLabel(modOf.get(t.module_id)!.track_code),
       cell: t => { const c = modOf.get(t.module_id)!.track_code; return <span className="nw"><span className="progdot" style={{ background: PROGRAM_COLOR[c] }} />{tracks.find(x => x.code === c)?.name ?? trackLabel(c)}</span> } },
   ]
-  // Bảng của trường (chốt 04/12): gọn 7 cột; 6 phần học liệu gộp một cột biểu tượng (như dạng thẻ), thêm tuần dạy theo phân phối của trường
-  // 6 chấm như các màn khác (PartsCell): chấm xanh = phần đã có; rê chuột xem từng phần
+  // Bảng của trường (chốt 04/12): gọn 7 cột, thêm tuần dạy theo phân phối của trường.
+  // Học liệu với trường, Sở, giáo viên theo trạng thái (chốt 10/12): Đã ban hành / KDI đang soạn, không hiện số phần, không lọc "Thiếu …"
+  // KDI vẫn xem 6 chấm (PartsCell) để soạn tiếp
   const partIcons = (t: ProgramTopic) => <PartsCell m={tparts} topicId={t.id} />
   const wkText = (t: ProgramTopic) => { const w = weeks.get(t.id); return w ? (w[0] === w[1] ? `Tuần ${w[0]}` : `Tuần ${w[0]}–${w[1]}`) : '' }
   // Ít cột nên chia theo tỉ lệ (chốt 08/12): cột Chủ đề không ăn hết phần dư
@@ -274,7 +275,7 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
     // Sở / Phòng xem gộp nhiều trường nên không có một tuần dạy chung: hiện số trường đang dạy
     multi ? { key: 'teach', label: 'Trường dạy tuần này, tuần sau', w: '21%', text: teachText, cell: t => teachText(t) ? <span title={teachTip(t)}>{teachText(t)}</span> : <span className="sub">—</span> }
     : { key: 'week', label: 'Tuần dạy', w: '11%', thClass: 'c-fit', text: t => wkText(t), cell: t => wkText(t) || <span className="sub">—</span> },
-    { key: 'parts', label: 'Học liệu', w: '15%', text: t => nParts(t) >= 6 ? 'Đủ 6 phần' : 'Còn thiếu', cell: partIcons },
+    { key: 'parts', label: 'Học liệu', w: '15%', text: t => pubText(t), cell: t => <PubPill t={t} /> },
   ]
   const crumb = !sel ? 'Tất cả' : [`${trackLabel(selTr!)} · ${tracks.find(x => x.code === selTr)?.name ?? ''}`,
     selGrade != null && gradeName(selGrade), selMod && modOf.get(selMod)?.name].filter(Boolean).join(' › ')
@@ -315,10 +316,10 @@ export function LibraryByPackage({ orgId }: { orgId: string | null }) {
       <h3>{chip(tr.code)} {tr.name} <small className="sub">{list.length} chủ đề · {tiet(list)} tiết</small></h3>
       <div className="libcards">{list.map(t => { const w = weeks.get(t.id)
         return <button key={t.id + t.grade} type="button" className="libcard" onClick={() => setOpen(t)}>
-          <span className="libtop"><b className="libct">{t.title}</b>{admin && t.active && !t.released && <StatusPill t={t} ver />}</span>
+          <span className="libtop"><b className="libct">{t.title}</b>{admin ? t.active && !t.released && <StatusPill t={t} ver /> : <PubPill t={t} />}</span>
           <span className="sub">{thisWeek ? gradeName(t.grade) + ' · ' : ''}{modOf.get(t.module_id)?.name} · {t.periods} tiết{w ? ` · tuần ${w[0] === w[1] ? w[0] : `${w[0]}–${w[1]}`}` : ''}</span>
           {multi && teachLines(t).map(x => <span key={x} className="libteach" title={teachTip(t)}>{x}</span>)}
-          {partIcons(t)}
+          {admin ? partIcons(t) : t.released ? <PartChips m={tparts} topicId={t.id} /> : <span className="sub">Học liệu sẽ có khi KDI ban hành.</span>}
         </button> })}</div>
     </section>)}
     {open && (() => { const m = modOf.get(open.module_id)

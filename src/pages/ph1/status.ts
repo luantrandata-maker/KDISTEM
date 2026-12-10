@@ -7,13 +7,13 @@ import { supabase } from '../../lib/supabase'
 import { useStemTracks } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramModule, type ProgramTopic } from '../../lib/programFrame'
 import { loadSchoolPkgs, spState, type SchoolPkgRow } from '../../lib/schoolPackages'
-import { partsOf, PART_N, useTopicParts } from '../../lib/topicParts'
+import { partsOf, useTopicParts } from '../../lib/topicParts'
 import { deptView, loadOrgPlans, loadSlots, orgTopics, orgWeek1, slotBlock, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
 import type { GradeSt } from '../ppct/PpctBar'
 import type { PkgTopic, PlanItem } from '../ppct/lib'
 import { progressTone, type Tone } from '../../components/Dash'
 
-// Ngưỡng "cần hỗ trợ" (chốt 04/12): chờ duyệt quá 5 ngày, dạy chậm hơn kế hoạch trên 8%, chủ đề sắp dạy (4 tuần tới) thiếu học liệu,
+// Ngưỡng "cần hỗ trợ" (chốt 04/12): chờ duyệt quá 5 ngày, dạy chậm hơn kế hoạch trên 8%, chủ đề sắp dạy (4 tuần tới) chưa ban hành học liệu (theo trạng thái, không theo số phần),
 // chưa tạo phân phối khi còn 3 tuần nữa vào năm học
 export const PENDING_DAYS = 5, BEHIND = 8, SOON_WEEKS = 4, CREATE_BEFORE = 3
 const PKG_C = ['#2563eb', '#9333ea', '#ea580c', '#e11d48']
@@ -21,12 +21,12 @@ const DAY = 86400000
 
 export type Prog = { plan_id: string; org_id: string; package_id: string; grade: number; classes: number; week_now: number; total: number; planned: number; taught: number }
 export type Issue = { kind: 'empty' | 'cal' | 'plan' | 'pending' | 'slow' | 'missing'; tone: 'bad' | 'warn'; text: string }
-/** Một khối của trường: gói, số chủ đề đã gán, bản phân phối, tiến độ dạy, chủ đề sắp dạy thiếu học liệu */
+/** Một khối của trường: gói, số chủ đề đã gán, bản phân phối, tiến độ dạy, chủ đề sắp dạy chưa ban hành học liệu */
 export type GradeStatus = { grade: number; package_id: string; topics: number; plan: OrgPlan | null; status: GradeSt['status']; pendingDays: number | null
   total: number; planned: number; taught: number; missing: number
   /** Chủ đề dạy tuần này và tuần sau (theo bản đã ban hành): tổng quan của trường */
-  next: { topic_id: string; name: string; week_from: number; week_to: number; parts: number }[]
-  /** Chủ đề của khối (theo nội dung gói của trường), chủ đề theo tuần của bản đã ban hành, chủ đề SOON_WEEKS tuần tới thiếu học liệu: ngăn xem nhanh ở tổng quan của trường */
+  next: { topic_id: string; name: string; week_from: number; week_to: number; parts: number; released: boolean }[]
+  /** Chủ đề của khối (theo nội dung gói của trường), chủ đề theo tuần của bản đã ban hành, chủ đề SOON_WEEKS tuần tới chưa ban hành học liệu: ngăn xem nhanh ở tổng quan của trường */
   list: PkgTopic[]; items: PlanItem[]; soon: Set<string> }
 export type SchoolStatus = {
   org_id: string; name: string; level: string | null; province: string | null; ward: string | null; pkgs: string[]; grades: number[]
@@ -57,7 +57,7 @@ export function useSchoolStatus(year: string) {
   const [weeks, setWeeks] = useState<{ week: number; planned: number; taught: number }[]>([])
   const [cal, setCal] = useState<Map<string, Date | null>>(new Map())
   const [rk, setRk] = useState(0)
-  // Sở / Phòng: không báo thiếu học liệu (KDI soạn, Sở không xử lý được), không báo chờ duyệt
+  // Sở / Phòng: không báo học liệu chưa ban hành (KDI soạn, Sở không xử lý được), không báo chờ duyệt
   const [dept, setDept] = useState(false)
   useEffect(() => { deptView().then(setDept) }, [])
 
@@ -88,6 +88,7 @@ export function useSchoolStatus(year: string) {
 
   const schools = useMemo<SchoolStatus[]>(() => {
     const today = Date.now()
+    const rel = new Set(topics.filter(t => t.released).map(t => t.id)), relOf = (id: string) => rel.has(id)
     const byOrg = new Map<string, SchoolPkgRow[]>()
     for (const r of rows) if (r.sp_id && spState(r) === 'live') byOrg.set(r.org_id, [...(byOrg.get(r.org_id) ?? []), r])
     const planOf = new Map(plans.map(p => [slotKey(p), p]))
@@ -101,13 +102,14 @@ export function useSchoolStatus(year: string) {
         const pr = prog.find(x => x.plan_id === p?.id)
         const status: GradeSt['status'] = p ? (p.live_version != null ? 'approved' : p.status) : 'none'
         const pendingDays = p?.status === 'pending' && p.submitted_at ? Math.floor((today - new Date(p.submitted_at).getTime()) / DAY) : null
+        // Học liệu theo trạng thái chủ đề: chủ đề đã ban hành có thể chỉ có 2–4 phần, không tính là thiếu
         const soon = new Set<string>()
-        if (!dept && p && week != null && parts) for (const it of live.get(p.id) ?? [])
-          if (it.week_to >= week && it.week_from <= week + SOON_WEEKS - 1 && partsOf(parts, it.topic_id) < PART_N) soon.add(it.topic_id)
+        if (!dept && p && week != null && topics.length) for (const it of live.get(p.id) ?? [])
+          if (it.week_to >= week && it.week_from <= week + SOON_WEEKS - 1 && !relOf(it.topic_id)) soon.add(it.topic_id)
         const next: GradeStatus['next'] = []
         if (p && week != null) for (const it of live.get(p.id) ?? [])
           if (it.week_to >= week && it.week_from <= week + 1) next.push({ topic_id: it.topic_id, name: topics.find(t => t.id === it.topic_id)?.title ?? '—',
-            week_from: it.week_from, week_to: it.week_to, parts: parts ? partsOf(parts, it.topic_id) : 0 })
+            week_from: it.week_from, week_to: it.week_to, parts: parts ? partsOf(parts, it.topic_id) : 0, released: relOf(it.topic_id) })
         const list = orgTopics(topics, pk.items, s, slots.skips, tracks)
         return { grade: s.grade, package_id: s.package_id, topics: list.length, list, items: (p && live.get(p.id)) || [], soon, plan: p, status, pendingDays,
           total: pr?.total ?? 0, planned: pr?.planned ?? 0, taught: pr?.taught ?? 0, missing: soon.size, next }
@@ -125,7 +127,7 @@ export function useSchoolStatus(year: string) {
       const late = pd.filter(d => d > PENDING_DAYS)
       if (late.length) issues.push({ kind: 'pending', tone: 'warn', text: `${late.length} khối chờ duyệt ${Math.max(...late)} ngày` })
       if (total && pct(planned - taught, total) > BEHIND) issues.push({ kind: 'slow', tone: 'bad', text: `Dạy chậm ${pct(planned - taught, total)}%` })
-      if (missing) issues.push({ kind: 'missing', tone: 'warn', text: `Thiếu học liệu ${missing} chủ đề sắp dạy` })
+      if (missing) issues.push({ kind: 'missing', tone: 'warn', text: `${missing} chủ đề sắp dạy chưa ban hành học liệu` })
       return {
         org_id: org, name: r0.name, level: r0.level, province: r0.province_name, ward: r0.ward ?? null, pkgs: [...new Set(sps.map(x => x.package_id!))],
         grades: sps.flatMap(x => x.grades ?? []), slots: ss, gs, emptySlots: empty, hasCal: !!w1, week,

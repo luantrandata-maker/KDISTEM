@@ -10,7 +10,7 @@ import { EXPIRE_DAYS, currentYear, daysLeft, kRange, termShort, useYears, yearLa
 import { ORG_STATUS } from '../ppct/org'
 import { PPCT_OPEN } from '../ppct/openTarget'
 import { BEHIND, SOON_WEEKS, pct, useSchoolStatus, type GradeStatus } from './status'
-import { PART_N } from '../../lib/topicParts'
+import { PubPill, pubText } from '../../lib/topicParts'
 import { TRACK_COLOR, trackLabel, useStemTracks } from '../../lib/stemTracks'
 import { trackName } from '../../lib/stemTracks'
 import { TrackName } from '../../components/TrackName'
@@ -83,7 +83,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
     if (slow.length) t.push({ tone: 'bad', text: `${slow.length} lớp dạy chậm: ${slow.slice(0, 4).map(c => c.class_name).join(', ')}${slow.length > 4 ? '…' : ''}`, classes: slow.map(c => c.class_id) })
     if (quiet.length) t.push({ tone: 'warn', text: `${quiet.length} lớp chưa ghi nhận đã dạy 2 tuần: ${quiet.slice(0, 4).map(c => c.class_name).join(', ')}${quiet.length > 4 ? '…' : ''}`, classes: quiet.map(c => c.class_id) })
     const miss = gs.reduce((a, g) => a + g.missing, 0)
-    if (miss) t.push({ tone: 'warn', text: `${miss} chủ đề ${SOON_WEEKS} tuần tới chưa đủ học liệu (KDI đang bổ sung)`, act: ['Xem chủ đề', () => setView('missing')] })
+    if (miss) t.push({ tone: 'warn', text: `${miss} chủ đề ${SOON_WEEKS} tuần tới chưa ban hành học liệu (KDI đang soạn)`, act: ['Xem chủ đề', () => setView('missing')] })
     return t
   }, [gs.map(g => g.grade + g.status + g.topics + ':' + g.missing).join(), s, slow.length, quiet.length])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -95,7 +95,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
   const cum = (k: 'planned' | 'taught') => { let a = 0; return Array.from({ length: k === 'planned' ? totalWeeks : nowWeek }, (_, i) => { a += W.find(w => w.week === i + 1)?.[k] ?? 0; return pct(a, T) }) }
   const next = gs.flatMap(g => g.next.map(n => ({ ...n, grade: g.grade, key: g.grade + ':' + n.topic_id })))
 
-  // Ngăn xem chi tiết: chủ đề của một khối, chủ đề sắp dạy thiếu học liệu, hoặc một chủ đề
+  // Ngăn xem chi tiết: chủ đề của một khối, chủ đề sắp dạy chưa ban hành học liệu, hoặc một chủ đề
   const rowsOf = (g: GradeStatus): TopicRow[] => g.list.map(t => { const it = g.items.find(i => i.topic_id === t.topic.id && i.slot === t.slot)
     return { key: `${g.grade}:${t.track_code}:${t.slot}:${t.topic.id}`, grade: g.grade, topic: t.topic, track_code: t.track_code, week_from: it?.week_from ?? null, week_to: it?.week_to ?? null } })
   const vg = view && typeof view === 'object' && 'grade' in view ? gsAll.find(g => g.grade === view.grade) : undefined
@@ -103,7 +103,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
   const drawer = vg ? <GradeTopics title={`Khối ${vg.grade} · ${pkgName(vg.package_id)} · ${vg.topics} chủ đề`} rows={rowsOf(vg)} onClose={() => setView(null)}
       actions={<button type="button" onClick={openPpct}>{vg.status === 'none' ? 'Tạo phân phối' : 'Mở phân phối'}</button>} />
     : vt ? <GradeTopics title={vt.title} rows={[]} one={vt} onClose={() => setView(null)} />
-    : view === 'missing' ? <GradeTopics title={`Chủ đề ${SOON_WEEKS} tuần tới chưa đủ học liệu`} showGrade missing onClose={() => setView(null)}
+    : view === 'missing' ? <GradeTopics title={`Chủ đề ${SOON_WEEKS} tuần tới chưa ban hành học liệu`} showGrade missing onClose={() => setView(null)}
         rows={gs.flatMap(g => missRows(g, topics, nowWeek)).sort(byWeek)} /> : null
 
   const C_DONE = 'var(--primary)', C_DUE = '#f59e0b', C_LEFT = '#e2e8f0'
@@ -179,13 +179,13 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
       </DashCard>
     </div>
 
-    <DashCard title={`Sắp dạy · tuần ${nowWeek}–${nowWeek + 1}`} right={`${next.length} chủ đề`} info={`Chủ đề theo phân phối đã ban hành dạy trong tuần này và tuần sau. Học liệu đủ khi có đủ ${PART_N} phần (kế hoạch bài dạy, bài giảng, phiếu học tập, bài kiểm tra, vật tư, kho học liệu).`}>
+    <DashCard title={`Sắp dạy · tuần ${nowWeek}–${nowWeek + 1}`} right={`${next.length} chủ đề`} info={`Chủ đề theo phân phối đã ban hành dạy trong tuần này và tuần sau.`}>
     <DataTable id="ph1-school-next" className="ttwrap" fitCols simple noFoot noTools rows={next} rowKey={n => n.key} noun="chủ đề" onRow={n => setView({ topic: n.topic_id })} empty="Chưa có chủ đề nào trong 2 tuần tới."
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '9%', text: n => 'K' + n.grade, cell: n => <b>K{n.grade}</b> },
         { key: 'n', label: 'Chủ đề / Dự án', w: '50%', text: n => n.name, cell: n => n.name },
         { key: 'w', label: 'Tuần', w: '14%', text: n => wk(n), cell: n => wk(n) },
-        { key: 'p', label: 'Học liệu', w: '18%', text: n => String(n.parts), cell: n => n.parts >= PART_N ? <span className="pill good">Đủ {PART_N} phần</span> : <span className="pill warn">Thiếu {PART_N - n.parts} phần</span> },
+        { key: 'p', label: 'Học liệu', w: '18%', text: n => pubText(n), cell: n => <PubPill t={n} /> },
       ]} />
     </DashCard>
     {drawer}

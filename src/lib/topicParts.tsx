@@ -59,6 +59,18 @@ export function PartsCell({ m, topicId }: { m: TopicParts | null; topicId: strin
   </span>
 }
 
+/** Học liệu với trường, Sở, giáo viên: chỉ theo trạng thái, không hiện số phần (chủ đề đã ban hành có thể chỉ có 2–4 phần) */
+export const pubText = (t?: { released?: boolean | null } | null) => t?.released ? 'Đã ban hành' : 'KDI đang soạn'
+export function PubPill({ t }: { t?: { released?: boolean | null } | null }) {
+  return <span className={'pill ' + (t?.released ? 'good' : 'warn')}>{pubText(t)}</span>
+}
+
+/** Các phần học liệu đang có của chủ đề (trường, Sở, giáo viên): chỉ liệt kê phần có, không ghi thiếu */
+export function PartChips({ m, topicId }: { m: TopicParts | null; topicId: string }) {
+  const have = TOPIC_KINDS.filter(k => m?.get(topicId)?.has(k.key))
+  return have.length ? <span className="tpchips">{have.map(k => <span key={k.key}>{k.label}</span>)}</span> : null
+}
+
 /** Số chủ đề đủ 6 phần trong danh sách */
 export const fullCount = (m: TopicParts | null, ids: string[]) => ids.filter(id => partsOf(m, id) === PART_N).length
 

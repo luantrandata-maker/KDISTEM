@@ -10,7 +10,7 @@ const colorOf = (t: Pick<StemTrack, 'code' | 'color'>) => t.color || defTrackCol
  *  dùng ở thẻ và ở khung xem trước Hình nền trong form */
 export function TrackCover({ t }: { t: StemTrack }) {
   const c = colorOf(t), lv = t.levels.map(l => STEM_LEVEL_NAME[l]).filter(Boolean).join(', ')
-  return <div className="trkcover" style={{ backgroundColor: c, backgroundImage: techBg(c, t.bg_url) }}>
+  return <div className="trkcover" style={{ '--c': c, backgroundColor: c, backgroundImage: techBg(c, t.bg_url) } as React.CSSProperties}>
     {!t.bg_url && <TechChip />}
     {lv ? <span className="trkcover-top"><span className="trkcover-lv">{lv}</span></span> : <span />}
     <span className="trkcover-nm"><b className="trkcover-name">{t.title || t.name || 'Tên loại chương trình'}</b>

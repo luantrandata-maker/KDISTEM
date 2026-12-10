@@ -6,13 +6,15 @@ import { TechChip, techBg } from './TechCover'
 
 const colorOf = (t: Pick<StemTrack, 'code' | 'color'>) => t.color || defTrackColor(t.code)
 
-/** Đầu thẻ loại chương trình; dùng ở thẻ và ở khung xem trước Hình nền trong form */
+/** Đầu thẻ loại chương trình: cấp học ở hàng trên, tên to, mã ngay dưới tên (chốt 10/12, kiểu B);
+ *  dùng ở thẻ và ở khung xem trước Hình nền trong form */
 export function TrackCover({ t }: { t: StemTrack }) {
   const c = colorOf(t), lv = t.levels.map(l => STEM_LEVEL_NAME[l]).filter(Boolean).join(', ')
   return <div className="trkcover" style={{ backgroundColor: c, backgroundImage: techBg(c, t.bg_url) }}>
     {!t.bg_url && <TechChip />}
-    <b>{(t.code && trackLabel(t.code)) || t.label || t.code || 'Mã loại'}</b>
-    {lv ? <span className="trkcover-lv">{lv}</span> : <span />}
+    {lv ? <span className="trkcover-top"><span className="trkcover-lv">{lv}</span></span> : <span />}
+    <span className="trkcover-nm"><b className="trkcover-name">{t.title || t.name || 'Tên loại chương trình'}</b>
+      <span className="trkcover-code">{(t.code && trackLabel(t.code)) || t.label || t.code || 'Mã loại'}</span></span>
   </div>
 }
 
@@ -24,11 +26,10 @@ export function TrackCard({ t, size, schools, pkgs, onOpen }: {
     <TrackCover t={t} />
     <i className="trkcard-line" aria-hidden="true" />
     <span className="trkcard-body">
-      <b className="trkcard-name">{t.title || t.name}</b>
       <span className="trkcard-desc" title={t.description}>{t.description || 'Chưa có mô tả.'}</span>
       <span className="trkcard-meta">{size}<span><b>{schools}</b> trường</span></span>
       <span className="trkcard-st"><span className={'pill ' + (on ? 'good' : 'inactive')}>{on ? 'Đang dùng' : 'Ngừng dùng'}</span>
-        <small>{pkgs ? 'Trong ' + pkgs : 'Chưa có gói nào'}</small></span>
+        <small>{pkgs ? 'Trong ' + pkgs.replace(/^Cả /, 'cả ') : 'Chưa có gói nào'}</small></span>
     </span>
   </button>
 }

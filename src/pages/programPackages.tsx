@@ -97,7 +97,10 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   for (const s of schoolRows) pkgSchools.set(s.package_id!, [...(pkgSchools.get(s.package_id!) ?? []), s])
   const [admin, setAdmin] = useState(false)
   const [dept, setDept] = useState(false)
-  const [showOff, setShowOff] = useState(false)   // KDI: hiện gói ngừng dùng
+  // KDI: tab trạng thái gói (chốt 10/12): Tất cả · Đang dùng · Đang tạo · Ngừng dùng; mặc định Đang dùng, nhớ theo máy
+  type PkgTab = 'all' | PkgState
+  const [pkgTab, setPkgTabS] = useState<PkgTab>(() => { try { const v = localStorage.getItem('pkg-tab'); return v === 'all' || v === 'draft' || v === 'off' ? v : 'on' } catch { return 'on' } })
+  const setPkgTab = (v: PkgTab) => { setPkgTabS(v); try { localStorage.setItem('pkg-tab', v) } catch { /* bỏ qua */ } }
   const [listOf, setListOf] = useState<ProgramPackage | null>(null)   // Sở: danh sách trường dùng gói
   const [packages, setPackages] = useState<ProgramPackage[]>([])
   const [items, setItems] = useState<PackageItem[]>([])
@@ -191,10 +194,13 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
     { label: 'Xoá', danger: true, onClick: () => delPkg(p) }]
 
   const n = packages.length
-  const offs = packages.filter(p => !p.active && !p.draft && !pkgSchools.has(p.id))
+  const ORDER: Record<PkgState, number> = { on: 0, draft: 1, off: 2 }
+  const tabCnt = (k: PkgTab) => k === 'all' ? packages.length : packages.filter(p => pkgState(p) === k).length
+  const tabOn: PkgTab = pkgTab !== 'all' && !tabCnt(pkgTab) ? 'all' : pkgTab   // tab trống thì ẩn, về Tất cả
   const school = !admin && !dept
   // Trường: gói đang dùng lên đầu hàng (kể cả gói KDI đã ngừng bán)
-  const shownPkgs = packages.filter(p => p.active || pkgSchools.has(p.id) || (admin && (p.draft || showOff)))
+  const shownPkgs = (admin ? packages.filter(p => tabOn === 'all' || pkgState(p) === tabOn).sort((a, b) => ORDER[pkgState(a)] - ORDER[pkgState(b)])
+    : packages.filter(p => !p.draft && (p.active || pkgSchools.has(p.id))))
     .sort((a, b) => school ? Number(pkgSchools.has(b.id)) - Number(pkgSchools.has(a.id)) : 0)
   // Số trường x/tổng (chốt 10/12): tổng = số trường đang dùng gói STEM (KDI: mọi trường; Sở: trường của Sở), kèm %
   const totSchools = new Set(schoolRows.filter(s => s.package_id).map(s => s.org_id)).size
@@ -261,6 +267,10 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
     {/* Lọc cấp học / khối chỉ nằm trong khung chi tiết gói */}
     {!n ? <p className="sub">Chưa có gói STEM.</p> : <>
       {/* Đang xem một gói: thẻ thu gọn còn phần đầu để chi tiết gói vừa một màn hình */}
+      {admin && <div className="pkgtabs" role="tablist" aria-label="Trạng thái gói">
+        {(['all', 'on', 'draft', 'off'] as PkgTab[]).filter(k => k === 'all' || tabCnt(k)).map(k => <button key={k} type="button" role="tab" aria-selected={tabOn === k}
+          className={tabOn === k ? 'on' : ''} onClick={() => setPkgTab(k)}>{k === 'all' ? 'Tất cả' : PKG_STATE[k]}<span>{tabCnt(k)}</span></button>)}
+      </div>}
       <div className="pkgcardsrow">
       {/* Nút tròn nhỏ ở góc trên phải hàng thẻ: hiện đủ / thu gọn thẻ gói khi đang xem hoặc so sánh gói (nhớ theo máy) */}
       {(cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
@@ -274,9 +284,6 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
         })}
       </div>
       </div>
-      {/* Gói ngừng dùng: nút nhỏ dưới hàng thẻ (chốt 10/12), bấm Hiện thì các gói này hiện mờ trong hàng */}
-      {admin && offs.length > 0 && <button type="button" className="pkgc-off" aria-pressed={showOff} onClick={() => setShowOff(!showOff)}>
-        <b>Ngừng dùng ({offs.length})</b>{!showOff && <span>{offs.slice(0, 2).map(p => p.name).join(', ')}{offs.length > 2 ? ` và ${offs.length - 2} gói khác` : ''}</span>}<span className="pkgc-more">{showOff ? 'Ẩn ▴' : 'Hiện ▾'}</span></button>}
       {cur && <PackageDetail key={cur.id} pkg={cur} browse={admin || pkgSchools.has(cur.id)} color={pkgColor(cur, curK)} others={packages.filter(p => p.id !== cur.id)} tracks={active} admin={admin} items={items} modules={modules} topics={topics} msg={msg} setMsg={setMsg}
         slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]}
         onChanged={reload} onLevel={k => setFGs([...(LEVELS.find(l => l.k === k)?.grades ?? [])])} inGrades={selGrades} levelFilter={gtree} onEdit={tab => setEditPkg({ ...cur, tab })} />}

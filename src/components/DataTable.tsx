@@ -19,6 +19,8 @@ export type Col<T> = {
   text?: (r: T) => string
   /** Giá trị để tick chọn khi lọc (một dòng có thể nhiều giá trị, vd. nhiều môn); mặc định là text */
   values?: (r: T) => string[]
+  /** Các giá trị lọc đưa lên đầu danh sách, theo đúng thứ tự này (phần còn lại sắp theo chữ) */
+  vfirst?: string[]
   /** Không cho ẩn (vd. cột tên) */
   fixed?: boolean
   /** Ẩn mặc định */
@@ -242,7 +244,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
     const m = new Map<string, number>()
     rows.forEach(r => { if (match(r, c.key)) new Set(valsOf(c, r)).forEach(v => m.set(v, (m.get(v) ?? 0) + 1)) })
     ;(flt[c.key] ?? []).forEach(v => { if (!m.has(v)) m.set(v, 0) })
-    return [...m].sort((a, b) => a[0] === BLANK ? 1 : b[0] === BLANK ? -1 : a[0].localeCompare(b[0], 'vi', { numeric: true }))
+    const pin = (v: string) => { const i = c.vfirst?.indexOf(v) ?? -1; return i < 0 ? 1e9 : i }
+    return [...m].sort((a, b) => a[0] === BLANK ? 1 : b[0] === BLANK ? -1 : pin(a[0]) - pin(b[0]) || a[0].localeCompare(b[0], 'vi', { numeric: true }))
   }
 
   const move = (from: string, to: string) => setView(v => {

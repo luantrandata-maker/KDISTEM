@@ -179,7 +179,7 @@ export function LessonPage({ orgId, id, programs, subjectsOf, code, onBack, onCh
     const r = await publishKit(orgId, cur, note, store)
     setBusy('')
     if (r.error) return setMsg(r.error)
-    setMsg(`Đã phát hành ${store === 'training' ? T.noun : 'bộ học liệu'} (phiên bản ${r.version}).`); reload()
+    setMsg(`Đã phát hành ${store === 'training' ? T.noun : 'bộ học liệu'} (v${r.version}).`); reload()
   }
   /** Áp dụng phần đọc được từ file vào các thẻ: thẻ được điền chuyển về "Cần kiểm tra" */
   async function apply(res: ParseResult, cards: KitCard[], docs: KDoc[] = []) {

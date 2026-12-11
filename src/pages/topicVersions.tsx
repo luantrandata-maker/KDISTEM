@@ -35,7 +35,7 @@ export function groupVers(vers: TopicVer[]): VerGroup[] {
 }
 /** "Phiên bản 2"; xem lại một bản trước lần sửa gần nhất thì kèm ngày giờ: "Phiên bản 2 (bản 10/01/2027 09:30)" */
 export const snapLabel = (v: TopicVer, vers: TopicVer[]) =>
-  `Phiên bản ${v.version}${vers.some(x => x.version === v.version && x.minor > v.minor) ? ` (bản ${fmtAt(v.published_at)})` : ''}`
+  `v${v.version}${vers.some(x => x.version === v.version && x.minor > v.minor) ? ` (bản ${fmtAt(v.published_at)})` : ''}`
 /** Tên một lần sửa nhỏ: ghi chú, không có thì các phần đã sửa */
 export const fixText = (v: TopicVer) => v.note || [...new Set((v.changes ?? []).map(c => c.part))].join(', ') || 'Sửa nhỏ'
 
@@ -125,18 +125,18 @@ export function PublishPanel({ t, bar, onDone, onCancel }: { t: ProgramTopic; ba
     <label className={'tcopt' + (on ? ' on' : '') + (dis ? ' dis' : '')}><input type="radio" checked={on} disabled={dis} onChange={pick} /><span><b>{title}</b><small>{sub}</small></span></label>
   const acts = <span className="tcbar2"><button type="button" onClick={onCancel} disabled={busy}>Huỷ</button>
     <button type="button" className="primary" disabled={busy || !d || none || (kind === 'major' && next != null)} onClick={go}>
-      {busy ? 'Đang ban hành…' : !d || none ? 'Ban hành' : kind === 'minor' ? `Cập nhật Phiên bản ${live}` : `Ban hành Phiên bản ${nv}`}</button></span>
+      {busy ? 'Đang ban hành…' : !d || none ? 'Ban hành' : kind === 'minor' ? `Cập nhật v${live}` : `Ban hành v${nv}`}</button></span>
   return <div className="panel tcpub">
     <h3>Ban hành thay đổi của "{t.title}"</h3>
-    <div className="tcpubsec"><div className="tcpubl">Thay đổi so với Phiên bản {live}</div>
+    <div className="tcpubsec"><div className="tcpubl">Thay đổi so với v{live}</div>
       {none ? <p className="sub">Chưa có thay đổi nào để ban hành.</p> : d ? <ChangesTable changes={d.changes} /> : <p className="sub">Đang so sánh…</p>}</div>
     {d && !none && <>
-    {kind === 'minor' && next != null && <div className="tcverban tcpubwarn"><span>ⓘ <b>Phiên bản {next}</b> đang chờ áp dụng từ năm học {yearLabel(t.next_year ?? '')}. Phần sửa này không tự có ở Phiên bản {next}: sau khi cập nhật, bấm Huỷ lịch để sửa Phiên bản {next} rồi ban hành lại.</span></div>}
+    {kind === 'minor' && next != null && <div className="tcverban tcpubwarn"><span>ⓘ <b>v{next}</b> đang chờ áp dụng từ năm học {yearLabel(t.next_year ?? '')}. Phần sửa này không tự có ở v{next}: sau khi cập nhật, bấm Huỷ lịch để sửa v{next} rồi ban hành lại.</span></div>}
     <div className="tcpubsec"><div className="tcpubl">Cách ban hành</div>
-      {opt(kind === 'minor', !d.minor, `Cập nhật Phiên bản ${live}`,
+      {opt(kind === 'minor', !d.minor, `Cập nhật v${live}`,
         !d.minor ? 'Không dùng được: có đổi số tiết, thêm / bỏ mục, hoạt động hoặc vật tư.' : d.big ? 'Có thay tệp hoặc sửa Yêu cầu cần đạt: chỉ chọn khi là sửa lỗi nhỏ. Áp dụng ngay, không gửi thông báo cho trường.'
           : 'Sửa chính tả, link, mô tả. Áp dụng ngay, không gửi thông báo cho trường.', () => setKind('minor'))}
-      {opt(kind === 'major', false, `Tạo Phiên bản ${nv}`, next != null ? `Đang có Phiên bản ${next} chờ áp dụng: huỷ lịch phiên bản đó trước.` : 'Đổi nội dung dạy. Chọn thời điểm áp dụng bên dưới.', () => setKind('major'))}</div>
+      {opt(kind === 'major', false, `Tạo v${nv}`, next != null ? `Đang có v${next} chờ áp dụng: huỷ lịch phiên bản đó trước.` : 'Đổi nội dung dạy. Chọn thời điểm áp dụng bên dưới.', () => setKind('major'))}</div>
     {kind === 'major' && <div className="tcpubsec"><div className="tcpubl">Áp dụng cho trường</div>
       {opt(mode === 'now', false, 'Áp dụng ngay', 'Mọi trường dùng bản mới từ hôm nay. Báo ban giám hiệu và giáo viên dạy khối này.', () => setMode('now'))}
       {opt(mode === 'next_year', false, `Từ năm học ${year}`, 'Năm nay các trường vẫn dạy bản đang dùng. Đầu năm học mới tự chuyển, mỗi trường nhận một thông báo gộp.', () => setMode('next_year'))}</div>}
@@ -159,7 +159,7 @@ export function NextBanner({ t, admin, onUnschedule }: { t: ProgramTopic; admin:
   if (t.next_version == null) return null
   const n = v?.changes?.length ?? 0
   return <div className="tcverban tcnext">
-    <span>ⓘ Có <b>Phiên bản {t.next_version}</b>, áp dụng từ năm học {yearLabel(t.next_year ?? '')}{n ? `: ${v!.changes.slice(0, 3).map(c => c.part.toLowerCase()).join(', ')}${n > 3 ? '…' : ''}` : ''}.</span>
+    <span>ⓘ Có <b>v{t.next_version}</b>, áp dụng từ năm học {yearLabel(t.next_year ?? '')}{n ? `: ${v!.changes.slice(0, 3).map(c => c.part.toLowerCase()).join(', ')}${n > 3 ? '…' : ''}` : ''}.</span>
     {n > 0 && <button type="button" className="linkbtn" onClick={() => setOpen(!open)}>{open ? 'Ẩn thay đổi' : 'Xem thay đổi'}</button>}
     {admin && onUnschedule && <button type="button" className="linkbtn" onClick={onUnschedule}>Huỷ lịch</button>}
     {open && v && <div className="tcnextchg">{v.note && <p className="sub">Ghi chú KDI: {v.note}</p>}<ChangesTable changes={v.changes} /></div>}

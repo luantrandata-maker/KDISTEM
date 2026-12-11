@@ -104,7 +104,7 @@ export function PlanDocument({ plan, tpl, acts, libs, rubs, norm, items, teacher
         {schoolName && <small>{schoolName}</small>}
         <h1>{plan.title}</h1>
         <p>{[plan.subject && `Môn ${plan.subject}`, plan.grades && `Khối ${plan.grades}`, plan.periods && `${plan.periods} tiết`, plan.program,
-          tpl && `Mẫu: ${tpl.name}`, teacher && `Giáo viên: ${teacher}`, plan.version_no > 0 && `Phiên bản ${plan.version_no}`].filter(Boolean).join(' · ')}</p>
+          tpl && `Mẫu: ${tpl.name}`, teacher && `Giáo viên: ${teacher}`, plan.version_no > 0 && `v${plan.version_no}`].filter(Boolean).join(' · ')}</p>
         {plan.summary && <p><i>{plan.summary}</i></p>}
       </header>
       {sections.filter(s => (plan.doc?.[s.key] ?? '').trim()).map((s, i) => (

@@ -132,7 +132,7 @@ export function TeacherLessonStudio({ teacherId, orgId, go, goTab }: TProps & { 
             <div className="panel lessoncard lcpick" key={p.id} role="button" tabIndex={0} onClick={openIt} onKeyDown={e => { if (e.key === 'Enter') openIt() }}>
               <div className="lessoncover" style={coverStyle(p, true)}>
                 <TrackChip code={p.program} />
-                {p.library_item_id && <span className="progchip pkgchip" title={`Chép từ bài giảng KDI, phiên bản ${p.library_version ?? '?'}`}>Từ bài KDI</span>}
+                {p.library_item_id && <span className="progchip pkgchip" title={`Chép từ bài giảng KDI, v${p.library_version ?? '?'}`}>Từ bài KDI</span>}
                 <span className="slidecount">{blocksOf(p) > 0 ? `${blocksOf(p)} khối · ${lessonStats(asLesson(p.lesson)).interactive} tương tác` : `${p.slides.length} slide`}</span>
               </div>
               <b>{p.title}</b>
@@ -406,7 +406,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
         {PLAN_MODE && tab === 'res' && <ResTab p={p} upd={upd} ro={ro} att={att} />}
         {PLAN_MODE && tab === 'mat' && <MatTab p={p} upd={upd} ro={ro} norms={att.norms} norm={norm} items={items} classes={classes} dirty={dirty} say={say} onSaved={() => save(true)} />}
         {tab === 'ver' && <VerTab p={p} versions={versions} reviews={reviews} classes={classes} reviewRequired={reviewRequired} busy={busy}
-          onRestore={v => { if (confirm(`Khôi phục nội dung phiên bản ${v} vào bản đang soạn? Nội dung hiện tại sẽ bị thay thế.`)) run('lesson_plan_restore', { p_plan: p.id, p_version: v }, `Đã khôi phục nội dung phiên bản ${v}.`) }}
+          onRestore={v => { if (confirm(`Khôi phục nội dung v${v} vào bản đang soạn? Nội dung hiện tại sẽ bị thay thế.`)) run('lesson_plan_restore', { p_plan: p.id, p_version: v }, `Đã khôi phục nội dung v${v}.`) }}
           onNewVersion={() => run('lesson_plan_new_version', { p_plan: p.id }, 'Đã tạo phiên bản mới để soạn.')}
           onWithdraw={() => run('lesson_plan_withdraw', { p_plan: p.id }, 'Đã rút lại.')}
           onSubmit={submit} onPublish={publish} canSubmit={canSubmit} canPublish={canPublish}
@@ -808,7 +808,7 @@ function PlanDetail({ id, orgId, templates, onClose, onEdit, onPresent }: {
   return (
     <>
       <div className="bar">
-        <span className="tools"><DetailHead back="Danh sách" onBack={onClose} /><LStatusPill s={p.status} />{p.version_no > 0 && <small>Phiên bản {p.version_no}</small>}
+        <span className="tools"><DetailHead back="Danh sách" onBack={onClose} /><LStatusPill s={p.status} />{p.version_no > 0 && <small>v{p.version_no}</small>}
           {p.is_template && <span className="pill">Mẫu</span>}</span>
         <span className="tools">
           {st.blocks > 0 && <button onClick={() => setOverlay({ plan: p, kind: 'player' })}><Icon n="eye" /> Xem như học sinh</button>}

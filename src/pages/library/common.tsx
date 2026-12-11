@@ -276,7 +276,7 @@ function NormDetail({ id }: { id: string }) {
   const KINDS: Record<string, string> = { supply: 'Vật tư tiêu hao', tool: 'Công cụ', equipment: 'Thiết bị' }
   return (
     <div>
-      <p className="sub">Phiên bản {n.version_no}{n.status === 'draft' ? ' · nháp' : n.status === 'published' ? ' · đang ban hành' : ''} · tính cho {basis}</p>
+      <p className="sub">v{n.version_no}{n.status === 'draft' ? ' · nháp' : n.status === 'published' ? ' · đang ban hành' : ''} · tính cho {basis}</p>
       <div className="wrap"><table>
         <thead><tr><th>Vật tư</th><th>Loại</th><th>Số lượng</th><th>Dùng lại</th></tr></thead>
         <tbody>{[...(n.material_norm_items ?? [])].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)).map(x => (
@@ -328,10 +328,10 @@ export function Versions({ item, canRestore, onRestored }: { item: Item; canRest
   }, [item.id, item.version])
   if (!rows || rows.length === 0) return null
   async function restore(v: Version) {
-    if (!confirm(`Khôi phục nội dung phiên bản ${v.version} vào bản đang soạn? Cần phát hành lại để thành phiên bản mới.`)) return
+    if (!confirm(`Khôi phục nội dung v${v.version} vào bản đang soạn? Cần phát hành lại để thành phiên bản mới.`)) return
     const { error } = await supabase.rpc('library_restore_version', { p_item: item.id, p_version: v.version })
     if (error) return setMsg(error.message)
-    setMsg(`Đã khôi phục phiên bản ${v.version} thành bản nháp.`); onRestored?.()
+    setMsg(`Đã khôi phục v${v.version} thành bản nháp.`); onRestored?.()
   }
   return (
     <div className="libversions">

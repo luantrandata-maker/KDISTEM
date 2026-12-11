@@ -5038,3 +5038,9 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .trkbg{margin:0 0 14px}.trkbg .bgpick{display:grid;gap:10px}.trkbg .bgpick .trkcover{width:100%}
 /* DataTable dạng Thẻ (chốt 11/12): thẻ thay bảng, cuộn bên trong; Lọc theo cột thành hàng ô lọc */
 .ttcards{height:100%;overflow:auto;padding:4px 2px 8px}
+
+/* 209: phiên bản gói ở đầu chi tiết gói */
+.pkgdet-h .pkgver{background:#e0ecff;color:#1d4ed8;font-weight:600;margin-left:6px}
+.pkgdet-h .pill{flex:none}
+.pkgdet-ver{display:inline-flex;gap:6px;align-items:center;flex:none}
+.pkgdet + .tcverban,.pkgdet>.tcverban{margin:6px 0}

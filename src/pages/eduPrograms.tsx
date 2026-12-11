@@ -156,7 +156,7 @@ export function EduPrograms({ orgId, mode = 'school' }: { orgId: string | null; 
   const gt = mine ? gtOwn : gtShared
 
   async function copy(p: Program) {
-    if (!confirm(`Sao chép "${p.title}" (phiên bản ${p.version_no}) về đơn vị thành bản nháp để điều chỉnh?`)) return
+    if (!confirm(`Sao chép "${p.title}" (v${p.version_no}) về đơn vị thành bản nháp để điều chỉnh?`)) return
     const { data, error } = await supabase.rpc('edu_program_copy', { p_program: p.id, p_org: orgId })
     if (error) return setMsg([errText(error.message), true])
     setOpenId(data as string); load()

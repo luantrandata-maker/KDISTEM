@@ -113,7 +113,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng ít dòng: luôn vừa khít chiều ngang (không kéo qua lại, không có nút Thu gọn cột); chữ dài xuống dòng với className "ttwrap" */
   fitCols?: boolean
@@ -155,6 +155,9 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
   groupRows?: (r: T, prev: T | undefined, span: number, shown: T[]) => ReactNode
   /** Lọc ngay dưới tiêu đề cột (thay ngăn kéo Bộ lọc): cột chữ có ô tìm, cột số lọc Từ – Đến, cột ít giá trị chỉ tick */
   colFilter?: boolean
+  /** Dạng Thẻ (chốt 11/12): vẽ các dòng đã lọc / tìm / sắp xếp thành thẻ thay cho bảng; thanh công cụ (tìm, Lọc theo cột, sắp xếp) giữ nguyên.
+   *  Lọc theo cột hiện thành một hàng ô lọc dưới thanh công cụ (vì không có tiêu đề cột). */
+  cards?: (shown: T[]) => ReactNode
 }) {
   // Phân hệ 1, 2: bảng tự dùng dạng mới (ProDefault), trừ bảng nhỏ `simple` hoặc trang đặt pro={false}
   const pro = proProp ?? (useContext(ProDefault) && !simple)
@@ -433,9 +436,9 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
         {!hideF && saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}
         <div className="ticons" role="group" aria-label="Tuỳ chỉnh bảng">
           <button type="button" className={'tsq' + (view.sort ? ' on' : '')} title="Sắp xếp" aria-label="Sắp xếp" aria-expanded={pop?.k === 'sort'} onClick={e => setPop(pop?.k === 'sort' ? null : { k: 'sort', el: e.currentTarget })}>{ico(IC.sort)}</button>
-          {!fitCols && <button type="button" className={'tsq' + (view.fit ? ' on' : '')} aria-pressed={view.fit} title={view.fit ? 'Bỏ thu gọn cột' : 'Thu gọn cột cho vừa màn hình'} aria-label="Thu gọn cột" onClick={() => setView(v => ({ ...v, fit: !v.fit }))}>{ico(IC.fitc)}</button>}
+          {!fitCols && !cards && <button type="button" className={'tsq' + (view.fit ? ' on' : '')} aria-pressed={view.fit} title={view.fit ? 'Bỏ thu gọn cột' : 'Thu gọn cột cho vừa màn hình'} aria-label="Thu gọn cột" onClick={() => setView(v => ({ ...v, fit: !v.fit }))}>{ico(IC.fitc)}</button>}
           {!ph1 && <button type="button" className={'tsq' + (view.dense ? ' on' : '')} aria-pressed={!!view.dense} title={view.dense ? 'Mở rộng dòng' : 'Thu gọn dòng'} aria-label="Thu gọn dòng" onClick={() => setView(v => ({ ...v, dense: !v.dense }))}>{ico(IC.dense)}</button>}
-          {colsMenu(true)}
+          {!cards && colsMenu(true)}
         </div>
         {right}
       </div>}
@@ -464,6 +467,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
       </Pop>}
       {drawer && <FilterDrawer defs={fcols.map(c => ({ key: c.key, label: c.label, kind: kinds[c.key], options: isRngCol(c.key) ? [] : options(c), ...(isRngCol(c.key) ? span(c) : {}) }))} value={flt} rng={rng} pins={pins} onPin={pin}
         onApply={(v, r) => { setFlt(v); setRng(r); setDrawer(false) }} onClose={() => setDrawer(false)} />}
+      {cards && filterOn && <div className="ttcardflt" role="group" aria-label="Lọc theo cột">{fcols.map(c => isRngCol(c.key) ? <span key={c.key}>{rngCtl(c, true)}</span>
+        : <ColFilter key={c.key} pin fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />)}</div>}
       {selRows.length > 0
         ? <div className="tbulk" role="region" aria-label="Thao tác với các dòng đã chọn"><b>Đã chọn {selRows.length} {noun}</b>{bulk!(selRows, clearSel)}<span className="tspacer" />
           <small className="tbhint">Shift + bấm: chọn liên tiếp · Ctrl + bấm: chọn thêm</small><button type="button" className="tlink" onClick={clearSel}>Bỏ chọn</button></div>
@@ -474,7 +479,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
             <button type="button" aria-label={'Bỏ lọc ' + c.label} onClick={() => setRng(x => ({ ...x, [k]: ['', ''] }))}>×</button></span> })}
           <button type="button" className="tlink" onClick={() => { setFlt({}); setRng({}) }}>Xoá tất cả</button></div>}
       <div ref={fill.ref} className="ttfill" style={fill.h ? { height: fill.h } : undefined}>
-        {side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl}
+        {cards ? <div className="ttcards">{shown.length ? cards(shown) : <small className="sub">{rows.length ? (qk ? `Không có ${noun} nào khớp “${q.trim()}”.` : `Không có ${noun} nào khớp bộ lọc.`) : empty}</small>}</div>
+          : side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl}
       </div>
       {!(noFoot && shown.length === rows.length) && <div className="ttfoot">{shown.length !== rows.length ? `${shown.length} / ${rows.length} ${noun}` : `${rows.length} ${noun}`}</div>}
     </div>

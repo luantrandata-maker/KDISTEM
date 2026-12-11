@@ -202,6 +202,8 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   const shownPkgs = (admin ? packages.filter(p => tabOn === 'all' || pkgState(p) === tabOn).sort((a, b) => ORDER[pkgState(a)] - ORDER[pkgState(b)])
     : packages.filter(p => !p.draft && (p.active || pkgSchools.has(p.id))))
     .sort((a, b) => school ? Number(pkgSchools.has(b.id)) - Number(pkgSchools.has(a.id)) : 0)
+  // So sánh gói (chốt 11/12): KDI so sánh theo tab đang chọn (gồm cả gói Ngừng dùng / Đang tạo, có ghi trạng thái cạnh tên); Sở, trường chỉ gói đang dùng
+  const cmpPkgs = admin ? shownPkgs.map(p => pkgState(p) === 'on' ? p : { ...p, name: `${p.name} (${pkgState(p) === 'draft' ? 'Đang tạo' : 'Ngừng dùng'})` }) : live
   // Số trường x/tổng (chốt 10/12): tổng = số trường đang dùng gói STEM (KDI: mọi trường; Sở: trường của Sở), kèm %
   const totSchools = new Set(schoolRows.filter(s => s.package_id).map(s => s.org_id)).size
   const ofTot = (k: number) => <><b>{k}<span className="pkgc-tot">/{totSchools}</span></b></>
@@ -254,7 +256,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
 
   return <>
     <HeadAction>
-      {live.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
+      {cmpPkgs.length > 1 && <button type="button" className={'pkgcmpbtn' + (cmpShow && !cur ? ' on' : '')} aria-expanded={cmpShow && !cur} onClick={() => { if (cur) { setOpenId(null); setCmpShow(true) } else setCmpShow(v => !v) }}>So sánh gói <svg aria-hidden width="14" height="14" viewBox="0 0 14 14" style={{ transform: cmpShow && !cur ? 'none' : 'rotate(180deg)' }}><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
       {admin && <button type="button" className="primary ttadd" onClick={() => setEditPkg({ id: '', code: '', name: '', description: '', sort: packages.reduce((x, p) => Math.max(x, p.sort), 0) + 1, active: false, draft: true })}>+ Thêm gói</button>}
     </HeadAction>
     {listOf && <Drawer closeOnOutside title={`${listOf.name} · ${pkgSchools.get(listOf.id)?.length ?? 0} trường của Sở`} onClose={() => setListOf(null)}>
@@ -273,10 +275,10 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
       </div>}
       <div className="pkgcardsrow">
       {/* Nút tròn nhỏ ở góc trên phải hàng thẻ: hiện đủ / thu gọn thẻ gói khi đang xem hoặc so sánh gói (nhớ theo máy) */}
-      {(cur || (cmpShow && live.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
+      {(cur || (cmpShow && cmpPkgs.length > 1)) && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
         title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
         <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d={fullCards ? 'M3 9l4-4 4 4' : 'M3 5l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
-      <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && live.length > 1)) ? ' mini' : '')}>
+      <div className={'pkgcards' + (!fullCards && (cur || (cmpShow && cmpPkgs.length > 1)) ? ' mini' : '')}>
         {shownPkgs.map(p => { const k = packages.indexOf(p), c = pkgColor(p, k), mine = mineOf(p)
           return <PkgCard key={p.id} p={p} color={c} auto={autoBody(p, c)} selected={p.id === curId} onOpen={() => openPkg(p.id)} schools={cntOf(p)} badge={mine} faded={admin && !p.active && !p.draft} dim={!admin && !pkgSchools.has(p.id)}
             act={school && !mine && p.active && go ? <button type="button" className="linkbtn" onClick={() => go('Đề xuất mua gói')}>Đề xuất mua gói ›</button> : undefined}
@@ -288,8 +290,8 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
         slotsOf={slotsOf} topicsOfItem={topicsOfItem} menu={[]}
         onChanged={reload} onLevel={k => setFGs([...(LEVELS.find(l => l.k === k)?.grades ?? [])])} inGrades={selGrades} levelFilter={gtree} onEdit={tab => setEditPkg({ ...cur, tab })} />}
       {/* Chưa chọn gói: hiện sẵn bảng so sánh các gói cho phần dưới không trống */}
-      {!cur && cmpShow && live.length > 1 && <section className="pkgdet" style={{ '--c': 'var(--primary)' } as React.CSSProperties} aria-label="So sánh nhanh các gói">
-        <CompareView tracks={active} packages={live} items={items} topics={topics} skips={skips} modName={modName} grades={selGrades} levels={sel} name={fName} by={by} inline
+      {!cur && cmpShow && cmpPkgs.length > 1 && <section className="pkgdet" style={{ '--c': 'var(--primary)' } as React.CSSProperties} aria-label="So sánh nhanh các gói">
+        <CompareView tracks={active} packages={cmpPkgs} items={items} topics={topics} skips={skips} modName={modName} grades={selGrades} levels={sel} name={fName} by={by} inline
           filter={extra => <LevelFilter tree={gtree}
             extra={<>{extra}<Seg label="" items={[['grade', 'Khối'], ['mod', 'Học phần']] as ['grade' | 'mod', string][]} on={v => v === by} onPick={setBy} /></>} />} />
       </section>}

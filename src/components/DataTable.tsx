@@ -115,7 +115,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng ít dòng: luôn vừa khít chiều ngang (không kéo qua lại, không có nút Thu gọn cột); chữ dài xuống dòng với className "ttwrap" */
   fitCols?: boolean
@@ -160,6 +160,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
   /** Dạng Thẻ (chốt 11/12): vẽ các dòng đã lọc / tìm / sắp xếp thành thẻ thay cho bảng; thanh công cụ (tìm, Lọc theo cột, sắp xếp) giữ nguyên.
    *  Các ô lọc theo cột nằm luôn trên thanh công cụ, cạnh ô tìm (không có nút Lọc theo cột). */
   cards?: (shown: T[]) => ReactNode
+  /** Dạng Thẻ: chỉ hiện các ô lọc theo cột có key trong danh sách này ([] = không hiện ô lọc nào). Bỏ trống = hiện hết */
+  cardFilters?: string[]
 }) {
   // Phân hệ 1, 2: bảng tự dùng dạng mới (ProDefault), trừ bảng nhỏ `simple` hoặc trang đặt pro={false}
   const pro = proProp ?? (useContext(ProDefault) && !simple)
@@ -431,7 +433,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
           <button type="button" className="tdd tby" aria-expanded={pop?.k === 'by'} onClick={e => setPop(pop?.k === 'by' ? null : { k: 'by', el: e.currentTarget })}>Tìm theo: <b>{byLabel}</b><span className="tcar" aria-hidden="true" /></button>
         </div>}
         {left && <div className="ttleft">{left}</div>}
-        {cards && fcols.map(c => isRngCol(c.key) ? <span key={c.key}>{rngCtl(c, true)}</span>
+        {cards && fcols.filter(c => !cardFilters || cardFilters.includes(c.key)).map(c => isRngCol(c.key) ? <span key={c.key}>{rngCtl(c, true)}</span>
           : <ColFilter key={c.key} pin fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />)}
         <span className="tspacer" />
         {!hideF && pins.map(k => { const c = cols.find(x => x.key === k)!; return isRngCol(k) ? rngCtl(c, true) : <ColFilter key={k} pin fewNoSearch label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}

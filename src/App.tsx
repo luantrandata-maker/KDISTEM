@@ -678,6 +678,14 @@ function Shell({ session }: { session: Session }) {
   const [actingStudent, setActingStudent] = useState<string | null>(null)
   const [changingPw, setChangingPw] = useState(false)
   const yrs = useYears(access.profile?.org_id)
+  // 208: soạn phân phối theo quyền Chỉnh sửa "Phân phối chương trình" của vai trò (Tổ trưởng chuyên môn mặc định có);
+  // quản trị trường xem thử cổng Giáo viên thì không tính (dùng Xem như Tổ trưởng chuyên môn)
+  const [ppctCan, setPpctCan] = useState(false)
+  useEffect(() => {
+    const org = access.profile?.org_id
+    if (!org || access.isAdmin) { setPpctCan(false); return }
+    supabase.rpc('ppct_org_can', { p_org: org }).then(({ data }) => setPpctCan(data === true))
+  }, [access.profile?.org_id, access.isAdmin])
   const settings = useSettings(access.profile?.org_id ?? null)
   applyLevelLabels(settings)
 
@@ -785,7 +793,7 @@ function Shell({ session }: { session: Session }) {
   // cổng khác: ẩn hẳn như trước.
   // 207: Tổ trưởng chuyên môn (vai trò thật, hoặc quản trị đang Xem như) soạn phân phối ở cổng Giáo viên
   const asLead = access.isAdmin && role === 'teacher' && getPersona().school === 'ttcm'
-  const ppctLead = role === 'teacher' && (access.roleKeys.includes('subject_lead') || asLead)
+  const ppctLead = role === 'teacher' && (ppctCan || asLead)
   const roleOk = (i: string) => role !== 'school_admin' || !MODULE_OF[i] || access.permitted(MODULE_OF[i])
   const inPlan = (i: string) => role === 'platform' || !ENT_MODULE_OF[i] || access.entitled(ENT_MODULE_OF[i])
   const locked = new Set(NAV[role].flatMap(g => g.items).filter(i => UPSELL_PORTALS.has(role) && roleOk(i) && !inPlan(i)))

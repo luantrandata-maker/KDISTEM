@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 
 type Portal = 'school_admin' | 'teacher'
 type Role = { id: string; key: string; name: string; is_system: boolean; org_id: string | null; portal: string | null; description: string | null }
-type Perm = { role_id: string; module: string; can_view: boolean; can_detail: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean }
+type Perm = { role_id: string; module: string; can_view: boolean; can_detail: boolean; can_create: boolean; can_edit: boolean; can_delete: boolean; can_approve?: boolean }
 const MODULES: [string, string][] = [
   ['teachers', 'Giáo viên'], ['classes', 'Lớp học'], ['students', 'Học sinh'], ['assignments', 'Phân công giảng dạy'],
   ['stem_rooms', 'Phòng STEM'], ['equipment', 'Thiết bị'], ['warranty', 'Bảo hành thiết bị'], ['timetable', 'Thời khóa biểu'],
@@ -13,11 +13,13 @@ const MODULES: [string, string][] = [
   ['edu_plan', 'Kế hoạch giáo dục'], ['stem_assign', 'Phân công GV dạy STEM'], ['curriculum', 'Phân phối chương trình'],
   ['packages', 'Gói STEM'], ['training', 'Đào tạo giáo viên'],
 ]
-const ACTIONS = [['can_view', 'Xem'], ['can_detail', 'Chi tiết'], ['can_create', 'Tạo mới'], ['can_edit', 'Chỉnh sửa'], ['can_delete', 'Xoá']] as const
+const ACTIONS = [['can_view', 'Xem'], ['can_detail', 'Chi tiết'], ['can_create', 'Tạo mới'], ['can_edit', 'Chỉnh sửa'], ['can_delete', 'Xoá'], ['can_approve', 'Duyệt']] as const
+// Cột Duyệt (208) chỉ có ở chức năng có bước duyệt: Phân phối chương trình (Chỉnh sửa = soạn, Gửi duyệt; Duyệt = duyệt & ban hành)
+const APPROVE = ['curriculum']
 const PORTAL_LABEL: Record<string, string> = { school_admin: 'Giao diện Quản trị trường', teacher: 'Giao diện Giáo viên' }
 const FULL_ACCESS = ['principal', 'it_admin']
 const HIDDEN = ['ministry', 'province', 'department', 'district', 'provider', 'student']
-const empty = (role_id: string, module: string): Perm => ({ role_id, module, can_view: false, can_detail: false, can_create: false, can_edit: false, can_delete: false })
+const empty = (role_id: string, module: string): Perm => ({ role_id, module, can_view: false, can_detail: false, can_create: false, can_edit: false, can_delete: false, can_approve: false })
 
 // Mặc định của hệ thống nằm ở role_permissions (chỉ đọc). Trường chỉnh quyền cho vai trò bằng org_role_permissions,
 // dòng của trường (nếu có) thay thế dòng mặc định. Vai trò tuỳ chỉnh (roles.org_id = trường) chỉ có quyền ở org_role_permissions.
@@ -54,7 +56,7 @@ export default function Roles({ orgId }: { orgId?: string | null }) {
     if (!orgId) return setErr('Tài khoản chưa thuộc trường nào.')
     const cur = get(sel, module)
     const next = { ...cur, [k]: !cur[k] }
-    if (k === 'can_view' && !next.can_view) Object.assign(next, { can_detail: false, can_create: false, can_edit: false, can_delete: false })
+    if (k === 'can_view' && !next.can_view) Object.assign(next, { can_detail: false, can_create: false, can_edit: false, can_delete: false, can_approve: false })
     else if (k !== 'can_view' && next[k]) next.can_view = true
     setPerms([...perms.filter(p => !(p.role_id === sel && p.module === module)), next])
     const { error } = await supabase.from('org_role_permissions').upsert({ ...next, org_id: orgId })
@@ -159,7 +161,8 @@ export default function Roles({ orgId }: { orgId?: string | null }) {
                       return (
                         <tr key={m}><td><b>{label}</b></td>
                           {ACTIONS.map(([k, l]) => (
-                            <td key={k}><input type="checkbox" checked={p[k]} onChange={() => toggle(m, k)} aria-label={`${label}: ${l}`} /></td>
+                            <td key={k}>{k === 'can_approve' && !APPROVE.includes(m) ? '—'
+                              : <input type="checkbox" checked={!!p[k]} onChange={() => toggle(m, k)} aria-label={`${label}: ${l}`} />}</td>
                           ))}
                         </tr>
                       )

@@ -43,24 +43,26 @@ export function useLibFrame(orgId: string | null) {
   useEffect(() => {
     (async () => {
       const [{ data: adm }, fr] = await Promise.all([supabase.rpc('is_platform_admin'), loadFrame()])
-      setAdmin(!!adm); setModules(fr.modules); setTopics(fr.topics.filter(t => t.active)); setMsg(fr.error)
+      // Đặt khung + quyền xem cùng lúc ở cuối (11/12): trước đây đặt chủ đề trước khi tính xong `allowed` nên trường / giáo viên thấy chớp toàn bộ chủ đề mọi khối
+      let ok: Set<string> | null = null, many = false
       if (!adm && orgId) {
         const { data: o } = await supabase.from('organizations').select('type').eq('id', orgId).maybeSingle()
         if ((o as { type?: string } | null)?.type === 'school') {
           // Năm học: năm hiện tại của trường; trường chưa khai báo năm học thì lấy năm học theo ngày (189: gói nhiều năm)
           const { data: y } = await supabase.from('academic_years').select('name').eq('org_id', orgId).eq('is_current', true).maybeSingle()
           const { data: ts } = await supabase.rpc('school_package_topic_list', { p_org: orgId, p_year: (y as { name: string } | null)?.name ?? currentYear() })
-          setAllowed(new Set(((ts ?? []) as { topic_id: string }[]).map(x => x.topic_id)))
+          ok = new Set(((ts ?? []) as { topic_id: string }[]).map(x => x.topic_id))
         } else {
           // Sở / Phòng (chốt 05/12): chủ đề trong các gói mà trường thuộc đơn vị đang dùng (đúng khối đang dùng)
           // 197: theo nội dung chốt lúc gán cho từng trường
           const { rows } = await loadSchoolPkgs(currentYear())
           const ids = new Set<string>()
           for (const r of rows) if (!r.stop_reason) for (const i of contentItems(r.content_id) ?? []) if (r.grades?.includes(i.grade)) i.topics?.forEach(t => ids.add(t))
-          setAllowed(ids); setMulti(true)
+          ok = ids; many = true
         }
       }
-      setLoaded(true)
+      setAdmin(!!adm); setModules(fr.modules); setTopics(fr.topics.filter(t => t.active)); setMsg(fr.error)
+      setAllowed(ok); setMulti(many); setLoaded(true)
     })()
   }, [orgId])
   const modOf = useMemo(() => new Map(modules.map(m => [m.id, m])), [modules])
@@ -133,16 +135,19 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   const [pf, setPf] = useState<string[]>([])   // KDI, dạng thẻ: lọc theo phần học liệu (cùng giá trị với cột Học liệu ở dạng Bảng)
   // Giáo viên (chốt 05/12): mở sẵn khối mình dạy và bật Tuần này
   // Chờ biết vai trò (loaded) rồi mới chạy: trước đây KDI lúc mới mở còn admin = false nên bị bật nhầm Tuần này → dạng thẻ trống, không có nút tắt
+  // prep: đã biết khối mặc định (giáo viên) → mới vẽ thẻ, tránh chớp khối 1 rồi mới nhảy sang khối mình dạy
+  const [prep, setPrep] = useState(false)
   useEffect(() => {
-    if (!loaded || admin || !orgId) return
+    if (!loaded) return
+    if (admin || !orgId) { setPrep(true); return }
     myTeacherId(teacherId).then(async tid => {
-      if (!tid) return
+      if (!tid) { setPrep(true); return }
       const [a, b] = await Promise.all([supabase.from('timetable_entries').select('classes(grade)').eq('teacher_id', tid).eq('kind', 'stem'),
         supabase.from('teaching_assignments').select('classes(grade)').eq('teacher_id', tid)])
       const gs = [...(a.data ?? []), ...(b.data ?? [])].map(x => (x as unknown as { classes: { grade: number } | null }).classes?.grade).filter((g): g is number => g != null)
       if (gs.length) setCg(Math.min(...gs))
-      setThisWeek(true)
-    })
+      setThisWeek(true); setPrep(true)
+    }, () => setPrep(true))
   }, [loaded, admin, orgId, teacherId])
   useEffect(() => { if (admin) setThisWeek(false) }, [admin])   // KDI không có Tuần này
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
@@ -318,6 +323,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
     return [...m].sort((a, b) => partOrder.indexOf(a[0]) - partOrder.indexOf(b[0])) }
   const byTrack = tracksSorted.map(tr => ({ tr, list: cardList.filter(t => modOf.get(t.module_id)?.track_code === tr.code) })).filter(x => x.list.length)
 
+  if (!loaded || !prep) return <p className="sub">Đang tải…</p>
   if (asCards) return <>
     {msg && <p className="msg">{msg}</p>}
     <div className="libbar">

@@ -634,3 +634,6 @@
 .pp-redo-t .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-redo-t .linkbtn{font-size:inherit;padding:0;white-space:nowrap}
 .pp-redo-t .sub{white-space:nowrap}
+
+/* Số tiết đã xếp (11/12) */
+.ppok{color:var(--ok-fg,#15803d);font-weight:600}.ppwarn{color:#c2410c;font-weight:600}

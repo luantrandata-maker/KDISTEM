@@ -9,7 +9,7 @@ import { CatalogLists, PageButtons, PageCtx } from './components/PageButtons'
 import { isStdPage } from './lib/uiStd'
 import { NAV, ROLE_LABEL, MODULE_OF, ENT_MODULE_OF, RoleKey, UPSELL_PORTALS, PHASE_OF, labelOf, renamedPage, ONLY_PH1 } from './lib/nav'
 import { LockedModule } from './components/LockedModule'
-import { useAccess, switchOrg, usePlatformHome, backToHome } from './lib/auth'
+import { useAccess, switchOrg, usePlatformHome } from './lib/auth'
 import { useYears, yearMode } from './lib/year'
 import FontSize from './components/FontSize'
 import { TermChip } from './components/TermChip'
@@ -658,7 +658,7 @@ function AppMain() {
 
 function Shell({ session }: { session: Session }) {
   const access = useAccess(session)
-  const home = usePlatformHome(session?.user.id)   // quản trị KDI: chọn vai trò xem, dải "Đang xem như" (193)
+  const home = usePlatformHome(session?.user.id)   // quản trị KDI: chọn vai trò xem (193); dải "Đang xem như" đã bỏ 11/12, về KDI qua menu tài khoản
   const [role, setRole] = useState<RoleKey | null>(null)
   const [page, setPage] = useState('')
   // Thu gọn menu thành dải biểu tượng; rê chuột vào dải thì menu bung ra đè lên nội dung (nhớ theo trình duyệt)
@@ -915,18 +915,6 @@ function Shell({ session }: { session: Session }) {
         </div>
       })()}
       <div className="content">
-        {(() => {
-          // Quản trị KDI đang xem như Sở / trường: một dải báo, bấm một lần là về lại KDI
-          const at = access.orgs.find(o => o.active)
-          if (!home || !at) return null
-          const kdi = getPersona().kdi
-          if (at.org_id === home) return kdi === 'soan' || kdi === 'duyet'
-            ? <div className="viewasbar" role="status"><span>Đang xem như <b>KDI · {kdi === 'soan' ? 'Chuyên viên học liệu' : 'Người duyệt học liệu'}</b></span>
-              <button type="button" onClick={() => { patchPersona({ kdi: 'admin' }); window.location.reload() }}>Về Quản trị viên KDI</button></div> : null
-          const who = role === 'teacher' ? teachers.find(t => t.id === teacherId)?.full_name : role === 'student' ? students.find(x => x.id === studentId)?.full_name : null
-          return <div className="viewasbar" role="status"><span>Đang xem như <b>{asLead ? 'Tổ trưởng chuyên môn' : ROLE_LABEL[role]}{who && !asLead ? ` · ${who}` : ''} · {at.name}</b></span>
-            <button type="button" onClick={async () => { patchPersona({ kdi: 'admin' }); const e = await backToHome(home); if (e) alert(e) }}>Về Quản trị KDI</button></div>
-        })()}
         <header className="top">
           <button className="toggle" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Mở menu' : 'Ẩn menu'} title={collapsed ? 'Mở menu' : 'Ẩn menu'} aria-expanded={!collapsed}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>

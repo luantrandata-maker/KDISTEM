@@ -100,7 +100,7 @@ function reloadAs(portal?: RoleKey) {
   try { history.replaceState(portal ? { role: portal } : null, '') } catch { /* bỏ qua */ }
   window.location.reload()
 }
-/** Đơn vị KDI của tài khoản (null nếu không phải quản trị KDI): để hiện chọn vai trò xem và dải "Đang xem như" */
+/** Đơn vị KDI của tài khoản (null nếu không phải quản trị KDI): để hiện chọn vai trò xem (Xem như) */
 export function usePlatformHome(uid: string | undefined) {
   const [home, setHome] = useState<string | null>(null)
   useEffect(() => {

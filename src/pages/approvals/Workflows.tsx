@@ -16,7 +16,7 @@ const ABOVE: Record<string, string[]> = {
   school: ['district', 'department', 'province', 'ministry'], district: ['department', 'province', 'ministry'],
   department: ['province', 'ministry'], province: ['ministry'], ministry: [],
 }
-const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'office_staff']
+const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'subject_lead', 'office_staff']
 const DEFAULT_STEP: EStep = { name: 'Ban giám hiệu duyệt', approver: 'perm', role_id: '', org_type: '' }
 
 // Quy trình phê duyệt: mỗi đơn vị đặt các bước duyệt cho từng loại hồ sơ

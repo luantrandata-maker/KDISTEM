@@ -267,6 +267,7 @@ const KdiProgress = lazy(() => import('./pages/ppct/KdiSchools').then(m => ({ de
 // Phân phối theo trường (176, thay màn phân phối cũ): phân phối theo trường, trường tự tạo từ gói (KDI tạo giúp), KDI duyệt thì ban hành
 const OrgPpctKdi = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctKdi })))
 const OrgPpctSchool = lazy(() => import('./pages/ppct/OrgPpct').then(m => ({ default: m.OrgPpctSchool })))
+const LeadPpct = (p: any) => <OrgPpctSchool {...p} author />
 // FramedTabs: tab nằm trong khung trang, hàng tab và nút của màn cũ (Danh sách / Gán & áp dụng, + Tạo bản phân phối) không bị đẩy lên trên
 // Tạm ẩn 3 tab (Phân phối theo gói, Phân phối của trường, Tiến độ các trường): bỏ tên khỏi DIST_HIDDEN để hiện lại
 const DIST_HIDDEN = ['Phân phối theo gói', 'Phân phối của trường', 'Tiến độ các trường']
@@ -411,7 +412,8 @@ const SCHOOL: PageMap = {
 }
 const TEACHER: PageMap = {
   // Mô hình mới (chốt 05/12): lịch dạy STEM của tôi (ghi nhận đã dạy, mở học liệu); Chương trình giáo dục cũ → Học liệu (dạng thẻ, khối mình dạy, tuần này)
-  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={[['Lịch dạy STEM của tôi', TeacherPpct]]} />,
+  // 207: Tổ trưởng chuyên môn có thêm tab soạn phân phối theo khối (gửi Ban giám hiệu duyệt)
+  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={p.ppctLead ? [['Lịch dạy STEM của tôi', TeacherPpct], ['Phân phối theo khối', LeadPpct]] : [['Lịch dạy STEM của tôi', TeacherPpct]]} />,
   'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
@@ -781,6 +783,9 @@ function Shell({ session }: { session: Session }) {
 
   // Mục được vai trò xem (không xét gói) và mục có trong gói. Cổng Trường/Sở: mục chưa có trong gói hiện mờ;
   // cổng khác: ẩn hẳn như trước.
+  // 207: Tổ trưởng chuyên môn (vai trò thật, hoặc quản trị đang Xem như) soạn phân phối ở cổng Giáo viên
+  const asLead = access.isAdmin && role === 'teacher' && getPersona().school === 'ttcm'
+  const ppctLead = role === 'teacher' && (access.roleKeys.includes('subject_lead') || asLead)
   const roleOk = (i: string) => role !== 'school_admin' || !MODULE_OF[i] || access.permitted(MODULE_OF[i])
   const inPlan = (i: string) => role === 'platform' || !ENT_MODULE_OF[i] || access.entitled(ENT_MODULE_OF[i])
   const locked = new Set(NAV[role].flatMap(g => g.items).filter(i => UPSELL_PORTALS.has(role) && roleOk(i) && !inPlan(i)))
@@ -911,7 +916,7 @@ function Shell({ session }: { session: Session }) {
             ? <div className="viewasbar" role="status"><span>Đang xem như <b>KDI · {kdi === 'soan' ? 'Chuyên viên học liệu' : 'Người duyệt học liệu'}</b></span>
               <button type="button" onClick={() => { patchPersona({ kdi: 'admin' }); window.location.reload() }}>Về Quản trị viên KDI</button></div> : null
           const who = role === 'teacher' ? teachers.find(t => t.id === teacherId)?.full_name : role === 'student' ? students.find(x => x.id === studentId)?.full_name : null
-          return <div className="viewasbar" role="status"><span>Đang xem như <b>{ROLE_LABEL[role]}{who ? ` · ${who}` : ''} · {at.name}</b></span>
+          return <div className="viewasbar" role="status"><span>Đang xem như <b>{asLead ? 'Tổ trưởng chuyên môn' : ROLE_LABEL[role]}{who && !asLead ? ` · ${who}` : ''} · {at.name}</b></span>
             <button type="button" onClick={async () => { patchPersona({ kdi: 'admin' }); const e = await backToHome(home); if (e) alert(e) }}>Về Quản trị KDI</button></div>
         })()}
         <header className="top">
@@ -948,7 +953,7 @@ function Shell({ session }: { session: Session }) {
         <main className="main" data-ph={ph} data-ui={std ? 'std' : undefined}><ProDefault.Provider value={!!ph || std}><PageCtx.Provider value={page}><CatalogLists />
           <div className="pagehead" data-group={groups.find(g => g.items.includes(page))?.label}><h1>{lab(page)}</h1><PageButtons page={page} title={lab(page)} go={goPage} /></div>
           {locked.has(page) ? <LockedModule name={lab(page)} phase={PHASE_OF[ENT_MODULE_OF[page]] ?? null} entitlement={access.entitlement} go={goPage} />
-            : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (yrs.year?.id ?? '') + (studentId ?? '')} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
+            : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (yrs.year?.id ?? '') + (studentId ?? '')} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
             year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
         </PageCtx.Provider></ProDefault.Provider></main>
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />

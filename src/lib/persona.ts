@@ -2,10 +2,11 @@ import { supabase } from './supabase'
 
 // "Xem như" của quản trị KDI (chốt 10/12/2026): nhớ vai trò đang thử trong trình duyệt này.
 //  • kdi: 'admin' Quản trị viên KDI · 'soan' Chuyên viên học liệu (coi như không phải người duyệt: chỉ Gửi duyệt) · 'duyet' Người duyệt học liệu
+//  • school: 'ttcm' xem như Tổ trưởng chuyên môn (207) ở cổng Giáo viên: có tab Phân phối theo khối, coi như không phải người duyệt.
 //  • org + person: trường đang xem và giáo viên / học sinh đang mượn (teachers.id / students.id), để màn giáo viên thấy đúng lớp của người đó.
 // Chỉ là cách hiển thị cho tài khoản KDI; quyền trên CSDL vẫn là của tài khoản đang đăng nhập.
 export type KdiPersona = 'admin' | 'soan' | 'duyet'
-export type Persona = { kdi?: KdiPersona; org?: string; orgName?: string; teacher?: string; student?: string }
+export type Persona = { kdi?: KdiPersona; school?: 'ttcm'; org?: string; orgName?: string; teacher?: string; student?: string }
 const KEY = 'kdistem.persona'
 
 export function getPersona(): Persona {

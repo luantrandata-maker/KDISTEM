@@ -10,7 +10,7 @@ import { PROGRAM_COLOR } from '../teacher/common'
 import { Drawer } from '../../components/Drawer'
 import { TopicContents, TOPIC_KINDS } from '../topicContents'
 import { itemCols, ItemDrawer, type Kind, type Row as Item } from './Catalog'
-import { DataTable, type Col } from '../../components/DataTable'
+import { DataTable, ColFilter, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
 import { LIB_FILTER, LIB_OPEN, takeLibFilter, takeLibOpen } from '../ppct/openTarget'
 import { useTopicReview } from '../../lib/topicReview'
@@ -129,11 +129,12 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   const [cards, setCards] = useState<boolean | null>(null)   // null = mặc định: trường xem dạng thẻ, KDI dạng bảng
   const [cg, setCg] = useState<number | null>(null)          // khối đang xem ở dạng thẻ
   const [thisWeek, setThisWeek] = useState(false)
-  const [miss, setMiss] = useState(false)   // KDI, dạng thẻ: chỉ chủ đề chưa đủ 6 phần
   const [q, setQ] = useState('')
+  const [pf, setPf] = useState<string[]>([])   // KDI, dạng thẻ: lọc theo phần học liệu (cùng giá trị với cột Học liệu ở dạng Bảng)
   // Giáo viên (chốt 05/12): mở sẵn khối mình dạy và bật Tuần này
+  // Chờ biết vai trò (loaded) rồi mới chạy: trước đây KDI lúc mới mở còn admin = false nên bị bật nhầm Tuần này → dạng thẻ trống, không có nút tắt
   useEffect(() => {
-    if (admin || !orgId) return
+    if (!loaded || admin || !orgId) return
     myTeacherId(teacherId).then(async tid => {
       if (!tid) return
       const [a, b] = await Promise.all([supabase.from('timetable_entries').select('classes(grade)').eq('teacher_id', tid).eq('kind', 'stem'),
@@ -142,7 +143,8 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
       if (gs.length) setCg(Math.min(...gs))
       setThisWeek(true)
     })
-  }, [admin, orgId, teacherId])
+  }, [loaded, admin, orgId, teacherId])
+  useEffect(() => { if (admin) setThisWeek(false) }, [admin])   // KDI không có Tuần này
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
   const [open, setOpen] = useState<ProgramTopic | null>(null)
   // Đổi trạng thái chủ đề trong ngăn chi tiết (Ban hành, Ngừng dùng, Dùng lại): sửa luôn dòng trong bảng và chủ đề đang mở
@@ -257,9 +259,10 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
     { key: 'mod', thClass: 'c-fit', label: 'Học phần', text: t => modOf.get(t.module_id)!.name, cell: t => <span className="nw">{modOf.get(t.module_id)!.name}</span> },
     { key: 'periods', thClass: 'c-fit', label: 'Tiết', text: t => String(t.periods), cell: t => <span className="cnum">{t.periods}</span> },
     { key: 'state', thClass: 'c-fit', label: 'Trạng thái', text: t => statusText(t, tparts, admin), values: t => stagesOf(t).map(s => STAGE_LABEL[s]), cell: t => <StatusPill t={t} ver={admin} /> },
-    // 6 phần học liệu gộp một cột chấm (chốt 05/12); lọc theo cột chọn được phần còn thiếu
-    { key: 'parts', label: 'Học liệu', thClass: 'c-fit', text: t => nParts(t) === 6 ? 'Đủ 6 phần' : 'Còn thiếu',
-      values: t => { const h = tparts?.get(t.id), miss = TOPIC_KINDS.filter(k => !h?.has(k.key)).map(k => 'Thiếu ' + k.label); return miss.length ? miss : ['Đủ 6 phần'] },
+    // 6 phần học liệu gộp một cột chấm (chốt 05/12). Không bắt buộc đủ 6 phần (11/12): lọc theo cột: Chưa đủ 6 phần / Đủ 6 phần / Chưa có từng phần
+    { key: 'parts', label: 'Học liệu', thClass: 'c-fit', text: t => nParts(t) + '/6',
+      values: t => { const h = tparts?.get(t.id); return nParts(t) < 6 ? ['Chưa đủ 6 phần', ...TOPIC_KINDS.filter(k => !h?.has(k.key)).map(k => 'Chưa có ' + k.label)] : ['Đủ 6 phần'] },
+      vfirst: ['Chưa đủ 6 phần', 'Đủ 6 phần', ...TOPIC_KINDS.map(k => 'Chưa có ' + k.label)],
       cell: t => <PartsCell m={tparts} topicId={t.id} /> },
     // Số trường đã xếp lịch chủ đề: chỉ KDI cần (trường xem học liệu của mình thì bỏ cột này)
     ...(admin ? [{ key: 'sched', label: 'Trường đã xếp lịch', thClass: 'c-fit', text: (t: ProgramTopic) => String(sched.get(t.id)?.size ?? 0),
@@ -307,7 +310,12 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   const grades = [...new Set(sorted.map(t => t.grade))].sort((a, b) => a - b)
   const g0 = cg != null && grades.includes(cg) ? cg : grades[0]
   const inWeek = (t: ProgramTopic) => { if (multi) return !!teach?.has(t.id); const w = weeks.get(t.id); return !!w && nowWeek != null && w[0] <= nowWeek + 1 && w[1] >= nowWeek }
-  const cardList = sorted.filter(t => (thisWeek ? inWeek(t) : t.grade === g0) && inStage(t) && (!miss || nParts(t) < 6) && (!q || t.title.toLowerCase().includes(q.toLowerCase())))
+  const partVals = (t: ProgramTopic) => { const h = tparts?.get(t.id); return nParts(t) < 6 ? ['Chưa đủ 6 phần', ...TOPIC_KINDS.filter(k => !h?.has(k.key)).map(k => 'Chưa có ' + k.label)] : ['Đủ 6 phần'] }
+  const partOrder = ['Chưa đủ 6 phần', 'Đủ 6 phần', ...TOPIC_KINDS.map(k => 'Chưa có ' + k.label)]
+  const cardBase = sorted.filter(t => (thisWeek ? inWeek(t) : t.grade === g0) && inStage(t) && (!q || t.title.toLowerCase().includes(q.toLowerCase())))
+  const cardList = !pf.length ? cardBase : cardBase.filter(t => partVals(t).some(v => pf.includes(v)))
+  const partOpts = (): [string, number][] => { const m = new Map<string, number>(); cardBase.forEach(t => partVals(t).forEach(v => m.set(v, (m.get(v) ?? 0) + 1))); pf.forEach(v => { if (!m.has(v)) m.set(v, 0) })
+    return [...m].sort((a, b) => partOrder.indexOf(a[0]) - partOrder.indexOf(b[0])) }
   const byTrack = tracksSorted.map(tr => ({ tr, list: cardList.filter(t => modOf.get(t.module_id)?.track_code === tr.code) })).filter(x => x.list.length)
 
   if (asCards) return <>
@@ -316,10 +324,9 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
       <div className="seg" role="tablist" aria-label="Khối">{grades.map(g => <button key={g} type="button" role="tab" aria-selected={!thisWeek && g === g0} className={!thisWeek && g === g0 ? 'on' : ''}
         onClick={() => { setCg(g); setThisWeek(false) }}>{gradeName(g)} <small className="sub">{sorted.filter(t => t.grade === g).length}</small></button>)}</div>
       {!admin && (multi || nowWeek != null) && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
-      {admin && <button type="button" className={'libweek' + (miss ? ' on' : '')} onClick={() => setMiss(!miss)}><Icon n="alert" /> Còn thiếu <span className="count">{sorted.filter(t => t.grade === g0 && nParts(t) < 6).length}</span></button>}
       {admin && stageBar(sorted.filter(t => t.grade === g0))}
-      <span className="libend"><input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />{viewBtn}</span></div>
-    {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : thisWeek && multi ? (teach ? 'Chưa có trường nào dạy theo phân phối đã ban hành trong tuần này và tuần sau.' : 'Đang tải…') : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : miss ? 'Các chủ đề của khối này đã đủ 6 phần.' : 'Không có chủ đề phù hợp.'}</p>}
+      <span className="libend"><input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />{admin && <ColFilter pin label="Học liệu" options={partOpts()} value={pf} onChange={setPf} fewNoSearch />}{viewBtn}</span></div>
+    {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : thisWeek && multi ? (teach ? 'Chưa có trường nào dạy theo phân phối đã ban hành trong tuần này và tuần sau.' : 'Đang tải…') : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : 'Không có chủ đề phù hợp.'}</p>}
     {byTrack.map(({ tr, list }) => <section key={tr.code} className="libgrp" style={{ borderTopColor: PROGRAM_COLOR[tr.code] }}>
       <h3>{chip(tr.code)} {tr.name} <small className="sub">{list.length} chủ đề · {tiet(list)} tiết</small></h3>
       <div className="libcards">{list.map(t => { const w = weeks.get(t.id)

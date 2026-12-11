@@ -439,6 +439,21 @@ b.bad,.bad{color:var(--bad)}
 .req > .actions{margin-top:8px}
 .stepnote{color:#8a5208}
 .wfgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+/* Quy trình phê duyệt (chốt 11/12): nhóm theo phân hệ, thẻ gọn 3 cột; thẻ đang sửa trải cả hàng; nhóm không có thẻ tự ẩn */
+.wfsec{margin:0 0 12px}.wfsec:not(:has(.wf)){display:none}
+.wfsech{margin:0 0 8px;padding:2px 0 6px;border-bottom:1px solid var(--line);font-size:calc(13px * var(--fz,1));font-weight:700;color:var(--text);text-transform:none;letter-spacing:0}
+.wfsec .wfgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wfsec .wf{padding:10px 12px;min-width:0;display:grid;gap:6px;align-content:start}
+.wfsec .wf.wfediting{grid-column:1/-1}
+.wfsec .wf .bar.wfhead{display:flex;align-items:flex-start;flex-wrap:nowrap;gap:8px;margin:0;min-width:0}
+.wfhead .wft{flex:1;min-width:0}.wfhead h3{font-size:calc(14px * var(--fz,1));margin:0}
+.wfhead .wft small{display:block;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(12px * var(--fz,1))}
+.wfhead .actions{display:flex;gap:4px;flex:none;margin:0}.wfhead button.iconbtn{width:28px;height:28px;min-width:28px;border:0;background:none;color:var(--muted)}
+.wfhead button.iconbtn:hover{color:var(--primary);background:var(--soft)}
+.wfneed{flex:none;padding:2px 8px;border-radius:999px;font-size:calc(11px * var(--fz,1));font-weight:600;background:#f1f5f9;color:#475569;white-space:nowrap}
+.wfneed.on{background:#fef3c7;color:#92400e}
+.wfline{font-size:calc(12px * var(--fz,1));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wfline b{color:var(--text);font-weight:600}
+@media (max-width:1100px){.wfsec .wfgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wfkv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 24px;margin-top:8px}.wfkv>div{min-width:0}.wfkv span{display:block;color:var(--muted);font-size:calc(12px * var(--fz,1))}.wfkv b{display:block;font-weight:600;font-size:calc(13px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wf{margin:0}.wf h3{margin:0}
 .wfsteps{margin:10px 0 4px;padding-left:20px;font-size:calc(13px * var(--fz,1))}.wfsteps li{margin:3px 0}
@@ -4343,7 +4358,14 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .top .user button.userbtn{padding:0;border:0;background:none;border-radius:50%}
 .top .user button.userbtn:hover .avatar,.top .user button.userbtn[aria-expanded="true"] .avatar{box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 18%,transparent)}
 .top .userbtn .avatar{width:30px;height:30px;font-size:calc(13px * var(--fz,1))}
-.top .userbtn .who{display:none}
+.top .user button.userbtn{display:flex;align-items:center;gap:8px;border-radius:999px}
+.top .user button.userbtn:has(.who){padding:2px 2px 2px 12px;border:1px solid var(--line);background:var(--surface)}
+.top .user button.userbtn.asview{border-color:#f59e0b;background:#fffbeb}
+.top .userbtn .who{display:grid;line-height:1.2;text-align:right;max-width:240px;min-width:0}
+.top .userbtn .who b{font-size:calc(13px * var(--fz,1));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .userbtn .who small{font-size:calc(12px * var(--fz,1));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .userbtn.asview .who b{color:#92400e}.top .userbtn .who .asx{font-weight:500}
+@media (max-width:760px){.top .userbtn .who{display:none}.top .user button.userbtn:has(.who){padding:0;border:0;background:none}}
 .usertip{position:absolute;right:0;top:calc(100% + 8px);z-index:40;display:none;gap:1px;padding:7px 10px;border-radius:6px;background:#3c4043;color:#fff;font-size:calc(12px * var(--fz,1));line-height:1.35;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 .usertip b{font-weight:600}
 .usermenu:has(.userbtn:hover) .usertip,.usermenu:has(.userbtn:focus-visible) .usertip{display:grid}

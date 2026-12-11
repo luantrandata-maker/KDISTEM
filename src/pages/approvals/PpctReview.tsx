@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { WfFacts } from './WfFacts'
+import { WfEdit, WfFacts, WfHead } from './WfFacts'
 
 type Approver = 'school' | 'kdi' | 'school_kdi'
 type Setting = { enabled: boolean; approver: Approver }
@@ -39,13 +39,11 @@ export function PpctReviewCard({ org }: { org: string | null }) {
   const save = () => edit && run('ppct_review_save', { p_org: org, p_enabled: edit.enabled, p_approver: edit.approver, p_allow: edit.allow })
   const reset = () => confirm('Bỏ thiết lập riêng? Phân phối gửi từ bây giờ theo mặc định của KDI.') && run('ppct_review_reset', { p_org: org })
 
-  return <section className="panel wf wfwide">
-    <div className="bar">
-      <div><h3>Phân phối chương trình</h3><small className="sub">{source}</small></div>
-      <div className="actions">{edit ? <><button type="button" disabled={busy} onClick={() => { setEdit(null); setErr('') }}>Huỷ</button><button type="button" className="primary" disabled={busy} onClick={save}>Lưu</button></>
-        : can && <><button type="button" onClick={() => setEdit({ ...cur, allow: info.system?.allow_school ?? true })}>Sửa</button>
-          {!sys && info.own && <button type="button" disabled={busy} onClick={reset}>Bỏ</button>}</>}</div>
-    </div>
+  return <section className={'panel wf' + (edit ? ' wfediting' : '')}>
+    <WfHead title="Phân phối chương trình" source={source} need={edit ? null : cur.enabled}
+      actions={edit ? <><button type="button" disabled={busy} onClick={() => { setEdit(null); setErr('') }}>Huỷ</button><button type="button" className="primary" disabled={busy} onClick={save}>Lưu</button></>
+        : can && <>{!sys && info.own && <button type="button" disabled={busy} onClick={reset} title="Bỏ thiết lập riêng, dùng mặc định của KDI">Bỏ</button>}
+          <WfEdit onClick={() => setEdit({ ...cur, allow: info.system?.allow_school ?? true })} /></>} />
     {edit ? <div className="wfrev">
       <label><input type="checkbox" checked={edit.enabled} onChange={e => setEdit({ ...edit, enabled: e.target.checked })} /> Duyệt trước khi ban hành</label>
       {edit.enabled && <div className="wfrevp"><span>Người duyệt</span>

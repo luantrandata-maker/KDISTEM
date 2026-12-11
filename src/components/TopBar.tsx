@@ -162,6 +162,9 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
     const e = roleAt.has(id) ? await switchOrg(id) : await enterSchool(id)
     if (e) { setErr(e); setGoing(false) }
   }
+  // Vai trò đang xem: theo cổng đang mở; tài khoản KDI mở cổng khác (Sở, trường, giáo viên…) là đang Xem như
+  const viewLabel = view === 'platform' ? 'Quản trị KDI' : views.find(v => v.key === view)?.label ?? roleLabel
+  const asView = !!home && view !== 'platform'
   const initial = (name || email).trim().split(/\s+/).pop()?.charAt(0).toUpperCase() ?? '?'
   const Icon = ({ d }: { d: string }) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
   const USER = 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10'
@@ -169,9 +172,10 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
 
   return (
     <div className="usermenu" ref={box}>
-      <button type="button" className="userbtn" aria-label={`Tài khoản: ${name || email}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
+      <button type="button" className={'userbtn' + (asView ? ' asview' : '')} aria-label={`Tài khoản: ${name || email}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
+        {/* Vai trò đang xem (chốt 11/12): dòng trên vai trò, dòng dưới tên · đơn vị; KDI đang Xem như thì khung vàng */}
+        <span className="who"><b>{asView && <span className="asx">Xem như · </span>}{viewLabel}</b><small>{asView ? active?.name ?? '' : [name || email, active?.name].filter(Boolean).join(' · ')}</small></span>
         <span className="avatar">{initial}</span>
-        <span className="who"><b>{name || email}</b><small>{roleLabel}</small></span>
       </button>
       {/* Gọn như tài khoản Google: chỉ vòng chữ cái đầu, rê chuột mới hiện tên, vai trò, email */}
       {!open && <span className="usertip" role="tooltip"><b>{name || email}</b><span>{roleLabel}</span>{email && email !== name && <span>{email}</span>}</span>}

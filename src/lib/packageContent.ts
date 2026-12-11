@@ -17,15 +17,23 @@ export async function loadContents(ids: (string | null | undefined)[]) {
 /** Học phần, chủ đề của một nội dung đã chốt; chưa tải được (vd chưa chạy migration 197) thì null */
 export const contentItems = (id: string | null | undefined) => (id && cache.get(id)) || null
 
-/** content_id của các bản gán (hàm school_package_schools không trả cột này) */
+/** content_id của các bản gán (hàm school_package_schools không trả cột này); kèm phiên bản gói trường đang dùng (209) */
+const verOf = new Map<string, string>()
 export async function contentIds(spIds: string[]) {
   const m = new Map<string, string>()
   for (let i = 0; i < spIds.length; i += 100) {
-    const { data } = await supabase.from('school_packages').select('id, content_id').in('id', spIds.slice(i, i + 100))
-    for (const r of (data ?? []) as { id: string; content_id: string | null }[]) if (r.content_id) m.set(r.id, r.content_id)
+    const ids = spIds.slice(i, i + 100)
+    let r = await supabase.from('school_packages').select('id, content_id, version_id').in('id', ids)
+    if (r.error) r = await supabase.from('school_packages').select('id, content_id').in('id', ids) as typeof r   // chưa chạy migration 209
+    for (const x of (r.data ?? []) as { id: string; content_id: string | null; version_id?: string | null }[]) {
+      if (x.content_id) m.set(x.id, x.content_id)
+      if (x.version_id) verOf.set(x.id, x.version_id); else verOf.delete(x.id)
+    }
   }
   return m
 }
+/** Phiên bản gói (program_package_versions.id) của một bản gán, sau contentIds */
+export const versionIdOf = (spId: string | null | undefined) => (spId && verOf.get(spId)) || null
 
 export type PkgChange = { kind: 'add' | 'del' | 'mod'; track_code: string; grade: number; before: string; after: string; n: number }
 /** So hai nội dung a → b. topicsOf: chủ đề của một vị trí; n = số chủ đề (add / del) */

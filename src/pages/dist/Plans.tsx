@@ -145,7 +145,7 @@ const COLS: Col[] = [{ key: 'plan', label: 'Bản phân phối', fixed: true }, 
 
 function PlanCells({ p, m, has, crumb, onOpen }: { p: Plan; m: Meta | undefined; has: (k: string) => boolean | undefined; crumb: string; onOpen: () => void }) {
   return <>
-    <td><button type="button" className="namelink" onClick={onOpen}>{p.title}</button><br /><small className="sub">{p.code} · Phiên bản {p.version_no ?? 1}</small></td>
+    <td><button type="button" className="namelink" onClick={onOpen}>{p.title}</button><br /><small className="sub">{p.code} · v{p.version_no ?? 1}</small></td>
     {has('cls') && <td>{crumb}</td>}
     {has('parts') && <td>{m?.programs ?? 0} chương trình · {m?.subjects ?? 0} môn</td>}
     {has('lessons') && <td>{m?.lessons ?? 0} bài · {m?.periods ?? 0} tiết</td>}
@@ -222,7 +222,7 @@ function DistList({ plans, meta, f, setF, canCreate, onCreate, onOpen, onAssign,
           td: p => <input type="checkbox" checked={sel.is(p)} onChange={() => sel.toggle(p)} aria-label={'Chọn ' + p.code} /> }}
         cols={[
           { key: 'plan', label: 'Bản phân phối', fixed: true, values: p => [p.title], text: p => `${p.title} ${p.code}`,
-            cell: p => <><button type="button" className="namelink" onClick={() => onOpen(p)}>{p.title}</button><br /><small className="sub">{p.code} · Phiên bản {p.version_no ?? 1}</small></> },
+            cell: p => <><button type="button" className="namelink" onClick={() => onOpen(p)}>{p.title}</button><br /><small className="sub">{p.code} · v{p.version_no ?? 1}</small></> },
           { key: 'cls', label: 'Phân loại', text: p => crumb(p), cell: p => crumb(p) },
           { key: 'parts', label: 'Thành phần', cell: p => { const m = meta.get(p.id); return `${m?.programs ?? 0} chương trình · ${m?.subjects ?? 0} môn` } },
           { key: 'lessons', label: 'Số bài', text: p => String(meta.get(p.id)?.lessons ?? 0), cell: p => meta.get(p.id)?.lessons ?? 0 },

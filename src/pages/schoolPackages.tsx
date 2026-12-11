@@ -7,7 +7,8 @@ import { useStemTracks, type StemTrack, trackLabel, TRACK_COLOR } from '../lib/s
 import { gradeName, gradeShort, useEduLevels } from '../lib/eduLevels'
 import { loadFrame, loadPackages, slotTopics, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { allGrades, currentYear, fmtDay, gradesOfLevel, kRange, loadSchoolPkgs, spErr, spState, termShort, termState, termText, termYears, TERM_LABEL, todayIso, useYears, yearLabel, type PkgSkip, type SchoolPkgRow } from '../lib/schoolPackages'
-import { changeText, contentItems, diffItems } from '../lib/packageContent'
+import { changeText, contentItems, diffItems, loadContents, versionIdOf } from '../lib/packageContent'
+import { lastVersion, loadVersions, vText, type PkgVersion } from '../lib/packageVersions'
 import { PkgChanges } from '../components/PkgChanges'
 import { PkgLog, RenewForm, useTermEditor, TermFields, termDefault, termErr, termRow } from './ph1/term'
 import { ColFilter, DataTable } from '../components/DataTable'
@@ -95,6 +96,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const [rows, setRows] = useState<SchoolPkgRow[]>([])
   const [skips, setSkips] = useState<PkgSkip[]>([])
   const [packages, setPackages] = useState<ProgramPackage[]>([])
+  const [versions, setVersions] = useState<PkgVersion[]>([])   // 209: phiên bản gói
   const [items, setItems] = useState<PackageItem[]>([])
   const [modules, setModules] = useState<ProgramModule[]>([])
   const [topics, setTopics] = useState<ProgramTopic[]>([])
@@ -117,7 +119,9 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const reloadSchools = (y = year) => loadSchoolPkgs(y).then(r => { setRows(r.rows); setSkips(r.skips); setMsg(r.error); setLoaded(true) })
   useEffect(() => {
     supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data))
-    Promise.all([loadPackages(), loadFrame()]).then(([p, f]) => { setPackages(p.packages.filter(x => !x.draft)); setItems(p.items); setModules(f.modules); setTopics(f.topics); if (p.error || f.error) setMsg(p.error || f.error) })
+    Promise.all([loadPackages(), loadFrame(), loadVersions()]).then(async ([p, f, v]) => {
+      await loadContents(p.packages.map(x => lastVersion(v, x.id)?.content_id))
+      setPackages(p.packages.filter(x => !x.draft)); setItems(p.items); setModules(f.modules); setTopics(f.topics); setVersions(v); if (p.error || f.error) setMsg(p.error || f.error) })
   }, [])
   useEffect(() => { setLoaded(false); reloadSchools(year) }, [year])
   // Phân phối chương trình của từng trường trong năm học: mỗi khối được gán gói và trạng thái bản phân phối của khối đó
@@ -146,12 +150,15 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const ctx: Ctx = { tracks, items, modules, topics }
   const modName = (id: string) => modules.find(m => m.id === id)?.name ?? '?'
   const pkgName = (id: string | null) => packages.find(p => p.id === id)?.name ?? '—'
-  // 197: gói đã đổi gì so với nội dung chốt lúc gán cho trường (chỉ các khối trường dùng)
+  // 197 → 209: bản đã phát hành mới nhất khác gì nội dung trường đang dùng (chỉ các khối trường dùng). Gói chưa có phiên bản thì so với gói hiện tại
   const newer = (r: SchoolPkgRow) => { const own = contentItems(r.content_id)
     if (!own || !topics.length || !items.length) return []
-    const gs = r.grades ?? []
-    return diffItems(own.filter(i => gs.includes(i.grade)), items.filter(i => i.package_id === r.package_id && gs.includes(i.grade)),
+    const gs = r.grades ?? [], lv = lastVersion(versions, r.package_id ?? ''), pub = lv ? contentItems(lv.content_id) : null
+    if (lv && !pub) return []
+    return diffItems(own.filter(i => gs.includes(i.grade)), (pub ?? items.filter(i => i.package_id === r.package_id)).filter(i => gs.includes(i.grade)),
       (i, all) => slotTopics(topics, all, i), modName, c => tracks.find(t => t.code === c)?.use_modules === false) }
+  const verNo = (r: SchoolPkgRow) => versions.find(v => v.id === versionIdOf(r.sp_id))?.no ?? null
+  const lastNo = (r: SchoolPkgRow) => lastVersion(versions, r.package_id ?? '')?.no ?? null
   // Màu gói: màu KDI đã chọn cho gói (trang Gói STEM); chưa chọn thì màu tự động theo thứ tự gói, giống trang Gói STEM
   const pkgColor = (id: string | null) => { const k = Math.max(0, packages.findIndex(p => p.id === id)); return packages[k]?.color || PKG_C[k % PKG_C.length] }
   const Pk = ({ id, k }: { id: string | null; k?: string }) => <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap' }}>
@@ -273,8 +280,9 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
                 {go && <button type="button" className="spppct-go" onClick={openPpct}>Xem chi tiết ›</button>}
               </div> })()}
             {admin && !r.stop_reason && (() => { const c = newer(r)
-              return c.length > 0 && <div className="tcverban spnewer"><span>ⓘ {pkgName(r.package_id)} đã thay đổi sau khi gán: {changeText(c)}. Trường vẫn dùng nội dung lúc gán.</span>
-                <button type="button" className="linkbtn" onClick={() => setFresh(r.sp_id)}>Cập nhật theo gói mới nhất</button></div> })()}
+              const ln = lastNo(r), vn = verNo(r)
+              return c.length > 0 && <div className="tcverban spnewer"><span>ⓘ {pkgName(r.package_id)} có {ln ? <b>{vText(ln)}</b> : 'bản mới'}{vn ? ` (trường đang dùng ${vText(vn)})` : ''}: {changeText(c)}. Trường vẫn dùng nội dung đang có.</span>
+                <button type="button" className="linkbtn" onClick={() => setFresh(r.sp_id)}>{ln ? `Chuyển lên ${vText(ln)}` : 'Cập nhật theo gói mới nhất'}</button></div> })()}
           </section> })}
       </div>
       {grades.length > 0 && (() => {
@@ -345,7 +353,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
       {renew && byId.get(renew) && <Drawer title={<>Gia hạn gói · {cur.name}</>} closeOnOutside={false} onClose={() => setRenew(null)}>
         <RenewForm rows={[{ ...byId.get(renew)!, school: cur.name }]} packages={packages} pkgName={pkgName} onCancel={() => setRenew(null)} onSaved={() => { setRenew(null); setLogKey(k => k + 1); reloadSchools() }} />
       </Drawer>}
-      {fresh && byId.get(fresh) && <RefreshDrawer row={byId.get(fresh)!} school={cur.name} pkg={pkgName(byId.get(fresh)!.package_id)} changes={newer(byId.get(fresh)!)}
+      {fresh && byId.get(fresh) && <RefreshDrawer row={byId.get(fresh)!} school={cur.name} pkg={pkgName(byId.get(fresh)!.package_id)} changes={newer(byId.get(fresh)!)} from={verNo(byId.get(fresh)!)} to={lastNo(byId.get(fresh)!)}
         onClose={() => setFresh(null)} onSaved={() => { setFresh(null); setLogKey(k => k + 1); reloadSchools() }} />}
       {upSp && <Drawer title={<>Nâng cấp gói · {cur.name}</>} closeOnOutside={false} onClose={() => setUpgrade(null)}>
         <UpgradeForm row={upSp} ctx={{ ...ctx, row: upSp }} packages={packages.filter(p => p.active && p.id !== upSp.package_id)} pkgName={pkgName} modName={modName}
@@ -393,6 +401,13 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
             {live.map(x => { const from = upgradedFrom(x); return <span key={x.sp_id} style={{ whiteSpace: 'nowrap' }}><Pk id={x.package_id} k={live.length > 1 ? kRange(x.grades ?? []) : undefined} />
               {from && <small className="sub"> · nâng cấp từ {pkgName(from.package_id)}{x.starts_on ? ` · ${fmtDay(x.starts_on)}` : ''}</small>}</span> })}
             {nextOf(r).map(x => <small key={x.sp_id} className="sub" style={{ flexBasis: '100%' }}>→ {pkgName(x.package_id)} cho {kRange(x.grades ?? [])} từ {fmtDay(x.starts_on)}</small>)}</div> } },
+        // 209: phiên bản gói trường đang dùng; có bản mới khác nội dung trường thì nhãn vàng "Có vN ›" mở phần chuyển lên bản mới
+        ...(admin ? [{ key: 'ver', label: 'Phiên bản', w: '9%', text: (r: typeof schools[number]) => liveOf(r).map(x => vText(verNo(x)) || '—').join(', '),
+          values: (r: typeof schools[number]) => liveOf(r).map(x => newer(x).length ? 'Có bản mới' : 'Mới nhất'),
+          cell: (r: typeof schools[number]) => { const l = liveOf(r); if (!l.length) return '—'
+            return <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap' }}>{l.map(x => { const ch = newer(x).length > 0, ln = lastNo(x)
+              return <span key={x.sp_id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>{vText(verNo(x)) || <span className="sub" title="Gán trước khi gói có phiên bản">—</span>}
+                {ch && <button type="button" className="pill warn" style={{ border: 0, cursor: 'pointer' }} onClick={e => { e.stopPropagation(); setOpenOrg(r.org_id); setEdit(null); setFresh(x.sp_id) }}>Có {ln ? vText(ln) : 'bản mới'} ›</button>}</span> })}</span> } }] : []),
         { key: 'grades', label: 'Khối', text: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])), cell: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])) },
         { key: 'scope', label: 'Phạm vi', text: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần', cell: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần' },
         // 184: thời hạn và hiệu lực (bản gán đầu tiên; nhiều gói thì rê chuột xem từng gói)
@@ -872,7 +887,7 @@ function UpgradeForm({ row, ctx, packages, pkgName, modName, onCancel, onSaved }
 }
 
 /** 197: cập nhật nội dung gói của trường theo gói hiện tại, xem phần thay đổi rồi mới lưu */
-function RefreshDrawer({ row, school, pkg, changes, onClose, onSaved }: { row: SchoolPkgRow; school: string; pkg: string; changes: ReturnType<typeof diffItems>; onClose: () => void; onSaved: () => void }) {
+function RefreshDrawer({ row, school, pkg, changes, from, to, onClose, onSaved }: { row: SchoolPkgRow; school: string; pkg: string; changes: ReturnType<typeof diffItems>; from?: number | null; to?: number | null; onClose: () => void; onSaved: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   async function save() {
@@ -882,10 +897,11 @@ function RefreshDrawer({ row, school, pkg, changes, onClose, onSaved }: { row: S
     if (error) return setErr(spErr(error.message + ' ' + (error.code ?? '')))
     onSaved()
   }
-  return <Drawer title={`Cập nhật ${pkg} · ${school}`} closeOnOutside={false} onClose={onClose}
-    actions={<><button type="button" onClick={onClose} disabled={busy}>Huỷ</button><button type="button" className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Cập nhật'}</button></>}>
+  const tv = to ? vText(to) : ''
+  return <Drawer title={tv ? `${pkg} · ${school} · ${from ? vText(from) : 'bản đang dùng'} → ${tv}` : `Cập nhật ${pkg} · ${school}`} closeOnOutside={false} onClose={onClose}
+    actions={<><button type="button" onClick={onClose} disabled={busy}>Để sau</button><button type="button" className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : tv ? `Chuyển lên ${tv}` : 'Cập nhật'}</button></>}>
     {err && <p className="warnline" role="alert">{err}</p>}
-    <PkgChanges rows={changes} before="Trường đang có" after="Gói mới nhất" />
+    <PkgChanges rows={changes} before={from ? `Trường đang có (${vText(from)})` : 'Trường đang có'} after={tv || 'Gói mới nhất'} />
     <p className="sub">Phân phối chương trình đã ban hành của trường giữ nguyên cho tới khi trường sửa.</p>
   </Drawer>
 }

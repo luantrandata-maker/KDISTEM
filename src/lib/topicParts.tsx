@@ -94,7 +94,7 @@ export const topicDrafting = (t: { live_version?: number | null; version?: numbe
 /** ver: hiện thêm "· đang soạn" / "· chờ duyệt" khi đang soạn phiên bản mới (chỉ dùng ở màn của KDI) */
 export function StatusPill({ t, ver }: { t: StageTopic & { active: boolean; released?: boolean | null; live_version?: number | null; version?: number; next_version?: number | null }; ver?: boolean }) {
   const s = topicStage(t, useTopicParts(), ver)
-  return <span className={'tstatus ' + STAGE_TONE[s]} title={t.live_version ? `Phiên bản ${t.live_version} đang dùng${t.next_version != null ? `, Phiên bản ${t.next_version} chờ áp dụng năm học sau` : ''}` : undefined}>{STAGE_LABEL[s]}
+  return <span className={'tstatus ' + STAGE_TONE[s]} title={t.live_version ? `v${t.live_version} đang dùng${t.next_version != null ? `, v${t.next_version} chờ áp dụng năm học sau` : ''}` : undefined}>{STAGE_LABEL[s]}
     {ver && s !== 'off' && topicDrafting(t) && <small> · {t.review === 'pending' ? 'chờ duyệt' : 'đang soạn'}</small>}
     {ver && s !== 'off' && t.next_version != null && <small> · v{t.next_version} chờ</small>}</span>
 }

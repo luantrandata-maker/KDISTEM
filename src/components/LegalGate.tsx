@@ -30,7 +30,7 @@ export default function LegalGate({ children }: { children: ReactNode }) {
         <p className="sub">Vui lòng đọc và đồng ý trước khi tiếp tục sử dụng hệ thống.</p>
         {docs.map(d => (
           <section key={d.id} className="legaldoc" aria-label={d.title}>
-            {docs.length > 1 && <h2>{d.title} <small>· phiên bản {d.version}</small></h2>}
+            {docs.length > 1 && <h2>{d.title} <small>· v{d.version}</small></h2>}
             <div className="legalbody" tabIndex={0}>{d.body}</div>
           </section>
         ))}

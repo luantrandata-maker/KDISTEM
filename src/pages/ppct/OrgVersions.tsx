@@ -12,7 +12,7 @@ import { fmtDay, type OrgPlan, type OrgVersion } from './org'
 
 /** Một phiên bản để xem / so sánh: ảnh chụp đã ban hành, hoặc bản đang soạn (cur) */
 export type VerSrc = { v: number; label: string; meta: Pick<OrgPlan, 'name' | 'weeks_hk1' | 'weeks_hk2' | 'periods_per_week' | 'rest_weeks' | 'note' | 'layout'>; items: PlanItem[] }
-export const verOf = (x: OrgVersion): VerSrc => ({ v: x.version, label: `Phiên bản ${x.version}`, meta: x.meta, items: x.items })
+export const verOf = (x: OrgVersion): VerSrc => ({ v: x.version, label: `v${x.version}`, meta: x.meta, items: x.items })
 
 const wk = (i?: PlanItem) => !i ? '—' : i.week_from === i.week_to ? `Tuần ${i.week_from}` : `Tuần ${i.week_from}–${i.week_to}`
 

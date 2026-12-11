@@ -394,7 +394,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     : ts === 'released' ? [{ label: 'Ngừng dùng', tone: 'stop', confirm: `Ngừng dùng "${t.title}"? Chủ đề ẩn khỏi gói và học liệu cho trường; bật lại bằng "Dùng lại".`, run: () => setStatus({ active: false }) }]
     : [{ label: 'Dùng lại', run: () => setStatus({ active: true, released: live != null || can }) }]
   const stage: TopicStage = waiting ? 'pending' : ts === 'building' && !items.length && !ilessons.length ? 'empty' : ts
-  const stNow = waiting ? STAGE_LABEL.pending : drafting ? 'Đang soạn thay đổi' : ts === 'released' && live != null ? `Phiên bản ${live} · ${STATUS_LABEL.released}` : STAGE_LABEL[stage]
+  const stNow = waiting ? STAGE_LABEL.pending : drafting ? 'Đang soạn thay đổi' : ts === 'released' && live != null ? `v${live} · ${STATUS_LABEL.released}` : STAGE_LABEL[stage]
   const stSwitch = <StatusSwitch now={stNow} tone={drafting && !waiting ? 'warn' : STAGE_TONE[stage]} steps={stSteps} onError={setMsg} />
   const ed = admin && infoEdit && !snap && !waiting
   function stopEdit() { setInfoEdit(false); setEdit(null); setAsk(false); refetch() }   // 206: ảnh sản phẩm lưu ngay trong form, nạp lại để phần xem có ảnh mới
@@ -402,31 +402,31 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   async function startEdit() {
     setSnap(null); setPub(false)
     if (live != null && !drafting) {
-      if (!confirm(`Phần sửa được lưu ở bản đang soạn.\n\nTrường và giáo viên vẫn dùng Phiên bản ${live} cho tới khi bấm Ban hành. Tiếp tục?`)) return
+      if (!confirm(`Phần sửa được lưu ở bản đang soạn.\n\nTrường và giáo viên vẫn dùng v${live} cho tới khi bấm Ban hành. Tiếp tục?`)) return
       const err = await rpc('topic_draft_open', { p_topic: topicId })
       if (err) return setMsg(err)
     }
     setInfoEdit(true)
   }
   const dropDraft = async () => {
-    if (!confirm(`Bỏ các thay đổi đang soạn, quay về Phiên bản ${live} đang dùng?`)) return
+    if (!confirm(`Bỏ các thay đổi đang soạn, quay về v${live} đang dùng?`)) return
     setPub(false); const err = await rpc('topic_draft_drop', { p_topic: topicId }); if (err) setMsg(err)
   }
   const unschedule = async () => {
-    if (!confirm(`Huỷ lịch áp dụng Phiên bản ${t.next_version}?\n\nNội dung Phiên bản ${t.next_version} về lại bản đang soạn để sửa tiếp; các trường vẫn dùng Phiên bản ${live}.`)) return
+    if (!confirm(`Huỷ lịch áp dụng v${t.next_version}?\n\nNội dung v${t.next_version} về lại bản đang soạn để sửa tiếp; các trường vẫn dùng v${live}.`)) return
     const err = await rpc('topic_unschedule', { p_topic: topicId }); if (err) setMsg(err)
   }
   const restore = async (v: TopicVer) => {
     const l = snapLabel(v, vers)
     if (!confirm(`Dùng lại ${l}?\n\nNội dung ${l} được chép vào bản đang soạn${drafting ? ', thay phần đang soạn' : ''}.`
-      + `\nTrường vẫn dùng Phiên bản ${live} cho tới khi bấm Ban hành.`)) return
+      + `\nTrường vẫn dùng v${live} cho tới khi bấm Ban hành.`)) return
     const err = await rpc('topic_version_restore', { p_topic: topicId, p_version: v.version, p_minor: v.minor }, () => setSnap(null)); if (err) setMsg(err)
   }
   const bar = admin && !(pub && drafting) ? <span className="tcbar2">{ed ? <>
       <button type="button" onClick={stopEdit}>Huỷ</button>
       <button type="button" className="primary" onClick={() => saveRef.current?.()}>Lưu</button></>
     : <>{stSwitch}{!waiting && <button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={startEdit}><Icon n="pencil" size={17} /></button>}
-      {drafting && !waiting && <button type="button" aria-label="Bỏ các thay đổi đang soạn" title={`Bỏ các thay đổi đang soạn, quay về Phiên bản ${live}`} className="abtn iconbtn" onClick={dropDraft}><Icon n="trash" size={17} /></button>}</>}</span> : null
+      {drafting && !waiting && <button type="button" aria-label="Bỏ các thay đổi đang soạn" title={`Bỏ các thay đổi đang soạn, quay về v${live}`} className="abtn iconbtn" onClick={dropDraft}><Icon n="trash" size={17} /></button>}</>}</span> : null
   const liveV = vers.find(v => v.version === live && v.minor === liveMinor)
   const vkey = (v: TopicVer) => v.version + '.' + v.minor
   const verGroups = groupVers(vers)
@@ -448,8 +448,8 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
           : snap ? <div className="tcverban"><span>ⓘ Đang xem <b>{snapLabel(snap, vers)}</b> (ban hành {fmtDay(snap.published_at)}{snap.published_by_name ? ' · ' + snap.published_by_name : ''}){liveV && isSnap(liveV) ? ', phiên bản đang dùng' : ''}.</span>
             {!(liveV && isSnap(liveV)) && <button type="button" className="linkbtn" onClick={() => restore(snap)}>Dùng lại phiên bản này</button>}
             <button type="button" className="linkbtn" onClick={() => setSnap(null)}>Quay lại {drafting ? 'bản đang soạn' : 'bản hiện tại'}</button></div>
-          : drafting ? <div className="tcverban"><span>ⓘ Trường và giáo viên đang dùng <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.published_at)})` : ''}. Thay đổi đang soạn chỉ áp dụng khi bấm Ban hành.</span>
-            {liveV && <button type="button" className="linkbtn" onClick={() => setSnap(liveV)}>Xem Phiên bản {live}</button>}</div> : null}
+          : drafting ? <div className="tcverban"><span>ⓘ Trường và giáo viên đang dùng <b>v{live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.published_at)})` : ''}. Thay đổi đang soạn chỉ áp dụng khi bấm Ban hành.</span>
+            {liveV && <button type="button" className="linkbtn" onClick={() => setSnap(liveV)}>Xem v{live}</button>}</div> : null}
         {!pub && waiting && rv && <div className="tcverban tcnext"><span>ⓘ {rv.sent_by_name || 'KDI'} gửi duyệt {fmtDay(rv.sent_at)}{can ? '' : `, chờ ${rvInfo?.reviewers.map(p => p.name).join(' hoặc ') || 'người duyệt'} duyệt`}.</span>
           {can && ret != null && <form className="tcret" onSubmit={e => { e.preventDefault(); if (ret.trim()) giveBack() }}><input autoFocus aria-label="Lý do trả lại" placeholder="Lý do trả lại" maxLength={500} value={ret} onChange={e => setRet(e.target.value)} />
             <button type="button" onClick={() => setRet(null)}>Huỷ</button><button className="primary" disabled={!ret.trim()}>Gửi trả lại</button></form>}</div>}
@@ -497,7 +497,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
               : <button type="button" className="linkbtn" onClick={() => { stopEdit(); setPub(false); setSnap(x); goto('ov') }}>Xem</button>
             // Tên đổi so với phiên bản trước: ghi "Tên cũ"
             return <Fragment key={g.version}><div className={'tcvrow' + (isSnap(v) ? ' on' : '')}>
-            <b>Phiên bản {g.version}</b>
+            <b>v{g.version}</b>
             {wait ? <span className="tstatus info">Từ {yearLabel(v.effective_year ?? '')}</span>
               : isLive ? <span className="tstatus ok">Đang dùng</span> : <span className="tstatus off">Đã thay thế</span>}
             <span className="sub" title={g.first.note || undefined}>{wait ? 'Chờ áp dụng · ' : ''}Ban hành {fmtDay(g.first.published_at)}{g.first.published_by_name ? ' · ' + g.first.published_by_name : ''}{fixes ? ` · Sửa gần nhất ${fmtDay(v.published_at)}` : ''}{prev && prev !== v.meta.title ? ` · Tên cũ: ${prev}` : ''}{g.first.note ? ' · ' + g.first.note : ''}</span>
@@ -509,7 +509,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                 : !isLive && <button type="button" className="linkbtn" onClick={() => restore(v)}>Dùng lại</button>}</span>
           </div>{open && <div className="tcvchg"><ChangesTable changes={cs} /></div>}
           {hist && <div className="tcvhist">{g.snaps.map((x, n) => <div key={x.minor} className={isSnap(x) ? 'on' : undefined}>
-            <span>{fmtAt(x.published_at)}</span><span className="tcvht" title={x.changes?.map(c => `${c.part}: ${c.before || '—'} → ${c.after}`).join('\n') || undefined}>{x === g.first ? `Ban hành Phiên bản ${g.version}` : fixText(x)}{x.published_by_name ? <span className="sub"> · {x.published_by_name}</span> : null}</span>
+            <span>{fmtAt(x.published_at)}</span><span className="tcvht" title={x.changes?.map(c => `${c.part}: ${c.before || '—'} → ${c.after}`).join('\n') || undefined}>{x === g.first ? `Ban hành v${g.version}` : fixText(x)}{x.published_by_name ? <span className="sub"> · {x.published_by_name}</span> : null}</span>
             <span className="tcvacts">{n > 0 && <>{view(x)}<button type="button" className="linkbtn" onClick={() => restore(x)}>Dùng lại</button></>}</span></div>)}</div>}</Fragment> })}
         </section>}
       </div>

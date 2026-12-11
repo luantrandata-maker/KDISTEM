@@ -86,14 +86,14 @@ export function PlatformLegal() {
   }
   async function save(publish: boolean) {
     if (!edit?.kind || !edit.body?.trim() || !edit.title?.trim()) return
-    if (publish && !confirm(`Công bố ${edit.title} phiên bản ${edit.version}? Tất cả người dùng phải đọc và đồng ý lại ở lần đăng nhập tiếp theo. Bản đã công bố không sửa được.`)) return
+    if (publish && !confirm(`Công bố ${edit.title} v${edit.version}? Tất cả người dùng phải đọc và đồng ý lại ở lần đăng nhập tiếp theo. Bản đã công bố không sửa được.`)) return
     const row = { kind: edit.kind, version: edit.version, title: edit.title.trim(), body: edit.body, published_at: publish ? new Date().toISOString() : null }
     const { error } = edit.id ? await supabase.from('legal_documents').update(row).eq('id', edit.id) : await supabase.from('legal_documents').insert(row)
     if (error) return setMsg([error.message, true])
     setMsg([publish ? 'Đã công bố. Người dùng sẽ được yêu cầu đồng ý khi vào hệ thống.' : 'Đã lưu bản nháp.', false]); setEdit(null); load()
   }
   async function remove(d: Doc) {
-    if (!confirm(`Xoá bản nháp ${d.title} phiên bản ${d.version}?`)) return
+    if (!confirm(`Xoá bản nháp ${d.title} v${d.version}?`)) return
     const { error } = await supabase.from('legal_documents').delete().eq('id', d.id)
     if (error) return setMsg([error.message, true]); load()
   }

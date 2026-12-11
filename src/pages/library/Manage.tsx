@@ -386,7 +386,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       const note = was && was.version > 0 ? prompt('Ghi chú cho bản cập nhật (trường đã dùng sẽ thấy):', '') : null
       const p = await supabase.rpc('library_publish', { p_item: id, p_note: note })
       if (p.error) { setBusy(false); setMsg(p.error.message); setForm({ ...form, id }); return load() }
-      setInfo(`Đã phát hành “${row.title}” (phiên bản ${p.data}).`)
+      setInfo(`Đã phát hành “${row.title}” (v${p.data}).`)
     } else setInfo('Đã lưu nháp.')
     setBusy(false); close(); load()
   }
@@ -513,7 +513,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       if (e) return setMsg('Chưa phát hành được thành phần của bài: ' + e)
     }
     const { data, error } = await supabase.rpc('library_publish', { p_item: i.id, p_note: note })
-    if (error) setMsg(error.message); else { setMsg(''); setInfo(`Đã phát hành “${i.title}” (phiên bản ${data}).`); load() }
+    if (error) setMsg(error.message); else { setMsg(''); setInfo(`Đã phát hành “${i.title}” (v${data}).`); load() }
   }
   async function unpublish(i: Item) {
     if (!confirm(`Thu hồi “${i.title}”? Đơn vị nhận không thấy mục này nữa; bản các trường đã dùng vẫn giữ nguyên.`)) return

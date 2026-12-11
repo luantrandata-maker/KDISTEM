@@ -282,7 +282,7 @@ async function loadPrev(org: string, grade: number, pkg: string, year: string) {
   if (p.live_version != null) {
     const v = await supabase.from('ppct_org_versions').select('meta, items').eq('plan_id', p.id).eq('version', p.live_version).maybeSingle()
     const x = v.data as { meta: { layout?: unknown }; items: PlanItem[] } | null
-    if (x) return { year: p.school_year, label: `phiên bản ${p.live_version} đã ban hành`, layout: x.meta?.layout ?? p.layout, items: x.items ?? [] }
+    if (x) return { year: p.school_year, label: `v${p.live_version} đã ban hành`, layout: x.meta?.layout ?? p.layout, items: x.items ?? [] }
   }
   const i = await supabase.from('ppct_org_plan_items').select('seq, track_code, slot, topic_id, periods, week_from, week_to').eq('plan_id', p.id).order('seq')
   return { year: p.school_year, label: 'bản đang soạn', layout: p.layout, items: (i.data ?? []) as PlanItem[] }
@@ -304,7 +304,7 @@ function RedoCard({ r, weekOf, goWeek }: { r: Redo; weekOf: (id: string) => numb
     {grp('Chủ đề mới', 'thêm vào cuối', r.fresh, () => ['Mới', 'warn'], t => { const w = weekOf(t.id)
       return w != null && <button type="button" className="linkbtn" onClick={() => goWeek(w)}>Xem Tuần {w}</button> })}
     {grp('Có phiên bản mới', 'chỉ để biết', r.newer, t => ['PB ' + r.newer.find(v => v.id === t.id)!.to, 'info'], t => { const x = r.newer.find(v => v.id === t.id)!
-      return <span className="sub" title={`Năm trước dạy Phiên bản ${x.from}`}>{x.pFrom !== x.pTo ? `${x.pFrom} → ${x.pTo} tiết` : `từ PB ${x.from}`}</span> })}
+      return <span className="sub" title={`Năm trước dạy v${x.from}`}>{x.pFrom !== x.pTo ? `${x.pFrom} → ${x.pTo} tiết` : `từ PB ${x.from}`}</span> })}
   </section>
 }
 
@@ -512,7 +512,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const ver = plan.version ?? 1
   const drafting = live != null && ver > live
   const liveV = vers.find(v => v.version === live)
-  const curSrc: VerSrc = { v: ver, label: `Phiên bản ${ver}${drafting || live == null ? ' · đang soạn' : ''}`, meta: plan, items }
+  const curSrc: VerSrc = { v: ver, label: `v${ver}${drafting || live == null ? ' · đang soạn' : ''}`, meta: plan, items }
   const verList: VerSrc[] = [...(drafting || live == null ? [curSrc] : []), ...vers.map(verOf)]
   /** Xếp lại toàn bộ từ các chủ đề đã chọn (số tiết theo gói), giữ tuần trống đã dời */
   function re(o: { p?: OrgPlan; l?: Layout; sel?: Set<string>; gaps?: Map<string, number> }) {
@@ -627,7 +627,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const canReview = st === 'pending' && !!mode
 
   async function startEdit() {
-    if (st === 'approved' && !confirm(`Sửa sẽ tạo Phiên bản ${ver + 1} (đang soạn). Giáo viên vẫn dạy theo Phiên bản ${ver} cho tới khi bản mới được duyệt. Tiếp tục?`)) return
+    if (st === 'approved' && !confirm(`Sửa sẽ tạo v${ver + 1} (đang soạn). Giáo viên vẫn dạy theo v${ver} cho tới khi bản mới được duyệt. Tiếp tục?`)) return
     setEditing(true); setMsg(null)
     // Tuần học và tuần nghỉ lấy theo Lịch năm học của trường (nút "Lịch năm học" ở danh sách khối)
     const c = await orgCalendar(plan!.org_id, plan!.school_year)
@@ -681,7 +681,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       const r = await saveOrgPlan(plan!.id, { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay }, items)
       setBusy(false)
       if (r.error) return setMsg([r.error, true])
-      await load(); setMsg([st === 'approved' ? `Đã lưu Phiên bản ${ver + 1}. Gửi duyệt để thay Phiên bản ${ver}.` : 'Đã lưu bản nháp.', false])
+      await load(); setMsg([st === 'approved' ? `Đã lưu v${ver + 1}. Gửi duyệt để thay v${ver}.` : 'Đã lưu bản nháp.', false])
     }
     setEditing(false)
   }
@@ -689,16 +689,16 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   async function restore(k: number) {
     const v = vers.find(x => x.version === k); if (!v) return
     const nv = drafting || live == null ? ver : live + 1
-    if (!confirm(`Dùng lại Phiên bản ${k}?\n\nNội dung Phiên bản ${k} được chép thành Phiên bản ${nv} (đang soạn).`
-      + (live != null ? `\n• Giáo viên vẫn dạy theo Phiên bản ${live} cho tới khi Phiên bản ${nv} được gửi duyệt và ban hành.` : '')
-      + `\n• Các phiên bản cũ giữ nguyên trong lịch sử.` + (drafting ? `\n• Phiên bản ${ver} đang soạn sẽ bị thay bằng nội dung Phiên bản ${k}.` : ''))) return
+    if (!confirm(`Dùng lại v${k}?\n\nNội dung v${k} được chép thành v${nv} (đang soạn).`
+      + (live != null ? `\n• Giáo viên vẫn dạy theo v${live} cho tới khi v${nv} được gửi duyệt và ban hành.` : '')
+      + `\n• Các phiên bản cũ giữ nguyên trong lịch sử.` + (drafting ? `\n• v${ver} đang soạn sẽ bị thay bằng nội dung v${k}.` : ''))) return
     setBusy(true)
     const m = v.meta
     const r = await saveOrgPlan(plan!.id, { name: m.name, note: m.note, weeks_hk1: m.weeks_hk1, weeks_hk2: m.weeks_hk2, periods_per_week: m.periods_per_week, rest_weeks: m.rest_weeks ?? [], layout: m.layout }, v.items)
     setBusy(false)
     if (r.error) return setMsg([r.error, true])
     setSub(null); await load()
-    setMsg([`Đã chép Phiên bản ${k} thành Phiên bản ${nv} (đang soạn). Sửa nếu cần rồi Gửi duyệt.`, false])
+    setMsg([`Đã chép v${k} thành v${nv} (đang soạn). Sửa nếu cần rồi Gửi duyệt.`, false])
   }
   async function act(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete', args: Record<string, unknown>, ok: string) {
     setBusy(true)
@@ -722,7 +722,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <div className="pp-hname">
         <div className="pp-title"><h2>Khối {plan.grade}{admin ? ' · ' + schoolName : ''}</h2>
           <span className="pp-pill info">Từ {pkg?.name ?? 'gói'}</span>
-          {isNew ? <span className="pp-pill muted">Tạo mới</span> : <span className={'pp-pill ' + ORG_STATUS[st][1]}>{live != null ? `Phiên bản ${ver} · ` : ''}{ORG_STATUS[st][0]}</span>}
+          {isNew ? <span className="pp-pill muted">Tạo mới</span> : <span className={'pp-pill ' + ORG_STATUS[st][1]}>{live != null ? `v${ver} · ` : ''}{ORG_STATUS[st][0]}</span>}
           {items.length > 0 && (valid ? <span className="pp-pill ok">✓ Hợp lệ</span> : <span className="pp-pill bad">Chưa hợp lệ</span>)}</div>
         <div className="sub pp-hsub">{plan.name} · Năm học {plan.school_year}{isNew ? ' · Chọn chủ đề hoặc học phần của gói, lịch tự xếp' : <> · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
           : st === 'pending' && lastSubmit ? `${lastSubmit.by_name || 'Trường'} gửi duyệt lúc ${fmtAt(lastSubmit.at)}${atKdi ? ' · trường đã duyệt, chờ KDI duyệt' : ''}`
@@ -749,8 +749,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
                 && act('ppct_org_submit', { p_plan: plan.id, p_note: '' }, needReview ? 'Đã gửi duyệt.' : `Đã ban hành. ${teachers} giáo viên nhận thông báo.`) },
             mayEdit && { key: 'edit', label: 'Sửa', icon: 'pencil', disabled: busy, onClick: startEdit },
             mayEdit && st !== 'approved' && { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', disabled: busy,
-              title: drafting ? `Bỏ Phiên bản ${ver}, quay về Phiên bản ${live}` : undefined,
-              onClick: () => { if (confirm(drafting ? `Bỏ Phiên bản ${ver} đang soạn, quay về Phiên bản ${live} đang dùng?` : `Xoá phân phối khối ${plan.grade}? Có thể tạo lại từ gói.`)) act('ppct_org_delete', { p_plan: plan.id }, drafting ? `Đã quay về Phiên bản ${live}.` : '') } },
+              title: drafting ? `Bỏ v${ver}, quay về v${live}` : undefined,
+              onClick: () => { if (confirm(drafting ? `Bỏ v${ver} đang soạn, quay về v${live} đang dùng?` : `Xoá phân phối khối ${plan.grade}? Có thể tạo lại từ gói.`)) act('ppct_org_delete', { p_plan: plan.id }, drafting ? `Đã quay về v${live}.` : '') } },
           ] as (Act | false)[]} />
         </>}
       </div>
@@ -758,8 +758,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     {msg && !msg[1] && <p className="msg ok">{msg[0]}</p>}
     {isNew && noCal && <div className="pp-verban pp-nocal">⚠ Chưa có <b>lịch năm học {year}</b>: trường chưa có lịch riêng và lịch chung KDI cũng chưa có năm học này, nên chưa tạo được phân phối.{!admin && <> <button type="button" className="linkbtn" onClick={() => window.dispatchEvent(new CustomEvent('go-page', { detail: 'Năm học & học kỳ' }))}>Thiết lập năm học ›</button></>}</div>}
-    {drafting && <div className="pp-verban">ⓘ Giáo viên đang dạy theo <b>Phiên bản {live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.approved_at)})` : ''}. Phiên bản {ver} chỉ thay thế khi được duyệt.
-      {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với Phiên bản {live}</button>}</div>}
+    {drafting && <div className="pp-verban">ⓘ Giáo viên đang dạy theo <b>v{live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.approved_at)})` : ''}. v{ver} chỉ thay thế khi được duyệt.
+      {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với v{live}</button>}</div>}
     {edit ? <div className="pp-mform pp-mrow">
       <label><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
       <label><span>Tiết/tuần <i className="pp-lbh">· theo lịch đã xếp</i>{ppw.tip && <InfoTip label="">{ppw.tip}</InfoTip>}</span><input readOnly className="ro" value={ppw.text} /></label>
@@ -797,9 +797,9 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
             {c.val && <span className="v">{c.val}</span>}</div>)}
         </section>
         {!isNew && (vers.length > 0 || drafting) && <section className="panel pp-vers"><h4>Phiên bản</h4>
-          {(drafting || live == null) && <div className="pp-vrow"><b>Phiên bản {ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
+          {(drafting || live == null) && <div className="pp-vrow"><b>v{ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
             <span className="sub">Lưu {fmtDay(plan.updated_at)}</span></div>}
-          {vers.map(v => <div key={v.version} className="pp-vrow"><b>Phiên bản {v.version}</b>
+          {vers.map(v => <div key={v.version} className="pp-vrow"><b>v{v.version}</b>
             <span className={'pp-pill ' + (v.version === live ? 'ok' : 'muted')}>{v.version === live ? 'Đang dùng' : 'Đã thay'}</span>
             <span className="sub">Ban hành {fmtDay(v.approved_at)}{v.approved_by_name ? ' · ' + v.approved_by_name : ''}</span>
             <button type="button" className="linkbtn" onClick={() => setSub({ k: 'view', v: v.version })}>Xem</button>

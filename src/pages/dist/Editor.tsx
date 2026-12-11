@@ -446,7 +446,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
   async function newVersion() {
     const { data, error } = await supabase.rpc('dist_plan_new_version', { p_plan: plan.id })
     if (error) return setToast({ text: errText(error.message), bad: true })
-    onChanged(data as string, `Đã tạo phiên bản ${(plan.version_no ?? 1) + 1} (nháp) của ${plan.code}. Phát hành xong thì phiên bản cũ chuyển sang "Đã thay thế".`)
+    onChanged(data as string, `Đã tạo v${(plan.version_no ?? 1) + 1} (nháp) của ${plan.code}. Phát hành xong thì phiên bản cũ chuyển sang "Đã thay thế".`)
   }
   async function remove() {
     if (!confirm(`Xoá bản phân phối ${plan.code}? PPCT đã gán cho trường vẫn giữ nguyên.`)) return

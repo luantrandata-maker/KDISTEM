@@ -32,7 +32,7 @@ Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối �
 |---|---|---|---|
 | 1. Dựng khung chương trình | KDI | Chương trình giáo dục › Loại chương trình | 4 loại (KDI1–KDI4); học phần chỉ có ở một số loại |
 | 2. Soạn 6 nội dung, ban hành chủ đề | KDI | Học liệu | Kế hoạch giảng dạy, bài giảng, phiếu học tập, kiểm tra, vật tư, kho học liệu. Trạng thái Chưa xây dựng · Đang xây dựng · Chờ duyệt (khi bật duyệt, 198) · Đã ban hành. Phiên bản chủ đề 1, 2, 3; sửa nhỏ giữ số (194–196) |
-| 3. Tạo gói STEM | KDI | Chương trình giáo dục › Gói STEM | Gói không có phiên bản, có nhật ký thay đổi (197) |
+| 3. Tạo gói STEM | KDI | Chương trình giáo dục › Gói STEM | Sửa cấu trúc rồi Phát hành v1, v2…; trường giữ bản đang dùng, KDI chuyển lên bản mới ở Trường áp dụng (209) |
 | 4. Gán gói cho trường | KDI | Chương trình giáo dục › Trường áp dụng | Gói dùng theo **thời hạn** `school_year` … `to_year` (184), không gán lại mỗi năm. Nội dung chốt lúc gán (197) |
 | 5. Tạo phân phối từ gói | Trường (KDI làm giúp được) | Phân phối chương trình | Theo **từng năm học**, mỗi khối một bản (`ppct_org_plans`, 176). Cần lịch năm học trước |
 | 6. Gửi duyệt, duyệt & ban hành | Trường gửi; người duyệt theo thiết lập (mặc định BGH, KDI duyệt thay được) | Phân phối chương trình | Chưa tạo · Đang soạn · Chờ duyệt (Chờ KDI duyệt) · Đã ban hành / Bị trả lại; sửa bản đã ban hành tạo phiên bản mới (179). Thiết lập ở Quy trình phê duyệt › Phân phối chương trình (200): KDI đặt mặc định (cần duyệt không; BGH · KDI · trường rồi KDI) và cho trường tự đặt hay không; không cần duyệt thì nút là **Ban hành** |

@@ -4659,6 +4659,7 @@ main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!imp
 .dash{display:flex;flex-direction:column;gap:8px;padding:8px}
 .dash-row{display:grid;gap:8px;align-items:stretch}
 .dash-row>*{min-width:0}
+.dash-col{display:flex;flex-direction:column;gap:8px;min-width:0}.dash-col>*{min-width:0}
 .dash-tiles{display:grid;gap:8px}
 .dash-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--surface,#fff);text-align:left;font:inherit;color:inherit;min-width:0}
 button.dash-tile{cursor:pointer}button.dash-tile:hover{border-color:var(--primary)}

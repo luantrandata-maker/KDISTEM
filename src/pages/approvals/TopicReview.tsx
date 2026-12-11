@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { MultiSelect } from '../../components/MultiSelect'
 import { useTopicReview } from '../../lib/topicReview'
-import { WfFacts } from './WfFacts'
+import { WfEdit, WfFacts, WfHead } from './WfFacts'
 
 /** Thẻ "Học liệu" ở Quy trình phê duyệt (198, chỉ KDI thấy): bật / tắt duyệt trước khi ban hành, chọn chức vụ được duyệt (199) */
 export function TopicReviewCard() {
@@ -26,12 +26,10 @@ export function TopicReviewCard() {
     if (error) return setErr(error.message)
     setEdit(null); reload()
   }
-  return <section className="panel wf wfwide">
-    <div className="bar">
-      <div><h3>Học liệu</h3><small className="sub">KDI thiết lập</small></div>
-      <div className="actions">{edit ? <><button type="button" disabled={busy} onClick={() => { setEdit(null); setErr('') }}>Huỷ</button><button type="button" className="primary" disabled={busy} onClick={save}>Lưu</button></>
-        : info.can_set && <button type="button" onClick={() => setEdit({ on: info.enabled, ids: sel.map(p => p.id) })}>Sửa</button>}</div>
-    </div>
+  return <section className={'panel wf' + (edit ? ' wfediting' : '')}>
+    <WfHead title="Học liệu" source="KDI thiết lập" need={edit ? null : info.enabled}
+      actions={edit ? <><button type="button" disabled={busy} onClick={() => { setEdit(null); setErr('') }}>Huỷ</button><button type="button" className="primary" disabled={busy} onClick={save}>Lưu</button></>
+        : info.can_set && <WfEdit onClick={() => setEdit({ on: info.enabled, ids: sel.map(p => p.id) })} />} />
     {edit ? <div className="wfrev">
       <label><input type="checkbox" checked={edit.on} onChange={e => setEdit({ ...edit, on: e.target.checked })} /> Duyệt trước khi ban hành</label>
       {edit.on && <div className="wfrevp"><span>Chức vụ duyệt</span><MultiSelect value={edit.ids} onChange={ids => { setErr(''); setEdit({ ...edit, ids }) }} options={list.map(p => [p.id, p.name] as [string, string])}

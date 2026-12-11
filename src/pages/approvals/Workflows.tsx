@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { KINDS, WF_KINDS } from './common'
 import { PpctReviewCard } from './PpctReview'
-import { WfFacts } from './WfFacts'
+import { WfEdit, WfFacts, WfHead } from './WfFacts'
+import { PageFrame } from '../../components/PageFrame'
 import { TopicReviewCard } from './TopicReview'
 
 type Org = { id: string; name: string; type: string; parent_id: string | null }
@@ -17,6 +18,12 @@ const ABOVE: Record<string, string[]> = {
   department: ['province', 'ministry'], province: ['ministry'], ministry: [],
 }
 const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'subject_lead', 'office_staff']
+// Nhóm thẻ theo phân hệ (chốt 11/12). '_topic' / '_ppct': thẻ riêng Học liệu, Phân phối chương trình
+const GROUPS: [string, string[]][] = [
+  ['1. Chương trình & học liệu', ['_topic', '_ppct', 'lesson_plan', 'package_purchase']],
+  ['3. Vật tư, thiết bị dạy & học', ['borrow_request', 'supply_purchase', 'stock_transfer']],
+  ['4. Vận hành giảng dạy & đánh giá người học', ['stem_registration', 'edu_plan', 'project']],
+]
 const DEFAULT_STEP: EStep = { name: 'Ban giám hiệu duyệt', approver: 'perm', role_id: '', org_type: '' }
 
 // Quy trình phê duyệt: mỗi đơn vị đặt các bước duyệt cho từng loại hồ sơ
@@ -87,28 +94,23 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
     if (error) setMsg(error.message); else { setInfo('Đã bỏ quy trình riêng.'); load() }
   }
 
-  return (
-    <>
-      {msg && <p className="msg">{msg}</p>}
-      {info && <p className="sub"><b>{info}</b></p>}
-      <div className="wfgrid">
-        <TopicReviewCard />
-        <PpctReviewCard org={isSchool ? orgId : null} />
-        {WF_KINDS.map(([kind, label]) => {
+  const label = (k: string) => WF_KINDS.find(x => x[0] === k)?.[1]
+  const card = (kind: string) => {
+    if (kind === '_topic') return <TopicReviewCard key={kind} />
+    if (kind === '_ppct') return <PpctReviewCard key={kind} org={isSchool ? orgId : null} />
+    const lb = label(kind); if (!lb) return null
+    return wfCard(kind, lb)
+  }
+  const wfCard = (kind: string, label: string) => {
           const mine = own.get(kind); const e = eff.get(kind)
           // Giáo án chưa có quy trình nào thì không qua duyệt; loại khác mặc định 1 bước "người có quyền duyệt"
           const need = !!e || kind !== 'lesson_plan'
           const steps = e?.approval_steps ?? [{ step_no: 1, name: 'Duyệt', approver: 'perm', role_id: null, org_type: null } as DbStep]
           const source = mine ? (isSchool ? 'Trường thiết lập' : 'Đơn vị thiết lập') : e ? `Theo ${e.organizations?.name}` : isSchool ? 'Trường thiết lập' : 'Mặc định'
           return (
-            <section className="panel wf" key={kind}>
-              <div className="bar">
-                <div><h3>{label}</h3><small className="sub">{source}{kind === 'project' ? ' · dùng khi có chức năng Dự án STEM' : ''}</small></div>
-                <div className="actions">
-                  <button type="button" onClick={() => start(kind)}>Sửa</button>
-                  {mine && <button type="button" onClick={() => reset(kind)}>Bỏ</button>}
-                </div>
-              </div>
+            <section className={'panel wf' + (edit?.kind === kind ? ' wfediting' : '')} key={kind}>
+              <WfHead title={label} source={<>{source}{kind === 'project' ? ' · dùng khi có chức năng Dự án STEM' : ''}</>} need={edit?.kind === kind ? null : need}
+                actions={edit?.kind !== kind && <>{mine && <button type="button" onClick={() => reset(kind)} title="Bỏ quy trình riêng">Bỏ</button>}<WfEdit onClick={() => start(kind)} /></>} />
               <WfFacts need={need} who={steps.map(who).join(' → ')} whoTip={steps.map(describe).join('\n')}
                 off={kind === 'lesson_plan' ? 'Giáo viên tự xuất bản' : '—'} />
               {mine?.applies_to_children && <small className="sub">Áp dụng cho đơn vị trực thuộc</small>}
@@ -143,13 +145,21 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
                     {edit.steps.length < 10 && <button type="button" onClick={() => setEdit({ ...edit, steps: [...edit.steps, { name: `Bước ${edit.steps.length + 1}`, approver: 'perm', role_id: '', org_type: '' }] })}>+ Thêm bước</button>}
                     {!isSchool && <label><input type="checkbox" checked={edit.applies} onChange={ev => setEdit({ ...edit, applies: ev.target.checked })} /> Áp dụng cho đơn vị trực thuộc</label>}
                   </div>
-                  <div className="actions"><button className="primary">Lưu quy trình</button> <button type="button" onClick={() => setEdit(null)}>Huỷ</button></div>
+                  <div className="actions"><button type="button" onClick={() => setEdit(null)}>Huỷ</button><button className="primary">Lưu</button></div>
                 </form>
               )}
             </section>
           )
-        })}
-      </div>
-    </>
+  }
+
+  return (
+    <PageFrame>
+      {msg && <p className="msg">{msg}</p>}
+      {info && <p className="sub"><b>{info}</b></p>}
+      {GROUPS.map(([g, ks]) => <div className="wfsec" key={g}>
+        <h4 className="wfsech">{g}</h4>
+        <div className="wfgrid">{ks.map(card)}</div>
+      </div>)}
+    </PageFrame>
   )
 }

@@ -22,7 +22,7 @@ export const LEGACY_PAGES = new Set<string>([
   "KPI & Xếp hạng Xã/Phường", "Lịch đào tạo", "Lịch học", "Lộ trình triển khai", "Lời mời", "Lớp giảng dạy", "Lớp học", "Mua hàng & đề xuất vật tư",
   "Năng lực của con", "Năng lực của em", "Năng lực học sinh", "Ngày nghỉ & lễ", "Ngân hàng câu hỏi", "Nghiệm thu & doanh thu",
   "Người dùng & vai trò", "Người học", "Nhà giáo & trợ giảng", "Nhật ký hệ thống", "Nhật ký hoạt động", "Phân công giảng dạy", "Phân công GV dạy STEM",
-  "Phân hệ & mức sử dụng", "Phân phối chương trình", "Phòng STEM & lịch phòng", "Phụ huynh", "Quản lý Phòng STEM", "Quản lý Thiết bị", "Quy trình phê duyệt",
+  "Phân hệ & mức sử dụng", "Phân phối chương trình", "Phòng STEM & lịch phòng", "Phụ huynh", "Quản lý Phòng STEM", "Quản lý Thiết bị", 
   "Sao lưu & xuất dữ liệu", "So sánh trường / địa bàn", "Soạn bài giảng", "Sơ đồ hệ thống", "Sự kiện", "Tài khoản", "Thiết bị & kho", "Thiết bị & vật tư",
   "Thiết lập chung", "Thông báo", "Thông tin khách hàng", "Thời khóa biểu", "Thời khóa biểu & xếp lịch", "Thuật ngữ chuẩn", "Thư viện STEM", "Tích hợp & dữ liệu",
   "Tòa nhà & Tầng", "Tòa nhà, tầng & tiết học", "Tổ chức & phân quyền", "Tổng quan", "Tổng quan hệ thống", "Triển khai khách hàng", "Trợ lý AI",

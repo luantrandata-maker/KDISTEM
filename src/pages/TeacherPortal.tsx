@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStemWeek } from './ppct/TeacherPpct'
+import { teachState } from '../lib/teachState'
 import { PubPill } from '../lib/topicParts'
 import { supabase } from '../lib/supabase'
 import { TeacherBorrow } from './teacher/Borrow'
@@ -81,7 +82,7 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
           <button type="button" className="linkbtn" onClick={() => go?.('Phân phối chương trình')}>Mở lịch dạy STEM ›</button></h3>
         {stem.rows.filter(r => !r.done || r.week_to >= stem.now).map(r => <button key={r.cls + r.topic_id} type="button" className="tstemrow" onClick={() => go?.('Phân phối chương trình')}>
           <b>{r.cls}</b><span>{r.topic}</span><PubPill t={r} />
-          <span className={'pp-pill ' + (r.done ? 'ok' : r.week_to < stem.now ? 'warn' : 'info')}>{r.done ? 'Đã dạy' : r.week_to < stem.now ? 'Chưa ghi nhận' : 'Tuần này'}</span>
+          {(([l, t]) => <span className={'pp-pill ' + t}>{l}</span>)(teachState(!!r.done, r.week_from, r.week_to, stem.now))}
         </button>)}
       </div>}
       <div className="panel">
@@ -94,7 +95,7 @@ export function TeacherHome({ teacherId, orgId, go, year }: Props) {
           { n: review, label: 'Phiếu học tập tự học chờ nhận xét', page: 'Học trước & tự học', hi: false },
           { n: n('pending'), label: 'Đăng ký phòng STEM chờ duyệt', page: 'Đặt phòng STEM', hi: false },
           { n: todo.borrow, label: 'Phiếu mượn thiết bị chờ duyệt', page: 'Đặt phòng STEM', hi: false },
-          { n: stem.rows.filter(r => !r.done && r.week_to < stem.now).length, label: 'Bài STEM đã qua tuần chưa ghi nhận đã dạy', page: 'Phân phối chương trình', hi: true },
+          { n: stem.rows.filter(r => !r.done && r.week_to < stem.now).length, label: 'Bài STEM trễ kế hoạch (qua tuần chưa bấm Đã dạy)', page: 'Phân phối chương trình', hi: true },
         ].filter(x => x.n > 0).map(x => (
           <button key={x.label} className={'todo' + (x.hi ? ' hi' : '')} onClick={() => go?.(x.page)}><span>{x.label}</span><span className="n">{x.n}</span></button>
         ))}

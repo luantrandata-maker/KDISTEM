@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { teachState } from '../../lib/teachState'
 import { trackLabel, TRACK_COLOR } from '../../lib/stemTracks'
 import { trackName } from '../../lib/stemTracks'
 import { TrackName } from '../../components/TrackName'
@@ -88,7 +89,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   // Giao diện chuẩn (chốt 04/12): một hàng công cụ (lớp của tôi, chọn tuần), bảng DataTable, bấm dòng mở chủ đề xem / tải học liệu
   type R = typeof rows[number]
   const wk = (r: R) => r.it.week_from === r.it.week_to ? `Tuần ${r.it.week_from}` : `Tuần ${r.it.week_from}–${r.it.week_to}`
-  const stateOf = (r: R): [string, string] => isDone(r) ? ['Đã dạy', 'ok'] : r.it.week_to < now ? ['Chưa ghi nhận', 'warn'] : r.it.week_from <= now ? ['Tuần này', 'info'] : ['Sắp tới', 'muted']
+  const stateOf = (r: R): [string, string] => teachState(!!isDone(r), r.it.week_from, r.it.week_to, now)
   return <>
     {msg && <p className="msg err">{msg}</p>}
     <DataTable id="teacher-ppct" fit rows={rows} rowKey={r => r.c.id + itemKey(r.it)} noun="buổi"

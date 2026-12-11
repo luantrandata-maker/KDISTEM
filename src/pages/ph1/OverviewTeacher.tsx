@@ -127,7 +127,7 @@ export function Ph1OverviewTeacher({ orgId, teacherId, go }: { orgId: string | n
       { label: `Tuần này · T${now}`, value: num(Math.round(weekPeriods * 10) / 10), unit: 'tiết', sub: `${new Set(week.map(x => x.it.topic_id)).size} chủ đề` },
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined,
         sub: T ? (P > D ? `chậm ${pct(P - D, T)}%` : 'đúng tiến độ') : undefined },
-      { label: 'Chưa ghi nhận đã dạy', value: unmarked.reduce((a, x) => a + x.it.periods, 0), unit: 'tiết', tone: unmarked.length ? 'bad' : 'good',
+      { label: 'Trễ kế hoạch', value: unmarked.reduce((a, x) => a + x.it.periods, 0), unit: 'tiết', tone: unmarked.length ? 'bad' : 'good',
         sub: unmarked.length ? `${unText} ›` : 'đã ghi nhận đủ', onClick: unmarked.length ? openPpct : undefined },
       { label: 'Học liệu sắp dạy', value: miss.length, unit: 'chủ đề', tone: miss.length ? 'warn' : undefined,
         sub: miss.length ? 'KDI đang soạn ›' : 'đã ban hành đủ', onClick: miss.length ? () => setView(miss.length === 1 ? miss[0].topic : 'missing') : undefined },

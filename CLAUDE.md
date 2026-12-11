@@ -17,7 +17,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 ## 1. Khung trang
 - Mỗi trang dùng `PageFrame` / `FramedTabs`: đường dẫn nhỏ phía trên, một khung trắng chứa hàng tab + nội dung. Không tự vẽ tiêu đề trang, không thêm dòng mô tả / hướng dẫn dưới tiêu đề.
 - Nhiều màn con trong một mục → tab (`FramedTabs`, hoặc `TabbedPages actsInRow` cho tab con). Tab con thẳng hàng tab cha. Hàng tab con (`subtabsrow`) cao cố định bằng hàng có nút, nên đổi tab có / không có nút bên phải thì nội dung không nhảy.
-- Khoảng cách gọn: lề trang 4–6px, khoảng giữa các khối 8px, thanh công cụ cao 32px. Không thêm `style={{ margin… }}` riêng lẻ, dùng class có sẵn.
+- Khoảng cách gọn: lề trang đều 6px (trên, trái, phải, dưới; chốt 11/12), khoảng giữa các khối 8px, thanh công cụ cao 32px. Không thêm `style={{ margin… }}` riêng lẻ, dùng class có sẵn.
 - **Năm học / học kỳ chung** (chốt 10/12): nút `TermChip` trên thanh trên cùng, không ở menu trái. `yearMode(role, page)` (`lib/year.ts`) quyết định: màn theo cả năm học (Lớp học, Học sinh, Phân công) chỉ chọn năm; màn theo học kỳ (Thời khoá biểu, Lịch dạy, Lịch học) chọn năm · học kỳ; màn khác (phân hệ 1…) ẩn nút, dùng bộ lọc riêng. Màn mới dùng năm học / học kỳ chung thì thêm tên màn vào `yearMode`.
 - **Vai trò đang xem** (chốt 11/12): thanh trên cùng hiện khung cạnh chữ cái tên (`UserMenu`, `TopBar.tsx`): dòng trên là vai trò của cổng đang mở (KDI ghi "Quản trị KDI"), dòng dưới tên · đơn vị. Tài khoản KDI mở cổng khác (Xem như) thì khung vàng "Xem như · <vai trò>" + tên đơn vị. Màn hẹp chỉ còn chữ cái.
 - Không có dòng chú thích dưới bảng (`tablenote`), không có câu "Bấm một dòng để…". Giải thích nếu cần thì đặt vào nút ⓘ (`InfoTip`).

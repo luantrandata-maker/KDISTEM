@@ -200,6 +200,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const [prog, setProg] = useState<Map<string, Prog>>(new Map())
   useEffect(() => { supabase.rpc('ph1_progress', { p_year: year }).then(({ data }) => setProg(new Map(((data ?? []) as Prog[]).map(x => [x.plan_id, x])))) }, [year, d.plans])
   const [used, setUsed] = useState<Map<string, number>>(new Map())
+  const allOf = (ts: { topic: { periods?: number | null } }[]) => ts.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
   useEffect(() => {
     const ids = rows.filter(r => r.plan).map(r => r.plan!.id)
     if (!ids.length) return setUsed(new Map())
@@ -231,10 +232,12 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
         { key: 'pkg', label: 'Gói · chương trình trong gói', w: '40%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
-        { key: 'per', label: 'Số tiết', w: '10%', cell: ({ topics, plan }) => {
-          const all = topics.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
-          if (!all) return '—'
-          return plan && used.has(plan.id) ? <span title={`Đã xếp ${used.get(plan.id)} tiết / cả gói ${all} tiết`}>{used.get(plan.id)}/{all}</span> : all } },
+        // Tách 2 cột (chốt 11/12): Số tiết của gói · Số tiết đã xếp (xanh đủ, cam còn thiếu, — chưa tạo phân phối)
+        { key: 'per', label: 'Số tiết của gói', w: '9%', text: r => String(allOf(r.topics) || ''), cell: ({ topics }) => allOf(topics) || '—' },
+        { key: 'used', label: 'Số tiết đã xếp', w: '10%', cell: ({ topics, plan }) => {
+          const all = allOf(topics); if (!plan || !all) return <span className="sub">—</span>
+          const u = used.get(plan.id) ?? 0
+          return u >= all ? <b className="ppok">{u} · đủ</b> : <b className="ppwarn">{u} · còn {all - u}</b> } },
         { key: 'by', label: 'Người soạn', w: '15%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
         { key: 'st', label: 'Trạng thái', w: '15%', text: r => !r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0], cell: ({ plan, s: sl }) => { const st = stOf(plan)
           if (!plan && slotBlock(sl)) return <span className="pp-pill muted pp-none" title="Chưa tạo được phân phối">{slotBlock(sl)}</span>

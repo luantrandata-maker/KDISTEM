@@ -150,7 +150,7 @@ const LABEL: Record<string, string> = {
 }
 const CORE = ['teachers', 'classes', 'students', 'assignments', 'accounts', 'roles', 'buildings', 'periods', 'approvals']
 const ACTIONS = [['can_view', 'Xem'], ['can_detail', 'Chi tiết'], ['can_create', 'Tạo'], ['can_edit', 'Sửa'], ['can_delete', 'Xoá']] as const
-const SCHOOL_ROLES = ['principal', 'it_admin', 'office_staff', 'teacher']
+const SCHOOL_ROLES = ['principal', 'it_admin', 'office_staff', 'teacher', 'subject_lead']
 const FULL = ['principal', 'it_admin']
 const empty = (role_id: string, module: string): Perm => ({ role_id, module, can_view: false, can_detail: false, can_create: false, can_edit: false, can_delete: false })
 

@@ -4938,6 +4938,7 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .pcard.on,.user .usersec button.pcard.on{box-shadow:0 0 0 2px var(--pc,#4f46e5);border-color:transparent}
 .pcard.kdi{--pc:#4f46e5;--pc-soft:#eef2ff}
 .pcard.bgh{--pc:#2563eb;--pc-soft:#eff6ff}
+.pcard.tt{--pc:#4f46e5;--pc-soft:#eef2ff}
 .pcard.gv{--pc:#0891b2;--pc-soft:#ecfeff}
 .pcard.hs{--pc:#16a34a;--pc-soft:#f0fdf4}
 .pcard.so{--pc:#9333ea;--pc-soft:#faf5ff}

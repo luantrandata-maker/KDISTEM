@@ -134,9 +134,12 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
     if (home && active?.org_id !== home) { setGoing(true); const e = await backToHome(home); if (e) { setErr(e); setGoing(false) } }
     else window.location.reload()
   }
-  const goSchool = async (id: string, nm: string, portal: RoleKey) => {
-    if (id !== persona.org) patchPersona({ org: id, orgName: nm, teacher: undefined, student: undefined })
-    else patchPersona({ orgName: nm })
+  const goSchool = async (id: string, nm: string, portal: RoleKey, ttcm = false) => {
+    const school = ttcm ? 'ttcm' as const : undefined
+    if (id !== persona.org) patchPersona({ org: id, orgName: nm, teacher: undefined, student: undefined, school })
+    else patchPersona({ orgName: nm, school })
+    // Đang ở cổng Giáo viên mà đổi giữa Giáo viên ⇄ Tổ trưởng: tải lại để màn đọc lại vai trò xem như
+    if (id === active?.org_id && portal === view && (persona.school === 'ttcm') !== ttcm) { setPicking(false); window.location.reload(); return }
     setPicking(false)
     await goOrg(id, portal)
   }
@@ -225,11 +228,12 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
                 const sName = cast?.students.find(t => t.id === cast.student)?.label ?? cast?.students[0]?.label
                 return <>
                   {card(4, 'bgh', 'Ban giám hiệu', bgh || 'Quyền hiệu trưởng của trường', at && view === 'school_admin', () => goSchool(testOrg, testName, 'school_admin'))}
-                  {card(5, 'gv', 'Giáo viên', at && tName ? tName : 'Chọn người sau khi vào trường', at && view === 'teacher', () => goSchool(testOrg, testName, 'teacher'),
+                  {card(5, 'tt', 'Tổ trưởng chuyên môn', 'Soạn phân phối, gửi duyệt', at && view === 'teacher' && persona.school === 'ttcm', () => goSchool(testOrg, testName, 'teacher', true))}
+                  {card(6, 'gv', 'Giáo viên', at && tName ? tName : 'Chọn người sau khi vào trường', at && view === 'teacher' && persona.school !== 'ttcm', () => goSchool(testOrg, testName, 'teacher'),
                     at ? cast?.teachers : undefined, cast?.teacher, cast?.onTeacher)}
-                  {card(6, 'hs', 'Học sinh', at && sName ? sName : 'Chọn người sau khi vào trường', at && view === 'student', () => goSchool(testOrg, testName, 'student'),
+                  {card(7, 'hs', 'Học sinh', at && sName ? sName : 'Chọn người sau khi vào trường', at && view === 'student', () => goSchool(testOrg, testName, 'student'),
                     at ? cast?.students : undefined, cast?.student, cast?.onStudent)}
-                  {ups.map((u, i) => card(7 + i, 'so', u.name, 'Cấp trên của trường', curMode === 'so' && active?.org_id === u.id, () => goOrg(u.id, 'department')))}
+                  {ups.map((u, i) => card(8 + i, 'so', u.name, 'Cấp trên của trường', curMode === 'so' && active?.org_id === u.id, () => goOrg(u.id, 'department')))}
                 </>
               })()}
             </div>}

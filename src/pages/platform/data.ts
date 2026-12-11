@@ -28,7 +28,7 @@ export const TYPE_FULL: Record<string, string> = {
 }
 export const LEVELS: [string, string][] = [['mamnon', 'Mầm non'], ['tieuhoc', 'Tiểu học'], ['thcs', 'THCS'], ['thpt', 'THPT'],
   ['th_thcs', 'TH–THCS'], ['thcs_thpt', 'THCS–THPT'], ['th_thcs_thpt', 'TH–THCS–THPT']]   // 190: trường liên cấp
-const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'office_staff', 'student']
+const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'subject_lead', 'office_staff', 'student']
 
 // Vai trò gán được tại một đơn vị (khớp role_fits_org)
 export function rolesFor(org: Org | undefined, roles: Role[]) {

@@ -157,7 +157,8 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
 }
 
 /** Trường: thẳng vào danh sách khối của trường mình */
-export function OrgPpctSchool({ orgId }: { orgId: string | null }) {
+/** author (207): Tổ trưởng chuyên môn, hoặc quản trị đang Xem như: soạn, Gửi duyệt; không duyệt */
+export function OrgPpctSchool({ orgId, author }: { orgId: string | null; author?: boolean }) {
   const fr = useFrame()
   const [year, setYear] = useState(schoolYear())
   const [d, setD] = useState<Data>({ slots: [], skips: [], plans: [], names: new Map() })
@@ -167,7 +168,7 @@ export function OrgPpctSchool({ orgId }: { orgId: string | null }) {
   const [err, setErr] = useState('')
   const reload = () => orgId ? loadData(year, orgId).then(r => { setD(r); setErr(r.error) }) : Promise.resolve()
   useEffect(() => { setOpen(null); reload() }, [year, orgId])
-  useEffect(() => { if (orgId) { supabase.rpc('ppct_org_can', { p_org: orgId }).then(({ data }) => setCanEdit(!!data)); supabase.rpc('ppct_org_can_approve', { p_org: orgId }).then(({ data }) => setApprover(!!data)) } }, [orgId])
+  useEffect(() => { if (orgId) { supabase.rpc('ppct_org_can', { p_org: orgId }).then(({ data }) => setCanEdit(!!data)); supabase.rpc('ppct_org_can_approve', { p_org: orgId }).then(({ data }) => setApprover(!!data && !author)) } }, [orgId, author])
   if (!orgId) return <p className="sub">Chọn trường để xem phân phối chương trình.</p>
   if (open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin={false} approver={approver} canEdit={canEdit} onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
   return <>{err && <p className="msg err">{err}</p>}
@@ -341,8 +342,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const [needReview, setNeedReview] = useState(true)
   const [mode, setMode] = useState<'publish' | 'forward' | null>(null)
   useEffect(() => { if (plan?.org_id) supabase.rpc('ppct_review_get', { p_org: plan.org_id }).then(({ data }) => setNeedReview((data as { effective?: { enabled: boolean } } | null)?.effective?.enabled ?? true)) }, [plan?.org_id])
-  useEffect(() => { if (isNew || plan?.status !== 'pending') { setMode(null); return }
-    supabase.rpc('ppct_org_review_mode', { p_plan: plan.id }).then(({ data }) => setMode((data as 'publish' | 'forward' | null) ?? null)) }, [plan?.id, plan?.status, plan?.review_step])
+  useEffect(() => { if (isNew || plan?.status !== 'pending' || !approver) { setMode(null); return }
+    supabase.rpc('ppct_org_review_mode', { p_plan: plan.id }).then(({ data }) => setMode((data as 'publish' | 'forward' | null) ?? null)) }, [plan?.id, plan?.status, plan?.review_step, approver])
   // 184: bản phân phối năm học trước của cùng khối (phiên bản đang dùng, hoặc bản đang soạn) để "Lấy từ năm trước"
   const [prevSrc, setPrevSrc] = useState<{ year: string; label: string; layout: unknown; items: PlanItem[] } | null>(null)
   // Sau khi chép từ năm trước: chủ đề cần trường xếp lại (thẻ "Cần xếp lại" ở cột phải)

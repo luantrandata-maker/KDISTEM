@@ -283,6 +283,9 @@ const PlatformPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan'
 const Ph1OverviewSchool = lazy(() => import('./pages/ph1/OverviewSchool').then(m => ({ default: m.Ph1OverviewSchool })))
 const SchoolPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewSchool]]} />
 const DeptPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewDept]]} />
+// Tổng quan chương trình của giáo viên (chốt 11/12): lớp mình dạy, tuần này dạy gì, việc cần làm, tiến độ theo lớp / tuần. Tổ trưởng chuyên môn dùng chung
+const Ph1OverviewTeacher = lazy(() => import('./pages/ph1/OverviewTeacher').then(m => ({ default: m.Ph1OverviewTeacher })))
+const TeacherPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewTeacher]]} />
 const SchoolTopics = lazy(() => import('./pages/ph1/SchoolTopics').then(m => ({ default: m.SchoolTopics })))
 const SchoolEduProgram = (p: any) => <FramedTabs {...p} tabs={[['Gói của trường', (q: any) => <SchoolPackages {...q} own />], ['Chủ đề theo khối', SchoolTopics], ['Các gói STEM', ProgramPackages]]} />
 const PlatformElearningPage = framed(PH2_TABS.elearning)
@@ -424,6 +427,7 @@ const TEACHER: PageMap = {
   'Chấm thi': JudgingPage,
   'Sự kiện': MyEvents,
   'Tổng quan': TeacherHome,
+  'Tổng quan chương trình': TeacherPh1Overview,
   'Kế hoạch giáo dục': TeacherSchedule,
   'Lớp giảng dạy': TeacherClasses,
   'Điểm danh': TeacherAttendance,

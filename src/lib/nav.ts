@@ -59,9 +59,11 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Quản trị', items: ['Thiết lập chung', 'Năm học & học kỳ', 'Tòa nhà & Tầng', 'Cấu hình tiết học', 'Tài khoản', 'Vai trò và phân quyền', 'Quy trình phê duyệt', 'Khảo sát', 'Sao lưu & xuất dữ liệu', 'Giao diện & thương hiệu', 'Ứng dụng di động', 'Hỗ trợ từ KDI'] },
   ],
   teacher: [
-    { title: 'Giảng dạy', items: ['Tổng quan', 'Kế hoạch giáo dục', 'Phân phối chương trình', 'Học liệu', 'Lớp giảng dạy', 'Điểm danh', 'Bài tập', 'Chấm bài', 'Năng lực học sinh', 'Học trước & tự học', 'E-learning & luyện thi'] },
+    { title: 'Giảng dạy', items: ['Tổng quan', 'Kế hoạch giáo dục', 'Lớp giảng dạy', 'Điểm danh', 'Bài tập', 'Chấm bài', 'Năng lực học sinh', 'Học trước & tự học'] },
+    // Chốt 11/12: nhóm phân hệ 1 riêng như cổng Trường, mở đầu bằng Tổng quan chương trình của giáo viên
+    { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Hoạt động STEM', items: ['Giáo dục STEM', 'Đặt phòng STEM', 'Dự án STEM', 'Cuộc thi', 'Chấm thi', 'Sự kiện'] },
-    { title: 'Soạn giảng', items: ['Bài giảng', 'Trợ lý AI'] },
+    { title: 'Soạn giảng', items: ['Trợ lý AI'] },
     { title: 'Khác', items: ['Hộp phê duyệt', 'Đăng ký đào tạo', 'Lịch đào tạo', 'Bài giảng đào tạo', 'Chứng chỉ đào tạo', 'Hồ sơ năng lực', 'Khảo sát', 'Ứng dụng di động', 'Hỗ trợ từ KDI'] },
   ],
   judge: [
@@ -96,6 +98,8 @@ if (ONLY_PH1) {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keep.has(i)) })).filter(g => g.items.length)
     if (gs.length) NAV[r] = gs
   })
+  // Site chỉ phân hệ 1: cổng Giáo viên không còn Tổng quan chung nên gọi gọn là Tổng quan (như cổng KDI)
+  LABEL.teacher = { ...LABEL.teacher, 'Tổng quan chương trình': 'Tổng quan' }
 }
 
 // Mục menu của vai trò Trường – Quản trị → chức năng trong ma trận phân quyền

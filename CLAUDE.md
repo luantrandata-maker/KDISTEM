@@ -77,6 +77,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Cảnh báo phải bấm được để xem chi tiết hoặc tới đúng màn xử lý, nhãn có dấu "›": nhãn "Cần hỗ trợ" của trường dùng `IssuePills` + `NeedDrawer` (`ph1/SchoolNeeds.tsx`). Ô số có việc chưa xong thì bấm mở danh sách trường chưa xong, hoặc cuộn tới bảng của nó.
 - Thứ tự: ô số → phân bố (gói, tỉnh, cấp) → tiến độ (triển khai, dạy theo tuần) → tình hình học liệu (KDI) → việc cần xử lý (cần hỗ trợ, sắp hết hạn).
 - Tổng quan trường (`ph1/OverviewSchool.tsx`): cùng thành phần và cách lọc; lọc theo Khối, Lớp; việc cần làm có nút mở đúng màn. Bấm dòng khối / chủ đề sắp dạy mở ngăn xem chi tiết (`GradeTopics`), không lọc.
+- Tổng quan giáo viên (`ph1/OverviewTeacher.tsx`, chốt 11/12; Tổ trưởng chuyên môn dùng chung): ô số → Tuần này dạy gì (bấm dòng / nút mở học liệu) + Việc cần làm, Tiến độ theo lớp → Tiến độ dạy theo tuần; lọc Năm học, Lớp, Khối; chỉ các lớp được phân công. Số liệu như Lịch dạy STEM của tôi.
 - Bộ lọc của màn (năm học, cấp, tỉnh) nằm một hàng đầu khung; bảng trong màn dùng `DataTable` (bảng ít dòng `fitCols ttwrap simple`), bấm dòng mở trường.
 
 ## 7. Khi làm view mới

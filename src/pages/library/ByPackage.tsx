@@ -132,8 +132,9 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   const [miss, setMiss] = useState(false)   // KDI, dạng thẻ: chỉ chủ đề chưa đủ 6 phần
   const [q, setQ] = useState('')
   // Giáo viên (chốt 05/12): mở sẵn khối mình dạy và bật Tuần này
+  // Chờ biết vai trò (loaded) rồi mới chạy: trước đây KDI lúc mới mở còn admin = false nên bị bật nhầm Tuần này → dạng thẻ trống, không có nút tắt
   useEffect(() => {
-    if (admin || !orgId) return
+    if (!loaded || admin || !orgId) return
     myTeacherId(teacherId).then(async tid => {
       if (!tid) return
       const [a, b] = await Promise.all([supabase.from('timetable_entries').select('classes(grade)').eq('teacher_id', tid).eq('kind', 'stem'),
@@ -142,7 +143,8 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
       if (gs.length) setCg(Math.min(...gs))
       setThisWeek(true)
     })
-  }, [admin, orgId, teacherId])
+  }, [loaded, admin, orgId, teacherId])
+  useEffect(() => { if (admin) setThisWeek(false) }, [admin])   // KDI không có Tuần này
   const [sel, setSel] = useState('')            // '' | 't:CT1' | 'm:<id>' | 'g:<module>:<grade>'
   const [open, setOpen] = useState<ProgramTopic | null>(null)
   // Đổi trạng thái chủ đề trong ngăn chi tiết (Ban hành, Ngừng dùng, Dùng lại): sửa luôn dòng trong bảng và chủ đề đang mở

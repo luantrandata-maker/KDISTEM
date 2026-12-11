@@ -4564,7 +4564,7 @@ main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) 
 .main .pkgcardsrow>button.pkgcardtgl svg{width:16px;height:16px}
 
 /* Phân hệ 1: thu gọn khoảng cách quanh khung, hàng tab, hàng công cụ (v319) */
-main.main[data-ui="std"]{padding:4px 6px 6px!important}
+main.main[data-ui="std"]{padding:6px!important}   /* lề trang đều 6px (chốt 11/12) */
 main.main[data-ui="std"]>.pframe>.pfhead{padding:0 8px!important}
 main.main[data-ui="std"]>.pframe>.pfbody .ttprotools,main.main[data-ui="std"] .frgridbar{padding:5px 8px!important}
 

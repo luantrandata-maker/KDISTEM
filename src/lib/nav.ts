@@ -59,11 +59,10 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Quản trị', items: ['Thiết lập chung', 'Năm học & học kỳ', 'Tòa nhà & Tầng', 'Cấu hình tiết học', 'Tài khoản', 'Vai trò và phân quyền', 'Quy trình phê duyệt', 'Khảo sát', 'Sao lưu & xuất dữ liệu', 'Giao diện & thương hiệu', 'Ứng dụng di động', 'Hỗ trợ từ KDI'] },
   ],
   teacher: [
-    { title: 'Giảng dạy', items: ['Tổng quan', 'Kế hoạch giáo dục', 'Lớp giảng dạy', 'Điểm danh', 'Bài tập', 'Chấm bài', 'Năng lực học sinh', 'Học trước & tự học'] },
+    { title: 'Giảng dạy', items: ['Tổng quan', 'Trợ lý AI', 'Kế hoạch giáo dục', 'Lớp giảng dạy', 'Điểm danh', 'Bài tập', 'Chấm bài', 'Năng lực học sinh', 'Học trước & tự học'] },
     // Chốt 11/12: nhóm phân hệ 1 riêng như cổng Trường, mở đầu bằng Tổng quan chương trình của giáo viên
     { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Hoạt động STEM', items: ['Giáo dục STEM', 'Đặt phòng STEM', 'Dự án STEM', 'Cuộc thi', 'Chấm thi', 'Sự kiện'] },
-    { title: 'Soạn giảng', items: ['Trợ lý AI'] },
     { title: 'Khác', items: ['Hộp phê duyệt', 'Đăng ký đào tạo', 'Lịch đào tạo', 'Bài giảng đào tạo', 'Chứng chỉ đào tạo', 'Hồ sơ năng lực', 'Khảo sát', 'Ứng dụng di động', 'Hỗ trợ từ KDI'] },
   ],
   judge: [

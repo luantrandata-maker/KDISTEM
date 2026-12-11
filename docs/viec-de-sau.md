@@ -56,3 +56,10 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 **Đã chốt**
 - [ ] Điểm danh tiết STEM ở phân hệ 4 tự ghi "Đã dạy" cho chủ đề theo phân phối đã ban hành của lớp.
 - [ ] Giữ nút "Đã dạy" để bấm tay, dùng khi trường chưa có thời khoá biểu / chưa điểm danh. Hai nguồn ghi vào cùng một chỗ, không đếm trùng.
+
+## Trợ lý AI của giáo viên (ghi 11/12/2026)
+
+11/12: menu giáo viên bỏ nhóm "Soạn giảng"; Bài giảng nằm sau Học liệu, Trợ lý AI dưới Tổng quan (nhóm Giảng dạy).
+
+- [ ] Soạn kế hoạch bài dạy bằng AI cho chọn **chủ đề đã ban hành** để AI soạn theo học liệu KDI (hiện giáo viên tự gõ chủ đề, không dựa vào học liệu).
+- [ ] Soát màn Trợ lý AI (`pages/ai.tsx`) theo quy tắc giao diện chuẩn: bỏ dòng chú thích, tab theo khung chuẩn, bộ lọc / ô chọn nhiều giá trị.

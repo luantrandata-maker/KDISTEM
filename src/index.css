@@ -5016,3 +5016,5 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .pkgcards>.pkgc{max-width:440px;width:100%}
 /* Form loại chương trình: Hình nền ở đầu cột phải (chốt 10/12) */
 .trkbg{margin:0 0 14px}.trkbg .bgpick{display:grid;gap:10px}.trkbg .bgpick .trkcover{width:100%}
+/* DataTable dạng Thẻ (chốt 11/12): thẻ thay bảng, cuộn bên trong; Lọc theo cột thành hàng ô lọc */
+.ttcards{height:100%;overflow:auto;padding:4px 2px 8px}

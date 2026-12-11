@@ -42,6 +42,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Mọi danh sách dùng `DataTable` (không tự viết `<table>`), có `fit` để bảng vừa một màn hình, cuộn bên trong, tiêu đề cột đứng yên, chỉ một thanh kéo.
 - Mật độ: chữ 13px, dòng 30px, một dòng mỗi ô (dài thì cắt "…", rê chuột xem đủ), tiêu đề nền `#e9eef5`; hàng tiêu đề có vạch dọc mảnh cao hết ô giữa các cột, dòng dữ liệu chỉ kẻ ngang.
 - Cột rộng vừa nội dung, phần dư dồn cho cột tên. Bảng ít cột mà phần dư quá lớn (vd Phân phối theo trường) thì chia theo tỉ lệ bằng `w: 'N%'` ở từng cột của `DataTable`, không để một cột ăn hết chỗ trống. Có "Thu gọn cột", kéo mép đổi độ rộng, ẩn/hiện + kéo đổi thứ tự cột; cột tên `fixed`.
+- **Dạng Thẻ** của một danh sách: dùng `DataTable` với `cards={shown => …}` (chốt 11/12), không tự vẽ thẻ ngoài bảng, để Thẻ và Danh sách dùng chung ô tìm, Tìm theo, Sắp xếp; ở dạng Thẻ các ô lọc theo cột nằm luôn cạnh ô tìm, không có nút Lọc theo cột.
 - Bảng ít dòng (vd Loại chương trình): `DataTable fitCols className="ttwrap"` — luôn vừa khít chiều ngang (không có nút Thu gọn cột), không kéo qua lại, chữ dài xuống dòng (tối đa 3 dòng).
 - **Bấm cả dòng để mở chi tiết** (`onRow`); bấm vào tên trong dòng cũng mở. Không có cột nút Sửa / Xoá / Xem trong bảng.
 - Cột trạng thái dùng `pill` (good / warn / inactive); có / không dùng ✓ / —; ô trống ghi "—".

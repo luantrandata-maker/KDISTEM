@@ -156,7 +156,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
   /** Lọc ngay dưới tiêu đề cột (thay ngăn kéo Bộ lọc): cột chữ có ô tìm, cột số lọc Từ – Đến, cột ít giá trị chỉ tick */
   colFilter?: boolean
   /** Dạng Thẻ (chốt 11/12): vẽ các dòng đã lọc / tìm / sắp xếp thành thẻ thay cho bảng; thanh công cụ (tìm, Lọc theo cột, sắp xếp) giữ nguyên.
-   *  Lọc theo cột hiện thành một hàng ô lọc dưới thanh công cụ (vì không có tiêu đề cột). */
+   *  Các ô lọc theo cột nằm luôn trên thanh công cụ, cạnh ô tìm (không có nút Lọc theo cột). */
   cards?: (shown: T[]) => ReactNode
 }) {
   // Phân hệ 1, 2: bảng tự dùng dạng mới (ProDefault), trừ bảng nhỏ `simple` hoặc trang đặt pro={false}
@@ -428,9 +428,11 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
           <button type="button" className="tdd tby" aria-expanded={pop?.k === 'by'} onClick={e => setPop(pop?.k === 'by' ? null : { k: 'by', el: e.currentTarget })}>Tìm theo: <b>{byLabel}</b><span className="tcar" aria-hidden="true" /></button>
         </div>}
         {left && <div className="ttleft">{left}</div>}
+        {cards && fcols.map(c => isRngCol(c.key) ? <span key={c.key}>{rngCtl(c, true)}</span>
+          : <ColFilter key={c.key} pin fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />)}
         <span className="tspacer" />
         {!hideF && pins.map(k => { const c = cols.find(x => x.key === k)!; return isRngCol(k) ? rngCtl(c, true) : <ColFilter key={k} pin fewNoSearch label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}
-        {cf && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Hiện hàng lọc dưới tiêu đề cột'}>{ico(IC.filter)}Lọc theo cột{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
+        {cf && !cards && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Hiện hàng lọc dưới tiêu đề cột'}>{ico(IC.filter)}Lọc theo cột{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
         {!hideF && fcols.length > 0 && <button type="button" className={'tdd' + (nExtra ? ' on' : '')} onClick={() => setDrawer(true)}>{ico(IC.filter)}Bộ lọc{nExtra > 0 && <span className="ttbadge">{nExtra}</span>}</button>}
         {!hideF && <button type="button" className="tsave" disabled={!hasFilter} onClick={e => { setSaveName(''); setPop({ k: 'save', el: e.currentTarget }) }} title={hasFilter ? 'Lưu bộ lọc đang dùng để lần sau chọn lại nhanh' : 'Chọn bộ lọc hoặc gõ từ tìm trước khi lưu'}>Lưu bộ lọc</button>}
         {!hideF && saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}
@@ -467,8 +469,6 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
       </Pop>}
       {drawer && <FilterDrawer defs={fcols.map(c => ({ key: c.key, label: c.label, kind: kinds[c.key], options: isRngCol(c.key) ? [] : options(c), ...(isRngCol(c.key) ? span(c) : {}) }))} value={flt} rng={rng} pins={pins} onPin={pin}
         onApply={(v, r) => { setFlt(v); setRng(r); setDrawer(false) }} onClose={() => setDrawer(false)} />}
-      {cards && filterOn && <div className="ttcardflt" role="group" aria-label="Lọc theo cột">{fcols.map(c => isRngCol(c.key) ? <span key={c.key}>{rngCtl(c, true)}</span>
-        : <ColFilter key={c.key} pin fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />)}</div>}
       {selRows.length > 0
         ? <div className="tbulk" role="region" aria-label="Thao tác với các dòng đã chọn"><b>Đã chọn {selRows.length} {noun}</b>{bulk!(selRows, clearSel)}<span className="tspacer" />
           <small className="tbhint">Shift + bấm: chọn liên tiếp · Ctrl + bấm: chọn thêm</small><button type="button" className="tlink" onClick={clearSel}>Bỏ chọn</button></div>

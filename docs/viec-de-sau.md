@@ -33,7 +33,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] Dữ liệu đợt đào tạo, ghi nhận danh sách / số lượng, kết quả nhập tay, danh mục năng lực (migration 210).
 
 **Việc tiếp theo (mỗi phần một PR, tóm tắt trước, chốt rồi làm)**
-- [ ] Tab Giáo viên của đợt: cây trường (`GroupTree`), đổi cách ghi nhận, số GV theo số lượng.
+- [x] Tab **Giáo viên tham gia** của đợt (211, 12/12/2026): cây trường + bảng giáo viên, đổi Danh sách ↔ Số lượng từng trường, trường ghi số lượng nhập số GV rồi gửi duyệt như danh sách; KDI thêm giáo viên (chọn hoặc tải Excel khớp họ tên) thì danh sách thành Chờ duyệt (bỏ ô Duyệt luôn).
 - [ ] Tab Kết quả: nhập tay / tải Excel có bước kiểm tra lỗi; gợi ý Đạt theo ngưỡng của gói; nút Chốt kết quả.
 - [ ] Gói đào tạo theo thẻ `PkgCard`, mô-đun (mã năng lực, bộ kit PH3, bài PH1), Danh mục năng lực ở ⋮.
 - [ ] Báo cáo đào tạo theo `Dash.tsx` (đánh dấu trường chỉ số lượng, gom Phường / xã).

@@ -5044,3 +5044,11 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .pkgdet-h .pill{flex:none}
 .pkgdet-ver{display:inline-flex;gap:6px;align-items:center;flex:none}
 .pkgdet + .tcverban,.pkgdet>.tcverban{margin:6px 0}
+
+/* PH2 · Đợt › Giáo viên tham gia (211): thanh trường đang chọn trên cây, cách ghi nhận của trường */
+.ptwrap{display:grid;gap:8px}
+.ptbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:calc(32px * var(--fz,1))}
+.ptbar .sp{flex:1}
+.ptnum{width:calc(80px * var(--fz,1))}
+.ptmode{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ptcount{display:inline-flex;align-items:center;gap:8px}

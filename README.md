@@ -50,6 +50,7 @@ Theo tài liệu mô tả Phân hệ 2 v5 (02/12/2026), chốt 11–12/12/2026. 
 - **Cách tính kết quả** `result_source`: `system` (điểm danh, bài kiểm tra như cũ) / `manual` (nhập tay, Excel). Kế hoạch có sẵn giữ `list` + `system`, chạy như cũ.
 - **Nhập tay**: `training_unit_results` (GV × mô-đun: giờ thực tế, điểm, đạt) + `training_results` dòng `source = 'manual'` (điểm, Đạt / Chưa đạt, `cert_no`). **Số lượng**: `training_unit_counts` (trường × mô-đun: đã triển khai, số GV, giờ thực dạy của mô-đun, số đạt) + `training_plan_orgs.headcount`, `cert_count`.
 - **Quyền**: chỉ đơn vị lập kế hoạch (KDI) ghi kết quả; trường đọc của trường mình, Sở đọc trường trực thuộc, giáo viên đọc kết quả của mình.
+- **Giáo viên tham gia** (211): chi tiết đợt có thẻ Giáo viên tham gia (`training/PlanTeachers.tsx`). Trường ghi số lượng gửi duyệt khi đã nhập số GV (`training_plan_submit`); trường chỉ đổi cách ghi nhận / số GV khi chưa gửi hoặc bị trả lại; KDI đổi cách ghi nhận khi đã gửi / đã duyệt thì trường về Chờ trường chọn GV; KDI nhập số GV hoặc thêm giáo viên thì trường thành Chờ duyệt (không duyệt luôn).
 
 ## Phân phối chương trình theo tiết & tiến độ dạy (từ migration 057) — mô hình cũ, đã ẩn
 

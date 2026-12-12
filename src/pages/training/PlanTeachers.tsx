@@ -10,7 +10,7 @@ import { Chip } from '../dist/Editor'
 
 export type RecMode = 'list' | 'count'
 export type PtOrg = { plan_id: string; org_id: string; quota: number | null; decided_at: string | null; status: 'assigned' | 'submitted' | 'approved' | 'returned'; note: string | null
-  submitted_at: string | null; record_mode?: RecMode | null; headcount?: number | null }
+  submitted_at: string | null; record_mode?: RecMode | null; headcount?: number | null; cert_count?: number | null }
 export type PtEnr = { plan_id: string; teacher_id: string; source?: string; units?: string[] | null; exempt_units?: string[]
   teachers: { full_name: string; subject: string | null; org_id: string } | null }
 

@@ -30,6 +30,7 @@ import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/Gr
 import { PlanTeachers, modeOf, type RecMode } from './PlanTeachers'
 import { StatusSwitch } from '../../components/StatusSwitch'
 import ImportExcel from '../../components/ImportExcel'
+import { ManualResults } from './ManualResults'
 
 type Mode = 'online' | 'offline' | 'hybrid'
 type Term = 'summer' | 'hk1' | 'hk2' | 'other'
@@ -39,12 +40,12 @@ export type TPlan = {
   mode: Mode; provider: string | null; starts_on: string | null; ends_on: string | null; budget: number | null; note: string | null; hours: number | null
   updated_at: string; published_at: string | null; self_register?: boolean; register_until?: string | null; node_id: string | null; max_learners?: number | null
   register_approval?: boolean; closed_at?: string | null; close_note?: string | null; exam_mode?: ExamMode
-  record_mode?: RecMode
+  record_mode?: RecMode; result_source?: 'system' | 'manual'
 }
 type Item = { plan_id: string; program_id: string; seq: number; quota: number | null; trainer: string | null; trainer_ids?: string[]; assistant?: string | null; assistant_ids?: string[]; note: string | null; units?: string[] | null
   training_programs: { code: string; title: string; ct_code: string | null } | null }
 type POrg = { plan_id: string; org_id: string; quota: number | null; status: OrgSt; note: string | null; submitted_at: string | null; decided_at: string | null; invited_at?: string | null
-  record_mode?: RecMode | null; headcount?: number | null }
+  record_mode?: RecMode | null; headcount?: number | null; cert_count?: number | null }
 type PUnit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string; hours: number; mode: 'online' | 'offline' | null }
 type Prog = { id: string; code: string; title: string; ct_code: string | null; levels: string[] | null; status: string; version_no: number; family_id: string; hours: number; subjects: (PUnit & { contents: PUnit[] })[] }
 type Enr = { plan_id: string; teacher_id: string; source?: string; units?: string[] | null; exempt_units?: string[]; teachers: { full_name: string; subject: string | null; org_id: string } | null }
@@ -56,7 +57,7 @@ const RSEL = 'plan_id, teacher_id, org_id, units, exempt_units, note, warnings, 
 const MODE: Record<Mode, string> = { online: 'Trực tuyến', offline: 'Trực tiếp', hybrid: 'Kết hợp' }
 const TERM: Record<Term, string> = { summer: 'Dịp hè', hk1: 'Học kỳ I', hk2: 'Học kỳ II', other: 'Khác' }
 export const ORG_ST: Record<OrgSt, [string, string]> = { assigned: ['Chờ trường chọn GV', ''], submitted: ['Chờ duyệt', 'warn'], approved: ['Đã duyệt', 'good'], returned: ['Trả lại', 'bad'] }
-const SEL = 'id, org_id, plan_code, name, pub_status, status, year_name, term, mode, provider, starts_on, ends_on, budget, note, hours, updated_at, published_at, self_register, register_until, node_id, max_learners, register_approval, closed_at, close_note, exam_mode, record_mode'
+const SEL = 'id, org_id, plan_code, name, pub_status, status, year_name, term, mode, provider, starts_on, ends_on, budget, note, hours, updated_at, published_at, self_register, register_until, node_id, max_learners, register_approval, closed_at, close_note, exam_mode, record_mode, result_source'
 // Cách làm bài kiểm tra của cả khoá (129)
 type ExamMode = 'content' | 'self' | 'trainer'
 const EXAM_MODE: [ExamMode, string][] = [['content', 'Theo cài đặt từng bài trong chương trình'], ['self', 'Học viên tự làm tất cả các bài'], ['trainer', 'Giảng viên mở đề tất cả các bài']]
@@ -318,7 +319,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     const [a, b, c, d, r] = await Promise.all([
       supabase.from('training_plans').select(SEL).eq('id', id).single(),
       supabase.from('training_plan_items').select('plan_id, program_id, seq, quota, trainer, trainer_ids, assistant, assistant_ids, note, units, training_programs(code, title, ct_code)').eq('plan_id', id).order('seq'),
-      supabase.from('training_plan_orgs').select('plan_id, org_id, quota, status, note, submitted_at, decided_at, invited_at, record_mode, headcount').eq('plan_id', id),
+      supabase.from('training_plan_orgs').select('plan_id, org_id, quota, status, note, submitted_at, decided_at, invited_at, record_mode, headcount, cert_count').eq('plan_id', id),
       supabase.from('training_enrollments').select('plan_id, teacher_id, source, units, exempt_units, teachers(full_name, subject, org_id)').eq('plan_id', id),
       supabase.from('training_registrations').select(RSEL).eq('plan_id', id),
     ])
@@ -524,7 +525,18 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         {tab === 'reg' && schools}
         {tab === 'exams' && <PlanExams planId={p.id} planOrg={p.org_id} items={items} can={can && !p.closed_at && p.pub_status !== 'archived'} />}
         {tab === 'results' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Phát hành kế hoạch và ghi danh nhà giáo trước, rồi chấm kết quả và cấp chứng chỉ ở đây.</p>
-          : <PlanResults plan={p} embedded />)}
+          : <>
+            <div className="ptbar"><span className="sub">Cách tính kết quả:</span>
+              {can && !p.closed_at ? <StatusSwitch now={p.result_source === 'manual' ? 'Nhập tay / Excel' : 'Tự tính'} onError={m => setMsg([errText(m), true])}
+                steps={[{ label: p.result_source === 'manual' ? 'Đổi sang Tự tính' : 'Đổi sang Nhập tay',
+                  confirm: p.result_source === 'manual' ? 'Đổi sang tự tính kết quả từ điểm danh và bài kiểm tra?' : 'Đổi sang nhập kết quả bằng tay / Excel? Kết quả không tự tính từ điểm danh và bài kiểm tra nữa.',
+                  run: async () => { const { error } = await supabase.from('training_plans').update({ result_source: p.result_source === 'manual' ? 'system' : 'manual' }).eq('id', p.id)
+                    if (error) return errText(error.message); await load() } }]} />
+                : <b>{p.result_source === 'manual' ? 'Nhập tay / Excel' : 'Tự tính'}</b>}</div>
+            {p.result_source === 'manual'
+              ? <ManualResults planId={p.id} planName={p.name} planMode={p.record_mode} closed={!!p.closed_at} can={can} orgs={orgs} enr={enr} names={names} />
+              : <PlanResults plan={p} embedded />}
+          </>)}
       </section>}
   </div>
 

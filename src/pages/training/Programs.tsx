@@ -19,6 +19,7 @@ import { ElView } from '../../components/ElView'
 import { Chip } from '../dist/Editor'
 import { ContentDetail, detailCount, type Detail } from './Content'
 import { TrainingUnits } from './Units'
+import { ModulePanel } from './Modules'
 import { StatCards } from '../../components/StatCards'
 import { DataTable, type Col } from '../../components/DataTable'
 import { ProgramExams, ProgramEvalFrame, type FinalExam, type Frame } from './ExamFrame'
@@ -28,7 +29,7 @@ type Mode = 'online' | 'offline' | 'hybrid'
 export type TProgram = {
   id: string; org_id: string; code: string; title: string; ct_code: string | null; level: string | null; ct_codes: string[]; levels: string[]; audience: string | null; mode: Mode
   description: string | null; objectives?: string | null; entry_conditions?: string | null; outcomes?: string | null; prereq_families?: string[]
-  competencies: string[]; target_level: number; competency_levels?: Record<string, number> | null; pass_attendance: number; pass_score: number | null; need_product: boolean
+  competencies: string[]; target_level: number; competency_levels?: Record<string, number> | null; pass_attendance: number; pass_score: number | null; need_product: boolean; is_package?: boolean
   status: Status; version_no: number; source_id: string | null; updated_at: string; published_at: string | null; family_id: string; note: string | null
   final_exam?: FinalExam | null; eval_frame?: Frame | null
   scope?: 'all' | 'selected'; effective_from?: string | null; effective_to?: string | null; builder?: string | null
@@ -44,7 +45,7 @@ export const STATUS: Record<Status, [string, string]> = {
 const EDITABLE: Status[] = ['draft', 'rejected']
 type Unit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string; hours: number; mode: 'online' | 'offline' | null; has_test: boolean; note: string | null; detail: Detail }
 const MODE: Record<Mode, string> = { online: 'Trực tuyến', offline: 'Trực tiếp', hybrid: 'Kết hợp' }
-const SEL = 'id, org_id, code, title, ct_code, level, ct_codes, levels, audience, mode, description, competencies, target_level, competency_levels, pass_attendance, pass_score, need_product, status, version_no, source_id, updated_at, published_at, family_id, note, objectives, entry_conditions, outcomes, prereq_families, scope, effective_from, effective_to, builder'
+const SEL = 'id, org_id, code, title, ct_code, level, ct_codes, levels, audience, mode, description, competencies, target_level, competency_levels, pass_attendance, pass_score, need_product, status, version_no, source_id, updated_at, published_at, family_id, note, objectives, entry_conditions, outcomes, prereq_families, scope, effective_from, effective_to, builder, is_package'
 const SEL_X = SEL + ', final_exam, eval_frame'
 const errText = (m: string) => /schema cache|does not exist/i.test(m) ? 'Hãy chạy migration 083 trên Supabase.'
   : /row-level|42501|permission/i.test(m) ? 'Chỉ đơn vị soạn chương trình (hoặc KDI) mới sửa được chương trình đào tạo này.' : m
@@ -144,7 +145,7 @@ export function TrainingProgramsPage({ go }: { go?: (page: string) => void } = {
 
 // ===== Thêm / sửa thông tin chương trình =====
 const BLANK = { title: '', ct_codes: [] as string[], levels: [] as string[], audience: '', mode: 'hybrid' as Mode, description: '', competencies: [] as string[], target_level: 3, competency_levels: {} as Record<string, number>, pass_attendance: 80, pass_score: null as number | null, need_product: false,
-  objectives: '', entry_conditions: '', outcomes: '', prereq_families: [] as string[], builder: '' }
+  objectives: '', entry_conditions: '', outcomes: '', prereq_families: [] as string[], builder: '', is_package: false }
 type Info = typeof BLANK
 /** Mức cần đạt của một năng lực đích: mức riêng (142), không có thì mức chung target_level */
 const lvOf = (f: { competency_levels?: Record<string, number> | null; target_level: number }, k: string) => f.competency_levels?.[k] ?? f.target_level
@@ -230,6 +231,7 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
       <section id="tf-1" className="panel pfcard">
         <h4><i>1</i>Thông tin cơ bản</h4><p className="pfhint">Mục chọn đầu tiên là mục chính.</p>
         <div className="pgrid">
+          <label className="field pfpkg" style={S(12)}><input type="checkbox" disabled={dis} checked={!!f.is_package} onChange={e => set({ ...f, is_package: e.target.checked })} /><span>Là <b>gói đào tạo</b> (Cơ bản, Nâng cao…): cấp 1 gọi là Mô-đun, có tiêu chí năng lực, bộ kit, bài của chương trình</span></label>
           <label className="field" style={S(12)}><span>Tên chương trình đào tạo *</span><input required disabled={dis} maxLength={200} value={f.title} onChange={e => set({ ...f, title: e.target.value })} placeholder="VD: Đào tạo dạy học STEM tích hợp cho nhà giáo THCS" /></label>
           <div className="field" style={S(6)}><span>Loại chương trình</span>
             <ChipMulti disabled={dis} value={f.ct_codes} onChange={v => set({ ...f, ct_codes: v })} options={codes.map(c => [c, `${c}${tracks[c] ? ' · ' + tracks[c]!.name : ''}`])} ariaLabel="Loại chương trình" firstHint="Loại chính" placeholder="Không chọn" /></div>
@@ -323,8 +325,8 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
   </form>
 }
 
-function ProgramForm({ admin, onBack, onSaved }: { admin: boolean; onBack: () => void; onSaved: (id: string) => void }) {
-  const [f, setF] = useState<Info>(BLANK)
+export function ProgramForm({ admin, onBack, onSaved, pkg, back = 'Chương trình đào tạo' }: { admin: boolean; onBack: () => void; onSaved: (id: string) => void; pkg?: boolean; back?: string }) {
+  const [f, setF] = useState<Info>({ ...BLANK, is_package: !!pkg })
   const [x, setX] = useState<Extra>(EXTRA_BLANK)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -342,9 +344,9 @@ function ProgramForm({ admin, onBack, onSaved }: { admin: boolean; onBack: () =>
     onSaved(id)
   }
   return <>
-    <DetailHead back="Chương trình đào tạo" onBack={onBack} title="Thêm chương trình đào tạo" />
+    <DetailHead back={back} onBack={onBack} title={pkg ? 'Thêm gói đào tạo' : 'Thêm chương trình đào tạo'} />
     <div className="bar"><div>
-      <small className="sub">Lưu xong thì thêm các môn và nội dung đào tạo.</small></div></div>
+      <small className="sub">Lưu xong thì thêm các {f.is_package ? 'mô-đun' : 'môn'} và nội dung đào tạo.</small></div></div>
     {err && <p className="msg" role="status"><b>{err}</b></p>}
     <TForm f={f} set={setF} x={x} setX={setX} isNew edit={admin} scopeEdit={admin} busy={busy} onSave={save} onCancel={onBack} />
   </>
@@ -387,7 +389,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
     setP(x); setUnits((b.data as Unit[]) ?? [])
     setF({ title: x.title, ct_codes: ctsOf(x), levels: lvsOf(x), audience: x.audience ?? '', mode: x.mode, description: x.description ?? '', competencies: x.competencies ?? [],
       target_level: x.target_level, competency_levels: x.competency_levels ?? {}, pass_attendance: x.pass_attendance, pass_score: x.pass_score, need_product: x.need_product,
-      objectives: x.objectives ?? '', entry_conditions: x.entry_conditions ?? '', outcomes: x.outcomes ?? '', prereq_families: x.prereq_families ?? [], builder: x.builder ?? '' })
+      objectives: x.objectives ?? '', entry_conditions: x.entry_conditions ?? '', outcomes: x.outcomes ?? '', prereq_families: x.prereq_families ?? [], builder: x.builder ?? '', is_package: !!x.is_package })
     const ex = await loadExtra(x); setX(ex); setX0(ex)
   }
   useEffect(() => { load() }, [id])
@@ -462,9 +464,10 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
       <div className="pdmain">
         {!side && <div className="pdtoprow"><button type="button" className="pdsidetg" onClick={toggleSide} title="Mở cột thông tin chương trình">‹ Thông tin</button></div>}
         <div className="panel pdcard pdsl">
-          <TrainingUnits programId={p.id} programTitle={p.title} programMode={p.mode} units={units} editable={edit} catalog={suggest}
+          <TrainingUnits programId={p.id} programTitle={p.title} programMode={p.mode} units={units} editable={edit} catalog={suggest} pkg={!!p.is_package}
             onReload={load} onMessage={(m, e) => setMsg([errText(m), !!e])} onOpen={setOpenC} />
         </div>
+        {p.is_package && <ModulePanel units={units} edit={edit} onSaved={load} onMsg={(m, e) => setMsg([errText(m), !!e])} />}
         <ProgramExams p={p} units={units} edit={edit} onOpen={setOpenC} autoStart={startFinal} save={saveP} />
         <ProgramEvalFrame key={p.id + (p.eval_frame ? '1' : '0') + (edit ? 'e' : 'v')} p={p} edit={edit} hasFinal={!!p.final_exam} hasTests={tests > 0} save={saveP} />
       </div>

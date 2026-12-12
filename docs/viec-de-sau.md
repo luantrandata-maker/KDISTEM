@@ -27,6 +27,21 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] "Chép từ năm trước" (09/12/2026): ở màn tạo phân phối khối, nút **Chép từ năm …** chép thứ tự chủ đề và cách xếp của khối năm trước (bản đã ban hành, chưa có thì bản đang soạn), tuần xếp lại theo lịch năm nay, chủ đề theo phiên bản đang dùng. Thẻ **Cần xếp lại** liệt kê chủ đề ngừng dùng / không còn trong gói (đã bỏ), chủ đề mới (thêm vào cuối) và chủ đề có phiên bản mới. Bấm **Tạo phân phối** mới lưu thành bản nháp. Gói không cần chép vì đã dùng theo thời hạn.
 - Danh sách khối giữ nguyên "Chưa tạo", không thêm link chép (chốt 09/12/2026).
 
+## Phân hệ 2 · Đợt đào tạo (ghi ngày 12/12/2026)
+
+**Đã làm**
+- [x] Dữ liệu đợt đào tạo, ghi nhận danh sách / số lượng, kết quả nhập tay, danh mục năng lực (migration 210).
+
+**Việc tiếp theo (mỗi phần một PR, tóm tắt trước, chốt rồi làm)**
+- [ ] Tab Giáo viên của đợt: cây trường (`GroupTree`), đổi cách ghi nhận, số GV theo số lượng.
+- [ ] Tab Kết quả: nhập tay / tải Excel có bước kiểm tra lỗi; gợi ý Đạt theo ngưỡng của gói; nút Chốt kết quả.
+- [ ] Gói đào tạo theo thẻ `PkgCard`, mô-đun (mã năng lực, bộ kit PH3, bài PH1), Danh mục năng lực ở ⋮.
+- [ ] Báo cáo đào tạo theo `Dash.tsx` (đánh dấu trường chỉ số lượng, gom Phường / xã).
+- [ ] Menu 3 mục chính (Chương trình · Tổ chức · Báo cáo đào tạo), cổng giáo viên "Đào tạo của tôi".
+
+**Để bản 30/09/2027**
+- Gắn gói đào tạo với gói STEM / hợp đồng (bán trọn gói); học trực tuyến trên hệ thống; đánh giá đầu vào; nộp video thực hành; chứng nhận theo mẫu có duyệt; hồ sơ năng lực đầy đủ.
+
 ## Phễu khách hàng (để làm ở màn Khách hàng, chốt 04/12)
 
 - Không đặt ở Tổng quan phân hệ 1. Khi làm màn Khách hàng: Trường trong hệ thống → Trường mục tiêu → Đàm phán → Đang dùng gói, lọc theo tỉnh / cấp.

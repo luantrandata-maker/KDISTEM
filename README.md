@@ -41,6 +41,16 @@ Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối �
 
 Sở / Phòng chỉ xem. Việc đã bàn chưa làm: `docs/viec-de-sau.md`.
 
+## Phân hệ 2: Đào tạo & đánh giá năng lực nhà giáo — đợt đào tạo (từ migration 210)
+
+Theo tài liệu mô tả Phân hệ 2 v5 (02/12/2026), chốt 11–12/12/2026. Migration 210 chỉ thêm dữ liệu; màn hình làm ở các PR sau.
+- **Đợt đào tạo** = Kế hoạch đào tạo (`training_plans`), 1 hoặc nhiều trường (`training_plan_orgs`). **Gói đào tạo** = chương trình tập huấn có `is_package`; đợt trỏ tới đúng phiên bản chương trình nên giữ bản lúc tạo (đổi bản bằng `training_plan_item_upgrade`, 126). **Mô-đun** = nội dung cấp 1 của chương trình, có `competency_codes`, `min_req`, `equipment_type_ids` (bộ kit PH3), `topic_ids` (bài PH1).
+- **Danh mục năng lực** `training_competency_codes`: mã (A1.1) + tên, KDI khai báo; mã đang dùng ở mô-đun không xoá được.
+- **Ghi nhận giáo viên** `record_mode`: `list` (danh sách) / `count` (số lượng); đặt ở đợt, đổi được từng trường (`training_plan_orgs.record_mode`, trống = theo đợt) qua `training_plan_org_update` (KDI hoặc Ban giám hiệu của trường). Trường đã có kết quả thì không đổi được: KDI xoá bằng `training_plan_org_clear_results` trước.
+- **Cách tính kết quả** `result_source`: `system` (điểm danh, bài kiểm tra như cũ) / `manual` (nhập tay, Excel). Kế hoạch có sẵn giữ `list` + `system`, chạy như cũ.
+- **Nhập tay**: `training_unit_results` (GV × mô-đun: giờ thực tế, điểm, đạt) + `training_results` dòng `source = 'manual'` (điểm, Đạt / Chưa đạt, `cert_no`). **Số lượng**: `training_unit_counts` (trường × mô-đun: đã triển khai, số GV, giờ thực dạy của mô-đun, số đạt) + `training_plan_orgs.headcount`, `cert_count`.
+- **Quyền**: chỉ đơn vị lập kế hoạch (KDI) ghi kết quả; trường đọc của trường mình, Sở đọc trường trực thuộc, giáo viên đọc kết quả của mình.
+
 ## Phân phối chương trình theo tiết & tiến độ dạy (từ migration 057) — mô hình cũ, đã ẩn
 
 - **PPCT theo tiết** (Trường → Chương trình & học liệu → *Phân phối chương trình*; GV xem ở Giảng dạy → *Phân phối chương trình*): mỗi môn × khối (`curriculum_books`) có năm học, số tiết/tuần; từng tiết (`curriculum_lessons`) gồm số tiết, tuần, tên bài, loại (bài học, chủ đề STEM, thực hành, ôn tập, kiểm tra), chủ đề STEM của gói (`package_topics`). Thêm / sửa từng tiết, nhập / xuất Excel (cột: Tiết, Tuần, Tên bài / nội dung, Loại tiết, Chủ đề STEM, Ghi chú), *Tự chia tuần* theo số tiết/tuần. Tổng số tiết của môn tự cập nhật.

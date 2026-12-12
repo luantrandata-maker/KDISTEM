@@ -4459,7 +4459,7 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 .main .pfbody .subtabsrow>.segmented[role=tablist]{width:auto;flex:1;min-width:0;border-bottom:0;margin:0}
 .subtabsrow>.subact{display:flex;align-items:center;gap:6px;margin-left:auto}
 .subtabsrow>.subact:empty{display:none}
-.main .pfbody .subtabsrow:is(:has(+ .tt),:has(+ [hidden] + .tt)){margin-bottom:4px}
+.main .pfbody .subtabsrow:is(:has(+ .tt),:has(+ [hidden] + .tt),:has(+ .fwtree > .tt)){margin-bottom:4px}   /* 12/12: bảng bọc trong .fwtree (Học liệu) cũng sát hàng tab */
 .pfbody:has(.pdsub) .subtabsrow{display:none}
 .main .subact button.primary.ttadd{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600;padding:5px 12px}
 /* Nút "+ Thêm …" ở hàng tab con của Danh mục: cùng cỡ với nút "+ Thêm gói" ở hàng tab trên */

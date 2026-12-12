@@ -5061,3 +5061,8 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .mrres{display:inline-flex;align-items:center;gap:6px}
 .mrcount{display:grid;gap:8px}
 .mrcert{display:inline-flex;align-items:center;gap:8px}
+
+/* PH2 · Gói đào tạo (thẻ như Gói STEM), mô-đun */
+.tpkgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(260px * var(--fz,1)),1fr));gap:12px;align-items:start}
+.mdchips{display:inline-flex;gap:4px;flex-wrap:wrap}
+.pfpkg{flex-direction:row !important;align-items:center;gap:8px}

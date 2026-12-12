@@ -39,12 +39,15 @@ const typeOf = (s: string): 'subject' | 'content' | null => {
 const modeOf = (s: string): 'online' | 'offline' | null => { const n = norm(s); return n.startsWith('truc tuyen') || n === 'online' ? 'online' : n.startsWith('truc tiep') || n === 'offline' ? 'offline' : null }
 const yes = (s: string) => ['co', 'x', '1', 'yes', 'true', 'c'].includes(norm(s))
 
-export function TrainingUnits({ programId, programTitle, programMode, units, editable, catalog, onReload, onMessage, onOpen }: {
+export function TrainingUnits({ programId, programTitle, programMode, units, editable, catalog, onReload, onMessage, onOpen, pkg }: {
   programId: string; programTitle: string; programMode: Mode; units: TUnit[]; editable: boolean; catalog: string[]
+  /** Gói đào tạo (210): cấp 1 gọi là Mô-đun thay cho Môn */
+  pkg?: boolean
   onReload: () => Promise<void>; onMessage: (m: string, err?: boolean) => void; onOpen: (id: string) => void
 }) {
   const [draft, setDraft] = useState<DRow<TF>[] | null>(null)
   const [cur, setCur] = useState('')
+  const SJ = pkg ? 'Mô-đun' : 'Môn', sj = pkg ? 'mô-đun' : 'môn'
   const [q, setQ] = useState('')
   const [addS, setAddS] = useState(false)
   const [newSubj, setNewSubj] = useState('')
@@ -157,14 +160,14 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
     return upd(u, { detail: { ...d, body: { ...d.body, goal } } as Detail }) }
   async function addSubject() {
     const t = newSubj.trim(); if (!t) return
-    if (subjs.some(s => lc(s.title) === lc(t))) return onMessage(`Môn "${t}" đã có trong chương trình.`, true)
+    if (subjs.some(s => lc(s.title) === lc(t))) return onMessage(`${SJ} "${t}" đã có trong chương trình.`, true)
     const res = await supabase.from('training_program_units').insert({ program_id: programId, parent_id: null, kind: 'subject', seq: Math.max(0, ...subjs.map(s => s.seq)) + 1, title: t }).select('id').single()
     if (!fail(res.error)) return
     setNewSubj(''); setAddS(false); await onReload(); setCur((res.data as { id: string }).id)
   }
   async function removeSubject(s: TUnit) {
     const n = kids(s.id).length
-    if (!confirm(`Bạn có muốn xoá môn "${s.title}" khỏi chương trình không?${n ? ` Môn này đang có ${n} nội dung, các nội dung cũng bị xoá.` : ''}`)) return
+    if (!confirm(`Bạn có muốn xoá ${sj} "${s.title}" khỏi chương trình không?${n ? ` ${SJ} này đang có ${n} nội dung, các nội dung cũng bị xoá.` : ''}`)) return
     if (n && !fail((await supabase.from('training_program_units').delete().eq('parent_id', s.id)).error)) return
     if (!fail((await supabase.from('training_program_units').delete().eq('id', s.id)).error)) return
     if (cur === s.id) setCur(''); await onReload()
@@ -222,7 +225,7 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
   const noOf = (r: CRow) => inSel.indexOf(r) + 1
   const tcols: Col<CRow>[] = [
     { key: 'no', label: '#', thClass: 'c-no', fixed: true, cell: r => <span className="sub">{noOf(r)}</span> },
-    ...(!sel ? [{ key: 'subj', label: 'Môn', thClass: 'c-subj', text: (r: CRow) => r.subj.title, cell: (r: CRow) => <button type="button" className="slsubjlink" onClick={() => setCur(r.subj.id)}>{r.subj.title}</button> }] : []),
+    ...(!sel ? [{ key: 'subj', label: SJ, thClass: 'c-subj', text: (r: CRow) => r.subj.title, cell: (r: CRow) => <button type="button" className="slsubjlink" onClick={() => setCur(r.subj.id)}>{r.subj.title}</button> }] : []),
     { key: 'title', label: 'Tên nội dung', thClass: 'c-title', fixed: true, text: r => r.u.title, cell: r => cell(r.u, 'title') },
     { key: 'hours', label: 'Số giờ', thClass: 'c-per', text: r => num(Number(r.u.hours)), cell: r => cell(r.u, 'hours') },
     { key: 'goal', label: 'Mục tiêu', thClass: 'c-outs', off: true, text: r => goalOf(r.u), cell: r => cell(r.u, 'goal') },
@@ -246,8 +249,8 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
   const navItem = (s: TUnit | null) => { const rs = s ? rowsAll.filter(r => r.subj.id === s.id) : rowsAll, on = (s?.id ?? '') === (sel?.id ?? '')
     return <div key={s?.id ?? '*'} className={'slnavrow' + (on ? ' on' : '')}>
       <button type="button" className={'slnavi' + (on ? ' on' : '')} onClick={() => setCur(s?.id ?? '')}>
-        <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{!s ? `${subjs.length} môn · ` : ''}{rs.length} nội dung{!s ? ` · ${rs.filter(r => r.u.has_test).length} bài test` : ''} · {num(rs.reduce((a, r) => a + (Number(r.u.hours) || 0), 0))} giờ</span></button>
-      {editable && s && <button type="button" className="slnavx" title={`Xoá môn ${s.title}`} aria-label={`Xoá môn ${s.title}`} onClick={() => removeSubject(s)}>×</button>}</div> }
+        <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{!s ? `${subjs.length} ${sj} · ` : ''}{rs.length} nội dung{!s ? ` · ${rs.filter(r => r.u.has_test).length} bài test` : ''} · {num(rs.reduce((a, r) => a + (Number(r.u.hours) || 0), 0))} giờ</span></button>
+      {editable && s && <button type="button" className="slnavx" title={`Xoá ${sj} ${s.title}`} aria-label={`Xoá ${sj} ${s.title}`} onClick={() => removeSubject(s)}>×</button>}</div> }
   const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addContent() } }
   // ---- Lưới kiểu Excel (Enter/↑↓/←→/Esc, dán vùng ô từ Excel) ----
   const GC = ['title', 'hours', 'goal', 'reqs'] as const
@@ -280,31 +283,31 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
   }
 
   if (draft) return <>
-    <h4>Môn & nội dung</h4>
+    <h4>{SJ} & nội dung</h4>
     <StructureDraft<TF> levels={TLEVELS} root="subject" initial={draft} cols={cols} titleOptions={catalogOpts} outCode={false}
       newFields={t => ({ hours: t === 'content' ? 1 : 0, mode: null, has_test: false, detail: {} })} onSave={saveDraft} onCancel={() => setDraft(null)} />
   </>
   return <>
-    <h4>Môn & nội dung</h4>
+    <h4>{SJ} & nội dung</h4>
     <div className="slwrap">
-      <nav className="slnav" aria-label="Môn trong chương trình">
+      <nav className="slnav" aria-label={`${SJ} trong chương trình`}>
         {navItem(null)}
         {subjs.map(s => navItem(s))}
         {editable && (addS ? <div className="sladdbox">
-            <input className="sladdsel" autoFocus list="tu-subj-catalog" value={newSubj} placeholder="Tên môn, rồi Enter" aria-label="Tên môn mới"
+            <input className="sladdsel" autoFocus list="tu-subj-catalog" value={newSubj} placeholder={`Tên ${sj}, rồi Enter`} aria-label={`Tên ${sj} mới`}
               onChange={e => setNewSubj(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSubject() } if (e.key === 'Escape') setAddS(false) }} />
             <datalist id="tu-subj-catalog">{catalog.filter(n => !subjs.some(s => lc(s.title) === lc(n))).map(n => <option key={n} value={n} />)}</datalist>
             <span><button type="button" className="primary" disabled={!newSubj.trim()} onClick={addSubject}>Thêm</button> <button type="button" className="linkbtn" onClick={() => setAddS(false)}>Huỷ</button></span>
           </div>
-          : <button type="button" className="sladdsubj" onClick={() => setAddS(true)}>+ Thêm môn</button>)}
+          : <button type="button" className="sladdsubj" onClick={() => setAddS(true)}>+ Thêm {sj}</button>)}
       </nav>
       <div className="slmain" onKeyDown={editable ? onGridKey : undefined} onPaste={editable ? onGridPaste : undefined} onMouseDown={editable ? gridMouseDown : undefined}>
         <DataTable id="training-units-v3" simple rows={shown} rowKey={r => r.u.id} className={editable ? 'slt tut slgrid' : 'slt tut'}
           rowProps={editable ? r => ({ className: drag === r.u.id ? 'sldragging' : over === r.u.id && drag ? 'slover' : undefined,
             onDragOver: e => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== r.u.id) setOver(r.u.id) },
             onDrop: e => { e.preventDefault(); const id = drag; setDrag(null); setOver(null); if (id) moveTo(id, r) } }) : undefined}
-          empty={<small className="sub">{inSel.length ? 'Không có nội dung nào khớp.' : !subjs.length ? `Chưa có môn.${editable ? ' Bấm “+ Thêm môn” hoặc “Nhập Excel”.' : ''}` : `${sel ? 'Môn ' + sel.title : 'Chương trình'} chưa có nội dung.${editable ? ' Gõ tên nội dung ở dòng dưới.' : ''}`}</small>}
-          left={<input placeholder={sel ? `Tìm nội dung môn ${sel.title}…` : 'Tìm nội dung trong mọi môn…'} value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm nội dung" />}
+          empty={<small className="sub">{inSel.length ? 'Không có nội dung nào khớp.' : !subjs.length ? `Chưa có ${sj}.${editable ? ` Bấm “+ Thêm ${sj}” hoặc “Nhập Excel”.` : ''}` : `${sel ? 'Môn ' + sel.title : 'Chương trình'} chưa có nội dung.${editable ? ' Gõ tên nội dung ở dòng dưới.' : ''}`}</small>}
+          left={<input placeholder={sel ? `Tìm nội dung ${sj} ${sel.title}…` : `Tìm nội dung trong mọi ${sj}…`} value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm nội dung" />}
           right={<>
             {editable && <ImportExcel label="⇪ Nhập Excel" columns={IMPORT} template="Mau-chuong-trinh-tap-huan"
               sample={[['Môn', 'Phương pháp dạy học STEM', '', '', '', 'Nắm quy trình thiết kế bài học STEM'], ['Nội dung', 'Quy trình 4 bước thiết kế bài học STEM', '3', 'Trực tiếp', 'Có', ''],
@@ -314,7 +317,7 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
           </>}
           cols={tcols}
           foot={editable && target ? (keys: string[]) => {
-            const subjSel = <select value={target.id} disabled={!!sel || subjs.length < 2} onChange={e => setNd({ ...nd, subj: e.target.value })} aria-label="Môn của nội dung mới">{subjs.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
+            const subjSel = <select value={target.id} disabled={!!sel || subjs.length < 2} onChange={e => setNd({ ...nd, subj: e.target.value })} aria-label={`${SJ} của nội dung mới`}>{subjs.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select>
             const cellOf = (k: string) => k === 'subj' ? subjSel
               : k === 'title' ? <div className="slnewrow">{!keys.includes('subj') && !sel && subjs.length > 1 ? subjSel : null}<input id="tu-new-title" className="slnt" data-gc="title" value={nd.title} disabled={busy} placeholder="+ Tên nội dung mới" aria-label={`Tên nội dung mới môn ${target.title}`} onChange={e => setNd({ ...nd, title: e.target.value })} onKeyDown={enter} /></div>
               : k === 'goal' ? <textarea rows={1} className="slnoa" data-gc="goal" value={nd.goal} disabled={busy} placeholder="Mục tiêu" aria-label="Mục tiêu" title="Enter xuống dòng · Ctrl+Enter thêm nội dung" onChange={e => setNd({ ...nd, goal: e.target.value })} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addContent() } }} />

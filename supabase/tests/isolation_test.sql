@@ -4338,6 +4338,61 @@ delete from program_topic_items where title like 'ISO-201%';
 delete from program_topics where title = 'ISO-201 ngoài gói';
 delete from school_packages where note = 'ISO201';
 
+-- ===== 210: Phân hệ 2 · đợt đào tạo, ghi nhận theo danh sách / số lượng, kết quả nhập tay =====
+-- Đợt của KDI gồm THCS-KB (ghi danh sách, nhập tay) và ISO-TRUONG (ghi số lượng)
+do $$
+declare v_prog uuid; v_u1 uuid; v_u2 uuid; v_plan uuid;
+begin
+  insert into training_programs (org_id, title, is_package) values (pg_temp.oid_('@platform'), 'ISO210 gói Cơ bản', true) returning id into v_prog;
+  insert into training_program_units (program_id, kind, seq, title, hours, competency_codes) values (v_prog, 'subject', 1, 'ISO210 M1', 12, '{A1.1}') returning id into v_u1;
+  insert into training_program_units (program_id, kind, seq, title, hours) values (v_prog, 'subject', 2, 'ISO210 M2', 12) returning id into v_u2;
+  insert into training_plans (org_id, name, mode, status, record_mode, result_source)
+    values (pg_temp.oid_('@platform'), 'ISO210 đợt', 'offline', 'ongoing', 'list', 'manual') returning id into v_plan;
+  insert into training_plan_orgs (plan_id, org_id) values (v_plan, pg_temp.oid_('THCS-KB'));
+  insert into training_plan_orgs (plan_id, org_id, record_mode, headcount) values (v_plan, pg_temp.oid_('ISO-TRUONG'), 'count', 25);
+  insert into training_unit_results (plan_id, teacher_id, unit_id, hours, score, passed)
+    select v_plan, t.id, v_u1, 11, 8, true from teachers t where t.full_name = 'GV thử B' and t.org_id = pg_temp.oid_('THCS-KB');
+  insert into training_unit_counts (plan_id, org_id, unit_id, deployed, teachers, hours, passed) values (v_plan, pg_temp.oid_('ISO-TRUONG'), v_u1, true, 25, 11, 22);
+  insert into training_competency_codes (code, name) values ('A1.1', 'ISO210 tiêu chí') on conflict (code) do nothing;
+end $$;
+create temp table iso210 as select (select id from training_plans where name = 'ISO210 đợt') as plan,
+  (select id from training_program_units where title = 'ISO210 M2') as u2,
+  (select id from teachers where full_name = 'GV thử B' and org_id = pg_temp.oid_('THCS-KB') limit 1) as gv_b,
+  (select id from teachers where full_name = 'GV thử ISO' limit 1) as gv_iso,
+  pg_temp.oid_('THCS-KB') as kb, pg_temp.oid_('ISO-TRUONG') as iso;
+grant select on iso210 to public;
+select pg_temp.chk('kdi', 'ĐT 210: KDI đọc kết quả GV × mô-đun', $q$select count(*) from training_unit_results where plan_id = (select plan from iso210)$q$, '1');
+select pg_temp.chk('admin_kb', 'ĐT 210: BGH đọc kết quả GV trường mình', $q$select count(*) from training_unit_results where plan_id = (select plan from iso210)$q$, '1');
+select pg_temp.chk('iso_admin', 'ĐT 210: trường khác không đọc kết quả GV trường kia', $q$select count(*) from training_unit_results where plan_id = (select plan from iso210)$q$, '0');
+select pg_temp.chk('iso_admin', 'ĐT 210: trường đọc số lượng của trường mình', $q$select count(*) from training_unit_counts where plan_id = (select plan from iso210)$q$, '1');
+select pg_temp.chk('admin_kb', 'ĐT 210: trường không đọc số lượng trường khác', $q$select count(*) from training_unit_counts where plan_id = (select plan from iso210)$q$, '0');
+select pg_temp.chk('iso_so', 'ĐT 210: Sở đọc số lượng trường trực thuộc', $q$select count(*) from training_unit_counts where plan_id = (select plan from iso210)$q$, '1');
+select pg_temp.chk('so_bn', 'ĐT 210: Sở khác không đọc số lượng', $q$select count(*) from training_unit_counts where plan_id = (select plan from iso210)$q$, '0');
+select pg_temp.chk('admin_kb', 'ĐT 210: BGH không sửa kết quả (chỉ KDI)', $q$update training_unit_results set hours = 12 where plan_id = (select plan from iso210)$q$, 'rows:0');
+select pg_temp.chk('iso_admin', 'ĐT 210: BGH không nhập số lượng (chỉ KDI)', $q$insert into training_unit_counts (plan_id, org_id, unit_id, deployed) select plan, iso, u2, true from iso210$q$, 'ERR');
+select pg_temp.chk('kdi', 'ĐT 210: KDI nhập số lượng trường ghi số lượng', $q$insert into training_unit_counts (plan_id, org_id, unit_id, deployed, teachers) select plan, iso, u2, true, 20 from iso210$q$, 'rows:1');
+select pg_temp.chk('kdi', 'ĐT 210: không nhập số lượng cho trường ghi danh sách', $q$insert into training_unit_counts (plan_id, org_id, unit_id, deployed) select plan, kb, u2, true from iso210$q$, 'ERR*');
+select pg_temp.chk('kdi', 'ĐT 210: không nhập kết quả từng GV cho trường ghi số lượng', $q$insert into training_unit_results (plan_id, teacher_id, unit_id, hours) select plan, gv_iso, u2, 10 from iso210$q$, 'ERR*');
+select pg_temp.chk('kdi', 'ĐT 210: đợt có kết quả thì không đổi cách tính', $q$update training_plans set result_source = 'system' where id = (select plan from iso210)$q$, 'ERR*');
+select pg_temp.chk('admin_kb', 'ĐT 210: trường có kết quả thì không đổi cách ghi nhận', $q$select count(*) from (select training_plan_org_update(plan, kb, 'count') from iso210) x$q$, 'ERR*');
+select pg_temp.chk('admin_kb', 'ĐT 210: BGH đổi số GV của trường mình', $q$select count(*) from (select training_plan_org_update(plan, kb, null, 30) from iso210) x$q$, '1');
+select pg_temp.chk('admin_kb', 'ĐT 210: BGH không ghi số chứng nhận', $q$select count(*) from (select training_plan_org_update(plan, kb, null, null, 5) from iso210) x$q$, 'ERR');
+select pg_temp.chk('admin_kb', 'ĐT 210: BGH không sửa trường khác trong đợt', $q$select count(*) from (select training_plan_org_update(plan, iso, null, 3) from iso210) x$q$, 'ERR');
+select pg_temp.chk('admin_kb', 'ĐT 210: BGH không ghi kết quả nhập tay', $q$insert into training_results (plan_id, teacher_id, source, result) select plan, gv_b, 'manual', 'pass' from iso210$q$, 'ERR');
+select pg_temp.chk('kdi', 'ĐT 210: KDI ghi kết quả nhập tay', $q$insert into training_results (plan_id, teacher_id, source, result, score, cert_no) select plan, gv_b, 'manual', 'pass', 8, 'CN-ISO' from iso210$q$, 'rows:1');
+select pg_temp.chk('kdi', 'ĐT 210: KDI không ghi thẳng dòng kết quả hệ thống', $q$insert into training_results (plan_id, teacher_id, source, result) select plan, gv_b, 'system', 'pass' from iso210$q$, 'ERR');
+select pg_temp.chk('iso_admin', 'ĐT 210: trường không sửa danh mục năng lực', $q$insert into training_competency_codes (code, name) values ('Z9.9', 'x')$q$, 'ERR');
+select pg_temp.chk('iso_admin', 'ĐT 210: trường đọc danh mục năng lực', $q$select count(*) from training_competency_codes where code = 'A1.1'$q$, '1');
+select pg_temp.chk('kdi', 'ĐT 210: mã đang dùng ở mô-đun không xoá được', $q$delete from training_competency_codes where code = 'A1.1'$q$, 'ERR*');
+select pg_temp.chk('kdi', 'ĐT 210: kế hoạch cũ mặc định danh sách, tự tính', $q$select string_agg(distinct record_mode || ',' || result_source, ';') from training_plans where name <> 'ISO210 đợt'$q$, 'list,system');
+select pg_temp.chk('kdi', 'ĐT 210: KDI xoá kết quả của một trường', $q$select count(*) from (select training_plan_org_clear_results(plan, kb) from iso210) x$q$, '1');
+delete from training_unit_results where plan_id = (select plan from iso210);
+select pg_temp.chk('admin_kb', 'ĐT 210: hết kết quả thì BGH đổi được cách ghi nhận', $q$select count(*) from (select training_plan_org_update(plan, kb, 'count') from iso210) x$q$, '1');
+delete from training_plan_orgs where plan_id = (select plan from iso210);
+delete from training_plans where name = 'ISO210 đợt';
+delete from training_programs where title = 'ISO210 gói Cơ bản';
+delete from training_competency_codes where name = 'ISO210 tiêu chí';
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

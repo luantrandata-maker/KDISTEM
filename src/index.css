@@ -5054,3 +5054,10 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .ptnum{width:calc(80px * var(--fz,1))}
 .ptmode{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ptcount{display:inline-flex;align-items:center;gap:8px}
+
+/* PH2 · Đợt › Kết quả nhập tay (212) */
+.mrwrap{display:grid;gap:8px}
+.mrnum{width:calc(56px * var(--fz,1));padding:2px 6px;text-align:right}
+.mrres{display:inline-flex;align-items:center;gap:6px}
+.mrcount{display:grid;gap:8px}
+.mrcert{display:inline-flex;align-items:center;gap:8px}

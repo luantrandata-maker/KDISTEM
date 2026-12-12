@@ -4398,6 +4398,41 @@ update training_plan_orgs set status = 'approved' where plan_id = (select plan f
 select pg_temp.chk('admin_kb', 'ĐT 211: danh sách đã duyệt thì trường không tự đổi cách ghi nhận', $q$select count(*) from (select training_plan_org_update(plan, kb, 'list') from iso210) x$q$, 'ERR*');
 select pg_temp.probe('kdi@iso-test.local', $q$select count(*) from (select training_plan_org_update(plan, kb, 'count') from iso210) x$q$, true);
 select pg_temp.chk('kdi', 'ĐT 211: KDI đổi cách ghi nhận khi đã duyệt thì trường về chờ chọn', $q$select status || ':' || record_mode from training_plan_orgs where plan_id = (select plan from iso210) and org_id = (select kb from iso210)$q$, 'assigned:count');
+-- 212: kết quả nhập tay / số lượng. Đợt ISO212 dùng gói ISO210: THCS-KB ghi danh sách, ISO-TRUONG ghi số lượng
+set session_replication_role = replica;
+insert into training_plans (org_id, name, mode, status, record_mode, result_source, pub_status)
+  values (pg_temp.oid_('@platform'), 'ISO212 đợt', 'offline', 'ongoing', 'list', 'manual', 'published');
+insert into training_plan_items (plan_id, program_id, seq) select (select id from training_plans where name = 'ISO212 đợt'), id, 1 from training_programs where title = 'ISO210 gói Cơ bản';
+insert into training_plan_orgs (plan_id, org_id, status) select id, pg_temp.oid_('THCS-KB'), 'approved' from training_plans where name = 'ISO212 đợt';
+insert into training_plan_orgs (plan_id, org_id, record_mode, headcount, status) select id, pg_temp.oid_('ISO-TRUONG'), 'count', 25, 'approved' from training_plans where name = 'ISO212 đợt';
+insert into training_enrollments (org_id, plan_id, teacher_id) select pg_temp.oid_('THCS-KB'), (select id from training_plans where name = 'ISO212 đợt'), gv_b from iso210;
+set session_replication_role = origin;
+create temp table iso212 as select (select id from training_plans where name = 'ISO212 đợt') as plan,
+  (select id from training_program_units where title = 'ISO210 M1') as u1, (select id from training_program_units where title = 'ISO210 M2') as u2;
+grant select on iso212 to public;
+select pg_temp.chk('kdi', 'ĐT 212: mô-đun của đợt', $q$select count(*) from training_plan_modules((select plan from iso212))$q$, '2');
+select pg_temp.chk('kdi', 'ĐT 212: KDI ghi kết quả nhập tay', $q$select training_manual_save(plan, jsonb_build_array(jsonb_build_object('teacher_id', (select gv_b from iso210), 'units', jsonb_build_array(jsonb_build_object('unit_id', u1, 'hours', 11)), 'score', 8, 'result', 'pass'))) from iso212$q$, '1');
+select pg_temp.chk('kdi', 'ĐT 212: điểm > 10 thì không ghi', $q$select training_manual_save(plan, jsonb_build_array(jsonb_build_object('line', 5, 'teacher_id', (select gv_b from iso210), 'score', 11))) from iso212$q$, 'ERR*');
+select pg_temp.chk('kdi', 'ĐT 212: giáo viên ngoài đợt thì không ghi', $q$select training_manual_save(plan, jsonb_build_array(jsonb_build_object('teacher_id', (select gv_iso from iso210)))) from iso212$q$, 'ERR*');
+select pg_temp.chk('admin_kb', 'ĐT 212: BGH không ghi kết quả', $q$select training_manual_save(plan, jsonb_build_array(jsonb_build_object('teacher_id', (select gv_b from iso210)))) from iso212$q$, 'ERR');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_manual_save(plan, jsonb_build_array(jsonb_build_object('teacher_id', (select gv_b from iso210), 'units', jsonb_build_array(jsonb_build_object('unit_id', u1, 'hours', 11), jsonb_build_object('unit_id', u2, 'hours', 12)), 'score', 8, 'result', 'pass'))) from iso212$q$, true);
+select pg_temp.chk('kdi', 'ĐT 212: đã ghi giờ 2 mô-đun, kết quả Đạt, chứng nhận chờ cấp', $q$select (select count(*) from training_unit_results where plan_id = (select plan from iso212)) || ':' || (select result || '/' || source from training_results where plan_id = (select plan from iso212)) || ':' || (select count(*) from certificates where plan_id = (select plan from iso212) and status = 'pending')$q$, '2:pass/manual:1');
+select pg_temp.chk('admin_kb', 'ĐT 212: BGH đọc kết quả trường mình', $q$select count(*) from training_unit_results where plan_id = (select plan from iso212)$q$, '2');
+select pg_temp.chk('kdi', 'ĐT 212: số đạt lớn hơn số GV thì không ghi', $q$select training_count_save(plan, (select iso from iso210), jsonb_build_array(jsonb_build_object('unit_id', u1, 'teachers', 20, 'passed', 25))) from iso212$q$, 'ERR*');
+select pg_temp.chk('kdi', 'ĐT 212: KDI ghi số lượng theo mô-đun', $q$select training_count_save(plan, (select iso from iso210), jsonb_build_array(jsonb_build_object('unit_id', u1, 'teachers', 25, 'hours', 11, 'passed', 22)), 20) from iso212$q$, '1');
+select pg_temp.chk('kdi', 'ĐT 212: không ghi số lượng cho trường ghi danh sách', $q$select training_count_save(plan, (select kb from iso210), jsonb_build_array(jsonb_build_object('unit_id', u1, 'teachers', 5))) from iso212$q$, 'ERR*');
+update training_plans set closed_at = now() where name = 'ISO212 đợt';
+select pg_temp.chk('kdi', 'ĐT 212: đợt đã kết thúc thì khoá nhập kết quả', $q$select training_manual_save(plan, jsonb_build_array(jsonb_build_object('teacher_id', (select gv_b from iso210), 'score', 7))) from iso212$q$, 'ERR*');
+select pg_temp.chk('kdi', 'ĐT 212: đợt đã kết thúc thì không sửa thẳng bảng kết quả', $q$update training_unit_results set hours = 1 where plan_id = (select plan from iso212)$q$, 'ERR*');
+set session_replication_role = replica;
+delete from certificates where plan_id = (select plan from iso212);
+delete from training_results where plan_id = (select plan from iso212);
+delete from training_unit_results where plan_id = (select plan from iso212);
+delete from training_enrollments where plan_id = (select plan from iso212);
+delete from training_plan_orgs where plan_id = (select plan from iso212);
+delete from training_plan_items where plan_id = (select plan from iso212);
+delete from training_plans where name = 'ISO212 đợt';
+set session_replication_role = origin;
 delete from training_plan_orgs where plan_id = (select plan from iso210);
 delete from training_plans where name = 'ISO210 đợt';
 delete from training_programs where title = 'ISO210 gói Cơ bản';

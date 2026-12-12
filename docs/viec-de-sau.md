@@ -34,7 +34,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 **Việc tiếp theo (mỗi phần một PR, tóm tắt trước, chốt rồi làm)**
 - [x] Tab **Giáo viên tham gia** của đợt (211, 12/12/2026): cây trường + bảng giáo viên, đổi Danh sách ↔ Số lượng từng trường, trường ghi số lượng nhập số GV rồi gửi duyệt như danh sách; KDI thêm giáo viên (chọn hoặc tải Excel khớp họ tên) thì danh sách thành Chờ duyệt (bỏ ô Duyệt luôn).
-- [ ] Tab Kết quả: nhập tay / tải Excel có bước kiểm tra lỗi; gợi ý Đạt theo ngưỡng của gói; nút Chốt kết quả.
+- [x] Tab **Kết quả** nhập tay / Excel (212, 12/12/2026): đổi Tự tính ⇄ Nhập tay ở đầu thẻ; trường danh sách nhập giờ từng mô-đun, điểm, Đạt (gợi ý theo ngưỡng của gói); trường số lượng nhập theo mô-đun + số chứng nhận; tải Excel có xem trước và báo lỗi, ghi một lần; chốt = Kết thúc kế hoạch; chứng nhận cấp theo mẫu.
 - [ ] Gói đào tạo theo thẻ `PkgCard`, mô-đun (mã năng lực, bộ kit PH3, bài PH1), Danh mục năng lực ở ⋮.
 - [ ] Báo cáo đào tạo theo `Dash.tsx` (đánh dấu trường chỉ số lượng, gom Phường / xã).
 - [ ] Menu 3 mục chính (Chương trình · Tổ chức · Báo cáo đào tạo), cổng giáo viên "Đào tạo của tôi".

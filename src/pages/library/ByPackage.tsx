@@ -326,12 +326,16 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   if (!loaded || !prep) return <p className="sub">Đang tải…</p>
   if (asCards) return <>
     {msg && <p className="msg">{msg}</p>}
+    {/* Hai hàng cố định (12/12): Khối + Thẻ | Bảng; hàng dưới: ô tìm (trái) · Học liệu · trạng thái · Tuần này */}
     <div className="libbar">
       <div className="seg" role="tablist" aria-label="Khối">{grades.map(g => <button key={g} type="button" role="tab" aria-selected={!thisWeek && g === g0} className={!thisWeek && g === g0 ? 'on' : ''}
         onClick={() => { setCg(g); setThisWeek(false) }}>{gradeName(g)} <small className="sub">{sorted.filter(t => t.grade === g).length}</small></button>)}</div>
-      {!admin && (multi || nowWeek != null) && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
+      <span className="libend">{viewBtn}</span></div>
+    <div className="libbar lib2">
+      <input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />{admin && <ColFilter pin label="Học liệu" options={partOpts()} value={pf} onChange={setPf} fewNoSearch />}
       {admin && stageBar(sorted.filter(t => t.grade === g0))}
-      <span className="libend"><input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />{admin && <ColFilter pin label="Học liệu" options={partOpts()} value={pf} onChange={setPf} fewNoSearch />}{viewBtn}</span></div>
+      {!admin && (multi || nowWeek != null) && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}
+    </div>
     {!byTrack.length && <p className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : thisWeek && multi ? (teach ? 'Chưa có trường nào dạy theo phân phối đã ban hành trong tuần này và tuần sau.' : 'Đang tải…') : thisWeek ? 'Không có chủ đề nào dạy trong tuần này và tuần sau.' : 'Không có chủ đề phù hợp.'}</p>}
     {byTrack.map(({ tr, list }) => <section key={tr.code} className="libgrp" style={{ borderTopColor: PROGRAM_COLOR[tr.code] }}>
       <h3>{chip(tr.code)} {tr.name} <small className="sub">{list.length} chủ đề · {tiet(list)} tiết</small></h3>

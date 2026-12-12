@@ -334,6 +334,7 @@ Quản trị nền tảng → Lõi → **Cơ sở triển khai**: mỗi trườn
 ## Dữ liệu mẫu & chạy migration tự động
 
 **Cờ dữ liệu mẫu.** Khối dữ liệu mẫu trong migration chỉ chạy khi phiên kết nối có `app.seed_demo=on` (vd `PGOPTIONS="-c app.seed_demo=on" psql -f ...`). Không bật cờ (mặc định, gồm cả Supabase CLI và SQL Editor) thì migration chỉ tạo cấu trúc và danh mục hệ thống: đơn vị cung cấp KDI Education, vai trò & quyền mặc định, phân hệ PH1–PH5, 5 gói dịch vụ, danh mục tích hợp, cấu hình bảo mật. CSDL demo hiện tại đã có dữ liệu mẫu từ trước nên không bị ảnh hưởng.
+- Ngoại lệ có chủ đích: **214** (12/12/2026) xoá mọi đợt đào tạo cũ trên CSDL thật và điền dữ liệu đào tạo mẫu (gói đào tạo, 3 đợt) cho một trường đang dùng gói STEM; không chạy khi cờ `app.seed_demo=on` hoặc CSDL chưa có trường dùng gói.
 - Migration mới: **không** chèn dữ liệu mẫu trong migration. Nếu cần dữ liệu mẫu, bọc khối `do $$` bằng `if coalesce(current_setting('app.seed_demo', true), '') <> 'on' then return; end if;`. Bảng danh mục mới phải thêm vào danh sách cho phép trong `tests/clean_check.sql`, nếu không CI sẽ báo `CLEAN FAIL`.
 - Dựng CSDL demo mới từ đầu: chạy migration bằng psql với `PGOPTIONS="-c app.seed_demo=on"` (như `run.sh`).
 

@@ -36,7 +36,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] Tab **Giáo viên tham gia** của đợt (211, 12/12/2026): cây trường + bảng giáo viên, đổi Danh sách ↔ Số lượng từng trường, trường ghi số lượng nhập số GV rồi gửi duyệt như danh sách; KDI thêm giáo viên (chọn hoặc tải Excel khớp họ tên) thì danh sách thành Chờ duyệt (bỏ ô Duyệt luôn).
 - [x] Tab **Kết quả** nhập tay / Excel (212, 12/12/2026): đổi Tự tính ⇄ Nhập tay ở đầu thẻ; trường danh sách nhập giờ từng mô-đun, điểm, Đạt (gợi ý theo ngưỡng của gói); trường số lượng nhập theo mô-đun + số chứng nhận; tải Excel có xem trước và báo lỗi, ghi một lần; chốt = Kết thúc kế hoạch; chứng nhận cấp theo mẫu.
 - [x] (12/12, PR4) Gói đào tạo theo thẻ (tab Gói đào tạo của Chương trình đào tạo, KDI), mô-đun (mã năng lực, yêu cầu tối thiểu, bộ kit PH3, bài PH1), Danh mục năng lực ở ⋮. Chưa có: ảnh nền riêng cho gói đào tạo (dùng màu xoay vòng).
-- [ ] Báo cáo đào tạo theo `Dash.tsx` (đánh dấu trường chỉ số lượng, gom Phường / xã).
+- [x] (12/12, PR5) Báo cáo đào tạo theo `Dash.tsx`, gộp danh sách và số lượng (213). Chưa có: gom theo Phường / xã; trường ghi số lượng tính Đạt = số chứng nhận; giờ bồi dưỡng = giờ của đợt × số GV (chưa theo giờ thực tế từng mô-đun).
 - [ ] Menu 3 mục chính (Chương trình · Tổ chức · Báo cáo đào tạo), cổng giáo viên "Đào tạo của tôi".
 
 **Để bản 30/09/2027**

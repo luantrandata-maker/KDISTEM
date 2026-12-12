@@ -4421,6 +4421,9 @@ select pg_temp.chk('admin_kb', 'ĐT 212: BGH đọc kết quả trường mình'
 select pg_temp.chk('kdi', 'ĐT 212: số đạt lớn hơn số GV thì không ghi', $q$select training_count_save(plan, (select iso from iso210), jsonb_build_array(jsonb_build_object('unit_id', u1, 'teachers', 20, 'passed', 25))) from iso212$q$, 'ERR*');
 select pg_temp.chk('kdi', 'ĐT 212: KDI ghi số lượng theo mô-đun', $q$select training_count_save(plan, (select iso from iso210), jsonb_build_array(jsonb_build_object('unit_id', u1, 'teachers', 25, 'hours', 11, 'passed', 22)), 20) from iso212$q$, '1');
 select pg_temp.chk('kdi', 'ĐT 212: không ghi số lượng cho trường ghi danh sách', $q$select training_count_save(plan, (select kb from iso210), jsonb_build_array(jsonb_build_object('unit_id', u1, 'teachers', 5))) from iso212$q$, 'ERR*');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_count_save(plan, (select iso from iso210), jsonb_build_array(jsonb_build_object('unit_id', u1, 'teachers', 25, 'hours', 11, 'passed', 22)), 20) from iso212$q$, true);
+select pg_temp.chk('kdi', 'BC 213: báo cáo gộp danh sách và số lượng, kèm gói', $q$select string_agg(record_mode || ':' || enrolled || ':' || passed || ':' || certs || ':' || coalesce(pkg_title, '-'), ',' order by record_mode) from training_report_ph2() where plan_name = 'ISO212 đợt'$q$, 'count:25:20:20:ISO210 gói Cơ bản,list:1:1:0:ISO210 gói Cơ bản');
+select pg_temp.chk('admin_kb', 'BC 213: trường chỉ thấy dòng của trường mình', $q$select count(*) || ':' || min(record_mode) from training_report_ph2() where plan_name = 'ISO212 đợt'$q$, '1:list');
 update training_plans set closed_at = now() where name = 'ISO212 đợt';
 select pg_temp.chk('kdi', 'ĐT 212: đợt đã kết thúc thì khoá nhập kết quả', $q$select training_manual_save(plan, jsonb_build_array(jsonb_build_object('teacher_id', (select gv_b from iso210), 'score', 7))) from iso212$q$, 'ERR*');
 select pg_temp.chk('kdi', 'ĐT 212: đợt đã kết thúc thì không sửa thẳng bảng kết quả', $q$update training_unit_results set hours = 1 where plan_id = (select plan from iso212)$q$, 'ERR*');
@@ -4428,6 +4431,7 @@ set session_replication_role = replica;
 delete from certificates where plan_id = (select plan from iso212);
 delete from training_results where plan_id = (select plan from iso212);
 delete from training_unit_results where plan_id = (select plan from iso212);
+delete from training_unit_counts where plan_id = (select plan from iso212);
 delete from training_enrollments where plan_id = (select plan from iso212);
 delete from training_plan_orgs where plan_id = (select plan from iso212);
 delete from training_plan_items where plan_id = (select plan from iso212);

@@ -22,6 +22,7 @@ import { TrainingUnits } from './Units'
 import { ModulePanel } from './Modules'
 import { StatCards } from '../../components/StatCards'
 import { DataTable, type Col } from '../../components/DataTable'
+import { InfoTip } from '../../components/InfoTip'
 import { ProgramExams, ProgramEvalFrame, type FinalExam, type Frame } from './ExamFrame'
 import { useAllOrgs } from '../../components/OrgScope'
 
@@ -99,28 +100,27 @@ export function TrainingProgramsPage({ go }: { go?: (page: string) => void } = {
   if (view?.kind === 'open') return <ProgramDetail key={view.id + ':' + rk} id={view.id} admin={admin} go={go} onBack={() => { setView(null); reload() }}
     onOpen={id => { reload(); setView({ kind: 'open', id }) }} onMsg={m => { setMsg(m); reload() }} />
 
-  const baseStats = shown.map(p => stats.get(p.id)).filter(Boolean) as Stat[]
-  const totalContents = baseStats.reduce((a, x) => a + x.contents, 0)
   const scopeText = (p: TProgram) => p.scope === 'selected' ? `${targets.get(p.id) ?? 0} đơn vị được chọn` : 'Tất cả đơn vị'
   const progCols: Col<TProgram>[] = [
     { key: 'name', label: 'Chương trình đào tạo', fixed: true, values: p => [p.title], text: p => `${p.title} ${p.code} ${p.builder ?? ''}`,
-      cell: p => <><button type="button" className="namelink" onClick={() => { setMsg(null); setView({ kind: 'open', id: p.id }) }}>{p.title}</button><br /><small className="sub">{p.code} · v{p.version_no}{p.builder ? ` · XD: ${p.builder}` : ''}</small></> },
+      cell: p => <button type="button" className="namelink" title={`${p.code} · v${p.version_no}${p.builder ? ` · XD: ${p.builder}` : ''}`} onClick={e => { e.stopPropagation(); setMsg(null); setView({ kind: 'open', id: p.id }) }}>{p.title}</button> },
+    { key: 'ver', label: 'Phiên bản', text: p => `v${p.version_no}`, cell: p => `v${p.version_no}` },
     { key: 'ct', label: 'Loại', text: p => ctsOf(p).join(', '), values: ctsOf, cell: p => ctsOf(p).join(', ') || '—' },
     { key: 'lv', label: 'Cấp học', text: p => lvsOf(p).map(levelName).join(', '), values: p => lvsOf(p).map(levelName), cell: p => lvsOf(p).map(levelName).join(', ') || '—' },
     { key: 'aud', label: 'Đối tượng', off: true, text: p => p.audience ?? '', cell: p => p.audience || '—' },
-    { key: 'scope', label: 'Phạm vi áp dụng', off: true, text: scopeText, cell: p => <>{scopeText(p)}{effNote(p) && <><br /><small className="sub">{effNote(p)}</small></>}</> },
+    { key: 'scope', label: 'Phạm vi áp dụng', off: true, text: scopeText, cell: p => <span title={effNote(p) || undefined}>{scopeText(p)}</span> },
     { key: 'owner', label: 'Đơn vị tạo', off: true, text: p => owners.get(p.org_id) ?? '', cell: p => owners.get(p.org_id) ?? '—' },
-    { key: 'nsub', label: 'Số môn', text: p => String(stats.get(p.id)?.subjects ?? 0), cell: p => stats.get(p.id)?.subjects ?? 0 },
+    { key: 'nsub', label: 'Số môn / mô-đun', text: p => String(stats.get(p.id)?.subjects ?? 0), cell: p => stats.get(p.id)?.subjects ?? 0 },
     { key: 'ncont', label: 'Số nội dung', text: p => String(stats.get(p.id)?.contents ?? 0), cell: p => stats.get(p.id)?.contents ?? 0 },
     { key: 'hours', label: 'Số giờ', text: p => String(stats.get(p.id)?.hours ?? 0), cell: p => num(stats.get(p.id)?.hours ?? 0) },
     { key: 'mode', label: 'Hình thức', text: p => MODE[p.mode], cell: p => MODE[p.mode] },
-    { key: 'status', label: 'Trạng thái', text: p => STATUS[p.status][0], cell: p => <Chip tone={STATUS[p.status][1]}>{STATUS[p.status][0]}</Chip> },
-    { key: 'code', label: 'Mã · phiên bản', off: true, text: p => `${p.code} v${p.version_no}`, cell: p => <small>{p.code} · v{p.version_no}</small> },
-    { key: 'builder', label: 'Đơn vị xây dựng', off: true, text: p => p.builder ?? '', cell: p => p.builder || <small className="sub">—</small> },
-    { key: 'pass', label: 'Điều kiện đạt', off: true, text: p => `${p.pass_attendance}%`, cell: p => <small>Chuyên cần ≥ {p.pass_attendance}%{p.pass_score != null ? ` · điểm ≥ ${p.pass_score}` : ''}{p.need_product ? ' · có sản phẩm' : ''}</small> },
-    { key: 'comp', label: 'Năng lực hướng tới', off: true, text: p => `${p.competencies.length} năng lực`, cell: p => <small>{p.competencies.length ? `${p.competencies.length} năng lực · mức ${p.target_level}` : '—'}</small> },
-    { key: 'pub', label: 'Ngày phát hành', off: true, text: p => p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '', cell: p => <small>{p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '—'}</small> },
-    { key: 'upd', label: 'Cập nhật', off: true, cell: p => <small>{new Date(p.updated_at).toLocaleDateString('vi-VN')}</small> },
+    { key: 'status', label: 'Trạng thái', text: p => STATUS[p.status][0], cell: p => <span className={'pill ' + (STATUS[p.status][1] === 'good' ? 'good' : STATUS[p.status][1] === 'off' ? 'inactive' : 'warn')}>{STATUS[p.status][0]}</span> },
+    { key: 'code', label: 'Mã · phiên bản', off: true, text: p => `${p.code} v${p.version_no}`, cell: p => `${p.code} · v${p.version_no}` },
+    { key: 'builder', label: 'Đơn vị xây dựng', off: true, text: p => p.builder ?? '', cell: p => p.builder || '—' },
+    { key: 'pass', label: 'Điều kiện đạt', off: true, text: p => `${p.pass_attendance}%`, cell: p => `Chuyên cần ≥ ${p.pass_attendance}%${p.pass_score != null ? ` · điểm ≥ ${p.pass_score}` : ''}${p.need_product ? ' · có sản phẩm' : ''}` },
+    { key: 'comp', label: 'Năng lực hướng tới', off: true, text: p => `${p.competencies.length} năng lực`, cell: p => p.competencies.length ? `${p.competencies.length} năng lực · mức ${p.target_level}` : '—' },
+    { key: 'pub', label: 'Ngày phát hành', off: true, text: p => p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '', cell: p => p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '—' },
+    { key: 'upd', label: 'Cập nhật', off: true, cell: p => new Date(p.updated_at).toLocaleDateString('vi-VN') },
   ]
   return (
     <>
@@ -133,11 +133,11 @@ export function TrainingProgramsPage({ go }: { go?: (page: string) => void } = {
           sub: found.some(p => p.status === 'pending') ? `${found.filter(p => p.status === 'pending').length} chờ duyệt` : undefined },
         { k: 'off', icon: 'pause', value: found.filter(p => GROUP.off.includes(p.status)).length, label: 'Ngừng dùng' },
       ]} />}
-      {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-programs-v3" rows={shown} rowKey={p => p.id} cols={progCols}
+      {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-programs-v3" fit rows={shown} rowKey={p => p.id} cols={progCols} noun="chương trình"
+        onRow={p => { setMsg(null); setView({ kind: 'open', id: p.id }) }}
         empty={admin ? 'Chưa có chương trình đào tạo nào. Bấm "+ Thêm chương trình".' : 'Chưa có chương trình đào tạo nào được phát hành cho đơn vị.'}
         left={<>
-          <input placeholder="Tìm mã, tên, đối tượng…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
-          <small className="sub">{shown.length}/{list.length} chương trình · {baseStats.reduce((a, x) => a + x.subjects, 0)} môn · {totalContents} nội dung</small></>}
+          <input placeholder="Tìm mã, tên, đối tượng…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" /></>}
         right={admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setView({ kind: 'new' }) }}>+ Thêm chương trình</button></HeadAction>} />}
     </>
   )
@@ -614,32 +614,40 @@ function TrainingDeploy({ p, go }: { p: TProgram; go?: (page: string) => void })
   const orgs = new Set(rows.map(r => r.org_id)).size
   const planName = (id: string) => plans?.find(x => x.plan_id === id)?.training_plans?.name ?? ''
   return <section className="panel" style={{ display: 'grid', gap: 12 }}>
-    <div className="bar"><h3 style={{ margin: 0 }}>Kế hoạch đào tạo dùng chương trình ({plans?.length ?? '…'})</h3>
-      {go && p.status === 'published' && <button type="button" className="primary" onClick={() => go('Kế hoạch & lịch đào tạo')}>Lập kế hoạch đào tạo</button>}</div>
-    <p className="sub" style={{ margin: 0 }}>Chương trình đào tạo đến trường / nhà giáo qua Kế hoạch đào tạo: chọn chương trình đã phát hành, gán đơn vị tham gia và chỉ tiêu. Bảng dưới tính trên tất cả phiên bản của chương trình.</p>
-    {p.status !== 'published' && <p className="sub" style={{ margin: 0 }}>Phiên bản này chưa phát hành nên chưa chọn được trong kế hoạch mới.</p>}
-    {!plans ? <p className="sub">Đang tải…</p> : plans.length === 0 ? <p className="sub" style={{ margin: 0 }}>Chưa có kế hoạch đào tạo nào dùng chương trình này.</p> : <>
+    <div className="bar"><h3 style={{ margin: 0 }}>Đợt đào tạo dùng chương trình ({plans?.length ?? '…'})</h3>
+      <InfoTip>Tính trên tất cả phiên bản của chương trình. Chỉ phiên bản đã phát hành mới chọn được khi tạo đợt mới.</InfoTip>
+      {go && p.status === 'published' && <button type="button" className="primary" onClick={() => go('Kế hoạch & lịch đào tạo')}>Tạo đợt đào tạo</button>}</div>
+    {!plans ? <p className="sub">Đang tải…</p> : plans.length === 0 ? <p className="sub" style={{ margin: 0 }}>Chưa có đợt đào tạo nào dùng chương trình này.</p> : <>
       <StatCards items={[
-        { icon: 'layers', value: plans.length, label: 'Kế hoạch' },
+        { icon: 'layers', value: plans.length, label: 'Đợt' },
         { icon: 'school', value: orgs, label: 'Đơn vị tham gia' },
         { icon: 'users', value: sum('enrolled'), label: 'Nhà giáo đăng ký' },
         { icon: 'checkCircle', tone: 'good', value: sum('passed'), label: 'Đạt', sub: `${sum('certs')} chứng chỉ đã cấp` },
       ]} />
-      <div className="wrap"><table>
-        <thead><tr><th>Kế hoạch</th><th>Đơn vị lập</th><th>Năm học</th><th>Thời gian</th><th>Phiên bản</th><th>Chỉ tiêu</th><th>Trạng thái</th></tr></thead>
-        <tbody>{plans.map(x => { const k = x.training_plans!; const st = PLAN_ST[k.pub_status] ?? [k.pub_status, ''] ; return <tr key={x.plan_id + x.program_id}>
-          <td><b>{k.name}</b><br /><small className="sub">{k.plan_code}</small></td><td>{k.organizations?.name ?? '—'}</td><td>{k.year_name ?? '—'}</td>
-          <td><small>{[fmt(k.starts_on), fmt(k.ends_on)].filter(Boolean).join(' → ') || '—'}</small></td>
-          <td>v{vers.get(x.program_id) ?? '?'}</td><td>{x.quota ?? '—'}</td><td><Chip tone={st[1]}>{st[0]}</Chip></td></tr> })}</tbody>
-      </table></div>
+      <DataTable<DPlan> id="tp-deploy-plans" className="ttwrap" fitCols simple noFoot rows={plans} rowKey={x => x.plan_id + x.program_id} noun="đợt"
+        onRow={go ? () => go('Kế hoạch & lịch đào tạo') : undefined} cols={[
+          { key: 'n', label: 'Đợt', fixed: true, w: '30%', text: x => x.training_plans!.name, cell: x => <b title={x.training_plans!.plan_code ?? ''}>{x.training_plans!.name}</b> },
+          { key: 'o', label: 'Đơn vị lập', text: x => x.training_plans!.organizations?.name ?? '', cell: x => x.training_plans!.organizations?.name ?? '—' },
+          { key: 'y', label: 'Năm học', text: x => x.training_plans!.year_name ?? '', cell: x => x.training_plans!.year_name ?? '—' },
+          { key: 't', label: 'Thời gian', text: x => fmt(x.training_plans!.starts_on), cell: x => [fmt(x.training_plans!.starts_on), fmt(x.training_plans!.ends_on)].filter(Boolean).join(' → ') || '—' },
+          { key: 'v', label: 'Phiên bản', text: x => `v${vers.get(x.program_id) ?? '?'}`, cell: x => `v${vers.get(x.program_id) ?? '?'}` },
+          { key: 'q', label: 'Chỉ tiêu', text: x => String(x.quota ?? ''), cell: x => x.quota ?? '—' },
+          { key: 's', label: 'Trạng thái', text: x => (PLAN_ST[x.training_plans!.pub_status] ?? [x.training_plans!.pub_status])[0],
+            cell: x => { const st = PLAN_ST[x.training_plans!.pub_status] ?? [x.training_plans!.pub_status, '']; return <span className={'pill ' + (st[1] === 'good' ? 'good' : st[1] === 'off' ? 'inactive' : 'warn')}>{st[0]}</span> } },
+        ]} />
       <h3 style={{ margin: '8px 0 0' }}>Mức độ triển khai theo đơn vị</h3>
       {rows.length > 1 && <div className="distfilter">{orgF.node(rows.map(r => r.org_id))}</div>}
-      {rows.length === 0 ? <p className="sub" style={{ margin: 0 }}>Chưa có đơn vị nào được gán trong các kế hoạch đã ban hành.</p> : <div className="wrap"><table>
-        <thead><tr><th>Đơn vị</th><th>Kế hoạch</th><th>Chỉ tiêu</th><th>GV đăng ký</th><th>Chuyên cần</th><th>Đạt</th><th>Chưa đạt</th><th>Chứng chỉ</th></tr></thead>
-        <tbody>{rows.filter(r => orgF.fit(r.org_id)).map(r => <tr key={r.plan_id + r.org_id}>
-          <td><b>{r.org_name}</b></td><td><small>{planName(r.plan_id)}</small></td><td>{r.quota ?? '—'}</td><td>{r.enrolled}</td>
-          <td>{r.att_pct != null ? `${String(r.att_pct).replace('.', ',')}%` : '—'}</td><td>{r.passed}</td><td>{r.failed || 0}</td><td>{r.certs}</td></tr>)}</tbody>
-      </table></div>}
+      {rows.length === 0 ? <p className="sub" style={{ margin: 0 }}>Chưa có đơn vị nào được gán trong các đợt đã phát hành.</p>
+        : <DataTable<DRowM> id="tp-deploy-orgs" className="ttwrap" fitCols simple noFoot rows={rows.filter(r => orgF.fit(r.org_id))} rowKey={r => r.plan_id + r.org_id} noun="đơn vị" cols={[
+          { key: 'o', label: 'Đơn vị', fixed: true, w: '26%', text: r => r.org_name, cell: r => <b>{r.org_name}</b> },
+          { key: 'p', label: 'Đợt', text: r => planName(r.plan_id), cell: r => planName(r.plan_id) },
+          { key: 'q', label: 'Chỉ tiêu', text: r => String(r.quota ?? ''), cell: r => r.quota ?? '—' },
+          { key: 'e', label: 'GV đăng ký', text: r => String(r.enrolled), cell: r => r.enrolled },
+          { key: 'a', label: 'Chuyên cần', text: r => String(r.att_pct ?? ''), cell: r => r.att_pct != null ? `${String(r.att_pct).replace('.', ',')}%` : '—' },
+          { key: 'ps', label: 'Đạt', text: r => String(r.passed), cell: r => r.passed },
+          { key: 'f', label: 'Chưa đạt', text: r => String(r.failed || 0), cell: r => r.failed || 0 },
+          { key: 'c', label: 'Chứng chỉ', text: r => String(r.certs), cell: r => r.certs },
+        ]} />}
     </>}
   </section>
 }

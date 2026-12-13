@@ -24,9 +24,9 @@ import { TrainerPick } from './Trainers'
 import { PlanResults } from './ResultsWork'
 import { PlanCal } from './PlanCal'
 import { PlanExams } from './PlanExams'
-import { DataTable, type Col } from '../../components/DataTable'
+import { DataTable, type Col, type TreeOut } from '../../components/DataTable'
 import { StatCards } from '../../components/StatCards'
-import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
+import { GroupTree, groupNodes, groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 import { PlanTeachers, modeOf, type RecMode } from './PlanTeachers'
 import { StatusSwitch } from '../../components/StatusSwitch'
 import ImportExcel from '../../components/ImportExcel'
@@ -105,7 +105,7 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
   const [create, setCreate] = useState<{ node: ClsNode | null } | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [q, setQ] = useState('')
-  const [yr, setYr] = useState('')
+  const [yr, setYr] = useState<string[]>([])
   // Cây năm học bên trái bảng kế hoạch
   const [ysel, setYsel] = useGroupSel('training-plans-year')
   const cls = useCls('training')
@@ -133,7 +133,7 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
 
   const wait = (id: string) => orgs.filter(o => o.plan_id === id && o.status === 'submitted').length
   // Theo đơn vị, ô tìm; năm học chỉ lọc ở dạng Lịch (dạng Bảng dùng bộ lọc theo cột)
-  const shown = useMemo(() => (list ?? []).filter(p => (look !== 'cal' || !yr || p.year_name === yr) && ofl.fit([p.org_id, ...orgs.filter(o => o.plan_id === p.id).map(o => o.org_id)])
+  const shown = useMemo(() => (list ?? []).filter(p => (look !== 'cal' || !yr.length || yr.includes(p.year_name ?? '')) && ofl.fit([p.org_id, ...orgs.filter(o => o.plan_id === p.id).map(o => o.org_id)])
     && (!q || `${p.plan_code ?? ''} ${p.name} ${p.provider ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [list, orgs, yr, q, ofl, look])
 
   if (create) return <PlanCreate orgId={orgId} node={create.node} onClose={() => setCreate(null)} onSaved={id => { setCreate(null); reload(); setOpen(id) }} />
@@ -147,27 +147,28 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
   // Tên đơn vị chỉ cần khi danh sách có kế hoạch của nhiều đơn vị
   const multiOrg = all && new Set((list ?? []).map(p => p.org_id)).size > 1
   const planCols: Col<TPlan>[] = [
-    { key: 'name', label: 'Kế hoạch đào tạo', fixed: true, values: p => [p.name], text: p => `${p.name} ${p.plan_code ?? ''} ${multiOrg ? orgName(p.org_id) : ''}`,
-      cell: p => <><button type="button" className="namelink" onClick={() => { setMsg(null); setOpen(p.id) }}>{p.name}</button><br /><small className="sub">{[multiOrg && orgName(p.org_id), p.plan_code, span(p)].filter(Boolean).join(' · ')}</small></> },
-    { key: 'cls', label: 'Phân loại', text: crumb, cell: p => { const c = crumb(p); return c ? <small>{c}</small> : <small className="sub">—</small> } },
+    { key: 'name', label: 'Đợt đào tạo', fixed: true, values: p => [p.name], text: p => `${p.name} ${p.plan_code ?? ''} ${multiOrg ? orgName(p.org_id) : ''}`,
+      cell: p => <button type="button" className="namelink" title={[multiOrg && orgName(p.org_id), p.plan_code, span(p)].filter(Boolean).join(' · ')} onClick={e => { e.stopPropagation(); setMsg(null); setOpen(p.id) }}>{p.name}</button> },
+    { key: 'time', label: 'Thời gian', text: p => span(p), cell: p => span(p) || '—' },
+    { key: 'cls', label: 'Phân loại', text: crumb, off: true, cell: p => crumb(p) || '—' },
     { key: 'year', label: 'Năm học · đợt', text: p => [p.year_name, p.term && TERM[p.term]].filter(Boolean).join(' · '), cell: p => <span className="nowrap">{[p.year_name, p.term && TERM[p.term]].filter(Boolean).join(' · ') || '—'}</span> },
     { key: 'prog', label: 'Chương trình', values: p => items.filter(i => i.plan_id === p.id).map(i => i.training_programs?.title ?? ''), text: p => items.filter(i => i.plan_id === p.id).map(i => i.training_programs?.title ?? '').join(' '),
       cell: p => { const titles = items.filter(i => i.plan_id === p.id).sort((a, b) => a.seq - b.seq).map(i => i.training_programs?.title ?? '—')
-        return <span title={titles.length > 1 ? titles.join('\n') : undefined}>{titles.length ? <>{titles[0]}{titles.length > 1 && <small className="tpmore"> +{titles.length - 1}</small>}</> : <small className="sub">{p.pub_status === 'draft' ? 'Chưa chọn' : 'Kế hoạch cũ'}</small>}
-          {p.hours ? <><br /><small className="sub">{p.hours} giờ</small></> : null}</span> } },
+        return <span title={[...titles, p.hours ? `${p.hours} giờ` : ''].filter(Boolean).join('\n')}>{titles.length ? <>{titles[0]}{titles.length > 1 && <small className="tpmore"> +{titles.length - 1}</small>}</> : '—'}</span> } },
     { key: 'orgs', label: 'Trường', text: p => wait(p.id) > 0 ? 'Có danh sách chờ duyệt' : 'Không có danh sách chờ duyệt', cell: p => { const os = orgs.filter(o => o.plan_id === p.id), w = wait(p.id)
-      return <span className="nowrap">{os.length ? <>{os.length} trường{w > 0 && <><br /><Chip tone="warn">{w} chờ duyệt</Chip></>}</> : '—'}</span> } },
+      return <span className="nowrap">{os.length ? <>{os.length} trường{w > 0 && <> <Chip tone="warn">{w} chờ duyệt</Chip></>}</> : '—'}</span> } },
     { key: 'mode', label: 'Hình thức', off: true, values: p => [MODE[p.mode]], text: p => MODE[p.mode], cell: p => MODE[p.mode] },
-    { key: 'provider', label: 'Đơn vị tổ chức', off: true, text: p => p.provider ?? '', cell: p => p.provider || <small className="sub">—</small> },
-    { key: 'hours', label: 'Số giờ', off: true, text: p => String(p.hours ?? ''), cell: p => p.hours ?? <small className="sub">—</small> },
-    { key: 'max', label: 'Số học viên tối đa', off: true, text: p => String(p.max_learners ?? ''), cell: p => p.max_learners ?? <small className="sub">—</small> },
-    { key: 'reg', label: 'Hạn đăng ký', off: true, text: p => p.register_until ?? '', cell: p => <small>{p.self_register ? (p.register_until ? new Date(p.register_until).toLocaleDateString('vi-VN') : 'Mở') : 'Không tự đăng ký'}</small> },
-    { key: 'budget', label: 'Kinh phí', off: true, text: p => String(p.budget ?? ''), cell: p => p.budget != null ? <span className="num">{p.budget.toLocaleString('vi-VN')}</span> : <small className="sub">—</small> },
-    { key: 'st', label: 'Trạng thái', text: p => STATUS[p.pub_status][0] + (p.closed_at ? ' Đã kết thúc' : ''),
-      cell: p => { const st = STATUS[p.pub_status]; return <span className="nowrap">{st[1] === 'good' ? <span className="stdot">{st[0]}</span> : <Chip tone={st[1]}>{st[0]}</Chip>}{p.closed_at && <><br /><small className="sub">Đã kết thúc</small></>}</span> } },
+    { key: 'provider', label: 'Đơn vị tổ chức', off: true, text: p => p.provider ?? '', cell: p => p.provider || '—' },
+    { key: 'hours', label: 'Số giờ', off: true, text: p => String(p.hours ?? ''), cell: p => p.hours ?? '—' },
+    { key: 'max', label: 'Số học viên tối đa', off: true, text: p => String(p.max_learners ?? ''), cell: p => p.max_learners ?? '—' },
+    { key: 'reg', label: 'Hạn đăng ký', off: true, text: p => p.register_until ?? '', cell: p => p.self_register ? (p.register_until ? new Date(p.register_until).toLocaleDateString('vi-VN') : 'Mở') : 'Không tự đăng ký' },
+    { key: 'budget', label: 'Kinh phí', off: true, text: p => String(p.budget ?? ''), cell: p => p.budget != null ? <span className="num">{p.budget.toLocaleString('vi-VN')}</span> : '—' },
+    { key: 'st', label: 'Trạng thái', text: p => p.closed_at ? 'Đã kết thúc' : STATUS[p.pub_status][0],
+      cell: p => { const st = STATUS[p.pub_status]; return p.closed_at ? <span className="pill inactive">Đã kết thúc</span> : <span className={'pill ' + (st[1] === 'good' ? 'good' : st[1] === 'off' ? 'inactive' : 'warn')}>{st[0]}</span> } },
   ]
-  const table = (rows: TPlan[], empty: string, left?: ReactNode, right?: ReactNode, aside?: ReactNode) =>
-    <DataTable id="training-plans" className="tplist" rows={rows} rowKey={p => p.id} cols={planCols} empty={empty} left={left} right={right} aside={aside} />
+  const table = (rows: TPlan[], empty: string, left?: ReactNode, right?: ReactNode, tree?: (shown: TPlan[], all: TPlan[]) => TreeOut<TPlan>) =>
+    <DataTable id="training-plans" className="tplist" fit rows={rows} rowKey={p => p.id} cols={planCols} empty={empty} left={left} right={right} tree={tree}
+      onRow={p => { setMsg(null); setOpen(p.id) }} noun="đợt" />
   const schools = new Set(baseOrgs.map(o => o.org_id)).size
   return (
     <>
@@ -186,24 +187,22 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
             const f = ofl.node([...list.map(p => p.org_id), ...orgs.map(o => o.org_id)])
             const left = <>
               <input placeholder="Tìm mã, tên, đơn vị đào tạo…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
-              {look === 'cal' && <select value={yr} onChange={e => setYr(e.target.value)} aria-label="Năm học"><option value="">Tất cả năm học</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>}
+              {look === 'cal' && <MultiSelect value={yr} onChange={setYr} options={years.map(y => [y, y] as [string, string])} placeholder="Năm học" ariaLabel="Năm học" compact />}
               {f && <details className="morefilt"><summary>Bộ lọc{ofl.active && <b> •</b>}</summary><div className="panel">{f}</div></details>}
-              <small className="sub">{shown.length}/{list.length} kế hoạch · {schools} trường được gán{waiting > 0 && <> · <b>{waiting} danh sách chờ duyệt</b></>}</small></>
+              {waiting > 0 && <span className="pill warn" title={`${schools} trường được gán`}>{waiting} danh sách chờ duyệt</span>}</>
             const toggle = <span className="segmented viewtoggle" role="group" aria-label="Kiểu xem">{([['table', 'Bảng'], ['cal', 'Lịch']] as const).map(([k, l]) =>
               <button key={k} type="button" className={look === k ? 'on' : ''} aria-pressed={look === k} onClick={() => setLook(k)}>{l}</button>)}</span>
             const add = <>
               {/* Khung phân loại nằm cùng hàng công cụ, cạnh Bảng / Lịch */}
               <button type="button" onClick={() => { setTab('tree'); setMsg(null) }}>Khung phân loại</button>
-              {can && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setCreate({ node: null }) }}>+ Lập kế hoạch</button></HeadAction>}</>
+              {can && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setCreate({ node: null }) }}>+ Tạo đợt</button></HeadAction>}</>
             return look === 'cal' ? <>
               <div className="bar"><div className="tools">{left}</div><div className="tools">{toggle}{add}</div></div>
               <PlanCal plans={shown} label={p => [multiOrg && orgName(p.org_id), p.plan_code].filter(Boolean).join(' · ')} onOpen={id => { setMsg(null); setOpen(id) }} /></>
               : (() => {
-                // Cây năm học: chọn năm để lọc bảng (mục đã chọn không còn dòng nào thì coi như Tất cả)
-                const nodes = groupNodes(shown, p => [p.year_name ?? ''], { desc: true, label1: y => y, none: 'Chưa có năm học' })
-                const cur = ysel === 'all' || nodes.some(n => 'a:' + n.key === ysel) ? ysel : 'all'
-                return table(shown.filter(p => inGroup(cur, p.year_name ?? '')), list.length ? 'Không có kế hoạch nào khớp bộ lọc.' : can ? 'Chưa có kế hoạch đào tạo nào. Bấm "+ Lập kế hoạch".' : 'Chưa có kế hoạch đào tạo nào.', left, <>{toggle}{add}</>,
-                  list.length ? <GroupTree nodes={nodes} total={shown.length} sel={cur} onSel={setYsel} label="Nhóm theo năm học" unit="kế hoạch" /> : undefined)
+                // Cây năm học chạy theo bộ lọc của bảng (CLAUDE.md › 4)
+                return table(shown, list.length ? 'Không có đợt nào khớp bộ lọc.' : can ? 'Chưa có đợt đào tạo nào. Bấm "+ Tạo đợt".' : 'Chưa có đợt đào tạo nào.', left, <>{toggle}{add}</>,
+                  list.length ? groupTable<TPlan>(p => [p.year_name ?? ''], { sel: ysel, onSel: setYsel, label: 'Năm học', unit: 'đợt' }, { desc: true, label1: y => y, none: 'Chưa có năm học' }) : undefined)
               })()
           })()}
         </>}
@@ -337,7 +336,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const sProgs = useMemo(() => progs.map(g => ({ id: g.id, code: g.code, title: g.title, ct_code: g.ct_code,
     subjects: g.subjects.map(sj => ({ id: sj.id, title: sj.title, hours: sj.hours, contents: sj.contents.map(c => ({ id: c.id, title: c.title, hours: c.hours, mode: c.mode })) })) })), [progs])
   const sched = useSchedule(p ?? { id, org_id: '', mode: 'hybrid', starts_on: null, ends_on: null }, items, sProgs)
-  if (!p || !f) return <ElView back="Kế hoạch đào tạo" onBack={onBack} title="Đang tải…">{msg && <p className="msg">{msg[0]}</p>}</ElView>
+  if (!p || !f) return <ElView back="Đợt đào tạo" onBack={onBack} title="Đang tải…">{msg && <p className="msg">{msg[0]}</p>}</ElView>
 
   const edit = can && p.pub_status === 'draft'
   // Bản nháp mở thẳng chế độ soạn; đã phát hành mở chế độ xem, bấm bút để sửa lịch
@@ -450,17 +449,19 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     {EXAM_MODE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
   const progCodes = items.map((i, k) => ({ i, k, code: i.training_programs?.code ?? '', title: i.training_programs?.title ?? '—' }))
   const meta = [p.plan_code, p.year_name, p.term && TERM[p.term], span(p)].filter(Boolean).join(' · ')
+  const infoDirty = JSON.stringify(toRow(f)) !== JSON.stringify(toRow({ name: p.name, year_name: p.year_name ?? '', term: p.term ?? '', mode: p.mode, provider: p.provider ?? '', starts_on: p.starts_on ?? '',
+    ends_on: p.ends_on ?? '', budget: p.budget == null ? '' : String(p.budget), note: p.note ?? '', max_learners: p.max_learners == null ? '' : String(p.max_learners) }))
   const doneEdit = () => { if (!sched.dirty || confirm('Lịch đang có thay đổi chưa lưu. Bỏ thay đổi?')) { if (sched.dirty) sched.reset(); setEditing(false) } }
 
   const head = <div className="disthead2">
-    <DetailHead back="Kế hoạch đào tạo" onBack={leave} />
+    <DetailHead back="Đợt đào tạo" onBack={leave} />
     <div className="distttl">
       <div className="distttlrow">
-        {editing && edit ? <input className="disttitlein" defaultValue={p.name} maxLength={200} aria-label="Tên kế hoạch" title="Bấm để sửa tên"
+        {editing && edit ? <input className="disttitlein" defaultValue={p.name} maxLength={200} aria-label="Tên đợt" title="Bấm để sửa tên"
           onBlur={e => { const v = e.target.value.trim(); if (v && v !== p.name) run(supabase.from('training_plans').update({ name: v }).eq('id', p.id)); else e.target.value = p.name }} />
           : <h2 className="disttitle">{p.name}</h2>}
         <Chip tone={STATUS[p.pub_status][1]}>{STATUS[p.pub_status][0]}</Chip>
-        {p.closed_at && <Chip tone="off">Đã kết thúc {new Date(p.closed_at).toLocaleDateString('vi-VN')}</Chip>}
+        {p.closed_at && <span className="pill inactive" title={`Đã chốt điểm danh, không nhận đăng ký, ghi danh thêm.${p.close_note ? ' Ghi chú: ' + p.close_note : ''}`}>Đã kết thúc {new Date(p.closed_at).toLocaleDateString('vi-VN')}</span>}
         {validity}
       </div>
       <small className="sub">{meta}{editing && <> · <span className={sched.dirty ? 'distunsaved' : undefined}>{sched.dirty ? 'Lịch chưa lưu' : 'Đã lưu'}</span></>}</small>
@@ -470,15 +471,17 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         !editing && editSched && { key: 'edit', label: 'Chỉnh sửa', icon: 'pencil', onClick: () => setEditing(true) },
         editing && { key: 'done', label: 'Xong', rank: 1, disabled: busy, onClick: doneEdit },
         editing && editSched && sched.dirty && { key: 'undo', label: 'Huỷ thay đổi', rank: 1, disabled: busy, onClick: sched.reset },
+        editing && edit && infoDirty && { key: 'info', label: 'Lưu thông tin', kind: 'primary', rank: 1, disabled: !f.name.trim() || badDates(f) || busy,
+          onClick: () => run(supabase.from('training_plans').update(toRow(f)).eq('id', p.id), 'Đã lưu thông tin.') },
         editing && editSched && { key: 'save', label: busy ? 'Đang lưu…' : 'Lưu lịch', kind: sched.dirty ? 'primary' : undefined, rank: 1, disabled: !sched.dirty || busy, onClick: saveSched },
         can && p.pub_status === 'draft' && { key: 'pub', label: 'Phát hành', kind: 'primary', rank: 1, disabled: warn.length > 0 || scErr.length > 0 || busy,
           title: warn.length ? 'Chưa phát hành được: ' + warn.join('; ') : scErr.length ? 'Lịch còn lỗi' : undefined, onClick: () => setStatus('published', `Đã phát hành ${p.plan_code}.`) },
         can && p.pub_status === 'published' && { key: 'assign', label: 'Gán trường', kind: 'primary', onClick: () => setAssign(true) },
-        can && p.pub_status === 'published' && !p.closed_at && { key: 'close', label: 'Kết thúc kế hoạch', rank: 4, onClick: closePlan },
-        can && !!p.closed_at && { key: 'reopen', label: 'Mở lại kế hoạch', rank: 4, onClick: reopenPlan },
-        can && p.pub_status === 'published' && { key: 'arch', label: 'Ngừng dùng', rank: 4, onClick: () => { if (confirm('Ngừng dùng kế hoạch này? Trường đã gán vẫn giữ danh sách.')) setStatus('archived', 'Đã chuyển sang Ngừng dùng.') } },
-        can && p.pub_status === 'archived' && { key: 'reuse', label: 'Dùng lại', onClick: () => setStatus('published', 'Đã dùng lại kế hoạch.') },
-        can && p.pub_status === 'draft' && { key: 'del', label: 'Xoá kế hoạch', icon: 'trash', kind: 'danger', onClick: del },
+        can && p.pub_status === 'published' && !p.closed_at && { key: 'close', label: 'Kết thúc đợt', rank: 4, onClick: closePlan },
+        can && !!p.closed_at && { key: 'reopen', label: 'Mở lại đợt', rank: 4, onClick: reopenPlan },
+        can && p.pub_status === 'published' && { key: 'arch', label: 'Ngừng dùng', rank: 4, onClick: () => { if (confirm('Ngừng dùng đợt này? Trường đã gán vẫn giữ danh sách.')) setStatus('archived', 'Đã chuyển sang Ngừng dùng.') } },
+        can && p.pub_status === 'archived' && { key: 'reuse', label: 'Dùng lại', onClick: () => setStatus('published', 'Đã dùng lại đợt.') },
+        can && p.pub_status === 'draft' && { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: del },
       ]} max={editing ? 5 : 2} />
     </span>
   </div>
@@ -497,7 +500,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     {!editing && p.note && <div className="distforrow"><span className="distforlab">Ghi chú</span><span className="distforpath" style={{ whiteSpace: 'pre-wrap' }}>{p.note}</span></div>}
   </div>
 
-  const schools = p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Phát hành kế hoạch trước, rồi gán trường và mở cho nhà giáo đăng ký.</p> : <div style={{ display: 'grid', gap: 12 }}>
+  const schools = p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa phát hành đợt.</p> : <div style={{ display: 'grid', gap: 12 }}>
       <SelfRegister p={p} can={can} regs={regs} orgs={orgs} names={names} onSave={(v, ok) => run(supabase.from('training_plans').update(v).eq('id', p.id), ok)}
         onInvite={() => load()} onReview={reviewReg} />
       <Capacity p={p} can={can} enr={enr.length} regs={regs} orgs={orgs} names={names}
@@ -516,7 +519,6 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
 
   if (!editing) return <div className="panel distpanel">
     {head}
-    {p.closed_at && <p className="sub" style={{ margin: '0 0 8px' }}>Kế hoạch đã kết thúc ngày {new Date(p.closed_at).toLocaleDateString('vi-VN')}: đã chốt điểm danh, không nhận đăng ký, ghi danh thêm.{p.close_note ? ` Ghi chú: ${p.close_note}` : ''}</p>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {forStrip}
     {tab === 'sched' ? <PlanSessions s={sched} plan={p} tabs={tabBar} extra={p.pub_status !== 'draft' ? <span><b>{orgs.length}</b> trường · <b>{enr.length}</b>{p.max_learners ? `/${p.max_learners}` : ''} GV</span> : undefined} />
@@ -524,7 +526,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         <h3 className="tptabh">{tabBar}{tab === 'reg' && can && p.pub_status === 'published' && !p.closed_at && <><span className="sp" /><button type="button" className="primary ttadd" onClick={() => setAdding(true)}>+ Thêm giáo viên</button></>}</h3>
         {tab === 'reg' && schools}
         {tab === 'exams' && <PlanExams planId={p.id} planOrg={p.org_id} items={items} can={can && !p.closed_at && p.pub_status !== 'archived'} />}
-        {tab === 'results' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Phát hành kế hoạch và ghi danh nhà giáo trước, rồi chấm kết quả và cấp chứng chỉ ở đây.</p>
+        {tab === 'results' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa phát hành đợt.</p>
           : <>
             <div className="ptbar"><span className="sub">Cách tính kết quả:</span>
               {can && !p.closed_at ? <StatusSwitch now={p.result_source === 'manual' ? 'Nhập tay / Excel' : 'Tự tính'} onError={m => setMsg([errText(m), true])}
@@ -546,15 +548,13 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     {edit && warn.length > 0 && <p className="warnline">Chưa phát hành được: {warn.join('; ')}.</p>}
     {forStrip}
     <details className="panel tpinfo" open={!p.year_name}>
-      <summary><b>Thông tin kế hoạch</b> <small className="sub">năm học, đợt, hình thức, thời gian, kinh phí, phân loại, cách làm bài kiểm tra</small></summary>
+      <summary><b>Thông tin đợt</b>{infoDirty && <small className="distunsaved"> · chưa lưu</small>}</summary>
       {edit ? <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
           <InfoFields f={f} set={setF} />
           <label className="field"><span>Phân loại</span><select value={p.node_id ?? ''} onChange={e => run(supabase.from('training_plans').update({ node_id: e.target.value || null }).eq('id', p.id), 'Đã đổi phân loại.')}>
             <option value="">— Chưa phân loại —</option>{finals.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
           <label className="field"><span>Cách làm bài kiểm tra</span><select value={p.exam_mode ?? 'content'} onChange={e => run(supabase.from('training_plans').update({ exam_mode: e.target.value }).eq('id', p.id), 'Đã đổi cách làm bài kiểm tra.')}>
-            {EXAM_MODE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-            <small className="sub">Giảng viên mở đề: nhà giáo chỉ vào làm khi giảng viên bấm "Mở đề" ở buổi học (Lịch đào tạo › mở buổi › Đề kiểm tra).</small></label>
-          <div className="formactions"><button type="button" className="primary" disabled={!f.name.trim() || badDates(f)} onClick={() => run(supabase.from('training_plans').update(toRow(f)).eq('id', p.id), 'Đã lưu thông tin.')}>Lưu thông tin</button></div>
+            {EXAM_MODE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         </div> : <div className="formgrid" style={{ marginTop: 12 }}><label className="field"><span>Cách làm bài kiểm tra</span>{examSel}</label></div>}
     </details>
     <section className="distsec2 first">
@@ -602,7 +602,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     <PlanSessions s={sched} plan={p} no={3} checks />
     <section className="distsec2">
       <h3><i>4</i>Gán trường & nhà giáo<span className="sp" />{can && p.pub_status === 'published' && <button type="button" className="primary" onClick={() => setAssign(true)}>Gán trường</button>}</h3>
-      <p className="sub" style={{ margin: 0 }}>{p.pub_status === 'draft' ? 'Phát hành kế hoạch rồi gán trường, duyệt danh sách nhà giáo.' : `${orgs.length} trường · ${enr.length} nhà giáo. Bấm “Xong” rồi mở thẻ Giáo viên tham gia để xem trường, duyệt nhà giáo.`}</p>
+      {p.pub_status !== 'draft' && <p style={{ margin: 0 }}><b>{orgs.length}</b> trường · <b>{enr.length}</b> nhà giáo</p>}
     </section>
   </div>
 }

@@ -240,7 +240,6 @@ export function ManualResults({ planId, planName, planMode, closed, can, orgs, e
         right={edit && <button type="button" className="primary" disabled={busy || (!Object.keys(cdraft).length && certN == null)} onClick={saveCnt}>Lưu</button>} />
       <label className="mrcert"><span>Số chứng nhận của trường trong đợt</span>
         {edit ? <input className="mrnum" inputMode="numeric" value={certN ?? (o.cert_count ?? '').toString()} onChange={x => setCertN(x.target.value)} aria-label="Số chứng nhận" /> : <b>{o.cert_count ?? '—'}</b>}</label>
-      <p className="sub" style={{ margin: 0 }}>Trường ghi theo số lượng: không có kết quả từng giáo viên; báo cáo đánh dấu "Chỉ số lượng".</p>
     </div>
   })() : null
 
@@ -261,7 +260,6 @@ export function ManualResults({ planId, planName, planMode, closed, can, orgs, e
 
   return <div className="mrwrap">
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {closed && <p className="sub" style={{ margin: 0 }}>Đợt đã kết thúc: kết quả đã chốt. Mở lại kế hoạch nếu cần sửa.</p>}
     <StatTiles items={tiles} />
     {countView && <>
       <div className="ptbar"><b>{nameOf(cur!.org_id)}</b><span className="pill warn">Số lượng</span></div>

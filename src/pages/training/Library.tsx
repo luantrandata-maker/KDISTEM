@@ -1,5 +1,7 @@
 // Học liệu đào tạo: cùng khuôn với Học liệu của chương trình giáo dục — quy trình 3 bước, 4 thẻ số liệu,
 // tab Học liệu theo chương trình (nút Cần chuẩn bị) | Danh mục học liệu (Nội dung, Bài giảng, Link tài liệu, Định mức vật tư, Kho hoạt động).
+import { DataTable } from '../../components/DataTable'
+import { InfoTip } from '../../components/InfoTip'
 import { Tabs } from '../teacher/common'
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import { HeadTabs } from '../../components/PageFrame'
@@ -150,12 +152,12 @@ function Needs({ d }: { d: Data | null }) {
       <div className="tools">
         <span className="segmented needseg" role="group" aria-label="Tổng hợp theo">
           <button type="button" className={by === 'prog' ? 'on' : ''} aria-pressed={by === 'prog'} onClick={() => setBy('prog')}>Theo chương trình</button>
-          <button type="button" className={by === 'plan' ? 'on' : ''} aria-pressed={by === 'plan'} onClick={() => setBy('plan')}>Theo kế hoạch tập huấn</button></span>
+          <button type="button" className={by === 'plan' ? 'on' : ''} aria-pressed={by === 'plan'} onClick={() => setBy('plan')}>Theo đợt đào tạo</button></span>
         {by === 'prog' ? <select value={pid} onChange={e => setPid(e.target.value)} aria-label="Chương trình đào tạo">
           {progs.map(x => <option key={x.id} value={x.id}>{x.code} · {x.title}{x.status !== 'published' ? ' · nháp' : ''}</option>)}</select>
         : !pl ? <small className="sub">Đang tải kế hoạch…</small>
-        : !pl.plans.length ? <small className="sub">Chưa có kế hoạch tập huấn nào có chương trình.</small>
-        : <select value={planId} onChange={e => pickPlan(e.target.value)} aria-label="Kế hoạch tập huấn">
+        : !pl.plans.length ? <small className="sub">Chưa có đợt đào tạo nào có chương trình.</small>
+        : <select value={planId} onChange={e => pickPlan(e.target.value)} aria-label="Đợt đào tạo">
           {pl.plans.map(x => <option key={x.id} value={x.id}>{x.plan_code ? x.plan_code + ' · ' : ''}{x.name}{x.pub_status !== 'published' ? ' · nháp' : ''}</option>)}</select>}
         <label className="tools nowrap">Số học viên <input type="number" min={1} max={2000} value={people} onChange={e => setPeople(Math.max(1, Math.min(2000, Number(e.target.value) || 1)))} style={{ width: 80 }} aria-label="Số học viên" /></label>
         <label className="tools nowrap">Số nhóm <input type="number" min={1} max={200} value={groups} onChange={e => setGroups(Math.max(1, Math.min(200, Number(e.target.value) || 1)))} style={{ width: 80 }} aria-label="Số nhóm" /></label>
@@ -164,16 +166,17 @@ function Needs({ d }: { d: Data | null }) {
         [{ key: 'n', label: 'Thiết bị, vật tư', width: 34 }, { key: 'u', label: 'Đơn vị', width: 10 }, { key: 't', label: 'Tổng cần', width: 10 }, { key: 'd', label: 'Định mức', width: 30 }, { key: 's', label: 'Dùng ở', width: 40 }],
         rows.map(r => [r.name, r.unit, Math.round(r.total * 100) / 100, r.parts.join('; '), [...r.srcs].join('; ')]), 'Cần chuẩn bị')}>Xuất Excel</button></div>
     </div>
-    {by === 'plan' && plan && <small className="sub" style={{ display: 'block' }}>Kế hoạch gồm {plan.training_plan_items.length} chương trình: {plan.training_plan_items.map(i => d.progs.find(x => x.id === i.program_id)?.code ?? '?').join(', ')}
-      {' · '}{pl?.enr.get(plan.id) ? `${pl.enr.get(plan.id)} học viên đã ghi danh` : 'chưa có học viên ghi danh, tạm lấy theo chỉ tiêu'}. Chỉ tính các nội dung kế hoạch chọn học.</small>}
-    {by === 'plan' && plan && !rows.length && <p className="sub">Các chương trình trong kế hoạch này chưa có định mức vật tư.</p>}
-    <small className="sub">Tổng cho {by === 'plan' ? 'kế hoạch' : 'một khoá'} {people} học viên, {groups} nhóm. Vật tư ghi “mỗi sản phẩm” trong bài giảng được tính theo nhóm.</small>
-    <div className="wrap"><table className="libtable">
-      <thead><tr><th>Thiết bị, vật tư</th><th>Đơn vị</th><th>Tổng cần</th><th>Định mức</th><th>Dùng ở</th></tr></thead>
-      <tbody>{rows.map(r => <tr key={r.name + '|' + r.unit}>
-        <td><b>{r.name}</b></td><td>{r.unit || '—'}</td><td><b>{fmt(r.total)}</b></td>
-        <td style={{ whiteSpace: 'normal' }}><small>{r.parts.join('; ')}</small></td>
-        <td style={{ whiteSpace: 'normal' }}><small className="sub">{[...r.srcs].join('; ')}</small></td></tr>)}</tbody>
-    </table></div>
+    <DataTable<(typeof rows)[number]> id="training-need" fit noun="vật tư" rows={rows} rowKey={r => r.name + '|' + r.unit}
+      empty={by === 'plan' && plan ? 'Các chương trình trong đợt này chưa có định mức vật tư.' : 'Chưa có định mức vật tư.'}
+      left={<InfoTip>Tổng cho {by === 'plan' ? 'đợt' : 'một khoá'} {people} học viên, {groups} nhóm. Vật tư ghi “mỗi sản phẩm” trong bài giảng được tính theo nhóm.
+        {by === 'plan' && plan && <> Đợt gồm {plan.training_plan_items.length} chương trình: {plan.training_plan_items.map(i => d.progs.find(x => x.id === i.program_id)?.code ?? '?').join(', ')}
+          {' · '}{pl?.enr.get(plan.id) ? `${pl.enr.get(plan.id)} học viên đã ghi danh` : 'chưa có học viên ghi danh, tạm lấy theo chỉ tiêu'}. Chỉ tính các nội dung đợt chọn học.</>}</InfoTip>}
+      cols={[
+        { key: 'n', label: 'Thiết bị, vật tư', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },
+        { key: 'u', label: 'Đơn vị', text: r => r.unit, cell: r => r.unit || '—' },
+        { key: 't', label: 'Tổng cần', text: r => String(r.total), cell: r => <b>{fmt(r.total)}</b> },
+        { key: 'd', label: 'Định mức', text: r => r.parts.join('; '), cell: r => <span title={r.parts.join('; ')}>{r.parts.join('; ')}</span> },
+        { key: 's', label: 'Dùng ở', text: r => [...r.srcs].join('; '), values: r => [...r.srcs], cell: r => <span title={[...r.srcs].join('\n')}>{[...r.srcs].join('; ')}</span> },
+      ]} />
   </>
 }

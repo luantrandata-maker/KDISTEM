@@ -6,7 +6,8 @@ const ProgramDetail = lazy(() => import('./Programs').then(m => ({ default: m.Pr
 import { supabase } from '../../lib/supabase'
 import { OrgPick } from '../../components/OrgScope'
 import { downloadXlsx } from '../../lib/sheet'
-import { ElView } from '../../components/ElView'
+import { ElView, HeadSave } from '../../components/ElView'
+import { InfoTip } from '../../components/InfoTip'
 import { Chip } from '../dist/Editor'
 import { schoolYear } from '../department/Governance'
 import { LevelChip, useCompetencies, resetCompetencies, LV_NAME, SLV_NAME, type Comp } from '../competency'
@@ -16,7 +17,7 @@ import { useOrgFilters } from '../../components/OrgFilters'
 import { LevelNames } from '../settings/Custom'
 import { StatCards } from '../../components/StatCards'
 import { DataTable, type Col } from '../../components/DataTable'
-import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
+import { GroupTree, groupTable, useGroupSel } from '../../components/GroupTree'
 import { Icon } from '../../components/Icon'
 
 const m133 = (m: string) => /schema cache|does not exist|Could not find/i.test(m) ? 'Hãy chạy migration 133 trên Supabase.' : errText(m)
@@ -52,25 +53,20 @@ export function AssessmentRoundsPage({ orgId }: { orgId: string }) {
   const all = rows ?? []
   const found = all.filter(r => !q || r.name.toLowerCase().includes(q.toLowerCase()))
   // Cây năm học bên trái bảng
-  const ynodes = groupNodes(found, r => [r.school_year ?? ''], { desc: true, none: 'Chưa có năm học' })
-  const ycur = ysel === 'all' || ynodes.some(n => ysel === 'a:' + n.key) ? ysel : 'all'
-  const shown = found.filter(r => inGroup(ycur, r.school_year ?? ''))
-  const openN = all.filter(r => r.status === 'open').length
   const add = () => { setMsg(null); setCreating(true) }
   return <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="training-rounds" rows={shown} rowKey={r => r.id}
-      aside={found.length ? <GroupTree label="Năm học" nodes={ynodes} total={found.length} sel={ycur} onSel={setYsel} /> : undefined} cols={[
-      { key: 'name', label: 'Đợt', fixed: true, text: r => r.name, cell: r => <button type="button" className="namelink" onClick={() => setOpen(r.id)}>{r.name}</button> },
+    {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="training-rounds" fit noun="đợt" rows={found} rowKey={r => r.id} onRow={r => setOpen(r.id)}
+      tree={found.length ? groupTable<Round>(r => [r.school_year ?? ''], { sel: ysel, onSel: setYsel, label: 'Năm học', unit: 'đợt' }, { desc: true, none: 'Chưa có năm học' }) : undefined} cols={[
+      { key: 'name', label: 'Đợt', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },
       { key: 'org', label: 'Đơn vị mở', text: r => r.organizations?.name ?? '', cell: r => r.organizations?.name ?? '—' },
       { key: 'year', label: 'Năm học', text: r => r.school_year, cell: r => r.school_year },
       { key: 'time', label: 'Thời gian', cell: r => `${vnDate(r.opens_on)} – ${vnDate(r.due_on)}` },
       { key: 'lv', label: 'Mức yêu cầu', text: r => `Mức ${r.target_level} · ${LV_NAME[r.target_level - 1]}`, cell: r => `Mức ${r.target_level} · ${LV_NAME[r.target_level - 1]}` },
       { key: 'st', label: 'Trạng thái', text: r => roundSt(r)[0], cell: r => { const st = roundSt(r); return <Chip tone={st[1]}>{st[0]}</Chip> } },
     ] as Col<Round>[]}
-      empty={<small className="sub">{all.length ? 'Không có đợt nào khớp bộ lọc.' : `Chưa có đợt đánh giá nào.${can ? ' Bấm "+ Mở đợt đánh giá" để bắt đầu.' : ''}`}</small>}
-      left={<><input placeholder="Tìm tên đợt…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đợt đánh giá" />
-        <small className="sub">{shown.length}/{all.length} đợt · {openN} đang mở</small></>}
+      empty={all.length ? 'Không có đợt nào khớp bộ lọc.' : 'Chưa có đợt đánh giá nào.'}
+      left={<input placeholder="Tìm tên đợt…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đợt đánh giá" />}
       right={can && <HeadAction><button type="button" className="primary ttadd" onClick={add}>+ Mở đợt đánh giá</button></HeadAction>} />}
   </>
 }
@@ -195,12 +191,12 @@ function RoundDetail({ r, onBack, onChanged }: { r: Round; onBack: () => void; o
       { icon: 'checkCircle', tone: pct(tot.m, tot.t) >= 80 ? 'good' : 'warn', value: `${pct(tot.m, tot.t)}%`, label: 'Trường đã đánh giá', sub: `${tot.m}/${tot.t} GV` },
     ]} />
     <section className="panel" style={{ marginTop: 14 }}>
-      {!rows ? <p className="sub">Đang tải…</p> : <div className="wrap"><table className="libtable">
-        <thead><tr><th>Trường</th><th>Số GV</th><th>Tự đánh giá</th><th>Trường đánh giá</th></tr></thead>
-        <tbody>{all.map(x => <tr key={x.org_id}><td>{x.org_name}</td><td>{x.teachers}</td>
-          <td><Bar v={pct(x.self_done, x.teachers)} /> {x.self_done}/{x.teachers}</td><td><Bar v={pct(x.manager_done, x.teachers)} /> {x.manager_done}/{x.teachers}</td></tr>)}
-          {!all.length && <tr><td colSpan={4}><small className="sub">Chưa có nhà giáo trong phạm vi đợt.</small></td></tr>}</tbody>
-      </table></div>}
+      {!rows ? <p className="sub">Đang tải…</p> : <DataTable<(typeof all)[number]> id="round-progress" fit rows={all} rowKey={x => x.org_id} noun="trường" empty="Chưa có nhà giáo trong phạm vi đợt." cols={[
+        { key: 'n', label: 'Trường', fixed: true, text: x => x.org_name, cell: x => <b>{x.org_name}</b> },
+        { key: 't', label: 'Số GV', text: x => String(x.teachers), cell: x => x.teachers },
+        { key: 's', label: 'Tự đánh giá', text: x => String(pct(x.self_done, x.teachers)), cell: x => <span className="nowrap"><Bar v={pct(x.self_done, x.teachers)} /> {x.self_done}/{x.teachers}</span> },
+        { key: 'm', label: 'Trường đánh giá', text: x => String(pct(x.manager_done, x.teachers)), cell: x => <span className="nowrap"><Bar v={pct(x.manager_done, x.teachers)} /> {x.manager_done}/{x.teachers}</span> },
+      ]} />}
     </section></>}
   </ElView>
 }
@@ -317,7 +313,7 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
         <select value={year} onChange={e => setYear(e.target.value)} aria-label="Năm học">{years().map(y => <option key={y} value={y}>Năm học {y}</option>)}</select>
         <select value={target} onChange={e => setTarget(+e.target.value)} aria-label="Mức yêu cầu">{[2, 3, 4].map(l => <option key={l} value={l}>Yêu cầu từ Mức {l} ({LV_NAME[l - 1]})</option>)}</select>
         <MultiFilters defs={of.defs} f={mf} />
-        <span className="infotip" tabIndex={0} title={GAP_NOTE} aria-label={GAP_NOTE}>ⓘ Cách tính</span></>
+        <InfoTip>{GAP_NOTE} Nút ghi danh hiện khi trường có đợt được giao đang chọn nhà giáo và đợt đó có chương trình được gợi ý.</InfoTip></>
       const right = <>
         <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{([['school', 'Theo trường'], ['teacher', 'Theo nhà giáo']] as const).map(([k, l]) =>
           <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
@@ -325,21 +321,21 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
       if (!rows) return <p className="sub">Đang tải…</p>
       type BS = (typeof bySchool)[number]
       type BT = (typeof byTeacher)[number]
-      if (view === 'school') return <DataTable id="comp-gaps-school" rows={bySchool} rowKey={s => s.id} onRow={s => { mf.set('school', [s.id]); setView('teacher') }} aside={tree} left={left} right={right}
-        empty={<small className="sub">Không có thiếu hụt.</small>} cols={[
+      if (view === 'school') return <DataTable id="comp-gaps-school" fit noun="trường" rows={bySchool} rowKey={s => s.id} onRow={s => { mf.set('school', [s.id]); setView('teacher') }} aside={tree} left={left} right={right}
+        empty="Không có thiếu hụt." cols={[
           { key: 'name', label: 'Trường', fixed: true, text: s => s.name, cell: s => s.name },
           { key: 'n', label: 'GV có thiếu hụt', cell: s => <b>{s.teachers.size}</b> },
-          ...comps.map(c => ({ key: 'c_' + c.key, label: c.name, cell: (s: BS) => s.per[c.key] ?? <small className="sub">0</small> })),
+          ...comps.map(c => ({ key: 'c_' + c.key, label: c.name, cell: (s: BS) => s.per[c.key] ?? 0 })),
         ] as Col<BS>[]} />
       return <>
-        <DataTable id="comp-gaps-teacher" rows={byTeacher.slice(0, 300)} rowKey={gs => gs[0].teacher_id} onRow={gs => setRowT(gs[0].teacher_id)} aside={tree} left={left} right={right}
-          empty={<small className="sub">{all.length ? 'Không có nhà giáo nào khớp.' : 'Không có nhà giáo dưới mức yêu cầu (trong số nhà giáo đã có kết quả đánh giá năm học này).'}</small>} cols={[
-            { key: 'name', label: 'Nhà giáo', fixed: true, text: gs => `${gs[0].teacher_name} ${gs[0].org_name ?? ''}`, cell: gs => <><b>{gs[0].teacher_name}</b><br /><small className="sub">{gs[0].org_name ?? '—'}</small></> },
+        <DataTable id="comp-gaps-teacher" fit noun="nhà giáo" rows={byTeacher.slice(0, 300)} rowKey={gs => gs[0].teacher_id} onRow={gs => setRowT(gs[0].teacher_id)} aside={tree} left={left} right={right}
+          empty={all.length ? 'Không có nhà giáo nào khớp.' : 'Không có nhà giáo dưới mức yêu cầu.'} cols={[
+            { key: 'name', label: 'Nhà giáo', fixed: true, text: gs => `${gs[0].teacher_name} ${gs[0].org_name ?? ''}`, cell: gs => <b>{gs[0].teacher_name}</b> },
+            { key: 'org', label: 'Trường', text: gs => gs[0].org_name ?? '', cell: gs => gs[0].org_name ?? '—' },
             { key: 'gap', label: 'Năng lực dưới mức yêu cầu', text: gs => gs.map(g => g.competency_name).join(', '),
               cell: gs => gs.map(g => <div key={g.competency} className="gaprow">{g.competency_name} <LevelChip v={g.level} comp={comps.find(c => c.key === g.competency)} /></div>) },
             { key: 'sug', label: 'Chương trình đào tạo gợi ý', cell: sugList },
           ] as Col<BT>[]} />
-        {plans.length === 0 && byTeacher.length > 0 && <small className="sub">Nút ghi danh hiện khi trường có kế hoạch được giao đang chọn nhà giáo và kế hoạch đó có chương trình được gợi ý.</small>}
       </>
     })()}
   </>
@@ -401,11 +397,11 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
     setEdit({ key: A.prefix, audience, grp: comps[comps.length - 1]?.grp ?? A.grp, name: '', description: '', levels: ['', '', '', ''], sort: (comps[comps.length - 1]?.sort ?? 100) + 10 })
   }
   if (edit) return <ElView back={A.title} onBack={() => { setEdit(null); setMsg(null) }} title={isNew ? 'Thêm năng lực' : edit.name}
-    sub={isNew ? 'Mã năng lực không đổi được sau khi lưu vì kết quả đánh giá lưu theo mã.' : <>{edit.key} · {edit.grp}</>}>
+    sub={isNew ? undefined : <>{edit.key} · {edit.grp}</>} actions={<HeadSave onCancel={() => { setEdit(null); setMsg(null) }} onSave={save} />}>
     {msg && msg[1] && <p className="msg" role="alert"><b>{msg[0]}</b></p>}
     <section className="panel" style={{ display: 'grid', gap: 10 }}>
       <div className="formgrid">
-        <label className="field"><span>Mã *</span><input value={edit.key} disabled={!isNew} onChange={e => setEdit({ ...edit, key: e.target.value })} placeholder={A.example} /></label>
+        <label className="field"><span>Mã *</span><input title="Mã năng lực không đổi được sau khi lưu vì kết quả đánh giá lưu theo mã." value={edit.key} disabled={!isNew} onChange={e => setEdit({ ...edit, key: e.target.value })} placeholder={A.example} /></label>
         <label className="field"><span>Tên năng lực *</span><input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
         <label className="field"><span>Nhóm</span><input list={'cgrp-' + audience} value={edit.grp} onChange={e => setEdit({ ...edit, grp: e.target.value })} />
           <datalist id={'cgrp-' + audience}>{groups.map(g => <option key={g} value={g} />)}</datalist></label>
@@ -414,7 +410,6 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
       <label className="field"><span>Mô tả</span><textarea rows={2} value={edit.description ?? ''} onChange={e => setEdit({ ...edit, description: e.target.value })} /></label>
       <div className="formgrid">{edit.levels.map((l, i) => <label key={i} className="field"><span>{lvLabel(i)}</span>
         <textarea rows={3} value={l} onChange={e => setEdit({ ...edit, levels: edit.levels.map((x, k) => k === i ? e.target.value : x) })} /></label>)}</div>
-      <div className="formactions"><button type="button" onClick={() => { setEdit(null); setMsg(null) }}>Huỷ</button> <button type="button" className="primary" onClick={save}>{isNew ? 'Thêm năng lực' : 'Lưu'}</button></div>
     </section>
   </ElView>
   if (view) {
@@ -425,10 +420,10 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
         {view.description && <p style={{ margin: 0 }}>{view.description}</p>}
-        <div className="wrap"><table className="libtable">
-          <thead><tr><th style={{ width: 200 }}>Mức</th><th>Mô tả</th></tr></thead>
-          <tbody>{view.levels.map((l, i) => <tr key={i}><td><b>{lvLabel(i)}</b></td><td>{l || <small className="sub">Chưa mô tả</small>}</td></tr>)}</tbody>
-        </table></div>
+        <DataTable<{ i: number; l: string }> id="comp-levels" fitCols simple noFoot noTools className="ttwrap" rows={view.levels.map((l, i) => ({ i, l }))} rowKey={x => String(x.i)} cols={[
+          { key: 'lv', label: 'Mức', fixed: true, w: '25%', cell: x => <b>{lvLabel(x.i)}</b> },
+          { key: 'd', label: 'Mô tả', cell: x => x.l || '—' },
+        ]} />
         <small className="sub">Mã <b>{view.key}</b> · Nhóm <b>{view.grp}</b> · Thứ tự hiển thị <b>{view.sort}</b></small>
         <div><b>Nơi đang dùng</b>{usage === null ? <small className="sub"> · đang kiểm tra…</small>
           : used ? <ul style={{ margin: '6px 0 0' }}>{usage.map(u => <li key={u.source}>{u.source}: {u.n}</li>)}</ul>
@@ -448,17 +443,16 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
     })()}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {names && <LevelNames keys={[audience === 'teacher' ? 'comp_level_teacher' : 'comp_level_student']} />}
-    <DataTable id={'comp-framework-v2-' + audience} rows={list} rowKey={c => c.key} cols={[
-      { key: 'name', label: 'Năng lực', fixed: true, text: c => `${c.name} ${c.key}`, cell: c => <><button type="button" className="namelink" onClick={() => { setMsg(null); setView(c) }}>{c.name}</button></> },
-      { key: 'code', label: 'Mã', text: c => c.key, cell: c => <small className="sub">{c.key}</small> },
-      { key: 'desc', label: 'Mô tả', off: true, text: c => c.description ?? '', cell: c => <small>{c.description}</small> },
-      { key: 'grp', label: 'Nhóm', text: c => c.grp, cell: c => <small>{c.grp}</small> },
-      ...A.levels.map((_, i) => ({ key: 'lv' + i, label: lvLabel(i), text: (c: Comp) => c.levels[i] ?? '', cell: (c: Comp) => <small>{c.levels[i]}</small> })),
+    <DataTable id={'comp-framework-v2-' + audience} fit noun="năng lực" onRow={c => { setMsg(null); setView(c) }} rows={list} rowKey={c => c.key} cols={[
+      { key: 'name', label: 'Năng lực', fixed: true, text: c => `${c.name} ${c.key}`, cell: c => <b title={c.description ?? undefined}>{c.name}</b> },
+      { key: 'code', label: 'Mã', text: c => c.key, cell: c => c.key },
+      { key: 'desc', label: 'Mô tả', off: true, text: c => c.description ?? '', cell: c => c.description || '—' },
+      { key: 'grp', label: 'Nhóm', text: c => c.grp, cell: c => c.grp },
+      ...A.levels.map((_, i) => ({ key: 'lv' + i, label: lvLabel(i), text: (c: Comp) => c.levels[i] ?? '', cell: (c: Comp) => <span title={c.levels[i] ?? ''}>{c.levels[i] || '—'}</span> })),
     ] as Col<Comp>[]}
-      empty={<small className="sub">{comps.length ? 'Không có năng lực nào khớp.' : 'Chưa có năng lực nào.'}</small>}
-      left={<small className="sub">{list.length} năng lực</small>}
+      empty={comps.length ? 'Không có năng lực nào khớp.' : 'Chưa có năng lực nào.'}
+      left={!compact ? <InfoTip>{A.intro} Sửa mô tả mức có hiệu lực ngay; mã năng lực không đổi được vì kết quả đã lưu theo mã.</InfoTip> : undefined}
       right={<><button type="button" onClick={() => setNames(!names)}>{names ? 'Đóng tên các mức' : 'Đổi tên các mức'}</button>
         <HeadAction><button type="button" className="primary ttadd" onClick={add}>+ Thêm năng lực</button></HeadAction></>} />
-    {!compact && <div className="tablenote"><p style={{ margin: 0 }}>{A.intro} Sửa mô tả mức có hiệu lực ngay; mã năng lực không đổi được vì kết quả đã lưu theo mã.</p></div>}
   </>
 }

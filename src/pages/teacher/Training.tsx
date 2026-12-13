@@ -1,3 +1,4 @@
+import { InfoTip } from '../../components/InfoTip'
 import { useEffect, useState } from 'react'
 import { trackName } from '../../lib/stemTracks'
 import { supabase } from '../../lib/supabase'
@@ -106,7 +107,8 @@ export function TeacherTrainingSchedule({ teacherId }: TProps) {
       </div>}
       {ok && <p className="sub" role="status"><b>{ok}</b></p>}
       {err && <p className="sub" role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
-      <div style={{ margin: '14px 0' }}>
+      <div style={{ margin: '14px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <InfoTip>Bạn tự điểm danh "có mặt" trong khung giờ điểm danh của buổi (có buổi mở trước giờ học hoặc vẫn mở sau khi kết thúc); buổi trực tiếp cần nhập mã giảng viên đưa. Không dự được thì bấm "Xin vắng" trước khi buổi kết thúc. Ghi nhận vắng hoặc sửa điểm danh do đơn vị tổ chức thực hiện.</InfoTip>
         <Tabs value={tab} onChange={setTab} items={[
           ['all', 'Tất cả', rows.length], ['live', STATE_LABEL.live, n('live')],
           ['upcoming', 'Sắp diễn ra', n('upcoming')], ['done', STATE_LABEL.done, n('done')],
@@ -143,7 +145,7 @@ export function TeacherTrainingSchedule({ teacherId }: TProps) {
           {shown.length === 0 && <tr><td colSpan={5}>{rows.length === 0 ? 'Bạn chưa được ghi danh vào buổi đào tạo nào.' : 'Không có buổi phù hợp.'}</td></tr>}
         </tbody>
       </table></div>
-      <p className="sub" style={{ marginTop: 10 }}>Bạn tự điểm danh "có mặt" trong khung giờ điểm danh của buổi (có buổi mở trước giờ học hoặc vẫn mở sau khi kết thúc); buổi trực tiếp cần nhập mã giảng viên đưa. Không dự được thì bấm "Xin vắng" trước khi buổi kết thúc. Ghi nhận vắng hoặc sửa điểm danh do đơn vị tổ chức thực hiện.</p>
+
     </>
   )
 }

@@ -120,6 +120,7 @@ const CertTemplatesPage = lazy(() => import('./pages/training/Certificates').the
 const TeacherCertificates = lazy(() => import('./pages/training/Certificates').then(m => ({ default: m.TeacherCertificates })))
 const CertVerify = lazy(() => import('./pages/training/Certificates').then(m => ({ default: m.CertVerify })))
 const CheckInLanding = lazy(() => import('./pages/training/CheckIn').then(m => ({ default: m.CheckInLanding })))
+const TeacherTrainingMine = lazy(() => import('./pages/teacher/TrainingMine').then(m => ({ default: m.TeacherTrainingMine })))
 const TeacherTrainingRegister = lazy(() => import('./pages/teacher/TrainingRegister').then(m => ({ default: m.TeacherTrainingRegister })))
 const TrainingMaterials = lazy(() => import('./pages/training/Materials').then(m => ({ default: m.TrainingMaterials })))
 const TrainersPage = lazy(() => import('./pages/training/Trainers').then(m => ({ default: m.TrainersPage })))
@@ -388,7 +389,9 @@ const SCHOOL: PageMap = {
   'Chương trình giáo dục': SchoolEduProgram,
   'Hồ sơ Trường học': SchoolProfile,
   'Chương trình đào tạo': TrainingProgramsPage,
-  'Kế hoạch đào tạo': SchoolTrainingPlans,
+  // PH2 · PR D (13/12): Đợt đào tạo (kế hoạch + lịch), Kết quả & chứng chỉ; trang cũ giữ cho liên kết cũ
+  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingSchedule], ['Lớp học ảo', VirtualClass]]} />,
+  'Kết quả & chứng chỉ': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', TrainingCertificatesPage]]} />,
   // Lớp học ảo (buổi trực tuyến) chuyển vào Lịch đào tạo; Bài giảng thành Học liệu đào tạo
   'Lịch đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Lịch đào tạo', TrainingSchedule], ['Lớp học ảo', VirtualClass]]} />,
   'Học liệu đào tạo': trainingMaterialTabs(TrainingLessons),
@@ -444,6 +447,9 @@ const TEACHER: PageMap = {
   'Hộp phê duyệt': ApprovalInbox,
   'Thư viện STEM': (p: any) => <TabbedPages {...p} tabs={[['Theo chương trình', LibraryPrograms], ['Kho học liệu', LibraryBrowse]]} />,
   'Định mức vật tư': MaterialNorms,
+  // PH2 · PR D (13/12): một mục "Đào tạo của tôi"; các trang cũ giữ cho liên kết cũ (?dk= mở thẳng Đăng ký đào tạo)
+  'Đào tạo của tôi': (p: any) => <FramedTabs {...p} tabs={[['Đợt của tôi', TeacherTrainingMine], ['Lịch học', TeacherTrainingSchedule], ['Khoá học của tôi', TeacherTrainingLearn],
+    ['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons], ['Đăng ký', TeacherTrainingRegister], ['Chứng chỉ', TeacherCertificates]]} />,
   'Lịch đào tạo': TeacherTrainingSchedule,
   'Đăng ký đào tạo': TeacherTrainingRegister,
   'Chứng chỉ đào tạo': TeacherCertificates,
@@ -496,7 +502,8 @@ const DEPARTMENT: PageMap = {
   'Báo cáo đào tạo': framed(TrainingReportPage),
   'Đánh giá năng lực nhà giáo': AuthorityCompetencyTabs,
   'Chương trình đào tạo': TrainingProgramsPage,
-  'Kế hoạch đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Kế hoạch', TrainingPlansPage], ['Giảng viên', TrainersPage]]} />,
+  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', TrainingPlansPage], ['Lịch đào tạo', TrainingCalendarPage], ['Giảng viên', TrainersPage]]} />,
+  'Kết quả & chứng chỉ': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', TrainingCertificatesPage]]} />,
   'Lịch đào tạo': TrainingCalendarPage,
   'Đánh giá kết quả đào tạo': TrainingResultsPage,
   'Chứng chỉ đào tạo': TrainingCertificatesPage,
@@ -703,7 +710,7 @@ function Shell({ session }: { session: Session }) {
       const st0 = (history.state ?? {}) as { role?: RoleKey; page?: string }, st = { ...st0, page: st0.page && renamedPage(st0.page) }
       const keep = st.role && views.includes(st.role) && NAV[st.role].some(g => g.items.includes(st.page ?? ''))
       // Link mời đăng ký đào tạo (?dk=<kế hoạch>): mở thẳng mục Đăng ký đào tạo của giáo viên
-      const dk = new URLSearchParams(location.search).get('dk') && views.includes('teacher') && NAV.teacher.some(g => g.items.includes('Đăng ký đào tạo'))
+      const dk = new URLSearchParams(location.search).get('dk') && views.includes('teacher') && NAV.teacher.some(g => g.items.includes('Đào tạo của tôi'))
       // Vừa chọn "Xem với vai trò" (193): history.state chỉ có vai trò → mở trang đầu của giao diện đó
       const r0: RoleKey = st.role && views.includes(st.role) ? st.role : views[0]
       const r = dk ? 'teacher' : keep ? st.role! : r0, p = dk ? 'Đăng ký đào tạo' : keep ? st.page! : NAV[r0][0].items[0]

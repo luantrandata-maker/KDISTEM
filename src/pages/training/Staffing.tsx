@@ -2,6 +2,7 @@
 // nhập số lớp (tự điền nếu trường đã có lớp học theo chương trình) và số lớp tối đa mỗi GV dạy.
 // Mỗi chương trình: GV cần = số lớp ÷ số lớp tối đa (làm tròn lên), GV đã đáp ứng (theo 124 / 132), còn thiếu.
 // Lựa chọn chỉ lưu trên trình duyệt này (theo từng trường), không ghi vào cơ sở dữ liệu.
+import { InfoTip } from '../../components/InfoTip'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { SchoolPicker } from '../../components/SchoolPicker'
@@ -102,9 +103,8 @@ export function TeacherStaffingPage() {
 
   return <section className="panel" style={{ display: 'grid', gap: 12 }}>
     <div>
-      <h3 style={{ margin: 0 }}>Dự tính nhà giáo theo chương trình giáo dục</h3>
-      <small className="sub">Chọn các chương trình trường đang dạy hoặc dự định dạy và số lớp mỗi chương trình. GV cần = số lớp ÷ số lớp tối đa một GV dạy (làm tròn lên).
-        GV đã đáp ứng là GV của trường đã Đạt khoá đào tạo gắn với chương trình, hoặc có mức năng lực đủ yêu cầu của chương trình.</small>
+      <h3 style={{ margin: 0 }}>Dự tính nhà giáo theo chương trình giáo dục <InfoTip>Chọn các chương trình trường đang dạy hoặc dự định dạy và số lớp mỗi chương trình. GV cần = số lớp ÷ số lớp tối đa một GV dạy (làm tròn lên).
+        GV đã đáp ứng là GV của trường đã Đạt khoá đào tạo gắn với chương trình, hoặc có mức năng lực đủ yêu cầu của chương trình. Một GV có thể đáp ứng nhiều chương trình, nên "lượt còn thiếu" là tổng theo từng chương trình.</InfoTip></h3>
     </div>
     <div className="bar" style={{ margin: 0 }}>
       <div className="tools" style={{ flex: 1, minWidth: 280 }}>
@@ -145,7 +145,6 @@ export function TeacherStaffingPage() {
           <option value="">— Chọn chương trình giáo dục để thêm —</option>
           {others.map(f => <option key={f.fam} value={f.fam}>{(f.code ? f.code + ' · ' : '') + f.title}{used.get(f.fam)?.assigned ? ' (đã gán)' : ''}</option>)}</select>
         <button type="button" className="primary" disabled={!add} onClick={() => { setFams([...fams, add]); setAdd('') }}>Thêm</button>
-        <small className="sub">Một GV có thể đáp ứng nhiều chương trình, nên "lượt còn thiếu" là tổng theo từng chương trình.</small>
       </div>
     </>}
   </section>

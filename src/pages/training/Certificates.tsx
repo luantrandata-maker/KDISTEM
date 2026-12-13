@@ -1,5 +1,7 @@
 // Phân hệ 1 — Chứng chỉ đào tạo (087): danh sách, duyệt cấp, thu hồi, in (PDF qua hộp thoại in), QR tra cứu công khai;
 // mẫu chứng chỉ (KDI soạn, chương trình đào tạo chọn mẫu); chứng chỉ của tôi (cổng nhà giáo); trang tra cứu ?cc=<mã>.
+import { InfoTip } from '../../components/InfoTip'
+import { HeadAction } from '../../components/PageFrame'
 import { useOrgFilter } from '../../components/OrgFilters'
 import { MultiSelect } from '../../components/MultiSelect'
 import { useEffect, useMemo, useState } from 'react'
@@ -62,7 +64,6 @@ function CertView({ id, onBack, back }: { id: string; onBack: () => void; back: 
       {p.token && <button type="button" onClick={() => navigator.clipboard?.writeText(verifyUrl(p.token!))}>Sao chép link tra cứu</button>}</>}>
     {err && <p className="msg" role="alert">{err}</p>}
     {p?.status === 'revoked' && <p className="warnline">Đã thu hồi: {p.revoked_reason}</p>}
-    {p?.status === 'pending' && <p className="sub">Chứng chỉ đang chờ đơn vị tổ chức duyệt cấp. Số chứng chỉ có sau khi duyệt.</p>}
     {p && <div className="certwrap"><CertPaper p={p} /></div>}
   </ElView>
 }
@@ -103,21 +104,23 @@ export function TrainingCertificatesPage({ orgId }: { orgId: string }) {
     setMsg([`Đã thu hồi chứng chỉ ${c.code}.`, false]); load()
   }
   const certCols: Col<Cert>[] = [
-    { key: 'teacher', label: 'Nhà giáo', fixed: true, values: c => [c.teacher_name], text: c => `${c.teacher_name} ${c.org_name ?? ''}`, cell: c => <><b>{c.teacher_name}</b><br /><small className="sub">{c.org_name ?? '—'}</small></> },
-    { key: 'plan', label: 'Kế hoạch / chương trình', values: c => [c.plan_name ?? ''], text: c => `${c.plan_code} ${c.plan_name} ${c.program_titles ?? ''}`,
-      cell: c => <>{c.plan_code} · {c.plan_name}<br /><small className="sub">{c.program_titles ?? ''}{c.hours ? ` · ${String(c.hours).replace('.', ',')} giờ` : ''}</small></> },
-    { key: 'code', label: 'Số chứng chỉ', text: c => c.code ?? '', cell: c => c.code ?? <small className="sub">Chưa có</small> },
-    { key: 'date', label: 'Ngày cấp', text: c => day(c.issued_on), cell: c => <>{day(c.issued_on)}{c.expires_on && <><br /><small className="sub">Hết hạn {day(c.expires_on)}</small></>}</> },
-    { key: 'st', label: 'Trạng thái', text: c => CERT_ST[c.status][0], cell: c => <><Chip tone={CERT_ST[c.status][1]}>{CERT_ST[c.status][0]}</Chip>{c.revoked_reason && <><br /><small className="sub">{c.revoked_reason}</small></>}</> },
+    { key: 'teacher', label: 'Nhà giáo', fixed: true, values: c => [c.teacher_name], text: c => `${c.teacher_name} ${c.org_name ?? ''}`, cell: c => <b>{c.teacher_name}</b> },
+    { key: 'org', label: 'Trường', text: c => c.org_name ?? '', cell: c => c.org_name ?? '—' },
+    { key: 'plan', label: 'Đợt / chương trình', values: c => [c.plan_name ?? ''], text: c => `${c.plan_code} ${c.plan_name} ${c.program_titles ?? ''}`,
+      cell: c => <span title={`${c.plan_code ?? ''} · ${c.program_titles ?? ''}${c.hours ? ` · ${String(c.hours).replace('.', ',')} giờ` : ''}`}>{c.plan_name}</span> },
+    { key: 'code', label: 'Số chứng chỉ', text: c => c.code ?? '', cell: c => c.code ?? '—' },
+    { key: 'date', label: 'Ngày cấp', text: c => day(c.issued_on), cell: c => <span title={c.expires_on ? `Hết hạn ${day(c.expires_on)}` : undefined}>{day(c.issued_on) || '—'}</span> },
+    { key: 'exp', label: 'Hiệu lực đến', off: true, text: c => day(c.expires_on), cell: c => c.expires_on ? day(c.expires_on) : 'Không thời hạn' },
+    { key: 'st', label: 'Trạng thái', text: c => CERT_ST[c.status][0], cell: c => <span title={c.revoked_reason ?? undefined}><Chip tone={CERT_ST[c.status][1]}>{CERT_ST[c.status][0]}</Chip></span> },
   ]
   return <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="training-certs" rows={shown} rowKey={c => c.id} cols={certCols} onRow={c => setOpen(c.id)}
+    {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="training-certs" fit noun="chứng chỉ" rows={shown} rowKey={c => c.id} cols={certCols} onRow={c => setOpen(c.id)}
       rowMenu={c => [{ label: c.status === 'issued' ? 'Xem / In' : 'Xem', onClick: () => setOpen(c.id) },
         ...(c.can_manage && c.status === 'pending' ? [{ label: 'Duyệt cấp', onClick: () => issue([c.id]) }] : []),
         ...(c.can_manage && c.status === 'issued' ? [{ label: 'Thu hồi', onClick: () => revoke(c), danger: true }] : []),
         ...(c.can_manage && c.status === 'revoked' ? [{ label: 'Cấp lại', onClick: () => issue([c.id]) }] : [])]}
-      empty={<small className="sub">{all.length ? 'Không có chứng chỉ nào khớp.' : 'Chưa có chứng chỉ. Kết luận Đạt ở mục Đánh giá kết quả đào tạo để có chứng chỉ chờ duyệt.'}</small>}
+      empty={all.length ? 'Không có chứng chỉ nào khớp.' : 'Chưa có chứng chỉ.'}
       head={{ th: pick.length > 0 && <input type="checkbox" aria-label="Chọn tất cả" checked={pick.every(c => sel.has(c.id))} onChange={e => setSel(e.target.checked ? new Set(pick.map(c => c.id)) : new Set())} />,
         td: c => c.can_manage && c.status !== 'issued' && <input type="checkbox" aria-label={`Chọn ${c.teacher_name}`} checked={sel.has(c.id)}
           onChange={e => { const n = new Set(sel); e.target.checked ? n.add(c.id) : n.delete(c.id); setSel(n) }} /> }}
@@ -148,20 +151,20 @@ export function CertTemplatesPage() {
   if (edit) return <TplForm t={edit} progs={progs} onBack={() => setEdit(null)} onDone={m => { setEdit(null); setMsg(m); load() }} />
   const used = (t: Tpl) => progs.filter(p => p.cert_template_id === t.id)
   const cols: Col<Tpl>[] = [
-    { key: 'name', label: 'Mẫu', fixed: true, text: t => `${t.name} ${t.title}`, cell: t => <><button type="button" className="namelink" onClick={() => setEdit(t)}>{t.name}</button>
-      {t.is_default && <> <Chip tone="good">Mặc định</Chip></>}<br /><small className="sub">{t.title}</small></> },
+    { key: 'name', label: 'Mẫu', fixed: true, text: t => `${t.name} ${t.title}`, cell: t => <><button type="button" className="namelink" title={t.title} onClick={e => { e.stopPropagation(); setEdit(t) }}>{t.name}</button>
+      {t.is_default && <> <Chip tone="good">Mặc định</Chip></>}</> },
     { key: 'issuer', label: 'Đơn vị cấp', text: t => t.issuer_name ?? '', cell: t => t.issuer_name || '—' },
     { key: 'signer', label: 'Người ký', text: t => [t.signer_title, t.signer_name].filter(Boolean).join(' · '), cell: t => [t.signer_title, t.signer_name].filter(Boolean).join(' · ') || '—' },
     { key: 'valid', label: 'Hiệu lực', text: t => t.valid_months ? `${t.valid_months} tháng` : 'Không thời hạn', cell: t => t.valid_months ? `${t.valid_months} tháng` : 'Không thời hạn' },
     { key: 'progs', label: 'Áp dụng cho chương trình', text: t => used(t).map(p => p.code).join(', '),
-      cell: t => { const ps = used(t); return ps.length ? ps.map(p => p.code).join(', ') : <small className="sub">{t.is_default ? 'Các chương trình chưa chọn mẫu' : 'Chưa có'}</small> } },
+      cell: t => { const ps = used(t); return ps.length ? ps.map(p => p.code).join(', ') : t.is_default ? 'Các chương trình chưa chọn mẫu' : '—' } },
   ]
   return <>
     {msg && <p className="sub" role="status"><b>{msg}</b></p>}
-    {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="cert-templates" rows={rows} rowKey={t => t.id} cols={cols}
-      empty={<small className="sub">Chưa có mẫu.{admin ? ' Bấm "+ Thêm mẫu" để tạo.' : ''}</small>}
-      left={<span className="infotip" tabIndex={0} title={`Chương trình đào tạo chọn mẫu ở đây; chương trình chưa chọn thì dùng mẫu mặc định.${admin ? '' : ' Chỉ KDI soạn mẫu.'}`} aria-label="Giải thích">ⓘ Giải thích</span>}
-      right={admin && <button type="button" className="primary" onClick={() => setEdit({ ...BLANK })}>+ Thêm mẫu</button>} />}
+    {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="cert-templates" fit noun="mẫu" rows={rows} rowKey={t => t.id} cols={cols} onRow={t => setEdit(t)}
+      empty="Chưa có mẫu."
+      left={<InfoTip>Chương trình đào tạo chọn mẫu ở đây; chương trình chưa chọn thì dùng mẫu mặc định.{admin ? '' : ' Chỉ KDI soạn mẫu.'}</InfoTip>}
+      right={admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => setEdit({ ...BLANK })}>+ Thêm mẫu</button></HeadAction>} />}
   </>
 }
 
@@ -256,17 +259,14 @@ export function TeacherCertList({ teacherId }: { teacherId: string }) {
   }, [teacherId])
   if (open) return <CertView id={open} back="Hồ sơ năng lực" onBack={() => setOpen(null)} />
   if (!rows) return <p className="sub" style={{ margin: 0 }}>Đang tải…</p>
-  if (!rows.length) return <p className="sub" style={{ margin: 0 }}>Chưa có chứng chỉ đào tạo nào. Hoàn thành khoá đào tạo và được kết luận Đạt để nhận chứng chỉ.</p>
-  return <div className="wrap"><table className="libtable">
-    <thead><tr><th>Số chứng chỉ</th><th>Kế hoạch / chương trình đào tạo</th><th>Ngày cấp</th><th>Hiệu lực đến</th><th>Trạng thái</th><th></th></tr></thead>
-    <tbody>{rows.map(c => <tr key={c.id}>
-      <td>{c.code ?? '—'}</td>
-      <td style={{ whiteSpace: 'normal' }}>{c.plan_name ?? '—'}<br /><small className="sub">{c.program_titles}{c.hours ? ` · ${String(c.hours).replace('.', ',')} giờ` : ''}</small></td>
-      <td>{day(c.issued_on)}</td><td>{c.expires_on ? day(c.expires_on) : 'Không thời hạn'}</td>
-      <td><Chip tone={CERT_ST[c.status][1]}>{CERT_ST[c.status][0]}</Chip></td>
-      <td><button type="button" onClick={() => setOpen(c.id)}>Xem / In</button></td>
-    </tr>)}</tbody>
-  </table></div>
+  return <DataTable<Cert> id="teacher-certs" fitCols simple noFoot className="ttwrap" rows={rows} rowKey={c => c.id} noun="chứng chỉ" onRow={c => setOpen(c.id)}
+    empty="Chưa có chứng chỉ đào tạo nào." cols={[
+      { key: 'code', label: 'Số chứng chỉ', fixed: true, text: c => c.code ?? '', cell: c => c.code ?? '—' },
+      { key: 'plan', label: 'Đợt / chương trình đào tạo', w: '40%', text: c => c.plan_name ?? '', cell: c => <span title={`${c.program_titles ?? ''}${c.hours ? ` · ${String(c.hours).replace('.', ',')} giờ` : ''}`}>{c.plan_name ?? '—'}</span> },
+      { key: 'd', label: 'Ngày cấp', text: c => day(c.issued_on), cell: c => day(c.issued_on) || '—' },
+      { key: 'e', label: 'Hiệu lực đến', text: c => day(c.expires_on), cell: c => c.expires_on ? day(c.expires_on) : 'Không thời hạn' },
+      { key: 's', label: 'Trạng thái', text: c => CERT_ST[c.status][0], cell: c => <Chip tone={CERT_ST[c.status][1]}>{CERT_ST[c.status][0]}</Chip> },
+    ]} />
 }
 
 // ===== Trang tra cứu công khai (không cần đăng nhập): /?cc=<mã> =====

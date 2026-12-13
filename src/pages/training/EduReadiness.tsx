@@ -7,6 +7,9 @@ import { Chip } from '../dist/Editor'
 import { downloadXlsx } from '../../lib/sheet'
 import { MultiFilters, useMultiFilters } from '../../components/MultiFilters'
 import { useOrgFilters } from '../../components/OrgFilters'
+import { DataTable } from '../../components/DataTable'
+import { Drawer } from '../../components/Drawer'
+import { InfoTip } from '../../components/InfoTip'
 
 type Met = { id: string; name: string; via: string | null; date: string | null }
 type Sug = { id: string; code: string | null; title: string }
@@ -53,36 +56,36 @@ export function EduReadinessPage() {
       <div className="card"><strong>{assigned.length - missing.length}/{assigned.length}</strong><span>Đã có GV đáp ứng</span></div>
       <div className="card"><strong style={{ color: missing.length ? 'var(--bad, #dc2626)' : undefined }}>{missing.length}</strong><span>Chưa có GV đáp ứng</span></div>
     </div>
-    <p className="sub">Nhà giáo đáp ứng một chương trình giáo dục khi đã Đạt một khoá đào tạo có chương trình đào tạo gắn với chương trình đó, hoặc khi mức năng lực đạt đủ "Yêu cầu năng lực nhà giáo" đặt trong Chương trình giáo dục › Thông tin (mức cao hơn giữa lần trường đánh giá gần nhất và mức đạt qua các khoá đào tạo; tự đánh giá không tính).</p>
-    <div className="tools" style={{ marginBottom: 12 }}>
+    <div className="tools" style={{ marginBottom: 8 }}>
       <MultiFilters defs={of.defs} f={mf} />
-      <input className="search" style={{ margin: 0 }} placeholder="Tìm chương trình…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chương trình" />
       {view === 'program' && <label className="inl"><input type="checkbox" checked={gap} onChange={e => setGap(e.target.checked)} /> Chỉ chương trình đã gán mà chưa có GV đáp ứng</label>}
       <span style={{ flex: 1 }} />
       {([['program', 'Theo chương trình'], ['school', 'Tổng hợp theo trường']] as const).map(([k, l]) =>
-        <button key={k} type="button" className={`distfchip${view === k ? ' on' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}<button type="button" onClick={excel} disabled={!shown.length}>Xuất Excel</button>
+        <button key={k} type="button" className={`distfchip${view === k ? ' on' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}
+      <button type="button" onClick={excel} disabled={!shown.length}>Xuất Excel</button>
+      <InfoTip left>Nhà giáo đáp ứng một chương trình giáo dục khi đã Đạt một khoá đào tạo có chương trình đào tạo gắn với chương trình đó, hoặc khi mức năng lực đạt đủ "Yêu cầu năng lực nhà giáo" đặt trong Chương trình giáo dục › Thông tin (mức cao hơn giữa lần trường đánh giá gần nhất và mức đạt qua các khoá đào tạo; tự đánh giá không tính). Mỗi chương trình chưa có GV đáp ứng cần đào tạo ít nhất 1 GV qua khoá gợi ý.</InfoTip>
     </div>
-    {view === 'school' ? <><p className="sub">Mỗi dòng là một trường: số chương trình giáo dục được gán cho trường, số chương trình đã có GV đáp ứng và các chương trình chưa có. Mỗi chương trình chưa có GV đáp ứng cần đào tạo ít nhất 1 GV qua khoá gợi ý.</p>
-    <div className="wrap"><table className="libtable">
-      <thead><tr><th>Trường</th><th>CTGD được gán</th><th>Đã có GV đáp ứng</th><th>GV đáp ứng / tổng GV</th><th>Chưa có GV đáp ứng (cần đào tạo tối thiểu)</th></tr></thead>
-      <tbody>{bySchool.map(x => <tr key={x.id} className="clickrow" onClick={() => { mf.set('school', [x.id]); setView('program') }} title="Xem từng chương trình của trường">
-        <td><b>{x.name}</b></td><td>{x.rows.length}</td>
-        <td><Chip tone={x.met === x.rows.length ? 'good' : 'warn'}>{x.met}/{x.rows.length}</Chip></td>
-        <td>{x.metT}/{x.teachers} GV</td>
-        <td>{x.miss.length ? <><b>{x.miss.length} chương trình · ít nhất {x.miss.length} GV</b><br /><small className="sub">{x.miss.map(r => r.code || r.title).join(', ')}</small></> : <small className="sub">Đủ</small>}</td></tr>)}
-        {!bySchool.length && <tr><td colSpan={5}><small className="sub">Không có trường nào được gán chương trình giáo dục trong bộ lọc.</small></td></tr>}</tbody>
-    </table></div></> : <><div className="wrap"><table className="libtable">
-      <thead><tr><th>Trường</th><th>Chương trình giáo dục</th><th>Gán cho trường</th><th>GV đáp ứng</th><th>Khoá đào tạo gợi ý</th></tr></thead>
-      <tbody>{shown.map(r => { const k = key(r); return <tr key={k}>
-        <td>{r.org_name}</td>
-        <td><b>{r.title}</b>{r.code && <><br /><small className="sub">{r.code}</small></>}</td>
-        <td>{r.assigned ? 'Có' : <small className="sub">Không</small>}</td>
-        <td>{r.met ? <Chip tone="good">{r.met}/{r.teachers} GV</Chip> : r.assigned ? <Chip tone="bad">Chưa có GV</Chip> : <small className="sub">0</small>}
-          {r.met > 0 && <> <button type="button" className="linkbtn" data-rowopen onClick={() => setOpen(open === k ? null : k)}>{open === k ? 'Ẩn' : 'Xem'}</button></>}
-          {open === k && <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{r.met_list.map(t => <li key={t.id}><small><b>{t.name}</b>{t.via ? ` · ${t.via}` : ''}{t.date ? ` · ${new Date(t.date).toLocaleDateString('vi-VN')}` : ''}</small></li>)}</ul>}</td>
-        <td><small>{r.suggest.length ? r.suggest.map(g => g.title).join('; ') : <span className="sub">Chưa gắn khoá nào</span>}</small></td>
-      </tr> })}</tbody>
-    </table></div>
-    {!shown.length && <p className="sub">{rows.length ? 'Không có dòng nào khớp bộ lọc.' : 'Chưa có dữ liệu: chưa có chương trình giáo dục gán cho trường hoặc chưa có nhà giáo đáp ứng.'}</p>}</>}
+    {view === 'school' ? <DataTable id="edu-ready-schools" fit rows={bySchool} rowKey={x => x.id} noun="trường" empty="Không có trường nào được gán chương trình giáo dục trong bộ lọc."
+      onRow={x => { mf.set('school', [x.id]); setView('program') }} cols={[
+        { key: 'n', label: 'Trường', fixed: true, text: x => x.name, cell: x => <b>{x.name}</b> },
+        { key: 'a', label: 'CTGD được gán', text: x => String(x.rows.length), cell: x => x.rows.length },
+        { key: 'm', label: 'Đã có GV đáp ứng', text: x => String(x.met), cell: x => <span className={'pill ' + (x.met === x.rows.length ? 'good' : 'warn')}>{x.met}/{x.rows.length}</span> },
+        { key: 't', label: 'GV đáp ứng / tổng GV', text: x => String(x.metT), cell: x => `${x.metT}/${x.teachers} GV` },
+        { key: 'ms', label: 'Chưa có GV đáp ứng', text: x => String(x.miss.length), values: x => x.miss.map(r => r.code || r.title),
+          cell: x => x.miss.length ? <span title={x.miss.map(r => r.code || r.title).join(', ')}><b>{x.miss.length} chương trình</b> · ít nhất {x.miss.length} GV</span> : 'Đủ' },
+      ]} />
+      : <DataTable<Row> id="edu-ready-programs" fit rows={shown} rowKey={key} noun="dòng" onRow={r => r.met > 0 && setOpen(key(r))}
+        empty={rows.length ? 'Không có dòng nào khớp bộ lọc.' : 'Chưa có dữ liệu: chưa có chương trình giáo dục gán cho trường hoặc chưa có nhà giáo đáp ứng.'}
+        left={<input placeholder="Tìm chương trình…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chương trình" />}
+        cols={[
+          { key: 'o', label: 'Trường', text: r => r.org_name, cell: r => r.org_name },
+          { key: 'p', label: 'Chương trình giáo dục', fixed: true, text: r => `${r.title} ${r.code ?? ''}`, cell: r => <b title={r.code ?? undefined}>{r.title}</b> },
+          { key: 'a', label: 'Gán cho trường', text: r => r.assigned ? 'Có' : 'Không', cell: r => r.assigned ? '✓' : '—' },
+          { key: 'm', label: 'GV đáp ứng', text: r => String(r.met), cell: r => r.met ? <Chip tone="good">{r.met}/{r.teachers} GV ›</Chip> : r.assigned ? <Chip tone="bad">Chưa có GV</Chip> : '0' },
+          { key: 'g', label: 'Khoá đào tạo gợi ý', text: r => r.suggest.map(g => g.title).join('; '), cell: r => r.suggest.length ? r.suggest.map(g => g.title).join('; ') : '—' },
+        ]} />}
+    {(() => { const r = shown.find(x => key(x) === open); return r && <Drawer title={`${r.org_name} · ${r.title}`} onClose={() => setOpen(null)}>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>{r.met_list.map(t => <li key={t.id}><b>{t.name}</b>{t.via ? ` · ${t.via}` : ''}{t.date ? ` · ${new Date(t.date).toLocaleDateString('vi-VN')}` : ''}</li>)}</ul>
+    </Drawer> })()}
   </>
 }

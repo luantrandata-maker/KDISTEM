@@ -1,5 +1,6 @@
 // Phân hệ 1 — Danh sách giảng viên đào tạo (098). Đơn vị lập kế hoạch (KDI, Sở, Phòng) quản lý; chương trình trong kế hoạch
 // và buổi đào tạo chọn nhiều giảng viên từ danh sách này (TrainerPick). Gõ tên chưa có thì thêm nhanh vào danh sách.
+import { InfoTip } from '../../components/InfoTip'
 import { useOrgFilter } from '../../components/OrgFilters'
 import { HeadAction } from '../../components/PageFrame'
 import { useEffect, useMemo, useState } from 'react'
@@ -118,32 +119,26 @@ export function TrainersPage({ orgId }: { orgId: string }) {
         <button key={l} type="button" className={'distfchip' + (fs === s ? ' on' : '')} aria-pressed={fs === s} onClick={() => setFs(s)}>{l} <b>{c}</b></button>)}
     </div>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-trainers" rows={shown} rowKey={t => t.id} cols={[
+    {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-trainers" fit noun="giảng viên" onRow={can ? t => { setMsg(null); setView({ kind: 'edit', t }) } : undefined} rows={shown} rowKey={t => t.id} cols={[
       { key: 'name', label: 'Giảng viên', fixed: true, values: t => [trainerName(t)], text: t => `${trainerName(t)} ${t.note ?? ''}`,
-        cell: t => <>{can ? <button type="button" className="namelink" onClick={() => { setMsg(null); setView({ kind: 'edit', t }) }}>{trainerName(t)}</button> : <b>{trainerName(t)}</b>}
-          {(every || t.note) && <><br /><small className="sub">{[every && 'Danh sách của ' + orgName(t.org_id), t.note].filter(Boolean).join(' · ')}</small></>}</> },
+        cell: t => <b title={[every && 'Danh sách của ' + orgName(t.org_id), t.note].filter(Boolean).join(' · ') || undefined}>{trainerName(t)}</b> },
       { key: 'work', label: 'Đơn vị công tác', text: t => t.workplace ?? '', cell: t => t.workplace || '—' },
       { key: 'exp', label: 'Chuyên môn', text: t => t.expertise ?? '', cell: t => t.expertise || '—' },
-      { key: 'title', label: 'Học hàm · chức danh', off: true, text: t => t.title ?? '', cell: t => t.title || <small className="sub">—</small> },
-      { key: 'email', label: 'Email', off: true, text: t => t.email ?? '', cell: t => t.email ? <small>{t.email}</small> : <small className="sub">—</small> },
-      { key: 'phone', label: 'Điện thoại', off: true, text: t => t.phone ?? '', cell: t => t.phone || <small className="sub">—</small> },
-      { key: 'note', label: 'Ghi chú', off: true, text: t => t.note ?? '', cell: t => t.note ? <small>{t.note}</small> : <small className="sub">—</small> },
+      { key: 'title', label: 'Học hàm · chức danh', off: true, text: t => t.title ?? '', cell: t => t.title || '—' },
+      { key: 'email', label: 'Email', off: true, text: t => t.email ?? '', cell: t => t.email || '—' },
+      { key: 'phone', label: 'Điện thoại', off: true, text: t => t.phone ?? '', cell: t => t.phone || '—' },
+      { key: 'note', label: 'Ghi chú', off: true, text: t => t.note ?? '', cell: t => t.note || '—' },
       { key: 'contact', label: 'Liên hệ', values: t => [t.phone ?? '', t.email ?? ''], text: t => [t.phone, t.email].filter(Boolean).join(' '), cell: t => [t.phone, t.email].filter(Boolean).join(' · ') || '—' },
       { key: 'use', label: 'Phân công', cell: t => use.get(t.id) ?? 0 },
-      { key: 'rate', label: 'Đánh giá của GV', cell: t => (r => r ? <><Chip tone={r.overall >= 4 ? 'good' : r.overall >= 3 ? 'warn' : 'bad'}>{score(r.overall)}★</Chip> <small className="sub">{r.responses} phiếu · {r.plans} khoá</small><br />
-        <small className="sub" title="Chuyên môn · Truyền đạt · Tương tác">CM {score(r.expertise)} · TĐ {score(r.delivery)} · TT {score(r.interaction)}</small></> : <small className="sub">Chưa có</small>)(rate.get(t.id)) },
+      { key: 'rate', label: 'Đánh giá của GV', cell: t => (r => r ? <span title={`${r.responses} phiếu · ${r.plans} khoá · Chuyên môn ${score(r.expertise)} · Truyền đạt ${score(r.delivery)} · Tương tác ${score(r.interaction)}`}><Chip tone={r.overall >= 4 ? 'good' : r.overall >= 3 ? 'warn' : 'bad'}>{score(r.overall)}★</Chip> {r.responses} phiếu</span> : '—')(rate.get(t.id)) },
       { key: 'st', label: 'Trạng thái', text: t => t.active ? 'Đang mời' : 'Ngừng mời', cell: t => <Chip tone={t.active ? 'good' : ''}>{t.active ? 'Đang mời' : 'Ngừng mời'}</Chip> },
     ] as Col<Trainer>[]}
       rowMenu={can ? t => [{ label: t.active ? 'Ngừng mời' : 'Mời lại', onClick: () => toggle(t) }, ...(!use.get(t.id) ? [{ label: 'Xoá', onClick: () => del(t), danger: true }] : [])] : undefined}
-      empty={all.length ? 'Không có giảng viên nào khớp.' : can ? 'Chưa có giảng viên nào. Bấm "+ Thêm giảng viên".' : 'Chưa có giảng viên nào.'}
+      empty={all.length ? 'Không có giảng viên nào khớp.' : 'Chưa có giảng viên nào.'}
       left={<><input placeholder="Tìm họ tên, đơn vị công tác, chuyên môn…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm giảng viên" />
         <MoreFilters active={ofl.active}>{ofl.node(all.map(t => t.org_id))}</MoreFilters>
-        <small className="sub">{shown.length}/{all.length} giảng viên</small></>}
+        <InfoTip>Danh sách giảng viên dùng chung cho tất cả đợt và buổi đào tạo của đơn vị. Ở đợt và lịch, ô Giảng viên chọn được nhiều người từ danh sách này; gõ họ tên chưa có thì thêm nhanh. Giảng viên đã phân công không xoá được, chuyển sang "Ngừng mời" để ẩn khỏi ô chọn.</InfoTip></>}
       right={can && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setView({ kind: 'new' }) }}>+ Thêm giảng viên</button></HeadAction>} />}
-    <div className="tablenote">
-      <p className="sub" style={{ margin: 0 }}>Danh sách giảng viên dùng chung cho tất cả kế hoạch và buổi đào tạo của đơn vị. Ở kế hoạch và lịch, ô Giảng viên chọn được nhiều người từ danh sách này;
-        gõ họ tên chưa có thì thêm nhanh. Giảng viên đã phân công không xoá được, chuyển sang "Ngừng mời" để ẩn khỏi ô chọn.</p>
-    </div>
   </>
 }
 

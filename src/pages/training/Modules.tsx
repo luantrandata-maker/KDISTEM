@@ -1,6 +1,6 @@
 // Phân hệ 2 · Gói đào tạo, mô-đun, danh mục năng lực (chốt 12/12/2026, dữ liệu từ migration 210). Màn tham chiếu: canvas, màn 01–03.
 // • TrainingPackagesPage: tab "Gói đào tạo" của Chương trình đào tạo (KDI): thẻ gói kiểu công nghệ như Gói STEM, ⋮ › Danh mục năng lực.
-// • ModulePanel: trong chi tiết gói: mô-đun (cấp 1) với tiêu chí năng lực, yêu cầu tối thiểu, bộ kit (PH3), bài của chương trình (PH1).
+// • Mô-đun của gói (tiêu chí năng lực, yêu cầu tối thiểu, bộ kit PH3, bài PH1): ModuleInfo.tsx, trong khung Mô-đun & nội dung (13/12).
 // • CompetencyCodes: danh mục năng lực của mô-đun (mã A1.1 + tên), KDI khai báo; mã đang dùng chỉ Ngừng dùng, không xoá được.
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -14,79 +14,12 @@ import { TechChip, techBg } from '../../components/TechCover'
 import { usePackageSchoolRows } from '../ph1/status'
 import { currentYear } from '../../lib/schoolPackages'
 import { ProgramDetail, ProgramForm, type TProgram } from './Programs'
-import type { TUnit } from './Units'
+import { useCompetencyCodes, type Code, type MUnit } from './ModuleInfo'
 
-type MUnit = TUnit & { competency_codes?: string[]; min_req?: string | null; equipment_type_ids?: string[]; topic_ids?: string[] }
-type Code = { code: string; name: string; grp: string | null; seq: number; active: boolean }
 const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
 const COLORS = ['#1f5bb8', '#0f766e', '#9333ea', '#c2410c', '#0f3a76', '#15803d']
 const ST: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], pending: ['Chờ duyệt', 'warn'], approved: ['Đã duyệt', 'warn'], rejected: ['Trả lại', 'bad'],
   published: ['Đang dùng', 'good'], superseded: ['Đã thay thế', ''], archived: ['Ngừng dùng', ''] }
-
-export function useCompetencyCodes(rk = 0) {
-  const [codes, setCodes] = useState<Code[]>([])
-  useEffect(() => { supabase.from('training_competency_codes').select('code, name, grp, seq, active').order('seq').order('code').then(({ data }) => setCodes((data as Code[]) ?? [])) }, [rk])
-  return codes
-}
-const codeLabel = (c: Code) => `${c.code} · ${c.name}`
-
-// ===== Mô-đun trong chi tiết gói =====
-export function ModulePanel({ units, edit, onSaved, onMsg }: { units: MUnit[]; edit: boolean; onSaved: () => Promise<void> | void; onMsg: (m: string, err?: boolean) => void }) {
-  const codes = useCompetencyCodes()
-  const [kits, setKits] = useState<{ id: string; name: string }[]>([])
-  const [topics, setTopics] = useState<{ id: string; title: string; grade: number }[]>([])
-  const [open, setOpen] = useState<MUnit | null>(null)
-  const [f, setF] = useState({ codes: [] as string[], min: '', kits: [] as string[], topics: [] as string[] })
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    supabase.from('equipment_types').select('id, name').order('name').then(({ data }) => setKits((data as { id: string; name: string }[]) ?? []))
-    supabase.from('program_topics').select('id, title, grade').order('grade').order('seq').then(({ data }) => setTopics((data as { id: string; title: string; grade: number }[]) ?? []))
-  }, [])
-  const mods = units.filter(u => u.kind === 'subject').sort((a, b) => a.seq - b.seq)
-  const hoursOf = (m: MUnit) => Number(m.hours) || units.filter(u => u.parent_id === m.id).reduce((a, u) => a + (Number(u.hours) || 0), 0)
-  const nameOfKit = (id: string) => kits.find(k => k.id === id)?.name ?? '…'
-  const nameOfTopic = (id: string) => { const t = topics.find(x => x.id === id); return t ? `Khối ${t.grade} · ${t.title}` : '…' }
-  const cols: Col<MUnit>[] = [
-    { key: 'name', label: 'Mô-đun', fixed: true, text: m => m.title, cell: m => <span title={`M${mods.indexOf(m) + 1}`}>{m.title}</span> },
-    { key: 'h', label: 'Giờ', cell: m => num(hoursOf(m)) },
-    { key: 'c', label: 'Tiêu chí năng lực', values: m => m.competency_codes ?? [], text: m => (m.competency_codes ?? []).join(' '),
-      cell: m => m.competency_codes?.length ? <span className="mdchips">{m.competency_codes.map(c => <span key={c} className="pill blue" title={codes.find(x => x.code === c)?.name}>{c}</span>)}</span> : '—' },
-    { key: 'min', label: 'Yêu cầu tối thiểu', off: true, text: m => m.min_req ?? '', cell: m => m.min_req || '—' },
-    { key: 'kit', label: 'Bộ kit (PH3)', text: m => String(m.equipment_type_ids?.length ?? 0), cell: m => m.equipment_type_ids?.length ? <span title={m.equipment_type_ids.map(nameOfKit).join(', ')}>{m.equipment_type_ids.length} bộ kit</span> : '—' },
-    { key: 'tp', label: 'Bài PH1', text: m => String(m.topic_ids?.length ?? 0), cell: m => m.topic_ids?.length ? <span title={m.topic_ids.map(nameOfTopic).join('\n')}>{m.topic_ids.length} bài</span> : '—' },
-  ]
-  const start = (m: MUnit) => { setOpen(m); setF({ codes: m.competency_codes ?? [], min: m.min_req ?? '', kits: m.equipment_type_ids ?? [], topics: m.topic_ids ?? [] }) }
-  async function save() {
-    if (!open) return
-    setBusy(true)
-    const { error } = await supabase.from('training_program_units').update({ competency_codes: f.codes, min_req: f.min.trim() || null, equipment_type_ids: f.kits, topic_ids: f.topics }).eq('id', open.id)
-    setBusy(false)
-    if (error) return onMsg(error.message, true)
-    onMsg(`Đã lưu mô-đun "${open.title}".`); setOpen(null); await onSaved()
-  }
-  if (open) return <div className="panel pdcard">
-    <ElView back="Mô-đun của gói" onBack={() => setOpen(null)} title={`M${mods.indexOf(open) + 1} · ${open.title}`} actions={<HeadSave onCancel={() => setOpen(null)} onSave={busy ? undefined : save} />}>
-      <div className="formgrid g3">
-        <div className="field wide"><span>Tiêu chí năng lực</span>
-          <MultiSelect value={f.codes} onChange={v => setF({ ...f, codes: v })} ariaLabel="Tiêu chí năng lực" placeholder="Chọn từ danh mục năng lực…"
-            options={codes.filter(c => c.active || f.codes.includes(c.code)).map(c => ({ value: c.code, label: codeLabel(c), group: c.grp ?? undefined }))}
-            empty="Danh mục năng lực trống: thêm ở ⋮ › Danh mục năng lực" /></div>
-        <label className="field wide"><span>Yêu cầu tối thiểu</span><textarea rows={2} maxLength={1000} value={f.min} onChange={e => setF({ ...f, min: e.target.value })}
-          placeholder="VD: tham dự ≥ 80% thời lượng, hoàn thành sản phẩm thực hành" /></label>
-        <div className="field s2"><span>Bộ kit dùng (PH3)</span>
-          <MultiSelect value={f.kits} onChange={v => setF({ ...f, kits: v })} ariaLabel="Bộ kit" placeholder="Chọn thiết bị, bộ kit…" options={kits.map(k => [k.id, k.name] as [string, string])} /></div>
-        <div className="field wide"><span>Bài của chương trình (PH1)</span>
-          <MultiSelect value={f.topics} onChange={v => setF({ ...f, topics: v })} ariaLabel="Bài của chương trình" placeholder="Chọn chủ đề…"
-            options={topics.map(t => ({ value: t.id, label: t.title, group: `Khối ${t.grade}` }))} /></div>
-      </div>
-    </ElView>
-  </div>
-  return <div className="panel pdcard">
-    <h4 style={{ margin: 0 }}>Mô-đun của gói</h4>
-    <DataTable id="pkg-modules" rows={mods} cols={cols} rowKey={m => m.id} fitCols simple className="ttwrap" noun="mô-đun"
-      onRow={edit ? start : undefined} empty="Chưa có mô-đun: thêm ở bảng Mô-đun & nội dung." />
-  </div>
-}
 
 // ===== Danh mục năng lực =====
 export function CompetencyCodes({ onBack }: { onBack: () => void }) {

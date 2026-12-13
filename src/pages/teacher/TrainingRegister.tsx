@@ -1,5 +1,6 @@
 // Cổng giáo viên › Đăng ký đào tạo (098). GV xem kế hoạch đang mở đăng ký của trường, chọn nội dung muốn học,
 // đề nghị miễn nội dung đã đạt ở kế hoạch trước. Hệ thống kiểm tra hạn, tiên quyết, chỉ tiêu, trùng lịch trước khi gửi.
+import { InfoTip } from '../../components/InfoTip'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ElView } from '../../components/ElView'
@@ -70,6 +71,8 @@ export function TeacherTrainingRegister({ teacherId }: TProps) {
     load()
   }
   return <>
+    <div style={{ display: 'flex', justifyContent: 'flex-end' }}><InfoTip left>Chọn nội dung muốn học rồi gửi đăng ký. Đợt cần duyệt: trường hoặc đơn vị tổ chức duyệt hoặc không duyệt (kèm lý do), bạn nhận thông báo ở chuông.
+      Đợt không cần duyệt: gửi đăng ký là có tên tham gia ngay.</InfoTip></div>
     <div className="cards">
       <div className="card"><strong>{n(r => isOpen(r) && !r.enrolled && !waiting(r))}</strong><span>Đang mở, chưa đăng ký</span></div>
       <div className="card"><strong>{n(waiting)}</strong><span>Chờ duyệt / danh sách chờ</span></div>
@@ -78,7 +81,7 @@ export function TeacherTrainingRegister({ teacherId }: TProps) {
     {ok && <p className="sub" role="status"><b>{ok}</b></p>}
     {err && <p className="msg" role="alert">{err}</p>}
     <div className="wrap" style={{ marginTop: 14 }}><table>
-      <thead><tr><th>Kế hoạch đào tạo</th><th>Thời gian</th><th>Hạn đăng ký</th><th>Số chỗ</th><th>Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Đợt đào tạo</th><th>Thời gian</th><th>Hạn đăng ký</th><th>Số chỗ</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>{rows.map(r => { const [st, tone] = status(r), can = isOpen(r) && !r.enrolled
         return <tr key={r.plan_id}>
           <td style={{ whiteSpace: 'normal' }}><b>{r.name}</b><br /><small>{[r.plan_code, r.org_name, r.programs].filter(Boolean).join(' · ')}</small>
@@ -93,10 +96,9 @@ export function TeacherTrainingRegister({ teacherId }: TProps) {
             {!can && !r.enrolled && <small className="sub">{r.list_status === 'submitted' || r.list_status === 'approved' ? 'Trường đã gửi danh sách' : 'Hết hạn đăng ký'}</small>}
           </td>
         </tr> })}
-        {!rows.length && <tr><td colSpan={6}>Chưa có kế hoạch đào tạo nào mở cho giáo viên tự đăng ký.</td></tr>}</tbody>
+        {!rows.length && <tr><td colSpan={6}>Chưa có đợt đào tạo nào mở cho giáo viên tự đăng ký.</td></tr>}</tbody>
     </table></div>
-    <p className="sub" style={{ marginTop: 10 }}>Chọn nội dung muốn học rồi gửi đăng ký. Kế hoạch cần duyệt: trường hoặc đơn vị tổ chức duyệt hoặc không duyệt (kèm lý do), bạn nhận thông báo ở chuông.
-      Kế hoạch không cần duyệt: gửi đăng ký là có tên tham gia ngay.</p>
+
   </>
 }
 

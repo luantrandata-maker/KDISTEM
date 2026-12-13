@@ -54,7 +54,7 @@ export function CertPaper({ p }: { p: Payload }) {
   </div>
 }
 
-function CertView({ id, onBack, back }: { id: string; onBack: () => void; back: string }) {
+export function CertView({ id, onBack, back }: { id: string; onBack: () => void; back: string }) {
   const [p, setP] = useState<Payload | null>(null)
   const [err, setErr] = useState('')
   useEffect(() => { supabase.rpc('training_cert_view', { p_id: id }).then(({ data, error }) => { if (error) setErr(errText(error.message)); else setP(data as Payload) }) }, [id])

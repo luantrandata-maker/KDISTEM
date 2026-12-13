@@ -1002,39 +1002,38 @@ export function SchoolTrainingAssigned({ orgId }: { orgId: string }) {
   const fitBase = (r: Assigned) => (!fYear.length || fYear.includes(r.training_plans!.year_name ?? '')) && (!fProv.length || fProv.includes(provOf(r.org_id)?.id ?? ''))
     && (!fOrg.length || fOrg.includes(r.org_id)) && (!fProg.length || items.some(i => i.plan_id === r.plan_id && fProg.includes(i.program_id)))
   const fit = (r: Assigned) => fitBase(r) && (!fs || (fs === 'todo' ? r.status === 'assigned' || r.status === 'returned' : r.status === 'submitted' || r.status === 'approved'))
-  const nShown = (rows ?? []).filter(fit).length
   const ms = { width: 168, flex: '0 0 168px' }
   return <>
     <StatCards active={fs || null} onPick={k => setFs((k ?? '') as typeof fs)} items={[
-      { icon: 'layers', value: rows ? (rows ?? []).filter(fitBase).length : '…', label: 'Kế hoạch được giao' },
+      { icon: 'layers', value: rows ? (rows ?? []).filter(fitBase).length : '…', label: 'Đợt được giao' },
       { k: 'todo', icon: 'edit', tone: n('assigned') + n('returned') ? 'warn' : 'good', value: n('assigned') + n('returned'), label: 'Cần chọn nhà giáo', sub: `${n('returned')} bị trả lại` },
       { k: 'sent', icon: 'checkCircle', tone: 'good', value: n('approved'), label: 'Đã duyệt', sub: `${n('submitted')} chờ duyệt` },
     ]} />
-    <div className="bar"><div className="tools">
-      <MultiSelect value={fYear} onChange={setFYear} options={yearOpts} placeholder="Tất cả năm học" ariaLabel="Năm học" style={ms} compact />
-      {all && <MultiSelect value={fProv} onChange={v => { setFProv(v); setFOrg([]) }} options={provOpts} placeholder="Tất cả tỉnh" ariaLabel="Tỉnh" style={ms} compact />}
-      {all && <MultiSelect value={fOrg} onChange={setFOrg} options={orgOpts} placeholder="Tất cả trường" ariaLabel="Trường" style={ms} compact />}
-      <MultiSelect value={fProg} onChange={setFProg} options={progOpts} placeholder="Tất cả chương trình" ariaLabel="Chương trình đào tạo" style={ms} compact />
-      {(fYear.length + fProv.length + fOrg.length + fProg.length > 0) && <button type="button" className="fclear" onClick={() => { setFYear([]); setFProv([]); setFOrg([]); setFProg([]) }}>Bỏ lọc</button>}
-      <small className="sub">{nShown}/{rows?.length ?? 0} kế hoạch</small>
-    </div></div>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!rows ? <p className="sub">Đang tải…</p> : <div className="wrap"><table className="libtable">
-      <thead><tr><th>Kế hoạch đào tạo</th>{all && <th>Trường</th>}<th>Năm học · đợt</th><th>Chương trình</th><th>Nhà giáo / chỉ tiêu</th><th>Trạng thái</th></tr></thead>
-      <tbody>{rows.filter(fit).map(r => {
-        const p = r.training_plans!, its = items.filter(i => i.plan_id === r.plan_id).sort((a, b) => a.seq - b.seq), c = enr.filter(e => e.plan_id === r.plan_id && e.teachers?.org_id === r.org_id).length
-        const pd = pend.filter(x => x.plan_id === r.plan_id && x.org_id === r.org_id).length
-        return <tr key={key(r)}>
-          <td><button type="button" className="namelink" onClick={() => { setMsg(null); setOpen(key(r)) }}>{p.name}</button><br /><small className="sub">{[p.plan_code, span(p), p.provider].filter(Boolean).join(' · ')}</small></td>
-          {all && <td>{orgName(r.org_id)}</td>}
-          <td>{[p.year_name, p.term && TERM[p.term]].filter(Boolean).join(' · ') || '—'}</td>
-          <td style={{ whiteSpace: 'normal' }}>{its.map(i => i.training_programs?.title).join('; ') || '—'}</td>
-          <td>{c}{r.quota != null && ` / ${r.quota}`} GV{pd > 0 && <><br /><Chip tone="warn">{pd} GV đăng ký chờ duyệt</Chip></>}
-            {p.self_register && !pd && <><br /><small className="sub">Mở tự đăng ký{p.register_until ? ` đến ${day(p.register_until)}` : ''}</small></>}</td>
-          <td><Chip tone={ORG_ST[r.status][1]}>{ORG_ST[r.status][0]}</Chip>{r.status === 'returned' && r.note && <><br /><small className="sub">Lý do: {r.note}</small></>}</td>
-        </tr> })}
-        {!rows.length ? <tr><td colSpan={all ? 6 : 5}>Chưa có kế hoạch đào tạo nào được giao cho trường.</td></tr> : !nShown && <tr><td colSpan={all ? 6 : 5}>Không có kế hoạch nào khớp bộ lọc.</td></tr>}</tbody>
-    </table></div>}
+    {!rows ? <p className="sub">Đang tải…</p> : <DataTable<Assigned> id="school-training-assigned" fit noun="đợt" rows={rows.filter(fit)} rowKey={key}
+      onRow={r => { setMsg(null); setOpen(key(r)) }}
+      empty={!rows.length ? 'Chưa có đợt đào tạo nào được giao cho trường.' : 'Không có đợt nào khớp bộ lọc.'}
+      left={<>
+        <MultiSelect value={fYear} onChange={setFYear} options={yearOpts} placeholder="Năm học" ariaLabel="Năm học" style={ms} compact />
+        {all && <MultiSelect value={fProv} onChange={v => { setFProv(v); setFOrg([]) }} options={provOpts} placeholder="Tỉnh" ariaLabel="Tỉnh" style={ms} compact />}
+        {all && <MultiSelect value={fOrg} onChange={setFOrg} options={orgOpts} placeholder="Trường" ariaLabel="Trường" style={ms} compact />}
+        <MultiSelect value={fProg} onChange={setFProg} options={progOpts} placeholder="Chương trình" ariaLabel="Chương trình đào tạo" style={ms} compact />
+        {(fYear.length + fProv.length + fOrg.length + fProg.length > 0) && <button type="button" className="fclear" onClick={() => { setFYear([]); setFProv([]); setFOrg([]); setFProg([]) }}>Bỏ lọc</button>}</>}
+      cols={[
+        { key: 'n', label: 'Đợt đào tạo', fixed: true, text: r => `${r.training_plans!.name} ${r.training_plans!.plan_code ?? ''}`,
+          cell: r => { const p = r.training_plans!; return <b title={[p.plan_code, span(p), p.provider].filter(Boolean).join(' · ')}>{p.name}</b> } },
+        ...(all ? [{ key: 'o', label: 'Trường', text: (r: Assigned) => orgName(r.org_id), cell: (r: Assigned) => orgName(r.org_id) }] : []),
+        { key: 'y', label: 'Năm học · đợt', text: r => [r.training_plans!.year_name, r.training_plans!.term && TERM[r.training_plans!.term]].filter(Boolean).join(' · '),
+          cell: r => [r.training_plans!.year_name, r.training_plans!.term && TERM[r.training_plans!.term]].filter(Boolean).join(' · ') || '—' },
+        { key: 't', label: 'Thời gian', text: r => span(r.training_plans!), cell: r => span(r.training_plans!) || '—' },
+        { key: 'g', label: 'Chương trình', text: r => items.filter(i => i.plan_id === r.plan_id).map(i => i.training_programs?.title).join('; '),
+          cell: r => { const t = items.filter(i => i.plan_id === r.plan_id).sort((a, b) => a.seq - b.seq).map(i => i.training_programs?.title ?? '—'); return <span title={t.join('\n')}>{t[0] ?? '—'}{t.length > 1 ? ` +${t.length - 1}` : ''}</span> } },
+        { key: 'c', label: 'Nhà giáo / chỉ tiêu', text: r => String(enr.filter(e => e.plan_id === r.plan_id && e.teachers?.org_id === r.org_id).length), cell: r => {
+          const p = r.training_plans!, c = enr.filter(e => e.plan_id === r.plan_id && e.teachers?.org_id === r.org_id).length, pd = pend.filter(x => x.plan_id === r.plan_id && x.org_id === r.org_id).length
+          const n2 = r.record_mode === 'count' ? r.headcount ?? 0 : c
+          return <span className="nowrap" title={p.self_register && !pd ? `Mở tự đăng ký${p.register_until ? ` đến ${day(p.register_until)}` : ''}` : undefined}>{n2}{r.quota != null && ` / ${r.quota}`} GV{pd > 0 && <> <Chip tone="warn">{pd} chờ duyệt</Chip></>}</span> } },
+        { key: 's', label: 'Trạng thái', text: r => ORG_ST[r.status][0], cell: r => <span title={r.status === 'returned' && r.note ? `Lý do: ${r.note}` : undefined}><Chip tone={ORG_ST[r.status][1]}>{ORG_ST[r.status][0]}</Chip></span> },
+      ]} />}
   </>
 }
 
@@ -1151,8 +1150,6 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
       : <button type="button" className="primary" disabled={busy || !chosen.size || over || pendN > 0} title={pendN ? 'Xử lý hết đăng ký của nhà giáo trước' : undefined} onClick={submit}>{row.status === 'returned' ? 'Gửi lại danh sách' : 'Gửi danh sách duyệt'}</button>)}>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {row.status === 'returned' && row.note && <p className="warnline">Bị trả lại: {row.note}</p>}
-    {row.status === 'submitted' && <p className="sub">Danh sách đã gửi, đang chờ duyệt. Muốn sửa thì nhờ đơn vị lập kế hoạch trả lại.</p>}
-    {row.status === 'approved' && <p className="sub">Danh sách đã được duyệt.</p>}
     {!isCount && over && <p className="warnline">Đã chọn {chosen.size} nhà giáo, vượt chỉ tiêu {row.quota}.</p>}
     {hcOver && <p className="warnline">Số giáo viên {hc} vượt chỉ tiêu {row.quota}.</p>}
     {edit && pendN > 0 && <p className="warnline">Còn {pendN} đăng ký của nhà giáo chờ duyệt: duyệt hoặc không duyệt trước khi gửi danh sách.</p>}

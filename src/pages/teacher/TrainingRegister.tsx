@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { ElView } from '../../components/ElView'
 import { Chip } from '../dist/Editor'
 import { NoTeacher, type TProps } from './common'
-import { Icon } from '../../components/Icon'
+import { DataTable } from '../../components/DataTable'
 
 type Row = { plan_id: string; plan_code: string | null; name: string; org_name: string | null; year_name: string | null; starts_on: string | null; ends_on: string | null
   mode: string; provider: string | null; register_until: string | null; programs: string | null; hours: number | null; quota: number | null; taken: number
@@ -80,25 +80,22 @@ export function TeacherTrainingRegister({ teacherId }: TProps) {
     </div>
     {ok && <p className="sub" role="status"><b>{ok}</b></p>}
     {err && <p className="msg" role="alert">{err}</p>}
-    <div className="wrap" style={{ marginTop: 14 }}><table>
-      <thead><tr><th>Đợt đào tạo</th><th>Thời gian</th><th>Hạn đăng ký</th><th>Số chỗ</th><th>Trạng thái</th><th></th></tr></thead>
-      <tbody>{rows.map(r => { const [st, tone] = status(r), can = isOpen(r) && !r.enrolled
-        return <tr key={r.plan_id}>
-          <td style={{ whiteSpace: 'normal' }}><b>{r.name}</b><br /><small>{[r.plan_code, r.org_name, r.programs].filter(Boolean).join(' · ')}</small>
-            {r.hours ? <><br /><small className="sub">{num(Number(r.hours))} giờ · {MODE[r.mode] ?? r.mode}</small></> : null}</td>
-          <td>{[day(r.starts_on), day(r.ends_on)].filter(Boolean).join(' – ') || '—'}</td>
-          <td>{r.register_until ? day(r.register_until) : '—'}{r.register_until && r.register_until < today() && <><br /><small className="sub">Đã hết hạn</small></>}</td>
-          <td><Seats r={r} /></td>
-          <td><Chip tone={tone}>{st}</Chip>{!r.enrolled && !r.reg_status && r.register_approval === false && <><br /><small className="sub">Không cần duyệt</small></>}{r.reg_status === 'rejected' && r.reg_reason && !r.enrolled && <><br /><small className="sub">Lý do: {r.reg_reason}</small></>}</td>
-          <td style={{ whiteSpace: 'nowrap' }}>
-            {can && !waiting(r) && <button type="button" className="primary" onClick={() => { setOk(''); setOpen(r.plan_id) }}>{r.reg_status ? 'Đăng ký lại' : 'Đăng ký'}</button>}
-            {can && waiting(r) && <><button aria-label="Sửa" title="Sửa" className="abtn iconbtn" type="button" onClick={() => { setOk(''); setOpen(r.plan_id) }}><Icon n="pencil" size={17} /></button> <button type="button" onClick={() => cancel(r)}>Huỷ</button></>}
-            {!can && !r.enrolled && <small className="sub">{r.list_status === 'submitted' || r.list_status === 'approved' ? 'Trường đã gửi danh sách' : 'Hết hạn đăng ký'}</small>}
-          </td>
-        </tr> })}
-        {!rows.length && <tr><td colSpan={6}>Chưa có đợt đào tạo nào mở cho giáo viên tự đăng ký.</td></tr>}</tbody>
-    </table></div>
-
+    <DataTable<Row> id="teacher-training-register" fit noun="đợt" rows={rows} rowKey={r => r.plan_id}
+      onRow={r => { if (isOpen(r) && !r.enrolled) { setOk(''); setOpen(r.plan_id) } }}
+      rowMenu={r => { const can = isOpen(r) && !r.enrolled
+        return can ? [waiting(r) ? { label: 'Sửa đăng ký', onClick: () => { setOk(''); setOpen(r.plan_id) } } : { label: r.reg_status ? 'Đăng ký lại' : 'Đăng ký', onClick: () => { setOk(''); setOpen(r.plan_id) } },
+          ...(waiting(r) ? [{ label: 'Huỷ đăng ký', danger: true, onClick: () => cancel(r) }] : [])] : [] }}
+      empty="Chưa có đợt đào tạo nào mở cho giáo viên tự đăng ký." cols={[
+        { key: 'n', label: 'Đợt đào tạo', fixed: true, text: r => `${r.name} ${r.plan_code ?? ''}`,
+          cell: r => <b title={[r.plan_code, r.org_name, r.programs, r.hours ? `${num(Number(r.hours))} giờ · ${MODE[r.mode] ?? r.mode}` : ''].filter(Boolean).join(' · ')}>{r.name}</b> },
+        { key: 't', label: 'Thời gian', text: r => r.starts_on ?? '', cell: r => [day(r.starts_on), day(r.ends_on)].filter(Boolean).join(' – ') || '—' },
+        { key: 'h', label: 'Hạn đăng ký', text: r => r.register_until ?? '', cell: r => r.register_until ? <span className={r.register_until < today() ? 'sub' : undefined} title={r.register_until < today() ? 'Đã hết hạn' : undefined}>{day(r.register_until)}</span> : '—' },
+        { key: 'c', label: 'Số chỗ', text: r => String(r.max_learners ?? ''), cell: r => <Seats r={r} /> },
+        { key: 's', label: 'Trạng thái', text: r => status(r)[0], cell: r => { const [st, tone] = status(r), can = isOpen(r) && !r.enrolled
+          const tip = [!r.enrolled && !r.reg_status && r.register_approval === false && 'Không cần duyệt', r.reg_status === 'rejected' && r.reg_reason && !r.enrolled && `Lý do: ${r.reg_reason}`,
+            !can && !r.enrolled && (r.list_status === 'submitted' || r.list_status === 'approved' ? 'Trường đã gửi danh sách' : 'Hết hạn đăng ký')].filter(Boolean).join(' · ')
+          return <span title={tip || undefined}>{can && !waiting(r) ? <span className="pill warn">{r.reg_status ? 'Đăng ký lại ›' : 'Đăng ký ›'}</span> : <Chip tone={tone}>{st}</Chip>}</span> } },
+      ]} />
   </>
 }
 
@@ -107,9 +104,8 @@ function Seats({ r }: { r: Row }) {
   const plan = r.max_learners != null ? Math.max(0, r.max_learners - (r.plan_taken ?? 0)) : null
   const school = r.quota != null ? Math.max(0, r.quota - r.taken) : null
   const full = plan === 0 || school === 0
-  return <>{plan != null ? <span>Còn <b>{plan}</b>/{r.max_learners} chỗ</span> : <span>{r.plan_taken ?? r.taken} GV đã đăng ký</span>}
-    {school != null && <><br /><small className="sub">Trường: {r.taken}/{r.quota}</small></>}
-    {full && !r.enrolled && <><br /><Chip tone="bad">Đã đủ số lượng</Chip></>}</>
+  return <span className="nowrap" title={school != null ? `Trường: ${r.taken}/${r.quota}` : undefined}>{plan != null ? <>Còn <b>{plan}</b>/{r.max_learners} chỗ</> : <>{r.plan_taken ?? r.taken} GV đã đăng ký</>}
+    {full && !r.enrolled && <> <Chip tone="bad">Đã đủ</Chip></>}</span>
 }
 
 function RegisterView({ r, onBack, onDone }: { r: Row; onBack: () => void; onDone: (m: string) => void }) {

@@ -121,7 +121,9 @@ export function TrainingCalendarPage({ orgId, online = false }: { orgId: string;
   useEffect(() => {
     (async () => {
       const pq = supabase.from('training_plans').select('id, org_id, plan_code, name, mode, pub_status, year_name')
-      const p = await (all ? pq : pq.eq('org_id', orgId)).neq('pub_status', 'draft').order('plan_code', { ascending: false })
+      // Trường (13/12, PR E): thêm các đợt được giao cho trường (training_plan_orgs), không chỉ đợt trường tự lập
+      const mine = all ? [] : (((await supabase.from('training_plan_orgs').select('plan_id').eq('org_id', orgId)).data ?? []) as { plan_id: string }[]).map(x => x.plan_id)
+      const p = await (all ? pq : mine.length ? pq.or(`org_id.eq.${orgId},id.in.(${mine.join(',')})`) : pq.eq('org_id', orgId)).neq('pub_status', 'draft').order('plan_code', { ascending: false })
       if (p.error) { setMsg([errText(p.error.message), true]); setPlans([]); return }
       const ps = (p.data as Plan[]) ?? []
       const s = ps.length ? await supabase.from('training_sessions').select(SSEL).in('plan_id', ps.map(x => x.id)).order('starts_at') : { data: [] }

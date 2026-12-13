@@ -53,7 +53,7 @@ import Packages from './pages/Packages'
 import EduPlan from './pages/EduPlan'
 import StemAssign from './pages/StemAssign'
 import { SchoolProfile } from './pages/School'
-import { TrainingPlans, TrainingSchedule, TrainingLessons, VirtualClass } from './pages/Training'
+import { TrainingPlans, TrainingLessons } from './pages/Training'
 import { TeacherHome, TeacherSchedule, TeacherClasses, TeacherBooking } from './pages/TeacherPortal'
 import { TeacherAssignments, TeacherGrading } from './pages/teacher/Assignments'
 import { TeacherClassroom } from './pages/teacher/Classroom'
@@ -114,6 +114,8 @@ const TrainingProgramsPage = lazy(() => import('./pages/training/Programs').then
 const TrainingPackagesPage = lazy(() => import('./pages/training/Modules').then(m => ({ default: m.TrainingPackagesPage })))
 const TrainingPlansPage = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.TrainingPlansPage })))
 const TrainingCalendarPage = lazy(() => import('./pages/training/Schedule').then(m => ({ default: m.TrainingCalendarPage })))
+// Trường (13/12, PR E): Lịch đào tạo / Lớp học ảo dùng màn lịch chuẩn (bảng, chi tiết buổi, điểm danh), thay màn cũ (026)
+const SchoolVirtualClass = (p: any) => <TrainingCalendarPage {...p} online />
 const TrainingResultsPage = lazy(() => import('./pages/training/Results').then(m => ({ default: m.TrainingResultsPage })))
 const TrainingCertificatesPage = lazy(() => import('./pages/training/Certificates').then(m => ({ default: m.TrainingCertificatesPage })))
 const CertTemplatesPage = lazy(() => import('./pages/training/Certificates').then(m => ({ default: m.CertTemplatesPage })))
@@ -390,10 +392,10 @@ const SCHOOL: PageMap = {
   'Hồ sơ Trường học': SchoolProfile,
   'Chương trình đào tạo': TrainingProgramsPage,
   // PH2 · PR D (13/12): Đợt đào tạo (kế hoạch + lịch), Kết quả & chứng chỉ; trang cũ giữ cho liên kết cũ
-  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingSchedule], ['Lớp học ảo', VirtualClass]]} />,
+  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage], ['Lớp học ảo', SchoolVirtualClass]]} />,
   'Kết quả & chứng chỉ': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', TrainingCertificatesPage]]} />,
   // Lớp học ảo (buổi trực tuyến) chuyển vào Lịch đào tạo; Bài giảng thành Học liệu đào tạo
-  'Lịch đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Lịch đào tạo', TrainingSchedule], ['Lớp học ảo', VirtualClass]]} />,
+  'Lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Lịch đào tạo', TrainingCalendarPage], ['Lớp học ảo', SchoolVirtualClass]]} />,
   'Học liệu đào tạo': trainingMaterialTabs(TrainingLessons),
   'Chứng chỉ': TrainingCertificatesPage,
   'Đánh giá kết quả đào tạo': TrainingResultsPage,

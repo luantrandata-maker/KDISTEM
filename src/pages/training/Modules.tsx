@@ -11,6 +11,8 @@ import { MultiSelect } from '../../components/MultiSelect'
 import { MoreMenu } from '../../components/MoreMenu'
 import ImportExcel from '../../components/ImportExcel'
 import { TechChip, techBg } from '../../components/TechCover'
+import { usePackageSchoolRows } from '../ph1/status'
+import { currentYear } from '../../lib/schoolPackages'
 import { ProgramDetail, ProgramForm, type TProgram } from './Programs'
 import type { TUnit } from './Units'
 
@@ -164,6 +166,9 @@ export function TrainingPackagesPage({ go }: { go?: (page: string) => void } = {
   const [view, setView] = useState<{ kind: 'new' } | { kind: 'open'; id: string } | { kind: 'codes' } | null>(null)
   const [rk, setRk] = useState(0)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  // Tổng = trường đang dùng gói STEM năm học hiện tại (chốt 13/12, như thẻ Gói STEM)
+  const stemRows = usePackageSchoolRows(currentYear())
+  const totSchools = new Set(stemRows.filter(x => x.package_id).map(x => x.org_id)).size
   useEffect(() => { supabase.rpc('training_program_can_create').then(({ data }) => setAdmin(!!data)) }, [])
   useEffect(() => {
     (async () => {
@@ -223,7 +228,7 @@ export function TrainingPackagesPage({ go }: { go?: (page: string) => void } = {
           <div className="pkgc-body">
             <div className="pkgc-row">✓<div>{mods.length} mô-đun · {num(hours)} giờ</div></div>
             <div className="pkgc-row">✓<div>{comp} tiêu chí năng lực</div></div>
-            <div className="pkgc-cnt">Trường đã đào tạo <b>{n}</b></div>
+            <div className="pkgc-cnt">Trường đã đào tạo <b>{n}<span className="pkgc-tot">/{totSchools}</span></b>{totSchools ? <span className="pkgc-pct">{Math.round(100 * n / totSchools)}%</span> : null}</div>
             <div className="pkgc-foot"><b>v{p.version_no}</b><span className="pkgc-more">Xem chi tiết ›</span></div>
           </div>
         </div>

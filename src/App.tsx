@@ -356,7 +356,7 @@ const SCHOOL: PageMap = {
   'Sự kiện': EventManager,
   'Đánh giá năng lực GV': SchoolCompetencyTabs,
   'Giám sát đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', SchoolTrainingMonitor], ['Đáp ứng chương trình', ProgramReadinessPage], ['Đáp ứng chương trình giáo dục', EduReadinessPage]]} />,
-  'Báo cáo đào tạo': TrainingReportPage,
+  'Báo cáo đào tạo': framed(TrainingReportPage),
   'Khảo sát': SurveyManager,
   'Năng lực học sinh': ClassCompetencies,
   'Dashboard Trường': Dashboard,
@@ -493,7 +493,7 @@ const DEPARTMENT: PageMap = {
   'Chương trình CT1–CT5': DeptPrograms,
   'Theo dõi Môn học STEM': DeptSubjects,
   'Giám sát Đào tạo GV': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage], ['Đáp ứng chương trình giáo dục', EduReadinessPage]]} />,
-  'Báo cáo đào tạo': TrainingReportPage,
+  'Báo cáo đào tạo': framed(TrainingReportPage),
   'Đánh giá năng lực nhà giáo': AuthorityCompetencyTabs,
   'Chương trình đào tạo': TrainingProgramsPage,
   'Kế hoạch đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Kế hoạch', TrainingPlansPage], ['Giảng viên', TrainersPage]]} />,
@@ -558,9 +558,10 @@ const PLATFORM: PageMap = {
   // 1. Đào tạo & đánh giá năng lực nhà giáo — làm lại theo khuôn Phân hệ 2 (kế hoạch: Chương trình → Kế hoạch & lịch → … → Giám sát)
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Gói đào tạo', TrainingPackagesPage], ['Tất cả chương trình', TrainingProgramsPage]]} />,
   // 06/11: tách thành 2 trang — Kế hoạch & lịch (lớp học ảo là bộ lọc Hình thức trong Lịch) và Giám sát & kết quả
-  'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Kế hoạch', PH1_TABS.plans], ['Lịch đào tạo', PH1_TABS.cal], ['Giảng viên', PH1_TABS.trainers]]} />,
+  'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', PH1_TABS.plans], ['Lịch đào tạo', PH1_TABS.cal], ['Giảng viên', PH1_TABS.trainers]]} />,
   'Giám sát & kết quả đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', CertificatesBoth], ['Giám sát', PlatformTrainingMonitor],
-    ['Đáp ứng chương trình', ReadinessBoth], ['Báo cáo', allOrgs(TrainingReportPage)]]} />,
+    ['Đáp ứng chương trình', ReadinessBoth]]} />,
+  'Báo cáo đào tạo': framed(allOrgs(TrainingReportPage)),
   // 2. Chương trình & học liệu
   // Theo file thiết kế Phân hệ 2: 2 tab chính; danh mục nhóm chương trình, cấp học gom vào tab "Danh mục"
   // Tạm thời: "Theo dõi Chương trình/Môn học" mở bằng nút góc trên phải của trang này (không còn là mục menu riêng)

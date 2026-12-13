@@ -19,7 +19,6 @@ import { ElView } from '../../components/ElView'
 import { Chip } from '../dist/Editor'
 import { ContentDetail, detailCount, type Detail } from './Content'
 import { TrainingUnits } from './Units'
-import { ModulePanel } from './Modules'
 import { StatCards } from '../../components/StatCards'
 import { DataTable, type Col } from '../../components/DataTable'
 import { InfoTip } from '../../components/InfoTip'
@@ -467,7 +466,6 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
           <TrainingUnits programId={p.id} programTitle={p.title} programMode={p.mode} units={units} editable={edit} catalog={suggest} pkg={!!p.is_package}
             onReload={load} onMessage={(m, e) => setMsg([errText(m), !!e])} onOpen={setOpenC} />
         </div>
-        {p.is_package && <ModulePanel units={units} edit={edit} onSaved={load} onMsg={(m, e) => setMsg([errText(m), !!e])} />}
         <ProgramExams p={p} units={units} edit={edit} onOpen={setOpenC} autoStart={startFinal} save={saveP} />
         <ProgramEvalFrame key={p.id + (p.eval_frame ? '1' : '0') + (edit ? 'e' : 'v')} p={p} edit={edit} hasFinal={!!p.final_exam} hasTests={tests > 0} save={saveP} />
       </div>

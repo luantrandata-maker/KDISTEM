@@ -2,6 +2,7 @@
 // thẻ số liệu, "Chỉnh sửa cấu trúc" mở bảng nháp (thêm / sửa / xoá / đổi thứ tự) rồi "Lưu tất cả" một lần, nhập / tải Excel.
 import { gridKey, gridPaste, gridMouseDown } from '../../components/sheetGrid'
 import { useEffect, useState } from 'react'
+import { ModuleHead, ModuleTable, useModuleRefs, type MUnit } from './ModuleInfo'
 import { DataTable, type Col } from '../../components/DataTable'
 import { StructureDraft, newKey, saveDraftTree, type DCol, type DRow } from '../../components/StructureDraft'
 import { supabase } from '../../lib/supabase'
@@ -149,6 +150,8 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
   type CRow = { u: TUnit; subj: TUnit }
   const rowsAll: CRow[] = subjs.flatMap(s => kids(s.id).filter(c => c.kind === 'content').map(c => ({ u: c, subj: s })))
   const sel = subjs.find(s => s.id === cur) ?? null
+  // Gói đào tạo (13/12): "Tất cả" = bảng mô-đun; chọn một mô-đun = thông tin mô-đun + bảng nội dung (bỏ khung "Mô-đun của gói" riêng)
+  const refs = useModuleRefs(!!pkg)
   const inSel = sel ? rowsAll.filter(r => r.subj.id === sel.id) : rowsAll
   const shown = q.trim() ? inSel.filter(r => lc(r.u.title).includes(lc(q)) || reqsOf(r.u.detail).some(x => lc(x).includes(lc(q)))) : inSel
   const target = sel ?? subjs.find(s => s.id === nd.subj) ?? subjs[0] ?? null
@@ -247,9 +250,12 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
         <button type="button" className="danger" aria-label={`Xoá ${r.u.title}`} onClick={() => removeContent(r)}>×</button></span> }] : []),
   ]
   const navItem = (s: TUnit | null) => { const rs = s ? rowsAll.filter(r => r.subj.id === s.id) : rowsAll, on = (s?.id ?? '') === (sel?.id ?? '')
+    const hrs = num(rs.reduce((a, r) => a + (Number(r.u.hours) || 0), 0))
     return <div key={s?.id ?? '*'} className={'slnavrow' + (on ? ' on' : '')}>
-      <button type="button" className={'slnavi' + (on ? ' on' : '')} onClick={() => setCur(s?.id ?? '')}>
-        <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{!s ? `${subjs.length} ${sj} · ` : ''}{rs.length} nội dung{!s ? ` · ${rs.filter(r => r.u.has_test).length} bài test` : ''} · {num(rs.reduce((a, r) => a + (Number(r.u.hours) || 0), 0))} giờ</span></button>
+      {pkg ? <button type="button" className={'slnavi slnav1' + (on ? ' on' : '')} title={s?.title} onClick={() => setCur(s?.id ?? '')}>
+        <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{hrs} giờ</span></button>
+      : <button type="button" className={'slnavi' + (on ? ' on' : '')} onClick={() => setCur(s?.id ?? '')}>
+        <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{!s ? `${subjs.length} ${sj} · ` : ''}{rs.length} nội dung{!s ? ` · ${rs.filter(r => r.u.has_test).length} bài test` : ''} · {hrs} giờ</span></button>}
       {editable && s && <button type="button" className="slnavx" title={`Xoá ${sj} ${s.title}`} aria-label={`Xoá ${sj} ${s.title}`} onClick={() => removeSubject(s)}>×</button>}</div> }
   const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addContent() } }
   // ---- Lưới kiểu Excel (Enter/↑↓/←→/Esc, dán vùng ô từ Excel) ----
@@ -301,7 +307,9 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
           </div>
           : <button type="button" className="sladdsubj" onClick={() => setAddS(true)}>+ Thêm {sj}</button>)}
       </nav>
+      {pkg && !sel ? <div className="slmain"><ModuleTable subjs={subjs as MUnit[]} units={units} refs={refs} onPick={setCur} /></div> :
       <div className="slmain" onKeyDown={editable ? onGridKey : undefined} onPaste={editable ? onGridPaste : undefined} onMouseDown={editable ? gridMouseDown : undefined}>
+        {pkg && sel && <ModuleHead key={sel.id} mod={sel as MUnit} idx={subjs.indexOf(sel) + 1} refs={refs} editable={editable} onSaved={onReload} onMsg={(m, e) => onMessage(m, e)} />}
         <DataTable id="training-units-v3" simple rows={shown} rowKey={r => r.u.id} className={editable ? 'slt tut slgrid' : 'slt tut'}
           rowProps={editable ? r => ({ className: drag === r.u.id ? 'sldragging' : over === r.u.id && drag ? 'slover' : undefined,
             onDragOver: e => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== r.u.id) setOver(r.u.id) },
@@ -331,7 +339,7 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
             return <tfoot><tr className="slnew">{keys.map(k => <td key={k}>{cellOf(k)}</td>)}{!keys.includes('act') && <td><button type="button" className="primary" disabled={busy || !nd.title.trim()} onClick={addContent}>+ Thêm</button></td>}</tr></tfoot>
           } : undefined} />
         {editable && <div className="infotiprow"><InfoTip up label="Cách nhập nhanh">Gõ thẳng vào ô như Excel: Enter hoặc ↑↓ để sang dòng, ←→ ở đầu/cuối ô để sang cột, Esc để huỷ sửa. Chép một vùng ô trong Excel (tên nội dung, số giờ, mục tiêu, yêu cầu cần đạt) rồi dán vào ô bất kỳ để điền nhiều dòng, dòng thừa thành nội dung mới.</InfoTip></div>}
-      </div>
+      </div>}
     </div>
   </>
 }

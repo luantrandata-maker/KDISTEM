@@ -1,5 +1,6 @@
 // Nội dung đào tạo: 5 phần như bài học — Nội dung · Bài giảng · Link tài liệu · Định mức vật tư · Kho hoạt động.
 // Lưu trong training_program_units.detail (083). Chỉ sửa khi chương trình còn nháp.
+import { InfoTip } from '../../components/InfoTip'
 import { LEVEL as ELEVEL } from '../elearning/common'
 import { QuestionPicker } from '../../components/QuestionPicker'
 import { TryButton } from '../../components/ExamTryout'
@@ -137,8 +138,8 @@ export function TestEditor({ t, edit, passScore, hasTest, onChange, limited = fa
     {!hasTest && <p className="warnline">Nội dung này đang không bật "Có bài test". Bật ở bảng nội dung để nhà giáo làm bài.</p>}
     {!limited && kindPick}
     {!limited && <ExamModePick value={t.mode} edit={edit} onChange={m => onChange({ ...t, mode: m })} />}
-    <p className="sub" style={{ margin: 0 }}>Nhà giáo mở hết bài giảng, tài liệu rồi bấm "Làm bài" để mở link. Mở link là học tiếp được nội dung sau.
-      Điểm do người tổ chức nhập ở Đánh giá kết quả đào tạo › Chấm điểm › Điểm bài test (gõ tay hoặc nhập file Excel), đủ điểm đạt mới tính bài test đạt.</p>
+    <div><InfoTip>Nhà giáo mở hết bài giảng, tài liệu rồi bấm "Làm bài" để mở link. Mở link là học tiếp được nội dung sau.
+      Điểm do người tổ chức nhập ở Đánh giá kết quả đào tạo › Chấm điểm › Điểm bài test (gõ tay hoặc nhập file Excel), đủ điểm đạt mới tính bài test đạt.</InfoTip></div>
     <label className="field"><span>Link bài kiểm tra</span><input type="url" disabled={!edit} value={t.url ?? ''} placeholder="https://forms.gle/…"
       onChange={e => onChange({ ...t, url: e.target.value })} /></label>
     <div className="formgrid">
@@ -153,7 +154,7 @@ export function TestEditor({ t, edit, passScore, hasTest, onChange, limited = fa
     {!hasTest && <p className="warnline">Nội dung này đang không bật "Có bài test". Bật ở bảng nội dung để nhà giáo làm bài.</p>}
     {!limited && kindPick}
     {!limited && <ExamModePick value={t.mode} edit={edit} onChange={m => onChange({ ...t, mode: m })} />}
-    <p className="sub" style={{ margin: 0 }}>Nhà giáo làm bài sau khi mở hết bài giảng và tài liệu của nội dung. Đạt điểm đạt thì nội dung được tính hoàn thành và mở nội dung tiếp theo.</p>
+    <div><InfoTip>Nhà giáo làm bài sau khi mở hết bài giảng và tài liệu của nội dung. Đạt điểm đạt thì nội dung được tính hoàn thành và mở nội dung tiếp theo.</InfoTip></div>
     <div className="formgrid">
       <label className="field"><span>Số câu mỗi lượt</span><input type="number" min={1} max={Math.max(n, 1)} disabled={!edit} value={t.count ?? ''} placeholder={`Tất cả (${n})`} onChange={e => setNum('count', e.target.value)} /></label>
       <label className="field"><span>Thời gian (phút)</span><input type="number" min={1} max={300} disabled={!edit} value={t.minutes ?? ''} placeholder="Không giới hạn" onChange={e => setNum('minutes', e.target.value)} /></label>

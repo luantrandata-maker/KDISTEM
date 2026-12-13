@@ -150,7 +150,6 @@ export function TrainingItemForm({ orgId, part, progs, units: allUnits, initialP
           <div className="field"><span>Bài test</span><label><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Có bài test</label></div>
           <label className="field" style={{ gridColumn: '1 / -1' }}><span>Ghi chú</span><input value={f.note ?? ''} onChange={e => set('note', e.target.value)} /></label>
         </div>
-        <p className="sub" style={{ margin: 0 }}>Bài giảng, tài liệu, vật tư và hoạt động của nội dung thêm ở các tab tương ứng hoặc mở nội dung để soạn đủ 5 phần.</p>
       </>}
 
       {part === 'docs' && <>

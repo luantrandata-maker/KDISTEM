@@ -198,20 +198,20 @@ export function TrainingExamList({ go }: { go?: (page: string) => void }) {
     {add && progs && <AddExam progs={progs.filter(p => !OLD.includes(p.status))} onClose={() => setAdd(false)} onErr={m => setMsg([m, true])}
       onGo={(id, unit) => { setAdd(false); setOpen(unit ? { id, unit } : { id, unit: null, final: true }) }} />}
     {(msg || err) && <p className={msg?.[1] || err ? 'msg' : 'sub'} role="status"><b>{err || msg?.[0]}</b></p>}
-    {!progs ? <p className="sub">Đang tải…</p> : <DataTable id="training-exams" rows={shown} rowKey={r => r.key} onRow={r => { setMsg(null); setView(r.key) }} cols={[
-      { key: 'title', label: 'Đề kiểm tra', fixed: true, values: r => [r.title], text: r => `${r.title} ${r.sub ?? ''}`, cell: r => <><button type="button" className="namelink">{r.title}</button>{r.sub && <><br /><small className="sub">{r.sub}</small></>}</> },
+    {!progs ? <p className="sub">Đang tải…</p> : <DataTable id="training-exams" fit noun="đề" rows={shown} rowKey={r => r.key} onRow={r => { setMsg(null); setView(r.key) }} cols={[
+      { key: 'title', label: 'Đề kiểm tra', fixed: true, values: r => [r.title], text: r => `${r.title} ${r.sub ?? ''}`, cell: r => <button type="button" className="namelink" title={r.sub || undefined}>{r.title}</button> },
       { key: 'kind', label: 'Loại', text: r => KIND[r.kind][0], cell: r => <Chip tone={KIND[r.kind][1]}>{KIND[r.kind][0]}</Chip> },
-      { key: 'cfg', label: 'Cấu hình', text: r => r.cfg, cell: r => r.missing ? <small className="warnline">{r.cfg}</small> : <small>{r.cfg}</small> },
+      { key: 'cfg', label: 'Cấu hình', text: r => r.cfg, cell: r => <span className={r.missing ? 'warnline' : undefined}>{r.cfg}</span> },
       { key: 'prog', label: 'Chương trình', text: r => String(progLabel(r.prog) ?? ''), cell: r => progLabel(r.prog) },
-      { key: 'pst', label: 'Trạng thái chương trình', off: true, text: r => STATUS[r.prog.status]?.[0] ?? r.prog.status, cell: r => <small>{STATUS[r.prog.status]?.[0] ?? r.prog.status}</small> },
-      { key: 'unit', label: 'Bài / học phần', off: true, text: r => r.unit?.title ?? (r.kind === 'final' ? 'Cuối khoá' : ''), cell: r => <small>{r.unit?.title ?? (r.kind === 'final' ? 'Cuối khoá' : '—')}</small> },
+      { key: 'pst', label: 'Trạng thái chương trình', off: true, text: r => STATUS[r.prog.status]?.[0] ?? r.prog.status, cell: r => STATUS[r.prog.status]?.[0] ?? r.prog.status },
+      { key: 'unit', label: 'Bài / học phần', off: true, text: r => r.unit?.title ?? (r.kind === 'final' ? 'Cuối khoá' : ''), cell: r => r.unit?.title ?? (r.kind === 'final' ? 'Cuối khoá' : '—') },
       { key: 'n', label: 'Lượt làm', thClass: 'num', cell: r => <span className="num">{statOf(r)?.attempts ?? 0}</span> },
       { key: 'avg', label: 'Điểm TB', thClass: 'num', cell: r => <span className="num">{num(statOf(r)?.avg_score)}</span> },
       { key: 'try', label: 'Làm thử', fixed: true, cell: r => { const sp = rowSpec(r); const t = r.unit?.detail?.test, fe = r.prog.final_exam
         return sp && <Stop><TryButton orgId={r.prog.org_id} spec={sp} title={r.title} minutes={r.kind === 'unit' ? t?.minutes ?? null : fe?.minutes ?? null}
           pass={r.kind === 'unit' ? t?.pass ?? r.prog.pass_score ?? 5 : fe?.pass ?? null} /></Stop> } },
     ] as Col<typeof shown[number]>[]}
-      empty={<small className="sub">{rows.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có đề kiểm tra. Bấm "+ Thêm đề kiểm tra" để tạo.'}</small>}
+      empty={rows.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có đề kiểm tra.'}
       left={<><input placeholder="Tìm đề, nội dung, chương trình…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đề" />
         <MultiFilters defs={defs} f={f} count={`${shown.length}/${rows.length}`} />
         <label className="chk"><input type="checkbox" checked={old} onChange={e => setOld(e.target.checked)} /> Hiện phiên bản cũ</label></>}
@@ -378,18 +378,18 @@ export function TrainingPracticeExams() {
       { icon: 'users', tone: 'good', value: baseStats.reduce((a, s) => a + s.teachers, 0), label: 'Lượt nhà giáo tham gia' },
     ]} />
     {msg && !form && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-practice" rows={shown} rowKey={x => x.id} onRow={x => { setMsg(null); setPv(x.id) }}
+    {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-practice" fit noun="đề luyện" rows={shown} rowKey={x => x.id} onRow={x => { setMsg(null); setPv(x.id) }}
       left={<><MultiFilters defs={defs} f={f} count={`${shown.length}/${all.length}`} />
         <input placeholder="Tìm tên đề, môn…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đề luyện" /></>}
       right={admin && <HeadAction><button type="button" className="primary ttadd" disabled={!usable.length} onClick={() => { setMsg(null); setForm(blank()) }}>+ Thêm đề luyện</button></HeadAction>}
-      empty={<small className="sub">{all.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có đề luyện. Bấm “+ Thêm đề luyện”.'}</small>}
+      empty={all.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có đề luyện.'}
       cols={[
         { key: 'title', label: 'Đề luyện', fixed: true, values: x => [x.title], text: x => `${x.title} ${subjGrade(x)}`,
-          cell: x => <><button type="button" className="namelink">{x.title}</button><br /><small className="sub">{subjGrade(x)}</small></> },
-        { key: 'subj', label: 'Môn', values: x => listSubjects(x), text: x => listSubjects(x).join(', '), cell: x => <small>{listSubjects(x).join(', ') || '—'}</small> },
-        { key: 'q', label: 'Câu hỏi', text: x => `${matrixTotal(x.matrix ?? [])} câu`, cell: x => <small>{matrixTotal(x.matrix ?? [])} câu: {matrixText(x.matrix ?? [])}</small> },
+          cell: x => <button type="button" className="namelink" title={subjGrade(x)}>{x.title}</button> },
+        { key: 'subj', label: 'Môn', values: x => listSubjects(x), text: x => listSubjects(x).join(', '), cell: x => listSubjects(x).join(', ') || '—' },
+        { key: 'q', label: 'Câu hỏi', text: x => `${matrixTotal(x.matrix ?? [])} câu`, cell: x => <span title={matrixText(x.matrix ?? [])}>{matrixTotal(x.matrix ?? [])} câu</span> },
         { key: 'how', label: 'Cách làm', text: x => x.minutes ? `${x.minutes} phút` : 'Không giới hạn',
-          cell: x => <small>{x.minutes ? `${x.minutes} phút` : 'Không giới hạn'} · {x.attempts ? `${x.attempts} lượt` : 'không giới hạn lượt'}{x.show_answers ? ' · xem đáp án' : ''}</small> },
+          cell: x => `${x.minutes ? `${x.minutes} phút` : 'Không giới hạn'} · ${x.attempts ? `${x.attempts} lượt` : 'không giới hạn lượt'}${x.show_answers ? ' · xem đáp án' : ''}` },
         { key: 'prog', label: 'Chương trình', text: x => progOf(x.program_id) ? `${progOf(x.program_id)!.code} · ${progOf(x.program_id)!.title}` : '', cell: x => progLabel(progOf(x.program_id)) },
         { key: 'st', label: 'Trạng thái', text: x => PST[x.status][0], cell: x => <Chip tone={PST[x.status][1]}>{PST[x.status][0]}</Chip> },
         { key: 'n', label: 'Lượt · GV', thClass: 'num', cell: x => { const s = stat(x.id); return <span className="num">{s ? `${s.attempts} · ${s.teachers}` : '0'}</span> } },
@@ -464,12 +464,11 @@ export function TrainingExamStats() {
       { icon: 'edit', tone: 'good', value: base.reduce((a, s) => a + s.attempts, 0), label: 'Lượt làm bài đã nộp' },
       { k: 'low', icon: 'alert', tone: 'warn', value: base.filter(low).length, label: 'Đề dưới 50% nhà giáo đạt' },
     ]} />
-    <DataTable id="training-exam-stats" rows={shown} rowKey={s => s.kind + s.ref} onRow={setOpen}
-      left={<small className="sub">{shown.length}/{stats.length} đề</small>}
+    <DataTable id="training-exam-stats" fit noun="đề" rows={shown} rowKey={s => s.kind + s.ref} onRow={setOpen}
       right={<button type="button" onClick={() => downloadXlsx('Ket-qua-de-tap-huan', [{ key: 't', label: 'Đề', width: 36 }, { key: 'k', label: 'Loại', width: 18 }, { key: 'p', label: 'Chương trình', width: 34 },
         { key: 'n', label: 'Lượt làm', width: 10 }, { key: 'g', label: 'Nhà giáo', width: 10 }, { key: 'a', label: 'Điểm TB', width: 10 }, { key: 'b', label: 'TB điểm cao nhất', width: 14 }, { key: 'r', label: 'Tỉ lệ đạt (%)', width: 12 }],
         shown.map(s => [s.title, KIND[s.kind][0], progOf(s.program_id) ? `${progOf(s.program_id)!.code} · ${progOf(s.program_id)!.title}` : '', s.attempts, s.teachers, s.avg_score, s.best_avg, rate(s)]), 'Kết quả')}>Xuất Excel</button>}
-      empty={<small className="sub">{stats.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có lượt làm bài nào.'}</small>}
+      empty={stats.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có lượt làm bài nào.'}
       cols={[
         { key: 'title', label: 'Đề', fixed: true, values: s => [s.title], text: s => s.title, cell: s => <button type="button" className="namelink">{s.title}</button> },
         { key: 'kind', label: 'Loại', text: s => KIND[s.kind][0], cell: s => <Chip tone={KIND[s.kind][1]}>{KIND[s.kind][0]}</Chip> },
@@ -481,16 +480,15 @@ export function TrainingExamStats() {
         { key: 'pass', label: 'Đạt', text: s => rate(s) >= 80 ? 'Từ 80%' : rate(s) >= 50 ? '50–79%' : 'Dưới 50%',
           cell: s => <span className={'distchip2 ' + (rate(s) >= 80 ? 'good' : rate(s) >= 50 ? 'warn' : 'bad')}>{s.passed}/{s.teachers} · {rate(s)}%</span> },
       ] as Col<Stat>[]} />
-    {open && <Drawer wide onClose={() => setOpen(null)} title={`Câu hay sai · ${open.title}`}>
-      <p className="sub" style={{ marginTop: 0 }}>{KIND[open.kind][0]} · {open.attempts} lượt · {open.teachers} nhà giáo · điểm TB {num(open.avg_score)}</p>
-      {!hard ? <p className="sub">Đang tải…</p> : <div className="wrap"><table>
-        <thead><tr><th>Câu hỏi</th><th>Chủ đề · mức độ</th><th className="num">Gặp</th><th className="num">Sai</th><th>Tỉ lệ sai</th></tr></thead>
-        <tbody>{hard.map(h => <tr key={h.question_id}>
-          <td style={{ whiteSpace: 'normal', maxWidth: 420 }}>{h.stem}</td><td><small>{h.topic || '—'} · {levelName(h.level)}</small></td>
-          <td className="num">{h.seen}</td><td className="num">{h.wrong}</td>
-          <td><span className={'distchip2 ' + (h.wrong_rate >= 60 ? 'bad' : h.wrong_rate >= 30 ? 'warn' : 'good')}>{num(h.wrong_rate)}%</span></td></tr>)}
-          {!hard.length && <tr><td colSpan={5}><small className="sub">Không đọc được câu hỏi của đề này (bài làm qua link hoặc câu đã bị xoá).</small></td></tr>}</tbody>
-      </table></div>}
+    {open && <Drawer wide onClose={() => setOpen(null)} title={`Câu hay sai · ${open.title} · ${open.attempts} lượt · ${open.teachers} nhà giáo · điểm TB ${num(open.avg_score)}`}>
+      {!hard ? <p className="sub">Đang tải…</p> : <DataTable<NonNullable<typeof hard>[number]> id="training-exam-hard" fitCols simple noFoot className="ttwrap" rows={hard} rowKey={h => h.question_id} noun="câu"
+        empty="Không đọc được câu hỏi của đề này (bài làm qua link hoặc câu đã bị xoá)." cols={[
+          { key: 'q', label: 'Câu hỏi', fixed: true, w: '50%', text: h => h.stem, cell: h => h.stem },
+          { key: 't', label: 'Chủ đề · mức độ', text: h => `${h.topic ?? ''} ${levelName(h.level)}`, cell: h => `${h.topic || '—'} · ${levelName(h.level)}` },
+          { key: 's', label: 'Gặp', text: h => String(h.seen), cell: h => h.seen },
+          { key: 'w', label: 'Sai', text: h => String(h.wrong), cell: h => h.wrong },
+          { key: 'r', label: 'Tỉ lệ sai', text: h => String(h.wrong_rate), cell: h => <span className={'distchip2 ' + (h.wrong_rate >= 60 ? 'bad' : h.wrong_rate >= 30 ? 'warn' : 'good')}>{num(h.wrong_rate)}%</span> },
+        ]} />}
     </Drawer>}
   </>
 }

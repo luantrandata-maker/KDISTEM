@@ -8,6 +8,9 @@ import { downloadXlsx } from '../../lib/sheet'
 import { openFile } from '../../lib/files'
 import { Chip } from '../dist/Editor'
 import { StatCards } from '../../components/StatCards'
+import { DataTable, type Col } from '../../components/DataTable'
+import { MultiSelect } from '../../components/MultiSelect'
+import { HeadAction } from '../../components/PageFrame'
 import { STATUS } from './Programs'
 import { ContentDetail, LISTS, detailCount, lab, type Detail } from './Content'
 import { DOC_TYPE, kitOf } from '../library/lesson/model'
@@ -63,7 +66,10 @@ function useData() {
 export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string | null }) {
   const { d, err, reload } = useData()
   const [admin, setAdmin] = useState(false)
-  const [prog, setProg] = useState('')
+  const [progF, setProgF] = useState<string[]>([])
+  // Một chương trình đang lọc: mặc định cho form thêm
+  const prog = progF.length === 1 ? progF[0] : ''
+  const setProg = (v: string) => setProgF(v ? [v] : [])
   const [src, setSrc] = useState<'' | 'unit' | 'lesson'>('')
   const [card, setCard] = useState<string | null>(null)
   const [q, setQ] = useState('')
@@ -155,12 +161,12 @@ export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string 
   const ql = q.trim().toLowerCase()
   const progs = d.progs.filter(p => contents.some(u => u.program_id === p.id) || d.lessons.some(l => l.program_id === p.id))
   // baseC / baseL: theo bộ lọc bên dưới (trừ nguồn); thẻ tổng số tính trên đó
-  const baseC = contents.filter(u => (!prog || u.program_id === prog) && (!ql || `${u.title} ${crumb(u)}`.toLowerCase().includes(ql)))
+  const baseC = contents.filter(u => (!progF.length || progF.includes(u.program_id)) && (!ql || `${u.title} ${crumb(u)}`.toLowerCase().includes(ql)))
   const shownC = baseC.filter(u => card !== 'has' || detailCount(u.detail))
-  const baseL = lines.filter(x => (!prog || x.prog?.id === prog)
+  const baseL = lines.filter(x => (!progF.length || progF.includes(x.prog?.id ?? ''))
     && (!ql || `${Object.values(x.cells).join(' ')} ${x.unit?.title ?? ''} ${x.lesson?.title ?? ''} ${x.prog?.title ?? ''}`.toLowerCase().includes(ql)))
-  const baseLessons = d.lessons.filter(l => !prog || l.program_id === prog)
-  const shownL = lines.filter(x => (!prog || x.prog?.id === prog) && (!src || (src === 'unit' ? !x.lesson : !!x.lesson))
+  const baseLessons = d.lessons.filter(l => !progF.length || progF.includes(l.program_id ?? ''))
+  const shownL = lines.filter(x => (!progF.length || progF.includes(x.prog?.id ?? '')) && (!src || (src === 'unit' ? !x.lesson : !!x.lesson))
     && (!ql || `${Object.values(x.cells).join(' ')} ${x.unit?.title ?? ''} ${x.lesson?.title ?? ''} ${x.prog?.title ?? ''}`.toLowerCase().includes(ql)))
   const cols = part === 'content' ? [] : LISTS[part].cols.filter(c => c.key !== 'url')
   const where = (x: Line) => x.lesson ? <>Bài giảng: {x.lesson.title}</> : <>Nội dung: {x.unit?.title}</>
@@ -178,6 +184,11 @@ export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string 
   }
 
   const nU = baseL.filter(x => !x.lesson).length
+  const toolLeft = <>
+    <input placeholder={part === 'content' ? 'Tìm nội dung, chương trình…' : 'Tìm tên, ghi chú, nội dung, bài giảng…'} value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
+    <MultiSelect value={progF} onChange={setProgF} options={progs.map(p => [p.id, `${p.code} · ${p.title}`] as [string, string])} placeholder="Chương trình" ariaLabel="Chương trình đào tạo" compact /></>
+  const toolRight = <><button type="button" onClick={exportXlsx}>Xuất Excel</button>
+    {admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setAdding(true) }}>+ Thêm {part === 'content' ? 'nội dung' : part === 'docs' ? 'tài liệu' : part === 'mats' ? 'vật tư' : 'hoạt động'}</button></HeadAction>}</>
   return <>
     {part === 'content'
       ? <StatCards active={card} onPick={setCard} items={[
@@ -190,18 +201,6 @@ export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string 
         { k: 'unit', icon: 'folders', tone: 'good', value: nU, label: 'Từ nội dung chương trình' },
         { k: 'lesson', icon: 'edit', tone: 'good', value: baseL.length - nU, label: 'Từ bài giảng đào tạo' },
       ]} />}
-    <div className="bar">
-      <div className="tools">
-        <input placeholder={part === 'content' ? 'Tìm nội dung, chương trình…' : 'Tìm tên, ghi chú, nội dung, bài giảng…'} value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
-        <select value={prog} onChange={e => setProg(e.target.value)} aria-label="Chương trình đào tạo"><option value="">Tất cả chương trình</option>
-          {progs.map(p => <option key={p.id} value={p.id}>{p.code} · {p.title}</option>)}</select>
-        {part !== 'content' && <select value={src} onChange={e => setSrc(e.target.value as typeof src)} aria-label="Nguồn"><option value="">Nội dung CT và bài giảng</option>
-          <option value="unit">Chỉ nội dung chương trình</option><option value="lesson">Chỉ bài giảng</option></select>}
-        <small className="sub">{part === 'content' ? `${shownC.length}/${contents.length}` : `${shownL.length}/${lines.length}`} dòng</small>
-      </div>
-      <div className="tools"><button type="button" onClick={exportXlsx}>Xuất Excel</button>
-        {admin && <button type="button" className="primary" onClick={() => { setMsg(null); setAdding(true) }}>+ Thêm {part === 'content' ? 'nội dung' : part === 'docs' ? 'tài liệu' : part === 'mats' ? 'vật tư' : 'hoạt động'}</button>}</div>
-    </div>
     {adding && <TrainingItemForm orgId={orgId ?? null} part={part} progs={d.progs.filter(p => EDITABLE.includes(p.status))} units={d.units} initialProg={prog}
       onClose={() => setAdding(false)} onDone={(m, more) => { if (!more) setAdding(false); setMsg([m, false]); reload() }} />}
     {item && part !== 'content' && <MaterialItem key={item.key} it={{ ...item, part }} admin={admin} autoEdit={autoEdit} onClose={() => { setItem(null); setAutoEdit(false) }}
@@ -210,30 +209,24 @@ export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string 
       onDone={(m, draft) => { const it = item; setItem(null); setAutoEdit(false)
         if (draft && it.unit) toDraft(m, draft, it.unit.id, it.idx); else { setMsg([m, false]); reload() } }} />}
     {(msg || err) && <p className={msg?.[1] || err ? 'msg' : 'sub'} role="status"><b>{err || msg?.[0]}</b></p>}
-    {part === 'content' ? <div className="wrap"><table className="libtable">
-      <thead><tr><th>Nội dung đào tạo</th><th>Số giờ</th><th>Học liệu</th><th>Bài giảng</th><th>Chương trình</th></tr></thead>
-      <tbody>{shownC.map(u => { const p = progOf(u.program_id), ls = lessonsOf(u), dc = detailCount(u.detail)
-        return <tr key={u.id}>
-          <td style={{ whiteSpace: 'normal' }}><button type="button" className="namelink" onClick={() => { setMsg(null); setOpen(u.id) }}>{u.title}</button><br /><small className="sub">{crumb(u)}</small></td>
-          <td>{String(u.hours).replace('.', ',')}</td>
-          <td style={{ whiteSpace: 'normal' }}>{dc || '—'}{u.has_test && !dc.includes('kiểm tra') ? <> <small className="sub">· Có bài test</small></> : null}</td>
-          <td style={{ whiteSpace: 'normal' }}>{ls.length ? ls.map(l => <div key={l.id}>{l.title} <small className="sub">· {LSTATUS[l.status]?.[0] ?? l.status}</small></div>) : '—'}</td>
-          <td>{p ? <>{p.code} <small className="sub">· {STATUS[p.status]?.[0] ?? p.status}</small></> : '—'}</td>
-        </tr> })}
-        {!shownC.length && <tr><td colSpan={5}><small className="sub">{contents.length ? 'Không có nội dung nào khớp bộ lọc.' : 'Chưa có nội dung đào tạo. Tạo chương trình và nội dung ở mục Chương trình đào tạo.'}</small></td></tr>}</tbody>
-    </table></div>
-      : <div className="wrap"><table className="libtable">
-        <thead><tr>{cols.map(c => <th key={c.key}>{c.label}</th>)}{part === 'docs' && <th>Link</th>}<th>Thuộc</th><th>Chương trình</th></tr></thead>
-        <tbody>{shownL.map(x => <tr key={x.key} className="clickrow" onClick={e => { if (!(e.target as HTMLElement).closest('a,button')) { setMsg(null); setItem(x) } }}>
-          {cols.map((c, i) => <td key={c.key} style={{ whiteSpace: 'normal' }}>{i === 0 ? <button type="button" className="namelink" onClick={() => { setMsg(null); setItem(x) }}>{x.cells[c.key] || '—'}</button> : x.cells[c.key] || '—'}</td>)}
-          {part === 'docs' && <td>{x.file ? <button type="button" className="linkbtn" onClick={() => openFile(x.file!)}>Mở tệp</button>
-            : x.url ? <a href={x.url} target="_blank" rel="noreferrer">Mở link ↗</a> : <small className="sub">—</small>}</td>}
-          <td style={{ whiteSpace: 'normal' }}>{x.unit && !x.lesson ? <button type="button" className="namelink" onClick={() => { setMsg(null); setOpen(x.unit!.id) }}>{where(x)}</button> : <small>{where(x)}</small>}</td>
-          <td style={{ whiteSpace: 'normal' }}><small>{x.prog ? `${x.prog.code} · ${x.prog.title}` : '—'}</small></td>
-        </tr>)}
-          {!shownL.length && <tr><td colSpan={cols.length + (part === 'docs' ? 3 : 2)}><small className="sub">{lines.length ? 'Không có dòng nào khớp bộ lọc.'
-            : `Chưa có ${LISTS[part].tab.toLowerCase()}. Thêm ở tab Nội dung đào tạo (mở một nội dung) hoặc trong bài giảng đào tạo.`}</small></td></tr>}</tbody>
-      </table></div>}
+    {part === 'content' ? <DataTable<Unit> id="training-mat-content" fit noun="nội dung" rows={shownC} rowKey={u => u.id} onRow={u => { setMsg(null); setOpen(u.id) }}
+      empty={contents.length ? 'Không có nội dung nào khớp bộ lọc.' : 'Chưa có nội dung đào tạo.'} left={toolLeft} right={toolRight} cols={[
+        { key: 'n', label: 'Nội dung đào tạo', fixed: true, text: u => `${u.title} ${crumb(u)}`, cell: u => <b title={crumb(u)}>{u.title}</b> },
+        { key: 'h', label: 'Số giờ', text: u => String(u.hours), cell: u => String(u.hours).replace('.', ',') },
+        { key: 'm', label: 'Học liệu', text: u => detailCount(u.detail), cell: u => <>{detailCount(u.detail) || '—'}{u.has_test && !detailCount(u.detail).includes('kiểm tra') ? ' · Có bài test' : ''}</> },
+        { key: 'l', label: 'Bài giảng', text: u => lessonsOf(u).map(l => l.title).join(', '), values: u => lessonsOf(u).map(l => l.title),
+          cell: u => { const ls = lessonsOf(u); return ls.length ? <span title={ls.map(l => `${l.title} · ${LSTATUS[l.status]?.[0] ?? l.status}`).join('\n')}>{ls[0].title}{ls.length > 1 ? ` +${ls.length - 1}` : ''}</span> : '—' } },
+        { key: 'p', label: 'Chương trình', text: u => progOf(u.program_id)?.code ?? '', values: u => [progOf(u.program_id)?.code ?? ''],
+          cell: u => { const p = progOf(u.program_id); return p ? <span title={`${p.title} · ${STATUS[p.status]?.[0] ?? p.status}`}>{p.code}</span> : '—' } },
+      ] as Col<Unit>[]} />
+      : <DataTable<Line> id={'training-mat-' + part} fit noun="dòng" rows={shownL} rowKey={x => x.key} onRow={x => { setMsg(null); setItem(x) }}
+        empty={lines.length ? 'Không có dòng nào khớp bộ lọc.' : `Chưa có ${LISTS[part].tab.toLowerCase()}.`} left={toolLeft} right={toolRight} cols={[
+          ...cols.map((c, i) => ({ key: c.key, label: c.label, fixed: i === 0, text: (x: Line) => x.cells[c.key] ?? '', cell: (x: Line) => i === 0 ? <b>{x.cells[c.key] || '—'}</b> : x.cells[c.key] || '—' })),
+          ...(part === 'docs' ? [{ key: 'url', label: 'Link', text: (x: Line) => x.url ?? '', cell: (x: Line) => x.file ? <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); openFile(x.file!) }}>Mở tệp</button>
+            : x.url ? <a href={x.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>Mở link ↗</a> : '—' }] : []),
+          { key: 'src', label: 'Thuộc', text: (x: Line) => x.lesson ? `Bài giảng: ${x.lesson.title}` : `Nội dung: ${x.unit?.title ?? ''}`, cell: (x: Line) => where(x) },
+          { key: 'p', label: 'Chương trình', text: (x: Line) => x.prog ? `${x.prog.code} ${x.prog.title}` : '', cell: (x: Line) => x.prog ? <span title={x.prog.title}>{x.prog.code}</span> : '—' },
+        ] as Col<Line>[]} />}
   </>
 }
 

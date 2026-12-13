@@ -13,6 +13,8 @@ import { SchoolPlanWork } from './Plans'
 import { FB_CRIT, FeedbackComments, score } from './Feedback'
 import { StatCards } from '../../components/StatCards'
 import { Tabs } from '../teacher/common'
+import { DataTable, type Col } from '../../components/DataTable'
+import { MultiSelect } from '../../components/MultiSelect'
 
 type Row = { plan_id: string; plan_code: string | null; plan_name: string; plan_org: string | null; year_name: string | null; starts_on: string | null; ends_on: string | null
   org_id: string; org_name: string; quota: number | null; org_status: string; enrolled: number; sessions: number; sessions_closed: number
@@ -76,7 +78,7 @@ function AlertCounts({ alerts }: { alerts: Alert[] }) {
 }
 
 type View = 'school' | 'unit' | 'province' | 'plan'
-const VIEWS: [View, string][] = [['school', 'Trường'], ['unit', 'Phòng / đơn vị quản lý'], ['province', 'Tỉnh'], ['plan', 'Kế hoạch']]
+const VIEWS: [View, string][] = [['school', 'Trường'], ['unit', 'Phòng / đơn vị quản lý'], ['province', 'Tỉnh'], ['plan', 'Đợt']]
 type St = '' | 'todo' | 'submitted' | 'approved'
 const ST_OPTS: [St, string][] = [['', 'Tất cả trạng thái danh sách'], ['todo', 'Cần chọn GV / bị trả lại'], ['submitted', 'Chờ duyệt danh sách'], ['approved', 'Đã duyệt danh sách']]
 function ancestors(orgs: ScopeOrg[] | null) {
@@ -99,10 +101,12 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
   const [eff, setEff] = useState<Eff[]>([])
   const [err, setErr] = useState('')
   const [rk, setRk] = useState(0)
-  const [year, setYear] = useState('')
-  const [prov, setProv] = useState('')
-  const [unit, setUnit] = useState('')
-  const [st, setSt] = useState<St>('')
+  const [years, setYears] = useState<string[]>([])
+  const [provs, setProvs] = useState<string[]>([])
+  const [units, setUnits] = useState<string[]>([])
+  const [sts, setSts] = useState<St[]>([])
+  // Năm học đơn lẻ cho phần chi tiết trường (một năm đang lọc thì dùng năm đó)
+  const year = years.length === 1 ? years[0] : ''
   const [f, setF] = useState<'all' | 'alert' | 'running' | 'done'>('all')
   const [q, setQ] = useState('')
   const [view, setView] = useState<View>('school')
@@ -111,7 +115,6 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(OPEN_KEY) !== '0' } catch { return true } })
   const [kind, setKind] = useState<'' | Alert['kind']>('')
   const [school, setSchool] = useState<string | null>(null)
-  const [more, setMore] = useState(false)
   const [doing, setDoing] = useState<{ plan: string; org: string } | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [fb, setFb] = useState<Map<string, Fb>>(new Map())
@@ -132,11 +135,12 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
   const all = rows ?? []
   const yearOpts = uniq(all.map(r => r.year_name).filter((y): y is string => !!y).map(y => [y, `Năm học ${y}`] as [string, string])).reverse()
   const provOpts = uniq(all.map(r => anc(r.org_id).prov).filter((o): o is ScopeOrg => !!o).map(o => [o.id, o.name] as [string, string]))
-  const unitOpts = uniq(all.filter(r => !prov || anc(r.org_id).prov?.id === prov).map(r => anc(r.org_id).unit).filter((o): o is ScopeOrg => !!o).map(o => [o.id, o.name] as [string, string]))
+  const unitOpts = uniq(all.filter(r => !provs.length || provs.includes(anc(r.org_id).prov?.id ?? '')).map(r => anc(r.org_id).unit).filter((o): o is ScopeOrg => !!o).map(o => [o.id, o.name] as [string, string]))
   const running = (r: Row) => (!r.starts_on || r.starts_on <= today()) && (!r.ends_on || r.ends_on >= today())
-  const stOk = (r: Row) => !st || (st === 'todo' ? r.org_status === 'assigned' || r.org_status === 'returned' : r.org_status === st)
+  const stOk = (r: Row) => !sts.length || sts.some(st => st === 'todo' ? r.org_status === 'assigned' || r.org_status === 'returned' : r.org_status === st)
   // Phạm vi: tất cả bộ lọc trừ nhóm nhanh (cảnh báo / đang diễn ra / đã kết thúc)
-  const scope = all.filter(r => (!year || r.year_name === year) && (!prov || anc(r.org_id).prov?.id === prov) && (!unit || anc(r.org_id).unit?.id === unit) && stOk(r)
+  const scope = all.filter(r => (!years.length || years.includes(r.year_name ?? '')) && (!provs.length || provs.includes(anc(r.org_id).prov?.id ?? ''))
+    && (!units.length || units.includes(anc(r.org_id).unit?.id ?? '')) && stOk(r)
     && (!q || `${r.plan_code ?? ''} ${r.plan_name} ${r.org_name}`.toLowerCase().includes(q.toLowerCase())))
   const alerts = scope.flatMap(alertsOf)
   const hasAlert = new Set(alerts.map(a => a.row.plan_id + '|' + a.row.org_id))
@@ -155,7 +159,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
   const fbAll = fbOf(shown)
   const fbPlans = [...new Map(shown.map(r => [r.plan_id, r])).values()].map(r => ({ r, a: fbOf(shown.filter(x => x.plan_id === r.plan_id)) }))
     .filter(x => x.a.enrolled > 0).sort((a, b) => b.a.n - a.a.n || a.r.plan_name.localeCompare(b.r.plan_name, 'vi'))
-  const sel = school ? bySchool(all.filter(r => r.org_id === school && (!year || r.year_name === year)))[0] : null
+  const sel = school ? bySchool(all.filter(r => r.org_id === school && (!years.length || years.includes(r.year_name ?? ''))))[0] : null
 
   // Gộp theo phòng / tỉnh
   const groups = (by: 'unit' | 'province') => {
@@ -167,7 +171,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
   const agg = (l: School[]) => { const e = l.reduce((t, s) => t + s.enrolled, 0), qq = l.reduce((t, s) => t + s.quota, 0), p = l.reduce((t, s) => t + s.passed, 0)
     const w = l.filter(s => s.att != null), wn = w.reduce((t, s) => t + s.enrolled, 0)
     return { e, qq, p, att: wn ? Math.round(w.reduce((t, s) => t + (s.att ?? 0) * s.enrolled, 0) / wn) : null, c: l.reduce((t, s) => t + s.certs, 0), al: l.flatMap(s => s.alerts) } }
-  const pickGroup = (k: string) => { if (view === 'unit') setUnit(k === '-' ? '' : k); else { setProv(k === '-' ? '' : k); setUnit('') } setView('school') }
+  const pickGroup = (k: string) => { if (view === 'unit') setUnits(k === '-' ? [] : [k]); else { setProvs(k === '-' ? [] : [k]); setUnits([]) } setView('school') }
 
   async function review(r: Row, ok: boolean) {
     const note = ok ? null : prompt(`Lý do trả lại danh sách của ${r.org_name}:`)
@@ -186,24 +190,51 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
         ORG_ST[r.org_status]?.[0] ?? r.org_status, r.quota ?? '', r.enrolled, `${r.sessions_closed}/${r.sessions}`, r.att_pct ?? '', r.low_att, r.online_done, r.passed, r.failed, r.certs,
         alertsOf(r).map(a => a.text).join('; ')]), 'Giám sát')
   }
-  const filtered = !!(year || prov || unit || st || q || f !== 'all')
-  const schoolTable = (list: School[]) => <><div className="wrap"><table className="libtable">
-    <thead><tr><th>Trường</th><th>Kế hoạch</th><th>GV / chỉ tiêu</th><th>Danh sách GV</th><th>Chuyên cần</th><th>Đạt</th><th>Chứng chỉ</th><th>Hài lòng</th><th>Cảnh báo</th></tr></thead>
-    <tbody>{(more ? list : list.slice(0, 15)).map(s => { const todo = s.rows.filter(r => r.org_status === 'assigned' || r.org_status === 'returned').length, sub = s.rows.filter(r => r.org_status === 'submitted').length
-      return <tr key={s.org_id} className="clickrow" tabIndex={0} onClick={() => setSchool(s.org_id)} onKeyDown={e => { if (e.key === 'Enter') setSchool(s.org_id) }}>
-        <td><b>{s.org_name}</b>{(anc(s.org_id).unit || anc(s.org_id).prov) && <><br /><small className="sub">{[anc(s.org_id).unit?.name, anc(s.org_id).prov?.name].filter(Boolean).join(' · ')}</small></>}</td>
-        <td>{s.rows.length}</td>
-        <td style={{ whiteSpace: 'nowrap' }}><Bar v={pct(s.enrolled, s.quota)} warnBelow={100} /> {s.enrolled}/{s.quota}</td>
-        <td>{todo ? <Chip tone="warn">{todo} cần chọn GV</Chip> : null}{sub ? <> <Chip>{sub} chờ duyệt</Chip></> : null}{!todo && !sub && <small className="tlok">Đã xong</small>}</td>
-        <td>{s.att == null ? '—' : `${s.att}%`}{s.low_att > 0 && <><br /><small className="warnline">{s.low_att} GV vắng nhiều</small></>}</td>
-        <td>{s.passed} <small className="sub">({pct(s.passed, s.enrolled)}%)</small></td><td>{s.certs}</td><td><FbCell a={fbOf(s.rows)} /></td><td><AlertCounts alerts={s.alerts} /></td></tr> })}
-      {!list.length && <tr><td colSpan={9}><small className="sub">{all.length ? 'Không có trường nào khớp bộ lọc.' : 'Chưa có kế hoạch đào tạo đã phát hành được giao cho trường.'}</small></td></tr>}</tbody>
-  </table></div>
-    {list.length > 15 && <button type="button" className="linkbtn" onClick={() => setMore(!more)}>{more ? 'Thu gọn' : `Xem cả ${list.length} trường`}</button>}</>
+  const filtered = !!(years.length || provs.length || units.length || sts.length || q || f !== 'all')
+  const listCell = (s: School) => { const todo = s.rows.filter(r => r.org_status === 'assigned' || r.org_status === 'returned').length, sub = s.rows.filter(r => r.org_status === 'submitted').length
+    return todo ? <span className="pill warn">{todo} cần chọn GV</span> : sub ? <span className="pill">{sub} chờ duyệt</span> : <span className="tlok">Đã xong</span> }
+  const fbText = (a: FbAgg) => a.n ? `${score(a.overall)}★ · ${a.n}/${a.enrolled} phiếu` : 'Chưa có phiếu'
+  const schoolCols: Col<School>[] = [
+    { key: 'n', label: 'Trường', fixed: true, text: s => s.org_name, cell: s => <b title={[anc(s.org_id).unit?.name, anc(s.org_id).prov?.name].filter(Boolean).join(' · ')}>{s.org_name}</b> },
+    { key: 'p', label: 'Đợt', text: s => String(s.rows.length), cell: s => s.rows.length },
+    { key: 'q', label: 'GV / chỉ tiêu', text: s => String(pct(s.enrolled, s.quota)), cell: s => <span className="nowrap"><Bar v={pct(s.enrolled, s.quota)} warnBelow={100} /> {s.enrolled}/{s.quota}</span> },
+    { key: 'l', label: 'Danh sách GV', text: s => s.rows.some(r => r.org_status === 'assigned' || r.org_status === 'returned') ? 'Cần chọn GV' : s.rows.some(r => r.org_status === 'submitted') ? 'Chờ duyệt' : 'Đã xong', cell: listCell },
+    { key: 'a', label: 'Chuyên cần', text: s => String(s.att ?? ''), cell: s => <span title={s.low_att ? `${s.low_att} GV vắng nhiều` : undefined} className={s.low_att ? 'warnline' : undefined}>{s.att == null ? '—' : `${s.att}%`}</span> },
+    { key: 'ps', label: 'Đạt', text: s => String(s.passed), cell: s => `${s.passed} (${pct(s.passed, s.enrolled)}%)` },
+    { key: 'c', label: 'Chứng chỉ', text: s => String(s.certs), cell: s => s.certs },
+    { key: 'fb', label: 'Hài lòng', text: s => fbText(fbOf(s.rows)), cell: s => fbText(fbOf(s.rows)) },
+    { key: 'w', label: 'Cảnh báo', text: s => String(s.alerts.length), cell: s => <AlertCounts alerts={s.alerts} /> },
+  ]
+  type G = { key: string; name: string; list: School[] }
+  const groupCols: Col<G>[] = [
+    { key: 'n', label: view === 'unit' ? 'Phòng / đơn vị quản lý' : 'Tỉnh', fixed: true, text: g => g.name, cell: g => <b>{g.name}</b> },
+    { key: 's', label: 'Trường', text: g => String(g.list.length), cell: g => `${g.list.length} (${g.list.filter(x => x.enrolled >= x.quota).length} đủ chỉ tiêu)` },
+    { key: 'q', label: 'GV / chỉ tiêu', text: g => String(agg(g.list).e), cell: g => { const a = agg(g.list); return <span className="nowrap"><Bar v={pct(a.e, a.qq)} warnBelow={100} /> {a.e}/{a.qq}</span> } },
+    { key: 'a', label: 'Chuyên cần', text: g => String(agg(g.list).att ?? ''), cell: g => { const a = agg(g.list); return a.att == null ? '—' : `${a.att}%` } },
+    { key: 'ps', label: 'Đạt', text: g => String(agg(g.list).p), cell: g => { const a = agg(g.list); return `${a.p} (${pct(a.p, a.e)}%)` } },
+    { key: 'c', label: 'Chứng chỉ', text: g => String(agg(g.list).c), cell: g => agg(g.list).c },
+    { key: 'fb', label: 'Hài lòng', text: g => fbText(fbOf(g.list.flatMap(x => x.rows))), cell: g => fbText(fbOf(g.list.flatMap(x => x.rows))) },
+    { key: 'w', label: 'Cảnh báo', text: g => String(agg(g.list).al.length), cell: g => <AlertCounts alerts={agg(g.list).al} /> },
+  ]
+  const rowCols: Col<Row>[] = [
+    { key: 'p', label: 'Đợt', fixed: true, text: r => `${r.plan_name} ${r.plan_code ?? ''}`, cell: r => <b title={`${r.plan_code ?? ''} · ${r.plan_org ?? ''} · ${vnDate(r.starts_on)} – ${vnDate(r.ends_on)}`}>{r.plan_name}</b> },
+    { key: 'o', label: 'Trường', text: r => r.org_name, cell: r => r.org_name },
+    { key: 'st', label: 'Danh sách', text: r => ORG_ST[r.org_status]?.[0] ?? r.org_status, cell: r => <span className={'pill ' + (ORG_ST[r.org_status]?.[1] === 'good' ? 'good' : ORG_ST[r.org_status]?.[1] === 'bad' ? 'bad' : 'warn')}>{ORG_ST[r.org_status]?.[0] ?? r.org_status}</span> },
+    { key: 'q', label: 'GV / chỉ tiêu', text: r => String(r.enrolled), cell: r => r.quota != null ? <span className="nowrap"><Bar v={pct(r.enrolled, r.quota)} warnBelow={100} /> {r.enrolled}/{r.quota}</span> : r.enrolled },
+    { key: 'ss', label: 'Buổi đã chốt', text: r => String(r.sessions_closed), cell: r => `${r.sessions_closed}/${r.sessions}` },
+    { key: 'a', label: 'Chuyên cần', text: r => String(r.att_pct ?? ''), cell: r => <span title={r.low_att ? `${r.low_att} GV vắng nhiều` : undefined} className={r.low_att ? 'warnline' : undefined}>{r.att_pct == null ? '—' : `${num(r.att_pct)}%`}</span> },
+    { key: 'on', label: 'Học trực tuyến', off: true, text: r => String(r.online_done), cell: r => `${r.online_done}/${r.enrolled}` },
+    { key: 'kq', label: 'Kết quả', text: r => String(r.passed), cell: r => <span title={r.not_ready ? `${r.not_ready} GV chưa đủ ĐK, sắp kết thúc` : undefined}>{r.passed} Đạt{r.failed > 0 ? ` · ${r.failed} chưa đạt` : ''}</span> },
+    { key: 'c', label: 'Chứng chỉ', text: r => String(r.certs), cell: r => r.certs },
+    { key: 'fb', label: 'Hài lòng', text: r => fbText(fbOf([r])), cell: r => fbText(fbOf([r])) },
+  ]
+  const viewSeg = multi ? <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{VIEWS.map(([k, l]) =>
+    <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div> : undefined
+  const empty = all.length ? 'Không có số liệu khớp bộ lọc.' : 'Chưa có đợt đào tạo đã phát hành được giao cho trường.'
 
   return <>
-    <StatCards active={st === 'todo' ? 'todo' : null} onPick={k => setSt((k ?? '') as St)} items={[
-      { icon: 'clipboard', value: rows ? new Set(shown.map(r => r.plan_id)).size : '…', label: 'Kế hoạch đang theo dõi', sub: `${shown.length} lượt giao · ${schools.length} trường` },
+    <StatCards active={sts.length === 1 && sts[0] === 'todo' ? 'todo' : null} onPick={k => setSts(k ? [k as St] : [])} items={[
+      { icon: 'clipboard', value: rows ? new Set(shown.map(r => r.plan_id)).size : '…', label: 'Đợt đang theo dõi', sub: `${shown.length} lượt giao · ${schools.length} trường` },
       { icon: 'users', tone: pct(sum('enrolled'), quota) >= 90 ? 'good' : 'warn', value: `${sum('enrolled')}${quota ? `/${quota}` : ''}`, label: 'GV đã chọn / chỉ tiêu', sub: `${full}/${schools.length} trường đủ chỉ tiêu` },
       { k: 'todo', icon: 'edit', tone: nSt('assigned', 'returned') ? 'warn' : 'good', value: nSt('assigned', 'returned'), label: `Lượt cần chọn GV · ${nSt('returned')} bị trả lại`, sub: `${nSt('submitted')} chờ duyệt · ${nSt('approved')} đã duyệt` },
       { icon: 'checkCircle', tone: 'good', value: sum('passed'), label: `GV Đạt · ${pct(sum('passed'), sum('enrolled'))}% · ${sum('certs')} chứng chỉ`, sub: `Chuyên cần ${attAvg == null ? '—' : `${attAvg}%`} · ${sum('low_att')} GV vắng nhiều` },
@@ -212,12 +243,13 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     <section className="panel" style={{ display: 'grid', gap: 10, marginTop: 14 }}>
       <div className="distfilter">
-        <select value={year} onChange={e => setYear(e.target.value)} aria-label="Năm học"><option value="">Tất cả năm học</option>{yearOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        {provOpts.length > 1 && <select value={prov} onChange={e => { setProv(e.target.value); setUnit('') }} aria-label="Tỉnh"><option value="">Tất cả tỉnh</option>{provOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
-        {unitOpts.length > 1 && <select value={unit} onChange={e => setUnit(e.target.value)} aria-label="Phòng / đơn vị quản lý"><option value="">Tất cả phòng / đơn vị</option>{unitOpts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
-        <select value={st} onChange={e => setSt(e.target.value as St)} aria-label="Trạng thái danh sách">{ST_OPTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        <input placeholder="Tìm kế hoạch, trường…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm kế hoạch, trường" />
-        {filtered && <button type="button" className="fclear" onClick={() => { setYear(''); setProv(''); setUnit(''); setSt(''); setQ(''); setF('all') }}>Bỏ lọc</button>}
+        <input placeholder="Tìm đợt, trường…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đợt, trường" />
+        <MultiSelect value={years} onChange={setYears} options={yearOpts} placeholder="Năm học" ariaLabel="Năm học" compact />
+        {provOpts.length > 1 && <MultiSelect value={provs} onChange={v => { setProvs(v); setUnits([]) }} options={provOpts} placeholder="Tỉnh" ariaLabel="Tỉnh" compact />}
+        {unitOpts.length > 1 && <MultiSelect value={units} onChange={setUnits} options={unitOpts} placeholder="Phòng / đơn vị" ariaLabel="Phòng / đơn vị quản lý" compact />}
+        <MultiSelect value={sts} onChange={v => setSts(v as St[])} options={ST_OPTS.filter(([v]) => v) as [string, string][]} placeholder="Trạng thái danh sách" ariaLabel="Trạng thái danh sách" compact />
+        {filtered && <button type="button" className="fclear" onClick={() => { setYears([]); setProvs([]); setUnits([]); setSts([]); setQ(''); setF('all') }}>Bỏ lọc</button>}
+        <span className="sp" />
         <button type="button" onClick={excel} disabled={!shown.length}>Xuất Excel</button>
       </div>
     </section>
@@ -231,57 +263,37 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
         <button type="button" className="linkbtn" aria-expanded={open} onClick={() => toggle(!open)}>{open ? 'Thu gọn ▴' : 'Mở rộng ▾'}</button>
       </div>
       {open && <><ul>{kindAlerts.slice(0, 12).map((a, i) => <li key={i} className={a.kind}><button type="button" onClick={() => setSchool(a.row.org_id)} title="Xem chi tiết trường">
-        <span aria-hidden="true">{ALERT_ICON[a.kind]}</span><span>{a.text}<br /><small className="sub">{a.row.plan_code} · {a.row.plan_name}</small></span></button></li>)}</ul>
+        <span aria-hidden="true">{ALERT_ICON[a.kind]}</span><span title={`${a.row.plan_code ?? ''} · ${a.row.plan_name}`}>{a.text}</span></button></li>)}</ul>
       {kindAlerts.length > 12 && <button type="button" className="linkbtn" onClick={() => { setF('alert'); setView('plan') }}>Xem cả {kindAlerts.length} cảnh báo trong bảng</button>}</>}
     </section>}
     {sec === 'track' && <section className="panel" style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-      <div className="monhead">
-        {multi ? <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{VIEWS.map(([k, l]) =>
-          <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
-          : <h3 style={{ margin: 0 }}>Theo kế hoạch</h3>}
-        <small className="sub">{view === 'school' ? 'Bấm một trường để xem từng kế hoạch, từng nhà giáo và việc cần làm' : view === 'plan' ? 'Bấm tên trường để xem chi tiết' : 'Bấm một dòng để xem các trường thuộc đơn vị đó'}</small>
-      </div>
-      {!rows ? <p className="sub">Đang tải…</p> : multi && view === 'school' ? schoolTable(schools)
-        : multi && (view === 'unit' || view === 'province') ? <div className="wrap"><table className="libtable">
-          <thead><tr><th>{view === 'unit' ? 'Phòng / đơn vị quản lý' : 'Tỉnh'}</th><th>Trường</th><th>GV / chỉ tiêu</th><th>Chuyên cần</th><th>Đạt</th><th>Chứng chỉ</th><th>Hài lòng</th><th>Cảnh báo</th></tr></thead>
-          <tbody>{groups(view).map(g => { const a = agg(g.list)
-            return <tr key={g.key} className="clickrow" tabIndex={0} onClick={() => pickGroup(g.key)} onKeyDown={e => { if (e.key === 'Enter') pickGroup(g.key) }}>
-              <td><b>{g.name}</b></td><td>{g.list.length} <small className="sub">({g.list.filter(s => s.enrolled >= s.quota).length} đủ chỉ tiêu)</small></td>
-              <td style={{ whiteSpace: 'nowrap' }}><Bar v={pct(a.e, a.qq)} warnBelow={100} /> {a.e}/{a.qq}</td><td>{a.att == null ? '—' : `${a.att}%`}</td>
-              <td>{a.p} <small className="sub">({pct(a.p, a.e)}%)</small></td><td>{a.c}</td><td><FbCell a={fbOf(g.list.flatMap(s => s.rows))} /></td><td><AlertCounts alerts={a.al} /></td></tr> })}
-            {!schools.length && <tr><td colSpan={8}><small className="sub">Không có số liệu khớp bộ lọc.</small></td></tr>}</tbody>
-        </table></div>
-        : <div className="wrap"><table className="libtable">
-          <thead><tr><th>Kế hoạch</th><th>Trường</th><th>GV / chỉ tiêu</th><th>Buổi học</th><th>Chuyên cần</th><th>Học trực tuyến</th><th>Kết quả</th><th>Chứng chỉ</th><th>Hài lòng</th></tr></thead>
-          <tbody>{shown.map(r => <tr key={r.plan_id + r.org_id}>
-            <td><b>{r.plan_name}</b><br /><small className="sub">{r.plan_code} · {r.plan_org} · {vnDate(r.starts_on)} – {vnDate(r.ends_on)}</small></td>
-            <td><button type="button" className="namelink" onClick={() => setSchool(r.org_id)}>{r.org_name}</button><br /><Chip tone={ORG_ST[r.org_status]?.[1]}>{ORG_ST[r.org_status]?.[0] ?? r.org_status}</Chip></td>
-            <td style={{ whiteSpace: 'nowrap' }}>{r.quota != null ? <><Bar v={pct(r.enrolled, r.quota)} warnBelow={100} /> {r.enrolled}/{r.quota}</> : r.enrolled}</td>
-            <td>{r.sessions_closed}/{r.sessions} <small className="sub">đã chốt</small></td>
-            <td>{r.att_pct == null ? '—' : `${num(r.att_pct)}%`}{r.low_att > 0 && <><br /><small className="warnline">{r.low_att} GV vắng nhiều</small></>}</td>
-            <td>{r.online_done}/{r.enrolled}</td>
-            <td><span className="tlok">{r.passed} Đạt</span>{r.failed > 0 && <> · <span className="warnline">{r.failed} chưa đạt</span></>}
-              {r.not_ready > 0 && <><br /><small className="warnline">{r.not_ready} GV chưa đủ ĐK, sắp kết thúc</small></>}</td>
-            <td>{r.certs}</td><td><FbCell a={fbOf([r])} /></td></tr>)}
-            {!shown.length && <tr><td colSpan={9}><small className="sub">{all.length ? 'Không có dòng nào khớp bộ lọc.' : 'Chưa có kế hoạch đào tạo đã phát hành được giao cho trường.'}</small></td></tr>}</tbody>
-        </table></div>}
+      {!rows ? <p className="sub">Đang tải…</p> : multi && view === 'school'
+        ? <DataTable id="mon-schools" fit rows={schools} rowKey={x => x.org_id} cols={schoolCols} noun="trường" empty={empty} onRow={x => setSchool(x.org_id)} left={viewSeg} />
+        : multi && (view === 'unit' || view === 'province')
+          ? <DataTable<G> id={'mon-' + view} fit rows={groups(view)} rowKey={g => g.key} cols={groupCols} noun={view === 'unit' ? 'đơn vị' : 'tỉnh'} empty={empty} onRow={g => pickGroup(g.key)} left={viewSeg} />
+          : <DataTable id="mon-plans" fit rows={shown} rowKey={r => r.plan_id + r.org_id} cols={rowCols} noun="lượt giao" empty={empty} onRow={r => setSchool(r.org_id)} left={viewSeg} />}
     </section>}
     {sec === 'fb' && <section className="panel" style={{ display: 'grid', gap: 10, marginTop: 14 }} aria-label="Mức hài lòng sau đào tạo">
-      <div className="monhead"><h3 style={{ margin: 0 }}>Mức hài lòng sau đào tạo</h3>
-        <small className="sub">{fbAll.n ? <>Trung bình chung <b>{score(fbAll.overall)}★</b> · {fbAll.n}/{fbAll.enrolled} GV đã gửi phiếu ({pct(fbAll.n, fbAll.enrolled)}%) · {fbAll.comments} góp ý</> : 'Nhà giáo gửi phiếu ở trang khoá học khi khoá kết thúc.'}</small></div>
-      {fbPlans.length > 0 && <div className="wrap"><table className="libtable">
-        <thead><tr><th>Kế hoạch</th><th>Phiếu</th>{FB_CRIT.map(([k, l]) => <th key={k}>{l}</th>)}<th>Góp ý</th></tr></thead>
-        <tbody>{fbPlans.map(({ r, a }) => <FbPlanRow key={r.plan_id} r={r} a={a} open={fbPlan === r.plan_id} onToggle={() => setFbPlan(fbPlan === r.plan_id ? null : r.plan_id)} />)}</tbody>
-      </table></div>}
+      <DataTable<{ r: Row; a: FbAgg }> id="mon-fb" fit rows={fbPlans} rowKey={x => x.r.plan_id} noun="đợt" empty="Chưa có phiếu: nhà giáo gửi phiếu ở trang khoá học khi khoá kết thúc."
+        onRow={x => setFbPlan(fbPlan === x.r.plan_id ? null : x.r.plan_id)}
+        left={fbAll.n ? <span>Trung bình chung <b>{score(fbAll.overall)}★</b> · {fbAll.n}/{fbAll.enrolled} GV đã gửi phiếu ({pct(fbAll.n, fbAll.enrolled)}%) · {fbAll.comments} góp ý</span> : undefined}
+        cols={[
+          { key: 'p', label: 'Đợt', fixed: true, text: x => x.r.plan_name, cell: x => <b title={`${x.r.plan_code ?? ''} · ${vnDate(x.r.starts_on)} – ${vnDate(x.r.ends_on)}`}>{x.r.plan_name}</b> },
+          { key: 'n', label: 'Phiếu', text: x => String(x.a.n), cell: x => `${x.a.n}/${x.a.enrolled} (${pct(x.a.n, x.a.enrolled)}%)` },
+          ...FB_CRIT.map(([k, l]) => ({ key: k, label: l, text: (x: { r: Row; a: FbAgg }) => String(x.a[k] ?? ''), cell: (x: { r: Row; a: FbAgg }) => x.a.n ? <Chip tone={chipTone(x.a[k])}>{score(x.a[k])}</Chip> : '—' })),
+          { key: 'cm', label: 'Góp ý', text: x => String(x.a.comments), cell: x => x.a.comments ? `${x.a.comments} góp ý ›` : '—' },
+        ]} />
+      {fbPlan && <section className="panel" style={{ display: 'grid', gap: 8 }}><b>Góp ý · {fbPlans.find(x => x.r.plan_id === fbPlan)?.r.plan_name}</b><FeedbackComments planId={fbPlan} showOrg /></section>}
     </section>}
     {sec === 'eff' && <section className="panel" style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-      <h3 style={{ margin: 0 }}>Năng lực trước / sau đào tạo</h3>
-      {eff.length ? <div className="wrap"><table className="libtable">
-        <thead><tr><th>Năng lực</th><th>Số GV</th><th>Trước</th><th>Sau</th><th>Thay đổi</th></tr></thead>
-        <tbody>{eff.map(e => { const d = e.before_avg != null && e.after_avg != null ? Number(e.after_avg) - Number(e.before_avg) : null
-          return <tr key={e.competency}><td>{e.competency_name}</td><td>{e.teachers}</td><td>{num(e.before_avg)}</td><td>{num(e.after_avg)}</td>
-            <td>{d == null ? <small className="sub">chưa đủ dữ liệu</small> : <Chip tone={d > 0 ? 'good' : d < 0 ? 'bad' : ''}>{d > 0 ? '+' : ''}{num(Math.round(d * 100) / 100)}</Chip>}</td></tr> })}</tbody>
-      </table></div> : <small className="sub">Chưa có nhà giáo Đạt khoá đào tạo có năng lực đích.</small>}
+      <DataTable<Eff> id="mon-eff" fitCols simple className="ttwrap" rows={eff} rowKey={e => e.competency} noun="năng lực" empty="Chưa có nhà giáo Đạt khoá đào tạo có năng lực đích." cols={[
+        { key: 'n', label: 'Năng lực', fixed: true, w: '40%', text: e => e.competency_name, cell: e => e.competency_name },
+        { key: 't', label: 'Số GV', text: e => String(e.teachers), cell: e => e.teachers },
+        { key: 'b', label: 'Trước', text: e => String(e.before_avg ?? ''), cell: e => num(e.before_avg) },
+        { key: 'a', label: 'Sau', text: e => String(e.after_avg ?? ''), cell: e => num(e.after_avg) },
+        { key: 'd', label: 'Thay đổi', text: e => '', cell: e => { const d = e.before_avg != null && e.after_avg != null ? Number(e.after_avg) - Number(e.before_avg) : null
+          return d == null ? '—' : <Chip tone={d > 0 ? 'good' : d < 0 ? 'bad' : ''}>{d > 0 ? '+' : ''}{num(Math.round(d * 100) / 100)}</Chip> } },
+      ]} />
     </section>}
     {sel && <SchoolDetail s={sel} year={year} fb={fb} onClose={() => setSchool(null)} work={work} manage={manage}
       onWork={r => { setSchool(null); setDoing({ plan: r.plan_id, org: r.org_id }) }} onReview={review} />}
@@ -295,7 +307,7 @@ function SchoolDetail({ s, year, fb, onClose, work, manage, onWork, onReview }: 
   const toggle = (v: boolean) => { setOpen(v); try { localStorage.setItem(SCHOOL_OPEN_KEY, v ? '1' : '0') } catch { /* bỏ qua */ } }
   const [cm, setCm] = useState<string | null>(null)
   const fbOf = (r: Row) => fbAgg([fb.get(r.plan_id + '|' + r.org_id)])
-  return <Drawer title={<><b>{s.org_name}</b><br /><small className="sub">{s.rows.length} kế hoạch đào tạo được giao</small></>} onClose={onClose}>
+  return <Drawer title={`${s.org_name} · ${s.rows.length} đợt`} onClose={onClose}>
     <StatCards items={[
       { icon: 'users', value: `${s.enrolled}/${s.quota}`, label: 'GV đã chọn / chỉ tiêu' },
       { icon: 'calendar', tone: s.low_att ? 'warn' : '', value: s.att == null ? '—' : `${s.att}%`, label: 'Chuyên cần', sub: `${s.low_att} GV vắng nhiều` },
@@ -306,27 +318,27 @@ function SchoolDetail({ s, year, fb, onClose, work, manage, onWork, onReview }: 
       <div className="monhead"><h3 style={{ margin: 0 }}>Cảnh báo ({s.alerts.length})</h3><AlertCounts alerts={s.alerts} />
         <button type="button" className="linkbtn" aria-expanded={open} onClick={() => toggle(!open)}>{open ? 'Thu gọn ▴' : 'Mở rộng ▾'}</button></div>
       {open && <ul>{s.alerts.map((a, i) => <li key={i} className={a.kind}><span aria-hidden="true">{ALERT_ICON[a.kind]}</span>
-        <span>{a.text}<br /><small className="sub">{a.row.plan_code} · {a.row.plan_name}</small></span></li>)}</ul>}
+        <span title={`${a.row.plan_code ?? ''} · ${a.row.plan_name}`}>{a.text}</span></li>)}</ul>}
     </section>}
-    <h3 style={{ margin: '16px 0 8px' }}>Theo từng kế hoạch</h3>
-    <div className="wrap"><table className="libtable">
-      <thead><tr><th>Kế hoạch</th><th>GV / chỉ tiêu</th><th>Chuyên cần</th><th>Kết quả</th><th>Chứng chỉ</th><th>Hài lòng</th></tr></thead>
-      <tbody>{s.rows.map(r => { const todo = r.org_status === 'assigned' || r.org_status === 'returned'
-        return <tr key={r.plan_id}>
-        <td><b>{r.plan_name}</b><br /><small className="sub">{r.plan_code} · {vnDate(r.starts_on)} – {vnDate(r.ends_on)}</small><br />
-          <small className="sub">Buổi đã chốt {r.sessions_closed}/{r.sessions} · Học trực tuyến {r.online_done}/{r.enrolled}</small><br />
-          <Chip tone={ORG_ST[r.org_status]?.[1]}>{ORG_ST[r.org_status]?.[0] ?? r.org_status}</Chip>
-          {(work || (manage && r.org_status === 'submitted')) && <div className="tools" style={{ marginTop: 6 }}>
-            {work && <button type="button" data-rowopen className={todo ? 'primary' : ''} onClick={() => onWork(r)}>{todo ? 'Chọn nhà giáo' : 'Danh sách nhà giáo'}</button>}
-            {manage && r.org_status === 'submitted' && <><button type="button" className="primary" onClick={() => onReview(r, true)}>Duyệt DS</button>
-              <button type="button" onClick={() => onReview(r, false)}>Trả lại</button></>}</div>}</td>
-        <td style={{ whiteSpace: 'nowrap' }}>{r.quota != null ? <><Bar v={pct(r.enrolled, r.quota)} warnBelow={100} /> {r.enrolled}/{r.quota}</> : r.enrolled}</td>
-        <td>{r.att_pct == null ? '—' : `${num(r.att_pct)}%`}{r.low_att > 0 && <><br /><small className="warnline">{r.low_att} GV vắng nhiều</small></>}</td>
-        <td><span className="tlok" style={{ whiteSpace: 'nowrap' }}>{r.passed} Đạt</span>{r.failed > 0 && <><br /><small className="warnline">{r.failed} chưa đạt</small></>}
-          {r.not_ready > 0 && <><br /><small className="warnline">{r.not_ready} GV chưa đủ ĐK</small></>}</td>
-        <td>{r.certs}</td><td><FbCell a={fbOf(r)} />{fbOf(r).comments > 0 && <><br /><button type="button" className="linkbtn" aria-expanded={cm === r.plan_id}
-          onClick={() => setCm(cm === r.plan_id ? null : r.plan_id)}>{cm === r.plan_id ? 'Ẩn góp ý' : `${fbOf(r).comments} góp ý`}</button></>}</td></tr> })}</tbody>
-    </table></div>
+    <h3 style={{ margin: '16px 0 8px' }}>Theo từng đợt</h3>
+    <DataTable<Row> id="mon-school-plans" fitCols simple noFoot className="ttwrap" rows={s.rows} rowKey={r => r.plan_id} noun="đợt"
+      onRow={work ? onWork : undefined}
+      rowMenu={r => { const todo = r.org_status === 'assigned' || r.org_status === 'returned'
+        return [
+          work && { label: todo ? 'Chọn nhà giáo' : 'Danh sách nhà giáo', onClick: () => onWork(r) },
+          manage && r.org_status === 'submitted' && { label: 'Duyệt danh sách', onClick: () => onReview(r, true) },
+          manage && r.org_status === 'submitted' && { label: 'Trả lại danh sách', danger: true, onClick: () => onReview(r, false) },
+          fbOf(r).comments > 0 && { label: cm === r.plan_id ? 'Ẩn góp ý' : `Xem ${fbOf(r).comments} góp ý`, onClick: () => setCm(cm === r.plan_id ? null : r.plan_id) },
+        ].filter(Boolean) as { label: string; danger?: boolean; onClick: () => void }[] }}
+      cols={[
+        { key: 'p', label: 'Đợt', fixed: true, w: '34%', text: r => r.plan_name, cell: r => <b title={`${r.plan_code ?? ''} · ${vnDate(r.starts_on)} – ${vnDate(r.ends_on)} · Buổi đã chốt ${r.sessions_closed}/${r.sessions} · Học trực tuyến ${r.online_done}/${r.enrolled}`}>{r.plan_name}</b> },
+        { key: 'st', label: 'Danh sách', text: r => ORG_ST[r.org_status]?.[0] ?? r.org_status, cell: r => <span className={'pill ' + (ORG_ST[r.org_status]?.[1] === 'good' ? 'good' : ORG_ST[r.org_status]?.[1] === 'bad' ? 'bad' : 'warn')}>{ORG_ST[r.org_status]?.[0] ?? r.org_status}</span> },
+        { key: 'q', label: 'GV / chỉ tiêu', text: r => String(r.enrolled), cell: r => r.quota != null ? `${r.enrolled}/${r.quota}` : r.enrolled },
+        { key: 'a', label: 'Chuyên cần', text: r => String(r.att_pct ?? ''), cell: r => <span className={r.low_att ? 'warnline' : undefined} title={r.low_att ? `${r.low_att} GV vắng nhiều` : undefined}>{r.att_pct == null ? '—' : `${num(r.att_pct)}%`}</span> },
+        { key: 'k', label: 'Kết quả', text: r => String(r.passed), cell: r => `${r.passed} Đạt${r.failed ? ` · ${r.failed} chưa đạt` : ''}` },
+        { key: 'c', label: 'Chứng chỉ', text: r => String(r.certs), cell: r => r.certs },
+        { key: 'fb', label: 'Hài lòng', text: r => '', cell: r => { const a = fbOf(r); return a.n ? `${score(a.overall)}★ · ${a.n}/${a.enrolled}` : '—' } },
+      ]} />
     {cm && <section className="panel" style={{ marginTop: 10, display: 'grid', gap: 8 }}>
       <b>Góp ý của nhà giáo · {s.rows.find(r => r.plan_id === cm)?.plan_name}</b>
       <FeedbackComments planId={cm} orgId={s.org_id} /></section>}
@@ -360,29 +372,18 @@ function SchoolTeachers({ orgId, year }: { orgId: string; year: string }) {
     {err && <p className="msg" role="alert">{err}</p>}
     {rows && rows.length > 0 && <div className="distfilter" style={{ marginBottom: 8 }}>{([['all', 'Tất cả', rows.length], ['att', 'Vắng nhiều', n('att')], ['ready', 'Chưa đủ điều kiện', n('ready')], ['pass', 'Đã Đạt', n('pass')]] as const)
       .map(([k, l, c]) => <button key={k} type="button" className={`distfchip${f === k ? ' on' : ''}`} onClick={() => setF(k)}>{l} ({c})</button>)}</div>}
-    {!rows ? <p className="sub">Đang tải…</p> : !rows.length ? <small className="sub">Trường chưa có nhà giáo ghi danh.</small> : <div className="wrap"><table className="libtable">
-      <thead><tr><th>Nhà giáo</th><th>Chuyên cần</th><th>Bài học</th><th>Kiểm tra</th><th>Kết quả</th></tr></thead>
-      <tbody>{shown.map(r => { const m = r.metrics
-        return <tr key={r.plan_id + r.teacher_id}>
-          <td><b>{r.teacher_name}</b><br /><small className="sub">{r.plan_code} · {r.plan_name}</small></td>
-          <td>{m.att_pct == null ? '—' : `${num(m.att_pct)}%`}<br /><small className={m.ok_att ? 'sub' : 'warnline'}>{m.present}/{m.sessions - m.excused} buổi · cần {m.att_req}%</small></td>
-          <td className={m.ok_units ? '' : 'warnline'}>{m.done}/{m.units}</td>
-          <td className={m.ok_tests ? '' : 'warnline'}>{m.tests ? `${m.tests_passed}/${m.tests}` : '—'}{m.need_product && <><br /><small className={m.ok_product ? 'sub' : 'warnline'}>Sản phẩm: {m.product_status ? PROD[m.product_status] ?? m.product_status : 'chưa nộp'}</small></>}</td>
-          <td>{r.result === 'pass' ? <Chip tone="good">Đạt{r.cert ? ' · có chứng chỉ' : ''}</Chip> : r.result === 'fail' ? <Chip tone="bad">Chưa đạt</Chip>
-            : m.suggest === 'pass' ? <Chip tone="good">Đủ điều kiện</Chip> : <small className="warnline">Thiếu: {missing(m)}</small>}</td>
-        </tr> })}
-        {!shown.length && <tr><td colSpan={5}><small className="sub">Không có nhà giáo nào khớp.</small></td></tr>}</tbody>
-    </table></div>}
+    {!rows ? <p className="sub">Đang tải…</p> : <DataTable<TRow> id="mon-teachers" fitCols simple noFoot className="ttwrap" rows={shown} rowKey={r => r.plan_id + r.teacher_id} noun="nhà giáo"
+      empty={rows.length ? 'Không có nhà giáo nào khớp.' : 'Trường chưa có nhà giáo ghi danh.'} cols={[
+        { key: 'n', label: 'Nhà giáo', fixed: true, w: '30%', text: r => r.teacher_name, cell: r => <b title={`${r.plan_code ?? ''} · ${r.plan_name}`}>{r.teacher_name}</b> },
+        { key: 'a', label: 'Chuyên cần', text: r => String(r.metrics.att_pct ?? ''), cell: r => { const m = r.metrics
+          return <span className={m.ok_att ? undefined : 'warnline'} title={`${m.present}/${m.sessions - m.excused} buổi · cần ${m.att_req}%`}>{m.att_pct == null ? '—' : `${num(m.att_pct)}%`}</span> } },
+        { key: 'u', label: 'Bài học', text: r => String(r.metrics.done), cell: r => <span className={r.metrics.ok_units ? undefined : 'warnline'}>{r.metrics.done}/{r.metrics.units}</span> },
+        { key: 't', label: 'Kiểm tra', text: r => String(r.metrics.tests_passed), cell: r => { const m = r.metrics
+          return <span className={m.ok_tests ? undefined : 'warnline'} title={m.need_product ? `Sản phẩm: ${m.product_status ? PROD[m.product_status] ?? m.product_status : 'chưa nộp'}` : undefined}>{m.tests ? `${m.tests_passed}/${m.tests}` : '—'}</span> } },
+        { key: 'k', label: 'Kết quả', text: r => r.result ?? r.metrics.suggest, cell: r => { const m = r.metrics
+          return r.result === 'pass' ? <span className="pill good">Đạt{r.cert ? ' · có chứng chỉ' : ''}</span> : r.result === 'fail' ? <span className="pill bad">Chưa đạt</span>
+            : m.suggest === 'pass' ? <span className="pill good">Đủ điều kiện</span> : <span className="warnline" title={`Thiếu: ${missing(m)}`}>Thiếu: {missing(m)}</span> } },
+      ]} />}
   </>
 }
 
-// Một dòng kế hoạch trong bảng mức hài lòng, mở góp ý ngay bên dưới
-function FbPlanRow({ r, a, open, onToggle }: { r: Row; a: FbAgg; open: boolean; onToggle: () => void }) {
-  return <>
-    <tr><td><b>{r.plan_name}</b><br /><small className="sub">{r.plan_code} · {vnDate(r.starts_on)} – {vnDate(r.ends_on)}</small></td>
-      <td style={{ whiteSpace: 'nowrap' }}>{a.n}/{a.enrolled}<br /><small className="sub">{pct(a.n, a.enrolled)}%</small></td>
-      {FB_CRIT.map(([k]) => <td key={k}>{a.n ? <Chip tone={chipTone(a[k])}>{score(a[k])}</Chip> : '—'}</td>)}
-      <td>{a.comments ? <button type="button" className="linkbtn" aria-expanded={open} onClick={onToggle}>{open ? 'Ẩn' : `${a.comments} góp ý`}</button> : '—'}</td></tr>
-    {open && <tr><td colSpan={FB_CRIT.length + 3}><FeedbackComments planId={r.plan_id} showOrg /></td></tr>}
-  </>
-}

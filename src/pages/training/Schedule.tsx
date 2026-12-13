@@ -4,7 +4,7 @@
 import { useOrgFilter } from '../../components/OrgFilters'
 import { TimeGrid } from '../../components/TimeGrid'
 import { DataTable, type Col } from '../../components/DataTable'
-import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
+import { groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { supabase } from '../../lib/supabase'
@@ -106,9 +106,9 @@ export function TrainingCalendarPage({ orgId, online = false }: { orgId: string;
   // Cây năm học → kế hoạch bên trái bảng / lịch (thay ô chọn kế hoạch)
   const [tsel, setTsel] = useGroupSel('training-sched-tree')
   // Dạng Lịch không có cây: lọc kế hoạch bằng ô chọn
-  const [cplan, setCplan] = useState('')
+  const [cplan, setCplan] = useState<string[]>([])
   // Hình thức: lọc buổi trực tuyến (lớp học ảo) hoặc trực tiếp
-  const [onl, setOnl] = useState<'' | Mode>(online ? 'online' : '')
+  const [onl, setOnl] = useState<Mode[]>(online ? ['online'] : [])
   const [fs, setFs] = useState<St | ''>('')
   const [look, setLook] = useState<'table' | 'cal'>(() => { try { return localStorage.getItem('kdi-tsched-look') === 'cal' ? 'cal' : 'table' } catch { return 'table' } })
   const pickLook = (k: 'table' | 'cal') => { setLook(k); try { localStorage.setItem('kdi-tsched-look', k) } catch { /* bỏ qua */ } }
@@ -141,13 +141,14 @@ export function TrainingCalendarPage({ orgId, online = false }: { orgId: string;
   const hol = useHolidays(ofl.one || orgId)
   const holOf = (iso: string) => hol.holName(dayKey(new Date(iso)))
   const yOf = (s: Sess) => pl(s.plan_id)?.year_name ?? ''
-  const pre = rows.filter(s => (!onl || s.mode === onl) && ofl.fit(pl(s.plan_id)?.org_id))
-  const tnodes = groupNodes(pre, s => [yOf(s), s.plan_id], { desc: true, label1: y => y, none: 'Chưa có năm học', sort2: id => pl(id)?.plan_code ?? pl(id)?.name ?? id,
-    label2: id => { const p = pl(id); return p ? <span title={[p.plan_code, p.name].filter(Boolean).join(' · ')}>{p.name}</span> : '—' } })
-  // Mục đã chọn không còn buổi nào (đổi bộ lọc) thì coi như Tất cả
-  const tcur = look === 'cal' ? 'all' : tsel === 'all' || tnodes.some(n => 'a:' + n.key === tsel || n.kids?.some(c => `b:${n.key}|${c.key}` === tsel)) ? tsel : 'all'
-  const plan = look === 'cal' ? cplan : tcur.startsWith('b:') ? tcur.split('|')[1] : ''
-  const base = pre.filter(s => look === 'cal' ? !cplan || s.plan_id === cplan : inGroup(tcur, yOf(s), s.plan_id))
+  const pre = rows.filter(s => (!onl.length || onl.includes(s.mode)) && ofl.fit(pl(s.plan_id)?.org_id))
+  const treeOpts = { desc: true, label1: (y: string) => y, none: 'Chưa có năm học', sort2: (id: string) => pl(id)?.plan_code ?? pl(id)?.name ?? id,
+    label2: (id: string) => { const p = pl(id); return p ? <span title={[p.plan_code, p.name].filter(Boolean).join(' · ')}>{p.name}</span> : '—' } }
+  // Dạng Bảng: cây năm học › đợt nằm trong DataTable, chạy theo bộ lọc của bảng (CLAUDE.md › 4)
+  // Mục đã chọn trên cây không còn buổi nào (đổi bộ lọc) thì coi như Tất cả
+  const tcur = tsel === 'all' || pre.some(s => inGroup(tsel, yOf(s), s.plan_id)) ? tsel : 'all'
+  const plan = look === 'cal' ? (cplan.length === 1 ? cplan[0] : '') : tcur.startsWith('b:') ? tcur.split('|')[1] : ''
+  const base = pre.filter(s => look === 'cal' ? !cplan.length || cplan.includes(s.plan_id) : inGroup(tcur, yOf(s), s.plan_id))
   const shown = base.filter(s => !fs || sessSt(s, now) === fs)
   const n = (k: St) => base.filter(s => sessSt(s, now) === k).length
   const pend = att.filter(a => a.excuse_status === 'pending' && base.some(s => s.id === a.session_id)).length
@@ -172,40 +173,38 @@ export function TrainingCalendarPage({ orgId, online = false }: { orgId: string;
     </div>}
     {look === 'cal' && <div className="bar">
       <div className="tools">
-        {<select value={cplan} onChange={e => setCplan(e.target.value)} aria-label="Kế hoạch"><option value="">Tất cả kế hoạch</option>
-          {(plans ?? []).filter(p => ofl.fit(p.org_id)).map(p => <option key={p.id} value={p.id}>{p.plan_code} · {p.name}</option>)}</select>}
-        {ofl.node((plans ?? []).map(p => p.org_id), () => { setTsel('all'); setCplan('') })}
-        <select value={onl} onChange={e => setOnl(e.target.value as '' | Mode)} aria-label="Hình thức"><option value="">Tất cả hình thức</option>
-          <option value="online">Trực tuyến (lớp học ảo)</option><option value="offline">Trực tiếp</option></select>
-        <small className="sub">{shown.length}/{base.length} buổi</small>
+        <MultiSelect value={cplan} onChange={setCplan} options={(plans ?? []).filter(p => ofl.fit(p.org_id)).map(p => [p.id, p.name] as [string, string])} placeholder="Đợt" ariaLabel="Đợt" compact />
+        {ofl.node((plans ?? []).map(p => p.org_id), () => { setTsel('all'); setCplan([]) })}
+        <MultiSelect value={onl} onChange={v => setOnl(v as Mode[])} options={[['online', 'Trực tuyến (lớp học ảo)'], ['offline', 'Trực tiếp']]} placeholder="Hình thức" ariaLabel="Hình thức" compact />
       </div>
       <div className="tools">
         <span className="segmented viewtoggle" role="group" aria-label="Kiểu xem">{([['table', 'Bảng'], ['cal', 'Lịch']] as const).map(([k, l]) =>
           <button key={k} type="button" className={look === k ? 'on' : ''} aria-pressed={look === k} onClick={() => pickLook(k)}>{l}</button>)}</span>
         {can && <>
         <button type="button" onClick={() => { setMsg(null); setOpen({ kind: 'new' }) }} disabled={!plans?.length}>Thêm buổi</button>
-        <button type="button" className="primary" onClick={() => { setMsg(null); setOpen({ kind: 'auto' }) }} disabled={!plans?.length}>Xếp lịch từ kế hoạch</button></>}</div>
+        <button type="button" className="primary" onClick={() => { setMsg(null); setOpen({ kind: 'auto' }) }} disabled={!plans?.length}>Xếp lịch từ đợt</button></>}</div>
     </div>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!plans ? <p className="sub">Đang tải…</p> : look === 'table' ? <DataTable id="training-sessions" rows={shown} rowKey={s => s.id}
-      aside={<GroupTree nodes={tnodes} total={pre.length} sel={tcur} onSel={setTsel} label="Nhóm theo năm học và kế hoạch" unit="buổi học" />}
-      left={<>{ofl.node((plans ?? []).map(p => p.org_id), () => { setTsel('all'); setCplan('') })}
-        <select value={onl} onChange={e => setOnl(e.target.value as '' | Mode)} aria-label="Hình thức"><option value="">Tất cả hình thức</option>
-          <option value="online">Trực tuyến (lớp học ảo)</option><option value="offline">Trực tiếp</option></select>
-        <small className="sub">{shown.length}/{base.length} buổi</small></>}
+    {!plans ? <p className="sub">Đang tải…</p> : look === 'table' ? <DataTable id="training-sessions" fit noun="buổi" rows={pre.filter(s => !fs || sessSt(s, now) === fs)} rowKey={s => s.id}
+      onRow={s => { setMsg(null); setOpen({ kind: 'sess', id: s.id }) }}
+      tree={groupTable<Sess>(s => [yOf(s), s.plan_id], { sel: tsel, onSel: setTsel, label: 'Năm học › Đợt', unit: 'buổi học' }, treeOpts)}
+      left={<>{ofl.node((plans ?? []).map(p => p.org_id), () => { setTsel('all'); setCplan([]) })}
+        <MultiSelect value={onl} onChange={v => setOnl(v as Mode[])} options={[['online', 'Trực tuyến (lớp học ảo)'], ['offline', 'Trực tiếp']]} placeholder="Hình thức" ariaLabel="Hình thức" compact /></>}
       right={<><span className="segmented viewtoggle" role="group" aria-label="Kiểu xem">{([['table', 'Bảng'], ['cal', 'Lịch']] as const).map(([k, l]) =>
           <button key={k} type="button" className={look === k ? 'on' : ''} aria-pressed={look === k} onClick={() => pickLook(k)}>{l}</button>)}</span>
         {can && <>
         <button type="button" onClick={() => { setMsg(null); setOpen({ kind: 'new' }) }} disabled={!plans?.length}>Thêm buổi</button>
-        <button type="button" className="primary" onClick={() => { setMsg(null); setOpen({ kind: 'auto' }) }} disabled={!plans?.length}>Xếp lịch từ kế hoạch</button></>}</>}
-      empty={<small className="sub">{rows.length ? 'Không có buổi nào khớp bộ lọc.' : plans.length ? (can ? 'Chưa có buổi nào. Bấm "Xếp lịch từ kế hoạch".' : 'Chưa có buổi nào.') : 'Chưa có kế hoạch nào đã phát hành. Phát hành kế hoạch ở tab Kế hoạch trước.'}</small>}
+        <button type="button" className="primary" onClick={() => { setMsg(null); setOpen({ kind: 'auto' }) }} disabled={!plans?.length}>Xếp lịch từ đợt</button></>}</>}
+      empty={rows.length ? 'Không có buổi nào khớp bộ lọc.' : plans.length ? 'Chưa có buổi nào.' : 'Chưa có đợt nào đã phát hành.'}
       cols={[
         { key: 'title', label: 'Buổi đào tạo', fixed: true, text: s => `${s.title} ${pl(s.plan_id)?.plan_code ?? ''} ${pl(s.plan_id)?.name ?? ''}`, cell: s => { const p = pl(s.plan_id)
-          return <><button type="button" className="namelink" onClick={() => { setMsg(null); setOpen({ kind: 'sess', id: s.id }) }}>{s.title}</button>{(pr => pr && <><br /><small className="tsprog">{pr}</small></>)(sinfo(s).programs.join('; '))}<br /><small className="sub">{[all && orgName(p?.org_id), p?.plan_code, p?.name].filter(Boolean).join(' · ')}</small></> } },
-        { key: 'time', label: 'Thời gian', text: s => dd(s.starts_at), cell: s => <>{dd(s.starts_at)}<br /><small className="sub">{hm(s.starts_at)}–{hm(s.ends_at)}</small>{holOf(s.starts_at) && <><br /><small className="holwarn">⚠ Nghỉ: {holOf(s.starts_at)}</small></>}</> },
-        { key: 'mode', label: 'Hình thức', text: s => MODE[s.mode], cell: s => <>{MODE[s.mode]}{s.mode === 'offline' ? s.location && <><br /><small className="sub">{s.location}</small></> : !s.meeting_url ? <><br /><small className="warnline">Chưa có link họp</small></> : s.recording_url ? <><br /><small className="sub">▶ Có bản ghi</small></> : null}</> },
+          return <button type="button" className="namelink" title={[sinfo(s).programs.join('; '), all && orgName(p?.org_id), p?.plan_code, p?.name].filter(Boolean).join(' · ')} onClick={e => { e.stopPropagation(); setMsg(null); setOpen({ kind: 'sess', id: s.id }) }}>{s.title}</button> } },
+        { key: 'plan', label: 'Đợt', text: s => pl(s.plan_id)?.name ?? '', cell: s => pl(s.plan_id)?.name ?? '—' },
+        { key: 'time', label: 'Thời gian', text: s => dd(s.starts_at), cell: s => <span className={holOf(s.starts_at) ? 'holwarn' : undefined} title={holOf(s.starts_at) ? `Nghỉ: ${holOf(s.starts_at)}` : undefined}>{dd(s.starts_at)} {hm(s.starts_at)}–{hm(s.ends_at)}{holOf(s.starts_at) ? ' ⚠' : ''}</span> },
+        { key: 'mode', label: 'Hình thức', text: s => MODE[s.mode], cell: s => s.mode === 'offline' ? <span title={s.location ?? undefined}>{MODE[s.mode]}</span>
+          : !s.meeting_url ? <span className="warnline" title="Chưa có link họp">{MODE[s.mode]} ⚠</span> : <span title={s.recording_url ? 'Có bản ghi' : undefined}>{MODE[s.mode]}{s.recording_url ? ' ▶' : ''}</span> },
         { key: 'trainer', label: 'Giảng viên', text: s => s.trainer ?? '', cell: s => s.trainer || '—' },
-        { key: 'att', label: 'Điểm danh', cell: s => { const i = info(s.id); return <>{i.total ? `${i.present}/${i.total} có mặt` : <small className="sub">Chưa có GV</small>}{i.pend > 0 && <><br /><Chip tone="warn">{i.pend} xin vắng</Chip></>}</> } },
+        { key: 'att', label: 'Điểm danh', cell: s => { const i = info(s.id); return <>{i.total ? `${i.present}/${i.total} có mặt` : '—'}{i.pend > 0 && <> <Chip tone="warn">{i.pend} xin vắng</Chip></>}</> } },
         { key: 'st', label: 'Trạng thái', text: s => ST[sessSt(s, now)][0], cell: s => { const st = sessSt(s, now); return <Chip tone={ST[st][1]}>{ST[st][0]}</Chip> } },
       ] as Col<(typeof shown)[number]>[]} />
      : <SessCal rows={shown} hol={hol} status={{ value: fs, all: base.length, n, onPick: setFs }} info={sinfo} planName={id => { const p = pl(id); return p ? [p.plan_code, p.name].filter(Boolean).join(' · ') : '—' }} label={x => { const p = pl(x.plan_id); return [all && orgName(p?.org_id), MODE[x.mode], x.mode === 'offline' ? x.location : '', (i => i.total ? `${i.present}/${i.total} có mặt` : '')(info(x.id))].filter(Boolean).join(' · ') }}

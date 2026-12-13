@@ -10,8 +10,8 @@ import { ClsTree } from '../dist/ClsTree'
 import { useAllMode } from '../../components/OrgScope'
 import { PlanResults } from './ResultsWork'
 import { StatCards } from '../../components/StatCards'
-import { DataTable, MoreFilters, type Col } from '../../components/DataTable'
-import { GroupTree, groupNodes, inGroup, useGroupSel } from '../../components/GroupTree'
+import { DataTable, MoreFilters, type Col, type TreeOut } from '../../components/DataTable'
+import { groupNodes, groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 
 export type RPlan = { id: string; org_id: string; plan_code: string | null; name: string }
 type M = { sessions: number; present: number; excused: number; att_pct: number | null; att_req: number; units: number; done: number; tests: number
@@ -78,26 +78,26 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
 
   const found = (plans ?? []).filter(p => ofl.fit(p.org_id) && (!q || `${p.plan_code ?? ''} ${p.name}`.toLowerCase().includes(q.toLowerCase())))
   // Cây năm học bên trái bảng (dạng danh sách); dạng khung phân loại dùng cây riêng
-  const ynodes = groupNodes(found, p => [p.year_name ?? ''], { desc: true, none: 'Chưa có năm học' })
-  const ycur = tab === 'list' && (ysel === 'all' || ynodes.some(n => ysel === 'a:' + n.key)) ? ysel : 'all'
+  const ycur = tab === 'list' && (ysel === 'all' || groupNodes(found, p => [p.year_name ?? '']).some(n => ysel === 'a:' + n.key)) ? ysel : 'all'
   const list = found.filter(p => inGroup(ycur, p.year_name ?? ''))
   // Thẻ tổng số tính theo các kế hoạch đang lọc
   const tot = list.map(p => cnt.get(p.id)).filter(Boolean).reduce<{ n: number; pass: number; fail: number; cert: number }>((a, c) => ({ n: a.n + c!.n, pass: a.pass + c!.pass, fail: a.fail + c!.fail, cert: a.cert + c!.cert }), { n: 0, pass: 0, fail: 0, cert: 0 })
   const cOf = (p: TPlanRow) => cnt.get(p.id) ?? { n: 0, pass: 0, fail: 0, cert: 0 }
   const resCols: Col<TPlanRow>[] = [
-    { key: 'name', label: 'Kế hoạch đào tạo', fixed: true, values: p => [p.name], text: p => `${p.name} ${p.plan_code ?? ''} ${p.year_name ?? ''}`,
-      cell: p => <><button type="button" className="namelink" onClick={() => setOpen(p.id)}>{p.name}</button><br /><small className="sub">{[p.plan_code, p.year_name, p.org_id === orgId ? '' : 'được giao'].filter(Boolean).join(' · ')}</small></> },
+    { key: 'name', label: 'Đợt đào tạo', fixed: true, values: p => [p.name], text: p => `${p.name} ${p.plan_code ?? ''} ${p.year_name ?? ''}`,
+      cell: p => <button type="button" className="namelink" title={[p.plan_code, p.org_id === orgId ? '' : 'được giao'].filter(Boolean).join(' · ')} onClick={e => { e.stopPropagation(); setOpen(p.id) }}>{p.name}</button> },
+    { key: 'y', label: 'Năm học', text: p => p.year_name ?? '', cell: p => p.year_name ?? '—' },
     { key: 'n', label: 'Nhà giáo', cell: p => cOf(p).n },
-    { key: 'pass', label: 'Đạt', cell: p => { const c = cOf(p); return <><b className="tlok">{c.pass}</b>{c.n ? <small className="sub"> · {Math.round(c.pass * 100 / c.n)}%</small> : null}</> } },
+    { key: 'pass', label: 'Đạt', cell: p => { const c = cOf(p); return <><b className="tlok">{c.pass}</b>{c.n ? ` · ${Math.round(c.pass * 100 / c.n)}%` : ''}</> } },
     { key: 'fail', label: 'Chưa đạt', cell: p => cOf(p).fail || '—' },
-    { key: 'wait', label: 'Chờ kết luận', cell: p => { const c = cOf(p), w = Math.max(0, c.n - c.pass - c.fail); return w ? <Chip tone="warn">{w} chờ</Chip> : '—' } },
+    { key: 'wait', label: 'Chờ kết luận', cell: p => { const c = cOf(p), w = Math.max(0, c.n - c.pass - c.fail); return w ? <span className="pill warn">{w} chờ</span> : '—' } },
     { key: 'cert', label: 'Chứng chỉ đã cấp', cell: p => cOf(p).cert },
   ]
-  const table = (rows: TPlanRow[], empty: string, left?: ReactNode, right?: ReactNode, aside?: ReactNode) =>
-    <DataTable id="training-results-plans" rows={rows} rowKey={p => p.id} cols={resCols} empty={empty} left={left} right={right} aside={aside} />
+  const table = (rows: TPlanRow[], empty: string, left?: ReactNode, right?: ReactNode, tree?: (shown: TPlanRow[], all: TPlanRow[]) => TreeOut<TPlanRow>) =>
+    <DataTable id="training-results-plans" fit rows={rows} rowKey={p => p.id} cols={resCols} empty={empty} left={left} right={right} tree={tree} onRow={p => setOpen(p.id)} noun="đợt" />
   return <>
     <StatCards items={[
-      { icon: 'layers', value: plans ? list.length : '…', label: 'Kế hoạch đã phát hành' },
+      { icon: 'layers', value: plans ? list.length : '…', label: 'Đợt đã phát hành' },
       { icon: 'users', value: tot.n, label: 'Lượt nhà giáo ghi danh' },
       { icon: 'checkCircle', tone: 'good', value: tot.pass, label: 'Đạt', sub: `${tot.n ? Math.round(tot.pass * 100 / tot.n) : 0}% · ${Math.max(0, tot.n - tot.pass - tot.fail)} chờ kết luận` },
       { icon: 'award', tone: 'good', value: tot.cert, label: 'Chứng chỉ đã cấp' },
@@ -105,16 +105,15 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
     {err && <p className="msg">{err}</p>}
     {!plans ? <p className="sub">Đang tải…</p> : tab === 'tree'
       ? <>
-        <div className="bar"><button type="button" onClick={() => setTab('list')}>‹ Tất cả kế hoạch</button></div>
+        <div className="bar"><button type="button" onClick={() => setTab('list')}>‹ Tất cả đợt</button></div>
         <ClsTree scope="training" items={list} header={() => <>{ofl.node(plans.map(p => p.org_id))}</>}>
-          {rows => table(rows, 'Không có kế hoạch đã phát hành trong mục này.')}</ClsTree></>
+          {rows => table(rows, 'Không có đợt đã phát hành trong mục này.')}</ClsTree></>
       : <>
-        {table(list, 'Chưa có kế hoạch đào tạo đã phát hành.', <>
-          <input placeholder="Tìm mã, tên kế hoạch…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm kế hoạch" />
-          <MoreFilters active={ofl.active}>{ofl.node(plans.map(p => p.org_id))}</MoreFilters>
-          <small className="sub">{list.length}/{plans.length} kế hoạch</small></>,
+        {table(found, 'Chưa có đợt đào tạo đã phát hành.', <>
+          <input placeholder="Tìm mã, tên đợt…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đợt" />
+          <MoreFilters active={ofl.active}>{ofl.node(plans.map(p => p.org_id))}</MoreFilters></>,
           <button type="button" onClick={() => setTab('tree')}>Theo khung phân loại</button>,
-          found.length ? <GroupTree label="Năm học" nodes={ynodes} total={found.length} sel={ycur} onSel={setYsel} /> : undefined)}
+          found.length ? groupTable<TPlanRow>(p => [p.year_name ?? ''], { sel: ysel, onSel: setYsel, label: 'Năm học', unit: 'đợt' }, { desc: true, none: 'Chưa có năm học' }) : undefined)}
       </>}
   </>
 }
@@ -156,7 +155,6 @@ export function ResultDetail({ plan, r, can, onBack, onDone, back = 'Đánh giá
         <Chip tone={m.suggest === 'pass' ? 'good' : 'warn'}>{num(m.total)}/10 · {m.grade}</Chip></div>
       <div className="wrap"><table><thead><tr><th>Thành phần</th><th className="num">Điểm</th><th className="num">Trọng số</th></tr></thead>
         <tbody>{COMP.filter(([k]) => m.weights![k] > 0).map(([k, l]) => <tr key={k}><td>{l}</td><td className="num">{num(m.scores![k])}</td><td className="num">{m.weights![k]}</td></tr>)}</tbody></table></div>
-      <small className="sub">Trọng số, điều kiện và thang xếp loại lấy từ Khung đánh giá của chương trình đào tạo.</small>
     </section>}
     {m.need_product && <section className="panel" style={{ display: 'grid', gap: 10 }}>
       <h3 style={{ margin: 0 }}>Sản phẩm & nhận xét của giảng viên</h3>
@@ -167,7 +165,6 @@ export function ResultDetail({ plan, r, can, onBack, onDone, back = 'Đánh giá
         <label className="field" style={{ gridColumn: '1/-1' }}><span>Nhận xét</span><textarea rows={3} value={comment} onChange={e => setComment(e.target.value)} /></label>
         <div><button type="button" disabled={busy} onClick={() => call('training_result_grade', { ...base, p_score: score === '' ? null : Number(score), p_comment: comment }, 'Đã lưu điểm và nhận xét.')}>Lưu điểm & nhận xét</button></div>
       </div> : <dl className="tpkv"><dt>Điểm</dt><dd>{num(r.product_score)}</dd><dt>Nhận xét</dt><dd>{r.comment || '—'}</dd></dl>}
-      <small className="sub">Nhận / trả lại sản phẩm ở cột Sản phẩm của bảng tổng hợp (Kết quả & chứng chỉ).</small>
     </section>}
     {can && <section className="panel" style={{ display: 'grid', gap: 10 }}>
       <h3 style={{ margin: 0 }}>Kết luận</h3>

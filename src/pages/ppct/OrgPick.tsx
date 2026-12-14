@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { orderModeOf, pickModeOf, trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramModule, ProgramTopic } from '../../lib/programFrame'
+import { useColResize } from '../../components/ColResize'
 import { gapsOf, layoutGaps, teachIdx, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
 
 // Phân phối theo trường (ảnh v26a, v31a, v33, v34): chọn nội dung từ gói ngay trên màn khối, lịch tự xếp sau khi chọn.
@@ -438,6 +439,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const bk = useBlock(edit, rest, onBlock)
   // Bảng vừa một màn hình: khi cuộn tới thanh công cụ của bảng thì đáy bảng chạm đáy màn hình
   const box = useRef<HTMLDivElement>(null)
+  const rs = useColResize('ppct-list', true)   // kéo mép tiêu đề đổi độ rộng cột (chốt 14/12), bấm đúp mép để về mặc định
   const [boxH, setBoxH] = useState<number>()
   useLayoutEffect(() => {
     const f = () => { const el = box.current; if (!el) return
@@ -491,7 +493,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
     if (q && !cells.some(c => c.some(x => title(x.i).toLowerCase().includes(q)))) continue
     const anyCut = lanes.some(L => cut(L, w))
     const off = offs?.[w]
-    // Cột Tuần gọn (chốt 14/12): "T1 31/08", tuần có nghỉ / giảm tiết tô cam + dòng ngày nghỉ bên dưới
+    // Cột Tuần gọn (chốt 14/12): một dòng "T1 31/08" + nhãn cam "nghỉ 01–02/09" (rê chuột xem tên ngày lễ)
     const wl = <td className={'pp-wk' + (edit && onWeek && !rest.has(w) ? ' ed' : '') + (!rest.has(w) && (off || anyCut) ? ' off' : '')} onClick={rest.has(w) ? undefined : openPop(w)} title={edit && onWeek && !rest.has(w) ? 'Bấm để chỉnh số tiết của tuần này' : undefined}>
       <b title={'Tuần ' + w}>T{w}</b> <span className="sub">{day(w)}</span>{anyCut ? <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>
         : off && <span className="pp-wkoff" title={`${off.label}${off.dates ? ' · ' + off.dates.map(d => `${THU[d.getDay()]} ${fmtD(d)}`).join(', ') : ''} · nghỉ ${off.days}/5 ngày học${edit && onWeek ? ' · bấm để giảm tiết tuần này' : ''}`}>nghỉ {off.dates ? fmtDays(off.dates) : `${off.days} ngày`}</span>}</td>
@@ -517,7 +519,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
           {g && !bk.ghost(code, w + 1) && <span className="pp-gl">{selName(L)}{bk.label}</span>}</td> })}
       <td className={'n' + (anyCut ? ' cut' : '')}>{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0) || ''}</td></tr>)
   }
-  return <div ref={box} className="tablewrap pp-wtbox" style={{ maxHeight: boxH }}><table className={'table pp-wt' + (bk.dragging && bk.d ? ' drg' : '')}>
+  return <div ref={box} className="tablewrap pp-wtbox" style={{ maxHeight: boxH }}><table {...rs.tableProps} className={'table pp-wt' + (bk.dragging && bk.d ? ' drg' : '')}>
     <thead><tr><th className="pp-wkh">Tuần</th>{lanes.map(L => { const k = pick && pickOf(L.t, pick)
       return <th key={L.t.code} title={`${L.t.name} · ${L.ppw} tiết${L.alt ? ' · cách tuần' : '/tuần'}`}>{pick ? <button type="button" className={'pp-thb' + (dd?.code === L.t.code ? ' on' : '')}
         onClick={e => setDd(dd?.code === L.t.code ? null : { code: L.t.code, at: e.currentTarget })}>

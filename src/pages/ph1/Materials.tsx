@@ -48,6 +48,8 @@ export function useMaterials(all: ProgramTopic[], modules: ProgramModule[], on: 
   ]
   const close = () => { setView(null); setOpen(null) }
   return {
+    /** Việc cần làm (Tổng quan KDI): số chủ đề chờ duyệt, bấm mở danh sách chờ duyệt */
+    pendingN: pending.length, openPending: () => setView('pending'),
     tile: { label: 'Học liệu đã ban hành', value: `${released}/${list.length}`, unit: 'chủ đề', onClick: released ? () => setView('released') : undefined, sub: released < list.length ? `${list.length - released} chưa ban hành` : undefined },
     card: <DashCard title="Tình hình học liệu" right={pick ? <span>Đang lọc: <b>{STAGE_LABEL[pick]}</b> · <button type="button" className="linkbtn" onClick={() => setPick(null)}>Bỏ lọc ×</button></span> : `${list.length} chủ đề`}
       info="Mọi chủ đề đang dùng, theo trạng thái, không theo bộ lọc trường của màn. Chưa xây dựng: chưa có nội dung nào. Đang xây dựng: đã có nội dung, chưa ban hành. Bấm một trạng thái để lọc thẻ, bấm lại để bỏ. Bấm một loại chương trình để xem các chủ đề (theo trạng thái đang lọc).">

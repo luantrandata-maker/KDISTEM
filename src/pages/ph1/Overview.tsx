@@ -15,7 +15,8 @@ import { ORG_STATUS } from '../ppct/org'
 import { CTGD_OPEN, PPCT_OPEN } from '../ppct/openTarget'
 import { useMaterials } from './Materials'
 import { IssuePills, NeedDrawer, type NeedAct, type NeedView } from './SchoolNeeds'
-import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type SchoolStatus } from './status'
+import { GradeTopics, byWeek, missRows, type TopicRow } from './GradeTopics'
+import { BEHIND, CREATE_BEFORE, PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type Issue, type SchoolStatus } from './status'
 
 export function Ph1OverviewKdi({ go }: { go?: (page: string) => void }) { return <Ph1Overview go={go} scope="kdi" /> }
 /** Tổng quan Sở / Phòng (chốt 04/12): cùng màn với KDI, dữ liệu chỉ trường thuộc đơn vị (RLS my_org_tree);
@@ -27,6 +28,8 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   const [quick, setQuick] = useState<string | null>(null)   // Sở: trường đang xem nhanh
   const [need, setNeed] = useState<{ org: string; view: NeedView } | null>(null)   // bấm nhãn cần hỗ trợ: lớp dạy chậm / chủ đề chưa ban hành học liệu
   const [todo, setTodo] = useState<1 | 4 | null>(null)   // bấm ô số: trường chưa gắn gói xong (bước 1) / chưa ban hành đủ (bước 4)
+  const [task, setTask] = useState<{ kind: Issue['kind']; title: string; list: SchoolStatus[] } | null>(null)   // Việc cần làm: các trường của một việc
+  const [soon, setSoon] = useState(false)   // Việc cần làm: chủ đề sắp dạy chưa ban hành học liệu
   useEduLevels()
   const [year, setYear] = useState(currentYear)
   const [fLevel, setFLevel] = useState<string[]>([])
@@ -160,6 +163,45 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       cell: s => <IssuePills s={s} act={actOf(s.org_id)} /> }]
   const todoRows = todo == null ? [] : shown.filter(s => !stepOk[todo](s))
 
+  // Việc cần làm của KDI (chốt 14/12): gom theo loại việc từ số liệu của màn (theo bộ lọc), việc gấp lên đầu; bấm dòng mở đúng chỗ xử lý.
+  // Một trường thì mở thẳng, nhiều trường thì mở ngăn danh sách trường rồi bấm từng trường.
+  // Chủ đề sắp dạy chưa ban hành học liệu ở các trường: mỗi chủ đề một dòng, giữ lần dạy sớm nhất (số tuần nữa thì dạy)
+  const soonMap = new Map<string, { r: TopicRow; k: number }>()
+  for (const s of shown) for (const g of s.gs) for (const r of missRows(g, topics, s.week ?? 1)) {
+    const k = Math.max(0, (r.week_from ?? 1) - (s.week ?? 1)), cur = soonMap.get(r.topic.id)
+    if (!cur || k < cur.k) soonMap.set(r.topic.id, { r: { ...r, key: r.topic.id }, k })
+  }
+  const soonRows = [...soonMap.values()].sort((a, b) => a.k - b.k || byWeek(a.r, b.r)).map(x => x.r)
+  const firstWeek = Math.min(...[...soonMap.values()].map(x => x.k))
+  const soonOrgs = shown.filter(s => s.missing).length
+  type Task = { key: string; kind: string; title: string; sub: string; due: string; tone: 'bad' | 'warn' | ''; act: string; go: () => void; rank: number }
+  const tasks: Task[] = []
+  if (kdi && soonRows.length) tasks.push({ key: 'mat', kind: 'Học liệu', title: `Soạn học liệu ${soonRows.length} chủ đề dạy trong ${SOON_WEEKS} tuần tới`,
+    sub: `${soonOrgs} trường · ${soonRows.slice(0, 3).map(r => r.topic.title).join(', ')}${soonRows.length > 3 ? '…' : ''}`,
+    due: firstWeek <= 0 ? 'Đang dạy' : firstWeek === 1 ? 'Tuần sau' : `Còn ${firstWeek} tuần`, tone: firstWeek <= 1 ? 'bad' : 'warn', act: 'Soạn', go: () => setSoon(true), rank: firstWeek <= 0 ? 0 : 2 })
+  if (kdi && mat.pendingN) tasks.push({ key: 'rev', kind: 'Duyệt', title: `Duyệt ${mat.pendingN} chủ đề đã gửi duyệt`, sub: 'Học liệu chờ ban hành', due: '—', tone: '', act: 'Duyệt', go: mat.openPending, rank: 3 })
+  const KINDS: [Issue['kind'], string, (c: number) => string, string][] = [
+    ['empty', 'Gói', c => `Gán chủ đề cho ${c} trường`, 'Gán'],
+    ['cal', 'Hỗ trợ trường', c => `Nhắc ${c} trường tạo lịch năm học`, 'Xem'],
+    ['plan', 'Hỗ trợ trường', c => `Nhắc ${c} trường tạo phân phối`, 'Xem'],
+    ['pending', 'Hỗ trợ trường', c => `Nhắc ${c} trường duyệt phân phối`, 'Xem'],
+    ['slow', 'Hỗ trợ trường', c => `Hỗ trợ ${c} trường dạy chậm kế hoạch`, 'Xem'],
+  ]
+  for (const [k, kind, title, act] of KINDS) {
+    const list = shown.filter(s => s.issues.some(i => i.kind === k))
+    if (!list.length) continue
+    const iss = list.flatMap(s => s.issues.filter(i => i.kind === k))
+    const bad = iss.some(i => i.tone === 'bad')
+    const due = k === 'plan' ? (bad ? 'Đã vào năm học' : 'Trước năm học') : k === 'pending' ? `Chờ ${Math.max(...list.map(s => s.pendingDays ?? 0))} ngày` : k === 'slow' ? 'Tuần này' : 'Trước năm học'
+    tasks.push({ key: k, kind, title: title(list.length), sub: list.slice(0, 3).map(s => `${s.name} (${s.issues.find(i => i.kind === k)!.text.toLowerCase()})`).join(' · ') + (list.length > 3 ? '…' : ''),
+      due, tone: bad ? 'bad' : 'warn', act, rank: bad ? 1 : 4,
+      go: () => list.length === 1 ? actOf(list[0].org_id)[k]?.() : setTask({ kind: k, title: title(list.length), list }) })
+  }
+  if (kdi && ending.length) { const d = Math.min(...ending.map(daysLeft)), orgs = new Set(ending.map(r => r.org_id)).size
+    tasks.push({ key: 'renew', kind: 'Gói', title: `Gia hạn gói cho ${orgs} trường`, sub: [...new Set(ending.map(r => r.name))].slice(0, 3).join(' · ') + (orgs > 3 ? '…' : ''),
+      due: d < 0 ? 'Đã hết hạn' : `Còn ${d} ngày`, tone: d < 0 ? 'bad' : 'warn', act: 'Gia hạn', go: () => setRenewRows(ending), rank: d < 0 ? 1 : 5 }) }
+  tasks.sort((a, b) => a.rank - b.rank)
+
   return <div className="dash">
     <div className="dash-flt">
       <select aria-label="Năm học" value={year} onChange={e => setYear(e.target.value)}>
@@ -188,6 +230,13 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       <DataTable id={'ph1-todo-' + todo} className="ttwrap" fitCols simple noFoot noTools rows={todoRows} rowKey={s => s.org_id} noun="trường" empty="Không còn trường nào."
         cols={base.filter(c => ['name', 'pkg', todo === 1 ? 'asg' : 'pp'].includes(c.key))} onRow={s => { setTodo(null); open(s.org_id) }} />
     </Drawer>}
+    {task && <Drawer closeOnOutside title={`${task.title}`} onClose={() => setTask(null)}>
+      <DataTable id={'ph1-task-' + task.kind} className="ttwrap" fitCols simple noFoot noTools rows={task.list} rowKey={s => s.org_id} noun="trường" empty="Không còn trường nào."
+        cols={[...base.filter(c => ['name', 'pkg'].includes(c.key)), { key: 'iss', label: 'Việc', text: s => s.issues.filter(i => i.kind === task.kind).map(i => i.text).join(', '),
+          cell: s => <IssuePills s={{ ...s, issues: s.issues.filter(i => i.kind === task.kind) }} act={actOf(s.org_id)} /> }]}
+        onRow={s => { const k = task.kind; setTask(null); actOf(s.org_id)[k]?.() }} />
+    </Drawer>}
+    {soon && <GradeTopics title={`Học liệu chưa ban hành · ${SOON_WEEKS} tuần tới · ${soonRows.length} chủ đề`} showGrade missing admin rows={soonRows} onClose={() => setSoon(false)} />}
     {need && byOrg.get(need.org) && <NeedDrawer s={byOrg.get(need.org)!} view={need.view} year={year} topics={topics} admin={kdi}
       onBack={quick ? () => setNeed(null) : undefined} onClose={() => { setNeed(null); setQuick(null) }} />}
     {quick && !need && byOrg.get(quick) && <Drawer title={byOrg.get(quick)!.name} onClose={() => setQuick(null)}><SchoolQuick s={byOrg.get(quick)!} act={actOf(quick)} pkgName={pkgName} pkgColor={pkgColor} levelName={levelName} /></Drawer>}
@@ -228,6 +277,17 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       </DashCard>
     </div>
     {kdi && mat.card}
+    {kdi && <DashCard id="ph1-tasks" title="Việc cần làm" right={`${tasks.length} việc`}
+      info="Gom từ số liệu của màn (theo bộ lọc đang chọn): học liệu chủ đề sắp dạy chưa ban hành, chủ đề chờ duyệt, trường cần hỗ trợ theo từng loại, gói sắp hết hạn. Việc gấp lên đầu. Bấm một dòng để mở đúng chỗ xử lý.">
+      <DataTable<Task> id="ph1-kdi-tasks" className="ttwrap" fitCols simple noFoot noTools rows={tasks} rowKey={t => t.key} noun="việc" onRow={t => t.go()}
+        empty={loaded ? 'Không có việc nào cần làm.' : 'Đang tải…'}
+        cols={[
+          { key: 'k', label: 'Loại việc', w: '12%', text: t => t.kind, cell: t => <span className="pill">{t.kind}</span> },
+          { key: 't', label: 'Việc', fixed: true, text: t => t.title, cell: t => <span className="dash-task"><b>{t.title}</b><small title={t.sub}>{t.sub}</small></span> },
+          { key: 'd', label: 'Hạn', w: '14%', text: t => t.due, cell: t => <span className={t.tone ? 'dash-due ' + t.tone : 'sub'}>{t.due}</span> },
+          { key: 'a', label: '', w: '9%', text: t => t.act, cell: t => <span className="linkbtn">{t.act} ›</span> },
+        ]} />
+    </DashCard>}
     <DashCard id="ph1-help" title="Trường cần hỗ trợ" right={`${help.length} trường`}
         info={`Tự lọc: chưa gán chủ đề, chưa có lịch năm học, ${kdi ? 'chưa tạo' : 'chưa ban hành'} phân phối khi còn ${CREATE_BEFORE} tuần vào năm học, ${kdi ? `chờ duyệt quá ${PENDING_DAYS} ngày, ` : ''}dạy chậm hơn kế hoạch trên ${BEHIND}%${kdi ? `, chủ đề ${SOON_WEEKS} tuần tới chưa ban hành học liệu` : ''}.`}>
         <DataTable id="ph1-kdi-help" className="ttwrap" fitCols simple noFoot rows={help} rowKey={s => s.org_id} cols={helpCols} noun="trường"

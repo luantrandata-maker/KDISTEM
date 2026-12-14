@@ -1,6 +1,6 @@
 :root{
-  --navy:#0f3a76;--navy-2:#1b4b8e;--orange:#f9b147;
-  --primary:#1f5bb8;--primary-hover:#194b97;--accent:#2e95f2;
+  --navy:#13428a;--navy-2:#2f5998;--orange:#f9b147;
+  --primary:#13428a;--primary-hover:#103671;--accent:#2e95f2;
   --bg:#f8fafc;--surface:#fff;--soft:#eff4f9;--line:#e0e5eb;
   --text:#141f32;--muted:#64748b;--ok:#2c965d;--bad:#d64545;
   /* Màu trạng thái: success hoàn thành/đang dùng/đã duyệt · warning chờ/cần chú ý · error lỗi/từ chối/quá hạn · neutral nháp/ngừng dùng */
@@ -4560,14 +4560,15 @@ main.main[data-ui="std"] table.ttable td .tdc{line-height:18px;max-height:36px}
 main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
 main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
 main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) thead th{background:#e9eef5;font-weight:600}
-/* Bảng kiểu báo cáo (chốt 14/12, DataTable report): tiêu đề cột nền xanh đậm chữ trắng; hàng lọc theo cột giữ nền sáng.
-   Cột số (Col.num) canh phải; dòng Tổng đậm, kẻ xanh phía trên */
-main.main[data-ui="std"] table.ttable.ttreport>thead>tr:not(.ttfilter)>th{background:#1e3a8a;color:#fff;font-weight:700;border-right-color:#2c4a9e;border-bottom-color:#1e3a8a}
-main.main[data-ui="std"] table.ttable.ttreport>thead>tr:not(.ttfilter)>th :is(button,span,svg,small){color:inherit}
-main.main[data-ui="std"] table.ttable.ttreport{border-top-color:#1e3a8a;border-left-color:#1e3a8a}
+/* Một màu chung (chốt 14/12): menu, nút, chữ link và tiêu đề bảng cùng màu chủ đạo (--primary = --navy).
+   Tiêu đề bảng có màu ở màn chi tiết / tổng quan (DataTable report, bảng trong .dash, bảng tổng hợp học phần × khối,
+   bảng tuần của phân phối); bảng danh sách giữ nền nhạt. Hàng lọc theo cột giữ nền sáng. Cột số (Col.num) canh phải */
+main.main[data-ui="std"] :is(table.ttreport,.dash table.ttable,table.frgridtbl,table.pp-wt)>thead>tr:not(.ttfilter)>th{background:var(--primary);color:#fff;font-weight:700;border-right-color:rgba(255,255,255,.18);border-bottom-color:var(--primary)}
+main.main[data-ui="std"] :is(table.ttreport,.dash table.ttable,table.frgridtbl,table.pp-wt)>thead>tr:not(.ttfilter)>th :is(button,span,svg,small,b,i,a){color:inherit}
+main.main[data-ui="std"] :is(table.ttreport,.dash table.ttable,table.frgridtbl,table.pp-wt)>thead>tr:not(.ttfilter)>th :is(select,button){background:transparent;border-color:rgba(255,255,255,.45)}
 main.main[data-ui="std"] table.ttable :is(th,td).num{text-align:right}
 main.main[data-ui="std"] table.ttable td.num>.tdc{text-align:right;margin-left:auto}
-main.main[data-ui="std"] table.ttable.ttreport>tfoot>tr.tttot>td{border-top:2px solid #1e3a8a;background:#fff;font-weight:700}
+main.main[data-ui="std"] :is(table.ttreport,.dash table.ttable)>tfoot>tr.tttot>td{border-top:2px solid var(--primary);background:#fff;font-weight:700}
 
 /* Nút thu gọn thẻ gói: mũi tên trơn, không viền (như mũi tên cạnh tên dự án) */
 .main .pkgcardsrow>button.pkgcardtgl{border:0;background:transparent;box-shadow:none;width:26px;height:24px;border-radius:6px;color:#5b6675}

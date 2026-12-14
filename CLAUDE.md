@@ -74,6 +74,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Form dạng lưới **tối đa 3 cột** (`formgrid g3`; ô rộng dùng `s2` = 2 cột, `wide` = cả hàng). Mỗi hàng một nhóm thông tin, ô quan trọng (tên) lên đầu. Không chia form thành nhiều khung con; form dài có cột phụ thì dùng `pdgrid` (một khối chính + một thẻ phụ).
 
 ## 6. Kiểu chữ và màu
+- **Một màu chủ đạo** (chốt 14/12): `#13428a` cho menu trái (`--navy`), nút chính, chữ link (`--primary`) và tiêu đề bảng có màu; không đặt thêm màu xanh khác. Tiêu đề bảng có màu ở màn chi tiết / tổng quan (`DataTable report`, bảng trong `.dash`, bảng học phần × khối, bảng tuần của phân phối, dòng học kỳ nền nhạt); bảng danh sách (có tìm, lọc, cây) giữ tiêu đề nhạt `#e9eef5`. Cột số dùng `num: true` (canh phải).
 - Dùng biến có sẵn (`--primary`, `--muted`, `--soft`, `--fz` cho nút Aa). Mọi cỡ chữ / chiều cao viết `calc(Npx * var(--fz,1))` để co theo nút Aa.
 - Màu gói / loại chương trình lấy theo màu đã cài (`program_packages.color`, `PROGRAM_COLOR`), không đặt màu cứng.
 - Loại chương trình hiện **tên** kèm chấm màu, không hiện mã: trong bảng dùng `TrackName`, trong form dùng `TrackSelect` (`components/TrackName.tsx`).

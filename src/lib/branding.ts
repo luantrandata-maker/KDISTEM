@@ -8,7 +8,7 @@ export type Branding = {
   primary_color: string | null; sidebar_color: string | null; accent_color: string | null
   login_message: string | null; support_text: string | null
 }
-export const DEFAULT_COLORS = { primary: '#1f5bb8', sidebar: '#0f3a76', accent: '#f9b147' }
+export const DEFAULT_COLORS = { primary: '#13428a', sidebar: '#13428a', accent: '#f9b147' }
 export const DEFAULT_TITLE = 'Hệ thống Quản trị STEM'
 export const PLATFORM_TITLE = 'Hệ thống quản lý vận hành'
 

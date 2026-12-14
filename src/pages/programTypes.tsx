@@ -149,7 +149,7 @@ export function ProgramTypes({ catalogs = [], go }: { catalogs?: [string, Compon
     </HeadAction>
     {msg && <p className="msg" role="status">{msg}</p>}
     {/* Thẻ | Danh sách dùng chung một bảng (chốt 11/12): cùng ô tìm, Tìm theo, Lọc theo cột, Sắp xếp; dạng Thẻ chỉ đổi cách vẽ */}
-    <DataTable fit fitCols className="ttwrap" report pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
+    <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
       right={toggle} onRow={open} empty="Chưa có loại chương trình nào."
       cardFilters={[]}
       cards={mode === 'cards' ? shown => <div className="trkcards">{shown.map(r => <TrackCard key={r.t.code} t={r.t} schools={schoolsOf(r.t.code)} pkgs={pkgText(r.t.code)} onOpen={() => open(r)}

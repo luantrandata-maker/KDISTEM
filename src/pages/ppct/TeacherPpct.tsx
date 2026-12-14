@@ -7,7 +7,7 @@ import { TrackName } from '../../components/TrackName'
 import { loadFrame, type ProgramTopic } from '../../lib/programFrame'
 import { schoolYear } from '../department/Governance'
 import { itemKey, weekDates } from './school'
-import { loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from './org'
+import { liveHas, loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from './org'
 import type { PlanItem } from './lib'
 import { InfoTip } from '../../components/InfoTip'
 import { DataTable } from '../../components/DataTable'
@@ -62,7 +62,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
 
   // Mỗi khối một bản (trường dùng nhiều gói thì khối nào theo gói đó)
   const sched = useMemo(() => new Map(list.map(b => [b.plan.grade, b])), [list])
-  const shownCls = classes.filter(c => sched.has(c.grade) && (!onlyMine || mine.has(c.id)))
+  const shownCls = classes.filter(c => liveHas(sched.get(c.grade), c) && (!onlyMine || mine.has(c.id)))   // 215: chỉ lớp áp dụng
   const W = Math.max(35, ...list.map(b => b.plan.weeks_hk1 + b.plan.weeks_hk2))
   // Tuần đang xem và hai tuần trước (để ghi nhận bù)
   const rows: { w: number; it: PlanItem; c: Cls; b: LivePlan }[] = []
@@ -140,7 +140,7 @@ export function useStemWeek(orgId: string | null, teacherId?: string | null) {
       const sched = new Map(lp.list.map(x => [x.plan.grade, x]))
       const names = new Map(f.topics.map(x => [x.id, x.title])), rel = new Set(f.topics.filter(x => x.released).map(x => x.id))
       const rows: { topic: string; topic_id: string; released: boolean; cls: string; week_from: number; week_to: number; done: boolean }[] = []
-      for (const c of ((cl.data ?? []) as Cls[]).filter(c => sched.has(c.grade) && (!mine.size || mine.has(c.id)))) {
+      for (const c of ((cl.data ?? []) as Cls[]).filter(c => liveHas(sched.get(c.grade), c) && (!mine.size || mine.has(c.id)))) {
         const pl = sched.get(c.grade)!
         for (const it of pl.items) if (it.week_to >= now - 2 && it.week_from <= now)
           rows.push({ topic: names.get(it.topic_id) ?? '(chủ đề)', topic_id: it.topic_id, released: rel.has(it.topic_id), cls: c.name, week_from: it.week_from, week_to: it.week_to,

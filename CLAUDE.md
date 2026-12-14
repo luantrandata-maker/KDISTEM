@@ -54,6 +54,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Bảng nhỏ `simple` không ghi "N dòng" trên thanh công cụ (chỉ hiện "x/y dòng" khi đang lọc). Bảng nhỏ có số liệu cộng được (vd khối của trường ở Phân phối) thì thêm **dòng Tổng** bằng `foot` (`<tfoot><tr className="tttot">`), chốt 14/12.
 - Bảng nằm thẳng trong trang chi tiết (`ElView` không có thẻ bọc) tự có khung trắng + lề (CSS `.elview>.tt`), không nằm sát nền xám.
 - Ô thông tin dạng thẻ nhỏ (`.tccards`, vd Thông tin loại chương trình) xuống dòng cho hết nội dung, không cắt "…".
+- **Lớp áp dụng của phân phối khối** (215, chốt 14/12): form sửa có ô Lớp áp dụng (`ClassPick`): Tất cả lớp của khối (lớp thêm sau tự vào, `class_ids` null) hoặc Chọn lớp (tick từng lớp, ít nhất 1). Lưu trong phiên bản (`meta.classes`): đổi lớp ở bản đã ban hành = phiên bản mới, duyệt lại. Bảng khối có cột Lớp áp dụng + dòng Tổng; chi tiết có ô Lớp áp dụng và dòng Kiểm tra. Lịch dạy, tổng quan giáo viên, tiến độ (`ph1_progress*`), ghi nhận Đã dạy chỉ tính lớp áp dụng của phiên bản đang dùng: SQL dùng `ppct_org_classes(bản)`, giao diện dùng `liveHas`.
 - **Phân phối theo khối, dạng Danh sách** (chốt 14/12): các thẻ Kiểm tra / Phân bổ / Ghi chú / Lịch sử nằm ở cột phải 285px (`pp-body-side`); cột Tuần 172px, mỗi tuần một dòng "T1 31/08" + nhãn cam "nghỉ 01–02/09" (rê chuột xem tên ngày lễ); cột Tiết hẹp; kéo mép tiêu đề đổi độ rộng cột (`useColResize`, bấm đúp mép để về mặc định). Dạng Lịch giữ thẻ bên dưới.
 
 ## 4. Lọc và tìm

@@ -871,7 +871,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
 function ClassPick({ grade, all, sel, onChange }: { grade: number; all: GradeCls[]; sel: string[] | null; onChange: (v: string[] | null) => void }) {
   const tog = (id: string) => { const s = sel ?? all.map(c => c.id); onChange(s.includes(id) ? s.filter(x => x !== id) : [...s, id]) }
   return <div className="pp-cls">
-    <span>Lớp áp dụng *<InfoTip label="">Chọn Tất cả thì lớp mới thêm vào khối sau này tự được áp dụng. Chọn lớp thì chỉ các lớp đã tick học theo phân phối này; lớp khác không hiện ở lịch dạy, tiến độ.</InfoTip></span>
+    <span>Lớp áp dụng *<InfoTip label="" left>Chọn Tất cả thì lớp mới thêm vào khối sau này tự được áp dụng. Chọn lớp thì chỉ các lớp đã tick học theo phân phối này; lớp khác không hiện ở lịch dạy, tiến độ.</InfoTip></span>
     <div className="pp-cls-row">
       <div className="pp-seg" role="radiogroup" aria-label="Lớp áp dụng">
         <button type="button" role="radio" aria-checked={!sel} className={!sel ? 'on' : ''} onClick={() => onChange(null)}>Tất cả lớp khối {grade} ({all.length})</button>

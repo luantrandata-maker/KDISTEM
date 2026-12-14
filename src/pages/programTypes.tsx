@@ -127,7 +127,7 @@ export function ProgramTypes({ catalogs = [], go }: { catalogs?: [string, Compon
     { key: 'size', label: 'Quy mô', off: true, text: r => `${r.nm} học phần ${r.ts.length} chủ đề`,
       cell: r => r.ts.length ? <small>{r.t.use_modules === false ? '' : `${r.nm} HP · `}{r.ts.length} CĐ · {fmtGrades(gradesOf(r.ts))}</small> : dash },
     // 183: trường đang dùng loại chương trình (trường dùng gói có loại này)
-    { key: 'schools', label: 'Trường đang dùng', num: true, text: r => String(schoolsOf(r.t.code)), cell: r => schoolsOf(r.t.code) || dash },
+    { key: 'schools', label: 'Trường đang dùng', text: r => String(schoolsOf(r.t.code)), cell: r => schoolsOf(r.t.code) || dash },
     { key: 'pkg', label: 'Trong gói', text: r => pkgText(r.t.code), values: r => pkgsOf(r.t.code).map(p => p.name), cell: r => pkgText(r.t.code) || <small className="sub">Chưa có gói nào</small> },
     { key: 'st', label: 'Trạng thái', text: r => r.t.active === false ? 'Ngừng dùng' : 'Đang dùng', values: r => [r.t.active === false ? 'Ngừng dùng' : 'Đang dùng'], cell: r => onPill(r.t) },
   ]
@@ -149,7 +149,7 @@ export function ProgramTypes({ catalogs = [], go }: { catalogs?: [string, Compon
     </HeadAction>
     {msg && <p className="msg" role="status">{msg}</p>}
     {/* Thẻ | Danh sách dùng chung một bảng (chốt 11/12): cùng ô tìm, Tìm theo, Lọc theo cột, Sắp xếp; dạng Thẻ chỉ đổi cách vẽ */}
-    <DataTable fit fitCols className="ttwrap" report pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
+    <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
       right={toggle} onRow={open} empty="Chưa có loại chương trình nào."
       cardFilters={[]}
       cards={mode === 'cards' ? shown => <div className="trkcards">{shown.map(r => <TrackCard key={r.t.code} t={r.t} schools={schoolsOf(r.t.code)} pkgs={pkgText(r.t.code)} onOpen={() => open(r)}

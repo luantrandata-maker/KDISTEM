@@ -26,8 +26,6 @@ export type Col<T> = {
   /** Ẩn mặc định */
   off?: boolean
   thClass?: string
-  /** Cột số (chốt 14/12): tiêu đề và ô canh phải */
-  num?: boolean
   /** Độ rộng mặc định (vd '24%'): bảng chia cột theo tỉ lệ thay vì dồn phần dư cho một cột; kéo mép vẫn đổi được */
   w?: string
 }
@@ -117,10 +115,8 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
-  /** Bảng kiểu báo cáo (chốt 14/12): tiêu đề cột nền xanh đậm, chữ trắng */
-  report?: boolean
   /** Bảng ít dòng: luôn vừa khít chiều ngang (không kéo qua lại, không có nút Thu gọn cột); chữ dài xuống dòng với className "ttwrap" */
   fitCols?: boolean
   /** Thuộc tính thêm cho từng dòng (vd: kéo thả) */
@@ -383,10 +379,10 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
     ro.observe(wrap); return () => ro.disconnect()
   }, [fitOn, fitSig])  // eslint-disable-line react-hooks/exhaustive-deps
   const colW = (i: number, k?: string) => fitW && fitW[i] != null ? { width: fitW[i] } : k && view.widths[k] ? { width: view.widths[k] } : undefined
-  const tbl0 = <div className="wrap"><table ref={fitTbl} className={`libtable ttable${vfit && !simple ? ' ttfit' : ''}${pro && vdense ? ' ttdense' : ''}${selOn ? ' ttsel' + (selRows.length ? ' ttselon' : '') : ''}${fixedW ? ' ttfixed' : ''}${report ? ' ttreport' : ''}${className ? ' ' + className : ''}`} style={fixedW ? { width: fixedW } : undefined}>
+  const tbl0 = <div className="wrap"><table ref={fitTbl} className={`libtable ttable${vfit && !simple ? ' ttfit' : ''}${pro && vdense ? ' ttdense' : ''}${selOn ? ' ttsel' + (selRows.length ? ' ttselon' : '') : ''}${fixedW ? ' ttfixed' : ''}${className ? ' ' + className : ''}`} style={fixedW ? { width: fixedW } : undefined}>
       <colgroup>{sideHead && <col style={{ width: 36 }} />}{shownCols.map((c, i) => <col key={c.key} style={colW(i + (sideHead ? 1 : 0), c.key)} />)}{rowMenu && <col style={{ width: 48 }} />}</colgroup>
       <thead>
-        <tr>{sideHead && <th className="c-sel">{head.th}</th>}{shownCols.map(c => <th key={c.key} className={[c.thClass, c.num ? 'num' : '', c === lead ? 'c-lead' : '', stick(c) ? 'c-stick' : ''].filter(Boolean).join(' ') || undefined}
+        <tr>{sideHead && <th className="c-sel">{head.th}</th>}{shownCols.map(c => <th key={c.key} className={[c.thClass, c === lead ? 'c-lead' : '', stick(c) ? 'c-stick' : ''].filter(Boolean).join(' ') || undefined}
           style={!fitW && view.widths[c.key] ? { width: view.widths[c.key], minWidth: fixedW ? undefined : view.widths[c.key] } : !fitW && c.w ? { width: c.w, minWidth: 0 } : undefined}>{bulk && c === lead && <span className="tselbox"><input type="checkbox" aria-label="Chọn tất cả" checked={shown.length > 0 && selRows.length === shown.length}
           onChange={e => setPicked(e.target.checked ? new Set(shown.map(rowKey)) : new Set())} onClick={e => e.stopPropagation()} /></span>}{inSel && c === lead && <span className="tselbox" onClick={e => e.stopPropagation()}>{head!.th}</span>}{c.label}
           <span className="ttresize" role="separator" aria-label={`Đổi độ rộng cột ${c.label}`} onMouseDown={e => resize(c.key, e)} onClick={e => e.stopPropagation()}
@@ -398,12 +394,12 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
       </thead>
       <tbody>{shown.map((r, i) => pro
         ? <Fragment key={rowKey(r)}>{groupRows && !view.sort && groupRows(r, shown[i - 1], shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0), shown)}<tr className={'clickrow' + (picked.has(rowKey(r)) ? ' tsel' : '')} onClickCapture={e => { if (bulk && (e.shiftKey || e.ctrlKey || e.metaKey)) rowClick(r, i, e) }} onClick={e => rowClick(r, i, e)} {...rowProps?.(r)}>
-          {sideHead && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={[selOn && c === lead ? 'c-leadsel' : '', stick(c) ? 'c-stick' : '', c.num ? 'num' : ''].filter(Boolean).join(' ') || undefined}>
+          {sideHead && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={[selOn && c === lead ? 'c-leadsel' : '', stick(c) ? 'c-stick' : ''].filter(Boolean).join(' ') || undefined}>
             {inSel && c === lead && <span className="tselbox">{head!.td(r)}</span>}
             {bulk && c === lead && <span className="tselbox"><input type="checkbox" checked={picked.has(rowKey(r))} onChange={() => { flipRow(r); lastIdx.current = i }} aria-label="Chọn dòng" /></span>}
             <div className="tdc" title={c.text?.(r) || undefined}>{c.cell(r)}</div></td>)}
           {rowMenu && <td className="c-menu"><RowMenu items={rowMenu(r)} label={String(lead?.text?.(r) ?? '')} /></td>}</tr></Fragment>
-        : <tr key={rowKey(r)} className={onRow ? 'clickrow' : undefined} onClick={onRow && (() => onRow(r))} {...rowProps?.(r)}>{head && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={c.num ? 'num' : undefined}><div className="tdc">{c.cell(r)}</div></td>)}
+        : <tr key={rowKey(r)} className={onRow ? 'clickrow' : undefined} onClick={onRow && (() => onRow(r))} {...rowProps?.(r)}>{head && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key}><div className="tdc">{c.cell(r)}</div></td>)}
           {rowMenu && <td className="c-menu"><RowMenu items={rowMenu(r)} label={String(lead?.text?.(r) ?? '')} /></td>}</tr>)}
         {!shown.length && <tr><td colSpan={shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0)}>{rows.length ? <small className="sub">{qk ? `Không có dòng nào khớp “${q.trim()}”.` : 'Không có dòng nào khớp bộ lọc cột.'}</small> : empty}</td></tr>}</tbody>
       {typeof foot === 'function' ? foot([...(sideHead ? ['_head'] : []), ...shownCols.map(c => c.key)]) : foot}

@@ -4560,14 +4560,6 @@ main.main[data-ui="std"] table.ttable td .tdc{line-height:18px;max-height:36px}
 main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable){border-collapse:separate;border-spacing:0;border-top:1px solid #cfd8e3;border-left:1px solid #cfd8e3}
 main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) :is(th,td){border:0;border-right:1px solid #cfd8e3;border-bottom:1px solid #cfd8e3;border-radius:0}
 main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable) thead th{background:#e9eef5;font-weight:600}
-/* Bảng kiểu báo cáo (chốt 14/12, DataTable report): tiêu đề cột nền xanh đậm chữ trắng; hàng lọc theo cột giữ nền sáng.
-   Cột số (Col.num) canh phải; dòng Tổng đậm, kẻ xanh phía trên */
-main.main[data-ui="std"] table.ttable.ttreport>thead>tr:not(.ttfilter)>th{background:#1e3a8a;color:#fff;font-weight:700;border-right-color:#2c4a9e;border-bottom-color:#1e3a8a}
-main.main[data-ui="std"] table.ttable.ttreport>thead>tr:not(.ttfilter)>th :is(button,span,svg,small){color:inherit}
-main.main[data-ui="std"] table.ttable.ttreport{border-top-color:#1e3a8a;border-left-color:#1e3a8a}
-main.main[data-ui="std"] table.ttable :is(th,td).num{text-align:right}
-main.main[data-ui="std"] table.ttable td.num>.tdc{text-align:right;margin-left:auto}
-main.main[data-ui="std"] table.ttable.ttreport>tfoot>tr.tttot>td{border-top:2px solid #1e3a8a;background:#fff;font-weight:700}
 
 /* Nút thu gọn thẻ gói: mũi tên trơn, không viền (như mũi tên cạnh tên dự án) */
 .main .pkgcardsrow>button.pkgcardtgl{border:0;background:transparent;box-shadow:none;width:26px;height:24px;border-radius:6px;color:#5b6675}

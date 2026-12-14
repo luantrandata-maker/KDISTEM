@@ -124,7 +124,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    <DataTable<R> key={String(kdi)} id={kdi ? 'ppct-org-kdi' : 'ppct-org-so'} className="ppw" report rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
+    <DataTable<R> key={String(kdi)} id={kdi ? 'ppct-org-kdi' : 'ppct-org-so'} className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
       tree={groupTable<R>(r => [r.y, r.prov], { sel: tsel, onSel: setTsel, label: 'Năm học › Tỉnh, thành phố', unit: 'trường', defOpen: schoolYear() }, { desc: true, label1: y => y.replace('-', '–'), sort2: k => k === NOPROV ? '~' : k })}
       empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
@@ -225,7 +225,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> {ORG_STATUS.none[0].toLowerCase()}</> : ''}</> : null
   // Dòng Tổng cuối bảng khối (chốt 14/12): số khối, tổng tiết của gói, tổng tiết đã xếp, số khối đã ban hành
   const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
-    : <DataTable<R> id="ppct-org-school" className="ppw" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
+    : <DataTable<R> id="ppct-org-school" className="ppw" report rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
       onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length && !slotBlock(r.s)) onOpen(NEW + slotKey(r.s)) }}
       left={setYear && <YearSelect value={year} onChange={setYear} />}
       foot={rows.length > 1 ? (keys: string[]) => {

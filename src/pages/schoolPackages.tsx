@@ -386,7 +386,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
 
   return <>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable id="school-packages-v3" className="spfit" report tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
+    <DataTable id="school-packages-v3" className="spfit" tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
       empty={loaded ? (used.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'}
       left={<>{yearSel}
         <select aria-label="Gói" value={fPkg} onChange={e => setFPkg(e.target.value)}><option value="">Tất cả gói</option>

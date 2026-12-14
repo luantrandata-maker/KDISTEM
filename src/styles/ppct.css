@@ -654,3 +654,8 @@
 .pp-body-side .pp-wt td.pp-span[rowspan]:not([rowspan="1"]) .pp-wt-l .t{white-space:normal;overflow:visible;line-height:1.3}
 .pp .pp-wtbox>.pp-wt.colfixed{min-width:100%}   /* kéo đổi độ rộng cột: bảng vẫn đầy khung */
 .pp .pp-wt>thead>tr>th[title]{overflow:hidden;text-overflow:ellipsis}
+
+/* Một màu chung (chốt 14/12): tiêu đề bảng tuần dùng màu chủ đạo nên dòng học kỳ đổi sang nền nhạt, chữ màu chủ đạo */
+.pp .pp-wt tr.pp-hk td{background:#e7eef8;color:var(--primary)}
+.pp .pp-wt tr.pp-hk td.n{color:var(--primary)}.pp .pp-wt tr.pp-hk .sub{color:#5b7bb0}
+.pp .pp-wt tr.pp-hk td+td{border-left-color:#cbd5e1!important}

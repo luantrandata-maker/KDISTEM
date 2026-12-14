@@ -115,7 +115,7 @@ function AudiencePicker({ orgId, classes, groups, value, onChange }: { orgId: st
   const addStudent = (s: Stu) => { setKnown(m => new Map(m).set(s.id, s)); if (!st.includes(s.id)) set({ student_ids: [...st, s.id] }); setQ('') }
   const cn = (id: string) => classes.find(c => c.id === id)?.name ?? ''
   return (
-    <div className="field wide"><span>Giao cho</span>
+    <div>
       <div className="tools">
         <label className="field inline"><input type="radio" checked={!targeted} onChange={() => { setTargeted(false); onChange({ class_ids: null, group_ids: null, student_ids: null }) }} /> Tất cả học sinh của trường</label>
         <label className="field inline"><input type="radio" checked={targeted} onChange={() => setTargeted(true)} /> Chọn lớp, nhóm hoặc học sinh</label>

@@ -24,6 +24,7 @@ import { PENDING_DAYS, SOON_WEEKS, pct, useSchoolStatus, type Prog } from '../ph
 import { useYears } from '../../lib/schoolPackages'
 import { Progress } from '../../components/Dash'
 import { InfoTip } from '../../components/InfoTip'
+import { MultiSelect } from '../../components/MultiSelect'
 import { dayKey, useHolidays } from '../../lib/holidays'
 import { PpctBar, ppctText, type GradeSt } from './PpctBar'
 import '../../styles/ppct.css'
@@ -796,8 +797,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <label><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
       <label><span>Tiết/tuần <i className="pp-lbh">· theo lịch đã xếp</i>{ppw.tip && <InfoTip label="">{ppw.tip}</InfoTip>}</span><input readOnly className="ro" value={ppw.text} /></label>
       <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
-      <label><span>Ghi chú</span><textarea className="pp-note1" rows={1} value={plan.note} title={plan.note || undefined} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
       <ClassPick grade={plan.grade} all={gcls} sel={selCls} onChange={v => { setPlan({ ...plan, class_ids: v }); setDirty(true) }} />
+      <label><span>Ghi chú</span><textarea className="pp-note1" rows={1} value={plan.note} title={plan.note || undefined} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
     </div>
     : <div className="pp-strip pp-strip6">
       <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần</i></div>
@@ -867,20 +868,11 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   </div>
 }
 
-/** 215: Lớp áp dụng của bản phân phối khối: Tất cả lớp của khối (lớp thêm sau tự vào) hoặc chọn từng lớp */
+/** 215: Lớp áp dụng của bản phân phối khối, cùng hàng với các ô khác (chốt 14/12): không chọn lớp nào = Tất cả lớp của khối
+ *  (lớp thêm sau tự vào); chọn lớp thì chỉ các lớp đó. */
 function ClassPick({ grade, all, sel, onChange }: { grade: number; all: GradeCls[]; sel: string[] | null; onChange: (v: string[] | null) => void }) {
-  const tog = (id: string) => { const s = sel ?? all.map(c => c.id); onChange(s.includes(id) ? s.filter(x => x !== id) : [...s, id]) }
-  return <div className="pp-cls">
-    <span>Lớp áp dụng *<InfoTip label="" left>Chọn Tất cả thì lớp mới thêm vào khối sau này tự được áp dụng. Chọn lớp thì chỉ các lớp đã tick học theo phân phối này; lớp khác không hiện ở lịch dạy, tiến độ.</InfoTip></span>
-    <div className="pp-cls-row">
-      <div className="pp-seg" role="radiogroup" aria-label="Lớp áp dụng">
-        <button type="button" role="radio" aria-checked={!sel} className={!sel ? 'on' : ''} onClick={() => onChange(null)}>Tất cả lớp khối {grade} ({all.length})</button>
-        <button type="button" role="radio" aria-checked={!!sel} className={sel ? 'on' : ''} disabled={!all.length} onClick={() => { if (!sel) onChange(all.map(c => c.id)) }}>Chọn lớp</button>
-      </div>
-      {sel && all.map(c => <label key={c.id} className={'pp-cls-chip' + (sel.includes(c.id) ? ' on' : '')}>
-        <input type="checkbox" checked={sel.includes(c.id)} onChange={() => tog(c.id)} />{c.name}</label>)}
-      {sel && <span className={sel.length ? 'sub' : 'ppwarn'}>{sel.length ? `${sel.length}/${all.length} lớp` : 'Chọn ít nhất một lớp'}</span>}
-      {!all.length && <span className="sub">Khối chưa có lớp trong năm học.</span>}
-    </div>
-  </div>
+  return <div className="pp-cls"><span>Lớp áp dụng *<InfoTip label="" left>Để trống là <b>Tất cả lớp khối {grade}</b>: lớp mới thêm vào khối sau này tự được áp dụng.
+    Chọn lớp thì chỉ các lớp đã chọn học theo phân phối này; lớp khác không hiện ở lịch dạy, tiến độ.</InfoTip></span>
+    <MultiSelect value={sel ?? []} onChange={v => onChange(v.length ? v : null)} options={all.map(c => [c.id, c.name])} compact show={3}
+      placeholder={all.length ? `Tất cả lớp khối ${grade} (${all.length})` : 'Khối chưa có lớp'} empty="Khối chưa có lớp trong năm học" ariaLabel="Lớp áp dụng" /></div>
 }

@@ -15,7 +15,7 @@ type Row = { id: string; content_id: string; source: 'first' | 'edit' | 'frame';
 export const pkgSaveErr = (m: string, code?: string) => /package_content_save|package_history|schema cache/i.test(m) ? 'Hãy chạy migration 197 trên Supabase.'
   : /foreign key|23503/i.test(m + (code ?? '')) ? 'Có học phần không còn trong Khung chương trình.' : frameErr(m + ' ' + (code ?? ''))
 
-/** Đưa nội dung gói về một nội dung đã chốt (Dùng lại ở nhật ký, Huỷ thay đổi chưa phát hành 209) */
+/** Đưa nội dung gói về một nội dung đã chốt (Dùng lại ở nhật ký, Huỷ thay đổi chưa ban hành 209) */
 export async function restoreContent(pkgId: string, its: PackageItem[], topics: ProgramTopic[]) {
   // Chủ đề đang có ở khung, cùng học phần và khối, mà nội dung đó không có thì bỏ khỏi gói
   const skips = topics.filter(t => { const at = its.filter(i => i.module_id === t.module_id && i.grade === t.grade); return at.length > 0 && !at.some(i => i.topics?.includes(t.id)) }).map(t => t.id)
@@ -34,7 +34,7 @@ function sumOf(c: PkgChange[]) {
 export function PackageHistory({ pkg, tracks, modules, topics, versions = [], onClose, onRestored }: {
   pkg: ProgramPackage; tracks: StemTrack[]; modules: ProgramModule[]; topics: ProgramTopic[]; versions?: PkgVersion[]; onClose: () => void; onRestored: () => void
 }) {
-  // 209: phiên bản đã phát hành + số trường đang dùng mỗi bản
+  // 209: phiên bản đã ban hành + số trường đang dùng mỗi bản
   const vers = versions.filter(v => v.package_id === pkg.id)
   const [use, setUse] = useState<Map<string, number>>(new Map())
   useEffect(() => { supabase.from('school_packages').select('version_id').eq('package_id', pkg.id).is('stop_reason', null).then(({ data }) => {
@@ -58,7 +58,7 @@ export function PackageHistory({ pkg, tracks, modules, topics, versions = [], on
   const diffs = useMemo(() => (rows ?? []).map((r, k) => rows![k + 1] ? diffItems(itemsOf(rows![k + 1]), itemsOf(r), savedTopics(byId), modName, flat) : []), [rows, byId, modules, tracks])
 
   async function restore(r: Row) {
-    if (!confirm(`Dùng lại nội dung ${pkg.name} ngày ${fmtAt(r.at)}?\n\nNội dung này thành thay đổi chưa phát hành; trường đã gán không đổi. Nội dung hiện tại vẫn còn trong nhật ký.`)) return
+    if (!confirm(`Dùng lại nội dung ${pkg.name} ngày ${fmtAt(r.at)}?\n\nNội dung này thành thay đổi chưa ban hành; trường đã gán không đổi. Nội dung hiện tại vẫn còn trong nhật ký.`)) return
     setBusy(true); setErr('')
     const { error } = await restoreContent(pkg.id, itemsOf(r), topics)
     setBusy(false)
@@ -78,8 +78,8 @@ export function PackageHistory({ pkg, tracks, modules, topics, versions = [], on
         <tbody>{[...itemsOf(open)].sort((a, b) => order(a) - order(b) || a.grade - b.grade || a.slot - b.slot).map(i => { const l = savedTopics(byId)(i).sort((a, b) => (byId.get(a.id)?.seq ?? 999) - (byId.get(b.id)?.seq ?? 999))
           return <tr key={`${i.track_code}|${i.grade}|${i.slot}`}><td><TrackName code={i.track_code} /></td><td>{gradeName(i.grade)}</td><td>{flat(i.track_code) ? <span className="sub">—</span> : `HP${i.slot}: ${modName(i.module_id)}`}</td>
             <td><b>{l.length}</b>{l.length > 0 && <span className="sub"> · {l.map(t => t.title).join(', ')}</span>}</td></tr> })}</tbody></table></div>
-    </> : <>{vers.length > 0 && <><h4 className="pnhead">Phiên bản đã phát hành</h4>
-      <div className="wrap"><table className="slt ttdense tcchg pkghist"><thead><tr><th>Bản</th><th>Phát hành</th><th>Người phát hành</th><th>Ghi chú</th><th>Trường đang dùng</th></tr></thead>
+    </> : <>{vers.length > 0 && <><h4 className="pnhead">Phiên bản đã ban hành</h4>
+      <div className="wrap"><table className="slt ttdense tcchg pkghist"><thead><tr><th>Bản</th><th>Ban hành</th><th>Người ban hành</th><th>Ghi chú</th><th>Trường đang dùng</th></tr></thead>
         <tbody>{vers.map((v, n) => <tr key={v.id}><td style={{ whiteSpace: 'nowrap' }}><b>{vText(v.no)}</b>{n === 0 && <span className="pill good" style={{ marginLeft: 6 }}>Mới nhất</span>}</td>
           <td style={{ whiteSpace: 'nowrap' }}>{fmtAt(v.at)}</td><td>{v.by_name || <span className="sub">—</span>}</td><td>{v.note || <span className="sub">—</span>}</td><td>{use.get(v.id) ?? 0}</td></tr>)}</tbody></table></div>
       <h4 className="pnhead">Các lần lưu</h4></>}

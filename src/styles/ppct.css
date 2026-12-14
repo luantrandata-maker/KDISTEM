@@ -638,7 +638,7 @@
 /* Số tiết đã xếp (11/12) */
 .ppok{color:var(--ok-fg,#15803d);font-weight:600}.ppwarn{color:#c2410c;font-weight:600}
 
-/* Danh sách PPCT gọn (chốt 14/12): thẻ sang cột phải, cột Tuần / Tiết hẹp, tuần nghỉ hiện ngay trong ô Tuần */
+/* Phân phối theo khối, dạng Danh sách (chốt 14/12): thẻ Kiểm tra / Phân bổ / Ghi chú / Lịch sử ở cột phải 285px; cột Tuần 172px, mỗi tuần một dòng "T1 31/08" + nhãn cam "nghỉ 01–02/09" (rê chuột xem tên ngày lễ); cột Tiết hẹp; kéo mép tiêu đề đổi độ rộng (useColResize, bấm đúp về mặc định). Dạng Lịch giữ thẻ bên dưới. */
 .pp-body.pp-body-full.pp-body-side{grid-template-columns:minmax(0,1fr) calc(285px * var(--fz,1));gap:12px}
 .pp-body.pp-body-full.pp-body-side>.pp-side.pp-side3{display:flex;flex-direction:column;gap:8px;min-width:0}
 .pp-body.pp-body-full.pp-body-side>.pp-side.pp-side3>.pp-col{width:100%}

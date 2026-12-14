@@ -172,7 +172,7 @@ export type SchoolPlan = { id: string; org_id: string; school_year: string; grad
   pending_plan_id: string | null; pending_mode: 'next_term' | 'confirm' | null; pending_deadline: string | null; updated_at: string }
 export type ApplyMode = 'now' | 'next_term' | 'next_year' | 'confirm'
 export const APPLY: [ApplyMode, string, string][] = [
-  ['now', 'Áp dụng ngay', 'Các trường chuyển sang phiên bản mới ngay khi phát hành.'],
+  ['now', 'Áp dụng ngay', 'Các trường chuyển sang phiên bản mới ngay khi ban hành.'],
   ['next_term', 'Từ học kỳ sau', 'Trường giữ bản cũ, tự chuyển khi bắt đầu học kỳ II.'],
   ['next_year', 'Từ năm học sau', 'Năm nay trường giữ bản cũ. Nhân bản sang năm học sau để dùng cho năm tới.'],
   ['confirm', 'Để trường xác nhận', 'Trường thấy phiên bản mới và bấm xác nhận để lên. Có thể đặt hạn, quá hạn thì tự áp dụng.'],

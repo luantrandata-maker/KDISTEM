@@ -12,8 +12,8 @@ import { PublishForm } from './Publish'
 import '../../styles/ppct.css'
 
 // Bản chuẩn theo gói (v254): hàng Khối 1–12 nhóm theo cấp, cột Gói STEM. Mỗi ô là một bản phân phối chuẩn của Gói × Khối
-// trong năm học: tên ngắn + trạng thái (● v1 đã phát hành, Nháp). Ô "Chưa có" bấm + để tạo nhanh với giá trị mặc định,
-// bấm vào ô để mở form tạo. Tick nhiều ô để tạo nhanh hoặc phát hành cùng lúc. Bấm ô đã có để mở chi tiết.
+// trong năm học: tên ngắn + trạng thái (● v1 đã ban hành, Nháp). Ô "Chưa có" bấm + để tạo nhanh với giá trị mặc định,
+// bấm vào ô để mở form tạo. Tick nhiều ô để tạo nhanh hoặc ban hành cùng lúc. Bấm ô đã có để mở chi tiết.
 
 export type Ctx = { tracks: StemTrack[]; topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[] }
 
@@ -105,7 +105,7 @@ export function StdGrid() {
       {sel.size > 0 && <div className="pp-selbar">
         <b>Đã chọn {sel.size} ô</b>
         {toCreate.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => quick(toCreate)}>+ Tạo nhanh {toCreate.length} bản</button>}
-        {toPublish.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => publish(toPublish)}>Phát hành {toPublish.length} bản nháp</button>}
+        {toPublish.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => publish(toPublish)}>Ban hành {toPublish.length} bản nháp</button>}
         <button type="button" onClick={() => setSel(new Set())}>Bỏ chọn</button>
       </div>}
       <FitScreen className="pp-gridwrap">
@@ -147,8 +147,8 @@ export function StdGrid() {
           })}
         </table>
       </FitScreen>
-      <p className="pp-legend sub"><i className="pp-dot" /> Đã phát hành · v1 · <SchoolIco /> số trường đang dùng <span className="pp-draft">Nháp</span></p>
-      {pub && <Drawer title="Phát hành bản phân phối chuẩn" closeOnOutside={false} onClose={() => setPub(null)}>
+      <p className="pp-legend sub"><i className="pp-dot" /> Đã ban hành · v1 · <SchoolIco /> số trường đang dùng <span className="pp-draft">Nháp</span></p>
+      {pub && <Drawer title="Ban hành bản phân phối chuẩn" closeOnOutside={false} onClose={() => setPub(null)}>
         <PublishForm plans={pub} onCancel={() => setPub(null)} onDone={m => { setPub(null); setSel(new Set()); reload().then(() => setMsg([m, false])) }} />
       </Drawer>}
       {form && fp && <Drawer title="Tạo bản phân phối chuẩn" closeOnOutside={false} onClose={() => setForm(null)}>

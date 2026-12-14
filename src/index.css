@@ -3080,7 +3080,9 @@ button,input,select,textarea{font-size:calc(14px * var(--fz,1))}
 .ttfill .ttaside{overflow-y:auto;overflow-x:hidden}
 .ttfill table.ttable{border:0;border-radius:0}
 .ttfoot{padding:10px 14px;border-top:1px solid var(--line);font-size:calc(13.5px * var(--fz,1));color:var(--text)}
-.ttable>tfoot>tr.tttot>td{border-top:1px solid var(--line);background:var(--surface-2,#f8fafc);font-weight:600}
+.ttable>tfoot>tr.tttot>td{border-top:1px solid var(--line);background:var(--surface-2,#f8fafc);font-weight:600;white-space:nowrap}
+/* Bảng nằm thẳng trong trang chi tiết (ElView, vd Phân phối › trường): khung trắng có lề như các thẻ (chốt 14/12) */
+.main[data-ui="std"] .elview>.tt{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px 12px}
 /* chọn dòng: ô tick nằm trong lề trái của cột tên, ẩn đến khi rê chuột hoặc đang chọn (không chiếm cột riêng) */
 table.ttsel>thead>tr>th.c-lead,table.ttsel>tbody>tr>td.c-leadsel{position:relative;padding-left:32px}
 .tselbox{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;align-items:center}

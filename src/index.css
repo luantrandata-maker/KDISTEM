@@ -4769,6 +4769,8 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-todo li.bad{border-left-color:#dc2626}.dash-todo li>span{flex:1;min-width:0}
 .main .dash-todo li>button{height:auto;min-height:0;padding:2px 10px;font-size:calc(12px * var(--fz,1));white-space:nowrap}
 .dash-bad{color:#dc2626;font-weight:600}
+.dash-task{display:flex;flex-direction:column;gap:1px;min-width:0}.dash-task small{color:var(--muted);font-size:calc(12px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-due{font-weight:600;white-space:nowrap}.dash-due.bad{color:#dc2626}.dash-due.warn{color:#b45309}
 .dash-dim{opacity:.4}.dash-on{color:var(--primary)}
 .dash-pick{cursor:pointer}.dash-pick:hover{text-decoration:underline}
 .dash-card[id]{scroll-margin-top:calc(104px * var(--fz,1))}

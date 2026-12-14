@@ -793,22 +793,21 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     {isNew && noCal && <div className="pp-verban pp-nocal">⚠ Chưa có <b>lịch năm học {year}</b>: trường chưa có lịch riêng và lịch chung KDI cũng chưa có năm học này, nên chưa tạo được phân phối.{!admin && <> <button type="button" className="linkbtn" onClick={() => window.dispatchEvent(new CustomEvent('go-page', { detail: 'Năm học & học kỳ' }))}>Thiết lập năm học ›</button></>}</div>}
     {drafting && <div className="pp-verban">ⓘ Giáo viên đang dạy theo <b>v{live}</b>{liveV ? ` (ban hành ${fmtDay(liveV.approved_at)})` : ''}. v{ver} chỉ thay thế khi được duyệt.
       {liveV && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: live!, b: ver })}>So sánh với v{live}</button>}</div>}
-    {edit ? <div className="pp-mform pp-mrow">
+    {/* Đang sửa: form chỉ có ô điền được (Tên · Lớp áp dụng · Ghi chú); Tiết/tuần, Tuần học tự tính nên nằm ở dải số liệu (chốt 14/12) */}
+    {edit && <div className="pp-mform pp-mrow">
       <label><span>Tên bản phân phối *</span><input value={plan.name} maxLength={120} onChange={e => { setPlan({ ...plan, name: e.target.value }); setDirty(true) }} /></label>
-      <label><span>Tiết/tuần <i className="pp-lbh">· theo lịch đã xếp</i>{ppw.tip && <InfoTip label="">{ppw.tip}</InfoTip>}</span><input readOnly className="ro" value={ppw.text} /></label>
-      <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
       <ClassPick grade={plan.grade} all={gcls} sel={selCls} onChange={v => { setPlan({ ...plan, class_ids: v }); setDirty(true) }} />
       <label><span>Ghi chú</span><textarea className="pp-note1" rows={1} value={plan.note} title={plan.note || undefined} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
-    </div>
-    : <div className="pp-strip pp-strip6">
-      <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần</i></div>
-      <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
-      <div><span>Tổng tiết</span><b>{total}</b><i> · {ppw.text}/tuần</i></div>
-      <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
-      <div title={clsText(selCls, gcls).names || undefined}><span>Lớp áp dụng</span>{selCls ? <><b>{selCls.length}/{gcls.length}</b><i> lớp · {clsText(selCls, gcls).names}</i></>
-        : <><b>Tất cả</b><i> · {gcls.length} lớp</i></>}</div>
-      <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}
+    <div className={'pp-strip ' + (edit ? 'pp-strip5' : 'pp-strip6')}>
+      <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học theo lịch năm học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần{plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length}` : ''}</i></div>
+      <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
+      <div><span>Tổng tiết{ppw.tip && <InfoTip label="" left>{ppw.tip}</InfoTip>}</span><b>{total}</b><i> · {ppw.text}/tuần</i></div>
+      <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
+      {!edit && <div title={clsText(selCls, gcls).names || undefined}><span>Lớp áp dụng</span>{selCls ? <><b>{selCls.length}/{gcls.length}</b><i> lớp · {clsText(selCls, gcls).names}</i></>
+        : <><b>Tất cả</b><i> · {gcls.length} lớp</i></>}</div>}
+      <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
+    </div>
 
     <div className="pp-vbar">
       {([['cal', '▦ Lịch'], ['list', '☰ Danh sách']] as ['list' | 'cal', string][]).map(([k, l]) =>

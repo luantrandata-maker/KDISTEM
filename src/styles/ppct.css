@@ -663,8 +663,9 @@
 /* 215: Lớp áp dụng của bản phân phối khối */
 .pp-strip.pp-strip6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .pp-strip6>div>i{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Lớp áp dụng cùng hàng: Tên | Tiết/tuần | Tuần học | Lớp áp dụng | Ghi chú (chốt 14/12) */
-.pp .pp-mform.pp-mrow{grid-template-columns:minmax(170px,1.2fr) minmax(130px,170px) minmax(150px,190px) minmax(180px,1.2fr) minmax(180px,1.6fr)}
+/* Form đang sửa chỉ các ô điền được: Tên | Lớp áp dụng | Ghi chú (chốt 14/12) */
+.pp .pp-mform.pp-mrow{grid-template-columns:minmax(200px,1.2fr) minmax(220px,1.2fr) minmax(220px,2fr)}
 .pp .pp-mrow .pp-cls{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:calc(12px * var(--fz,1));color:#5b6675;font-weight:600}
 .pp .pp-mrow .pp-cls>span{display:flex;align-items:center;gap:4px}
 .pp .pp-mrow .pp-cls .msel{min-height:calc(32px * var(--fz,1));font-weight:400}
+.pp-strip span.infotip{display:inline;margin-left:4px}

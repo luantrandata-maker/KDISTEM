@@ -495,7 +495,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, he
     {!noTools && <div className="tttools" ref={toolsRef}>
       {!ownSearch && <input type="search" className="ttsearch" placeholder="Tìm trong bảng…" aria-label="Tìm trong bảng" value={q} onChange={e => setQ(e.target.value)} />}
       {left && <div className="ttleft">{left}</div>}
-      {shown.length !== rows.length ? <small className="sub ttcount">{shown.length}/{rows.length} dòng</small> : !left && <small className="sub ttcount">{rows.length} dòng</small>}
+      {shown.length !== rows.length ? <small className="sub ttcount">{shown.length}/{rows.length} dòng</small> : !left && (simple ? <span className="ttgap" /> : <small className="sub ttcount">{rows.length} dòng</small>)}
       <div className="ttgroup" role="group" aria-label="Tuỳ chỉnh bảng">
       {!simple && <button type="button" className={filterOn ? 'on' : ''} aria-pressed={filterOn} onClick={() => { setFilterOn(!filterOn); if (filterOn) { setFlt({}); setRng({}) } }}
         title={filterOn ? 'Ẩn ô lọc dưới tiêu đề cột' : 'Hiện ô lọc dưới tiêu đề từng cột'}><TIcon d={IC.filter} />Lọc{active.length > 0 && <span className="ttbadge">{active.length}</span>}</button>}

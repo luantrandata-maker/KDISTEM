@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
 import { pickModeOf, useStemTracks, weekModeOf, TRACK_COLOR } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type PackageItem, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../../lib/programFrame'
@@ -223,10 +223,19 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
 
   type R = typeof rows[number]
   const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> {ORG_STATUS.none[0].toLowerCase()}</> : ''}</> : null
+  // Dòng Tổng cuối bảng khối (chốt 14/12): số khối, tổng tiết của gói, tổng tiết đã xếp, số khối đã ban hành
   const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
     : <DataTable<R> id="ppct-org-school" className="ppw" rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
       onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length && !slotBlock(r.s)) onOpen(NEW + slotKey(r.s)) }}
       left={setYear && <YearSelect value={year} onChange={setYear} />}
+      foot={rows.length > 1 ? (keys: string[]) => {
+        const all = rows.reduce((a, r) => a + allOf(r.topics), 0)
+        const done = rows.reduce((a, r) => a + (r.plan ? used.get(r.plan.id) ?? 0 : 0), 0)
+        const cell: Record<string, ReactNode> = { g: <b>Tổng · {rows.length} khối</b>, per: <b>{all || '—'}</b>,
+          used: <b className={done >= all ? 'ppok' : 'ppwarn'}>{done}{all > done ? ' · còn ' + (all - done) : ''}</b>,
+          st: <span className="sub">{n('approved')}/{rows.length} đã ban hành</span> }
+        return <tfoot><tr className="tttot">{keys.map(k => <td key={k}>{cell[k] ?? null}</td>)}</tr></tfoot>
+      } : undefined}
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '10%', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
         { key: 'pkg', label: 'Gói · chương trình trong gói', w: '40%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {

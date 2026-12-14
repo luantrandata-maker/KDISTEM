@@ -2403,7 +2403,7 @@ th.sort-asc::after{content:" ▲";font-size:calc(10px * var(--fz,1))}th.sort-des
 .main .ttleft>input{padding:5px 10px;font-size:calc(13px * var(--fz,1));border-radius:5px;width:200px;min-width:140px}
 .main .ttleft>select{padding:5px 8px;font-size:calc(13px * var(--fz,1));border-radius:5px;max-width:200px}
 .ttleft>small.sub{white-space:nowrap;margin:0;line-height:1}
-.tttools>.ttcount{margin-right:auto}.ttleft~.ttcount{margin-right:0}
+.tttools>.ttcount{margin-right:auto}.tttools>.ttgap{margin-right:auto}.ttleft~.ttcount{margin-right:0}
 .main .tttools button.primary.ttadd{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600;padding:5px 12px}
 .main .tttools button{padding:4px 10px;font-size:calc(12px * var(--fz,1));border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:500;min-height:0}
 .main .tttools button.on{border-color:var(--primary);color:var(--primary);background:#f3f8fe}
@@ -3080,6 +3080,7 @@ button,input,select,textarea{font-size:calc(14px * var(--fz,1))}
 .ttfill .ttaside{overflow-y:auto;overflow-x:hidden}
 .ttfill table.ttable{border:0;border-radius:0}
 .ttfoot{padding:10px 14px;border-top:1px solid var(--line);font-size:calc(13.5px * var(--fz,1));color:var(--text)}
+.ttable>tfoot>tr.tttot>td{border-top:1px solid var(--line);background:var(--surface-2,#f8fafc);font-weight:600}
 /* chọn dòng: ô tick nằm trong lề trái của cột tên, ẩn đến khi rê chuột hoặc đang chọn (không chiếm cột riêng) */
 table.ttsel>thead>tr>th.c-lead,table.ttsel>tbody>tr>td.c-leadsel{position:relative;padding-left:32px}
 .tselbox{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;align-items:center}
@@ -4642,7 +4643,7 @@ main.main[data-ui="std"] .ttaside .gtheadrow{min-width:0}main.main[data-ui="std"
 .main[data-ui="std"] .trkov .tccards{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .main[data-ui="std"] .trkov .tccards>div{padding:5px 10px;gap:1px;border-radius:8px}
 .main[data-ui="std"] .trkov .tccards small,.main[data-ui="std"] .trkov .tcreq small{font-size:calc(10.5px * var(--fz,1))}
-.main[data-ui="std"] .trkov .tccards b{font-size:calc(13px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main[data-ui="std"] .trkov .tccards b{font-size:calc(13px * var(--fz,1));white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .main[data-ui="std"] .trkov .tcreq p{margin:2px 0 0;font-size:calc(13px * var(--fz,1))}
 /* Nút thêm đặt ngay trên bảng (cạnh nút Tổng hợp / Danh sách): cùng chiều cao với nút đổi kiểu xem */
 main.main[data-ui="std"] .sysright>button{height:32px!important;min-height:0!important;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center}

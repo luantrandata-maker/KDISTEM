@@ -52,6 +52,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Tên dài không kèm mã (mã chỉ hiện khi rê chuột); số đếm ghi gọn "x/y", "N CĐ".
 - Bảng nhỏ `simple` không ghi "N dòng" trên thanh công cụ (chỉ hiện "x/y dòng" khi đang lọc). Bảng nhỏ có số liệu cộng được (vd khối của trường ở Phân phối) thì thêm **dòng Tổng** bằng `foot` (`<tfoot><tr className="tttot">`), chốt 14/12.
 - Ô thông tin dạng thẻ nhỏ (`.tccards`, vd Thông tin loại chương trình) xuống dòng cho hết nội dung, không cắt "…".
+- **Phân phối theo khối, dạng Danh sách** (chốt 14/12): các thẻ Kiểm tra / Phân bổ / Ghi chú / Lịch sử nằm ở cột phải 285px (`pp-body-side`); cột Tuần ghi gọn "T1 31/08", tuần có nghỉ tô cam + dòng "nghỉ dd/mm" bên dưới; cột Tiết hẹp. Dạng Lịch giữ thẻ bên dưới.
 
 ## 4. Lọc và tìm
 - Lọc bằng **Lọc theo cột** của `DataTable` (mỗi cột tick chọn **nhiều** giá trị, cột số / ngày lọc Từ – Đến). Cột nào cần lọc thì khai báo `text` (và `values` nếu một dòng có nhiều giá trị).

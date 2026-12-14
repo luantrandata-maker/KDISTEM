@@ -472,7 +472,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
     return m
   })
   const hk = (n: 1 | 2) => { const a = n === 2 ? cal.weeks_hk1 + 1 : 1, b = n === 1 ? cal.weeks_hk1 : last
-    return <tr key={'h' + n} className="pp-hk"><td><b>Học kỳ {n}</b> <span className="sub">T{n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</span></td>
+    return <tr key={'h' + n} className="pp-hk"><td title={'Học kỳ ' + n}><b>HK{n}</b> <span className="sub">T{n === 1 ? `1–${cal.weeks_hk1}` : `${cal.weeks_hk1 + 1}–${W}`}</span></td>
       {lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
   const tot = (n: 0 | 1 | 2) => { const a = n === 2 ? cal.weeks_hk1 + 1 : 1, b = n === 1 ? cal.weeks_hk1 : last
     return <tr key={'t' + n} className={'pp-wt-tot' + (n === 0 ? ' yr' : '')}><td>{n ? `Tổng HK${n}` : 'Cả năm'}</td>{lanes.map(L => <td key={L.t.code}>{sumIn(L, a, b)} tiết</td>)}<td className="n">{lanes.reduce((s, L) => s + sumIn(L, a, b), 0)}</td></tr> }
@@ -491,8 +491,9 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
     if (q && !cells.some(c => c.some(x => title(x.i).toLowerCase().includes(q)))) continue
     const anyCut = lanes.some(L => cut(L, w))
     const off = offs?.[w]
-    const wl = <td className={edit && onWeek && !rest.has(w) ? 'pp-wk ed' : 'pp-wk'} onClick={rest.has(w) ? undefined : openPop(w)} title={edit && onWeek && !rest.has(w) ? 'Bấm để chỉnh số tiết của tuần này' : undefined}>
-      <b>Tuần {w}</b> <span className="sub">{day(w)}</span>{anyCut ? <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>
+    // Cột Tuần gọn (chốt 14/12): "T1 31/08", tuần có nghỉ / giảm tiết tô cam + dòng ngày nghỉ bên dưới
+    const wl = <td className={'pp-wk' + (edit && onWeek && !rest.has(w) ? ' ed' : '') + (!rest.has(w) && (off || anyCut) ? ' off' : '')} onClick={rest.has(w) ? undefined : openPop(w)} title={edit && onWeek && !rest.has(w) ? 'Bấm để chỉnh số tiết của tuần này' : undefined}>
+      <b title={'Tuần ' + w}>T{w}</b> <span className="sub">{day(w)}</span>{anyCut ? <span className="pp-wkn" title={note(w) || 'Chưa ghi lý do'}>{note(w) || 'giảm tiết'}</span>
         : off && <span className="pp-wkoff" title={`${off.label}${off.dates ? ' · ' + off.dates.map(d => `${THU[d.getDay()]} ${fmtD(d)}`).join(', ') : ''} · nghỉ ${off.days}/5 ngày học${edit && onWeek ? ' · bấm để giảm tiết tuần này' : ''}`}>nghỉ {off.dates ? fmtDays(off.dates) : `${off.days} ngày`}</span>}</td>
     if (rest.has(w)) { rows.push(<tr key={'r' + w} data-wk={w} className="pp-rest">{wl}<td colSpan={lanes.length + 1}>Nghỉ · {rest.get(w)}</td></tr>); continue }
     rows.push(<tr key={'w' + w} data-wk={w} className={[w > W && 'pp-over', pop?.w === w && 'pp-wcur'].filter(Boolean).join(' ')}>{wl}

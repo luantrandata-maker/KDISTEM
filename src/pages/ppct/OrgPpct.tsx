@@ -790,7 +790,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <span className="pp-sp" />
       {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
     </div>
-    <div className={'pp-body' + (showViews ? ' pp-body-full' : '')}>
+    {/* Danh sách: các thẻ kiểm tra, phân bổ, ghi chú, lịch sử ở cột phải (chốt 14/12); Lịch vẫn để thẻ bên dưới */}
+    <div className={'pp-body' + (showViews ? ' pp-body-full' : '') + (showViews && view === 'list' ? ' pp-body-side' : '')}>
       <div className="pp-main">
         {!showViews && <p className="sub pp-empty">{topics.length ? 'Bản chưa có chủ đề nào.' : 'Gói chưa có chủ đề cho khối này.'}</p>}
         {showViews && view === 'list' && <LaneList cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} q={q.trim().toLowerCase()} edit={edit} start={week1} offs={offDays} onBlock={moveBlock} onWeek={setWeek} pick={pickCtx} />}

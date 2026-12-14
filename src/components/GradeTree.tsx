@@ -1,6 +1,5 @@
 // Cây nhóm theo Khối (chốt 14/12: bỏ tầng Cấp ở mọi bảng) đặt bên trái bảng (DataTable `aside`): đếm số dòng, bấm một mục để lọc bảng.
 // Dòng dạy từ 2 khối trở lên trong cùng một cấp vào "Liên khối"; trải nhiều cấp vào "Liên cấp"; chưa có khối vào "Chưa rõ khối".
-// `flat` (09/12): cây chỉ có Khối, không có tầng Cấp; dòng nhiều khối (cùng hoặc khác cấp) vào một mục "Liên khối".
 import { useState, type ReactNode } from 'react'
 import { useEduLevels, gradeName, type EduLevel } from '../lib/eduLevels'
 import { TreeHead } from './TreeHead'
@@ -20,7 +19,7 @@ function bucket(lv: EduLevel[], gs: number[], flat?: boolean): [string | null, s
 
 export type GradeSel = ReturnType<typeof useGradeSel>
 /** Trạng thái cây (mục đang chọn, cấp đang mở): gọi ở đầu component, trước các lệnh return sớm */
-export function useGradeSel(id: string, flat?: boolean) {
+export function useGradeSel(id: string) {
   const { all } = useEduLevels()
   const key = 'gt:' + id
   // Cây chỉ Khối (chốt 14/12): mục đã lưu theo kiểu Cấp › Khối cũ thì đổi sang mục tương ứng
@@ -28,13 +27,12 @@ export function useGradeSel(id: string, flat?: boolean) {
   const [sel, setSelS] = useState(() => { try { return norm(localStorage.getItem(key) ?? 'all') } catch { return 'all' } })
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const setSel = (k: string) => { setSelS(k); try { localStorage.setItem(key, k) } catch { /* chỉ trong phiên */ } }
-  void flat   // mọi cây đều chỉ Khối (chốt 14/12), tham số giữ cho các chỗ gọi cũ
-  return { all, sel, setSel, open, setOpen, flat: true }
+  return { all, sel, setSel, open, setOpen, flat: true }   // mọi cây chỉ Khối (chốt 14/12)
 }
 
 /** Cây nhóm theo khối cho một bảng. `filter` lọc dòng theo mục đang chọn; `tree` đặt vào `aside` của DataTable. */
-export function useGradeTree<T>(id: string, rows: T[], gradesOf: (r: T) => number[], unit?: string, flat?: boolean) {
-  return gradeTree(useGradeSel(id, flat), rows, gradesOf, unit)
+export function useGradeTree<T>(id: string, rows: T[], gradesOf: (r: T) => number[], unit?: string) {
+  return gradeTree(useGradeSel(id), rows, gradesOf, unit)
 }
 
 /** Dựng cây từ trạng thái `useGradeSel` (dùng khi danh sách dòng chỉ có sau các lệnh return sớm).

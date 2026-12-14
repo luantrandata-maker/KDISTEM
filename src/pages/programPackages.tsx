@@ -125,7 +125,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   const gtree = <LevelTicks value={fGs} onChange={setFGs} />
   const [editPkg, setEditPkg] = useState<(ProgramPackage & { copyFrom?: string; tab?: string }) | null>(null)
   const [hist, setHist] = useState<ProgramPackage | null>(null)   // 197: gói đang xem nhật ký thay đổi
-  const [versions, setVersions] = useState<PkgVersion[]>([])   // 209: phiên bản đã phát hành, mới nhất trước
+  const [versions, setVersions] = useState<PkgVersion[]>([])   // 209: phiên bản đã ban hành, mới nhất trước
   const reload = () => Promise.all([loadPackages(), loadFrame(), loadVersions()]).then(async ([p, f, v]) => {
     await loadContents(p.packages.map(x => lastVersion(v, x.id)?.content_id))
     setPackages(p.packages); setItems(p.items); setSkips(p.skips); setModules(f.modules); setTopics(f.topics); setVersions(v); setMsg(p.error || f.error)
@@ -198,31 +198,31 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
     { label: 'Xoá', danger: true, onClick: () => delPkg(p) }]
 
   const n = packages.length
-  // 209: phiên bản gói. Thay đổi cấu trúc chưa phát hành = nội dung hiện tại khác bản mới nhất
+  // 209: phiên bản gói. Thay đổi cấu trúc chưa ban hành = nội dung hiện tại khác bản mới nhất
   const flatT = (c: string) => tracks.find(t => t.code === c)?.use_modules === false
   const pendingOf = (p: ProgramPackage) => { const v = lastVersion(versions, p.id), own = v && contentItems(v.content_id)
     return own ? diffItems(own, items.filter(i => i.package_id === p.id), (i, all) => slotTopics(topics, all, i), modName, flatT) : [] }
   async function publish(p: ProgramPackage) {
     const nv = (lastVersion(versions, p.id)?.no ?? 0) + 1
-    const note = prompt(`Phát hành ${p.name} ${vText(nv)}?\n\nTrường gán mới sẽ nhận ${vText(nv)}. Trường đang dùng giữ bản cũ cho tới khi cập nhật ở Trường áp dụng (trường không bị ảnh hưởng thì tự lên ${vText(nv)}).\n\nGhi chú phát hành (không bắt buộc):`, '')
+    const note = prompt(`Ban hành ${p.name} ${vText(nv)}?\n\nTrường gán mới sẽ nhận ${vText(nv)}. Trường đang dùng giữ bản cũ cho tới khi cập nhật ở Trường áp dụng (trường không bị ảnh hưởng thì tự lên ${vText(nv)}).\n\nGhi chú ban hành (không bắt buộc):`, '')
     if (note === null) return
     const { error } = await supabase.rpc('package_publish', { p_package: p.id, p_note: note.trim() })
     if (error) return setMsg(pubErr(error.message)); reload()
   }
   async function discard(p: ProgramPackage) {
     const v = lastVersion(versions, p.id), its = v && contentItems(v.content_id)
-    if (!v || !its || !confirm(`Huỷ các thay đổi chưa phát hành, đưa ${p.name} về ${vText(v.no)}?`)) return
+    if (!v || !its || !confirm(`Huỷ các thay đổi chưa ban hành, đưa ${p.name} về ${vText(v.no)}?`)) return
     const { error } = await restoreContent(p.id, its, topics)
     if (error) return setMsg(pkgSaveErr(error.message, error.code)); reload()
   }
   const verOf = (p: ProgramPackage) => { if (!admin || p.draft) return undefined
     const v = lastVersion(versions, p.id); if (!v) return undefined
     const c = pendingOf(p)
-    return { head: <>{<span className="pill info pkgver" title={`Phát hành ${new Date(v.at).toLocaleDateString('vi-VN')}${v.by_name ? ' · ' + v.by_name : ''}`}>{vText(v.no)}</span>}
-        {c.length > 0 && <span className="pill warn">Có thay đổi chưa phát hành</span>}</>,
-      acts: <><button type="button" className="primary" disabled={!c.length} onClick={() => publish(p)} title={c.length ? '' : 'Không có thay đổi cấu trúc để phát hành'}>Phát hành {vText(v.no + 1)}</button>
+    return { head: <>{<span className="pill info pkgver" title={`Ban hành ${new Date(v.at).toLocaleDateString('vi-VN')}${v.by_name ? ' · ' + v.by_name : ''}`}>{vText(v.no)}</span>}
+        {c.length > 0 && <span className="pill warn">Có thay đổi chưa ban hành</span>}</>,
+      acts: <><button type="button" className="primary" disabled={!c.length} onClick={() => publish(p)} title={c.length ? '' : 'Không có thay đổi cấu trúc để ban hành'}>Ban hành {vText(v.no + 1)}</button>
         {c.length > 0 && <button type="button" onClick={() => discard(p)}>Huỷ thay đổi</button>}</>,
-      banner: c.length > 0 ? <div className="tcverban"><span>ⓘ Thay đổi so với {vText(v.no)}: {changeText(c)}. Trường gán mới vẫn nhận {vText(v.no)} cho tới khi phát hành.</span></div> : null }
+      banner: c.length > 0 ? <div className="tcverban"><span>ⓘ Thay đổi so với {vText(v.no)}: {changeText(c)}. Trường gán mới vẫn nhận {vText(v.no)} cho tới khi ban hành.</span></div> : null }
   }
   const ORDER: Record<PkgState, number> = { on: 0, draft: 1, off: 2 }
   const tabCnt = (k: PkgTab) => k === 'all' ? packages.length : packages.filter(p => pkgState(p) === k).length
@@ -334,7 +334,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
 function PackageDetail({ ver, pkg, browse, color, onEdit, others, tracks, admin, items, modules, topics, msg, setMsg, slotsOf, topicsOfItem, menu, onChanged, onLevel, inGrades, levelFilter }: {
   /** Trường / Sở chỉ mở chủ đề của gói đang dùng; gói chưa dùng chỉ xem bảng tổng quan (chốt 09/12) */
   browse: boolean
-  /** 209 (KDI): nhãn phiên bản, nút Phát hành / Huỷ thay đổi, dòng báo thay đổi chưa phát hành */
+  /** 209 (KDI): nhãn phiên bản, nút Ban hành / Huỷ thay đổi, dòng báo thay đổi chưa ban hành */
   ver?: { head: React.ReactNode; acts: React.ReactNode; banner: React.ReactNode }
   pkg: ProgramPackage; color: string; onEdit: (tab?: string) => void; others: ProgramPackage[]; tracks: StemTrack[]; admin: boolean; items: PackageItem[]; modules: ProgramModule[]; topics: ProgramTopic[]
   msg: string; setMsg: (m: string) => void; slotsOf: (t: string, pkgs: string[]) => number[]

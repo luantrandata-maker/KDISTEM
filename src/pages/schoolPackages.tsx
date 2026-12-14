@@ -150,7 +150,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const ctx: Ctx = { tracks, items, modules, topics }
   const modName = (id: string) => modules.find(m => m.id === id)?.name ?? '?'
   const pkgName = (id: string | null) => packages.find(p => p.id === id)?.name ?? '—'
-  // 197 → 209: bản đã phát hành mới nhất khác gì nội dung trường đang dùng (chỉ các khối trường dùng). Gói chưa có phiên bản thì so với gói hiện tại
+  // 197 → 209: bản đã ban hành mới nhất khác gì nội dung trường đang dùng (chỉ các khối trường dùng). Gói chưa có phiên bản thì so với gói hiện tại
   const newer = (r: SchoolPkgRow) => { const own = contentItems(r.content_id)
     if (!own || !topics.length || !items.length) return []
     const gs = r.grades ?? [], lv = lastVersion(versions, r.package_id ?? ''), pub = lv ? contentItems(lv.content_id) : null

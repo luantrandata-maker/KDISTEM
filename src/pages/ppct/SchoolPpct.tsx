@@ -67,14 +67,14 @@ export function SchoolPpct({ orgId }: { orgId: string | null }) {
   return <div className="pp">
     <div className="pp-bar"><h2 className="pp-h2">Phân phối chương trình năm học</h2><YearSelect value={year} onChange={setYear} /></div>
     {msg && <p className={'msg' + (msg[1] ? ' err' : ' ok')}>{msg[0]}</p>}
-    <div className="pp-note">Trường dùng <b>{pkgNames || 'gói STEM'}</b>. Bản phân phối do KDI phát hành, tự áp dụng cho mọi lớp của khối. Trường chỉ được dời tuần, không thêm bớt hay đổi thứ tự chủ đề.</div>
+    <div className="pp-note">Trường dùng <b>{pkgNames || 'gói STEM'}</b>. Bản phân phối do KDI ban hành, tự áp dụng cho mọi lớp của khối. Trường chỉ được dời tuần, không thêm bớt hay đổi thứ tự chủ đề.</div>
     <div className="pp-stats">
       <div><span>Khối đang học</span><b>{list.length}</b></div>
       <div><span>Lớp áp dụng</span><b>{rows.reduce((a, r) => a + r.cls.length, 0)}</b></div>
       <div><span>Tuần hiện tại</span><b>{Math.max(0, Math.min(now, W))}</b><i> / {W}</i></div>
       <div><span>Khối chậm tiến độ</span><b className={rows.some(r => r.lag) ? 'bad' : ''}>{rows.filter(r => r.lag).length}</b></div>
     </div>
-    {loaded && !list.length && !msg && <p className="sub pp-empty">Trường chưa có bản phân phối nào trong năm học này. Khi KDI gán gói STEM và phát hành bản chuẩn của khối, bản của trường tự có ở đây.</p>}
+    {loaded && !list.length && !msg && <p className="sub pp-empty">Trường chưa có bản phân phối nào trong năm học này. Khi KDI gán gói STEM và ban hành bản chuẩn của khối, bản của trường tự có ở đây.</p>}
     {list.length > 0 && <table className="table pp-tbl">
       <thead><tr><th>Khối</th><th>Bản phân phối</th><th>Gói</th><th>Phiên bản</th><th>Lớp</th><th style={{ width: 240 }}>Đã dạy</th><th>Tiến độ</th><th>Điều chỉnh</th><th /></tr></thead>
       <tbody>{rows.map(({ b, s, cls, doneTopics, lag }) => {

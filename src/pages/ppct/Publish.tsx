@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FormActions } from '../../components/Drawer'
 import { APPLY, publishPlans, type ApplyMode, type Plan } from './lib'
 
-// Phát hành bản chuẩn (quy trình v260 bước 3 và nhánh phiên bản mới). Bản v1: trường đã gán gói nhận ngay.
+// Ban hành bản chuẩn (quy trình v260 bước 3 và nhánh phiên bản mới). Bản v1: trường đã gán gói nhận ngay.
 // Phiên bản mới (v2, v3…): trường không tự lên; KDI chọn 1 trong 4 cách áp dụng, cho tất cả hoặc một số trường đang dùng bản cũ.
 
 export type UsingSchool = { org_id: string; name: string; version: number }
@@ -25,17 +25,17 @@ export function PublishForm({ plans, schools, onCancel, onDone }: {
     setBusy(false)
     if (r.error) return setErr(r.error)
     const how = APPLY.find(a => a[0] === mode)?.[1]
-    onDone(`Đã phát hành ${r.n} bản.` + (newer ? ` Trường đang dùng bản cũ: ${how?.toLowerCase()}.` : ' Trường đã gán gói nhận bản này ngay.'))
+    onDone(`Đã ban hành ${r.n} bản.` + (newer ? ` Trường đang dùng bản cũ: ${how?.toLowerCase()}.` : ' Trường đã gán gói nhận bản này ngay.'))
   }
 
   return <div className="pp-form">
     <FormActions>
-      <button type="button" className="primary" disabled={busy} onClick={go}>Phát hành</button>
+      <button type="button" className="primary" disabled={busy} onClick={go}>Ban hành</button>
       <button type="button" onClick={onCancel}>Huỷ</button>
     </FormActions>
     {err && <p className="msg err">{err}</p>}
     <div className="pp-sum">{plans.length === 1 ? <><b>{plans[0].name}</b> · v{plans[0].version}</> : <><b>{plans.length}</b> bản: {plans.map(p => `${p.name} v${p.version}`).join(', ')}</>}</div>
-    {!newer && <p>Bản phát hành sẽ khoá lại, muốn sửa thì tạo phiên bản mới. Các trường đã gán gói sẽ nhận bản này ngay.</p>}
+    {!newer && <p>Bản ban hành sẽ khoá lại, muốn sửa thì tạo phiên bản mới. Các trường đã gán gói sẽ nhận bản này ngay.</p>}
     {newer && <>
       <h4 className="pp-h">Áp dụng cho trường đang dùng bản cũ</h4>
       <p className="sub">Trường không tự lên phiên bản mới. Khi lên, trường giữ tuần nghỉ, tiết đã dạy và chủ đề đã chọn.</p>

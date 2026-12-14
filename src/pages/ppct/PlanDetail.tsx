@@ -9,13 +9,13 @@ import type { Ctx } from './StdGrid'
 import { PublishForm, type UsingSchool } from './Publish'
 import { YearSelect } from '../../components/YearSelect'
 
-// Chi tiết bản phân phối chuẩn (v249, v247, v248): thanh nút (Lưu nháp / Huỷ bên trái; Rải lại tự động, Phát hành, ⋯ bên phải),
+// Chi tiết bản phân phối chuẩn (v249, v247, v248): thanh nút (Lưu nháp / Huỷ bên trái; Rải lại tự động, Ban hành, ⋯ bên phải),
 // tên + thẻ trạng thái, dải tóm tắt, 3 tab. Lịch theo tuần có 3 dạng: Danh sách (cả 2 học kỳ, kéo ⋮⋮ để đổi thứ tự, đổi số tiết),
-// Lịch (các loại chương trình là hàng, cả năm trên một hàng ngang), Bảng (HK1 và HK2 cạnh nhau). Bản đã phát hành chỉ xem.
+// Lịch (các loại chương trình là hàng, cả năm trên một hàng ngang), Bảng (HK1 và HK2 cạnh nhau). Bản đã ban hành chỉ xem.
 
 type View = 'list' | 'cal'
 type Tab = 'weeks' | 'schools' | 'history'
-const STATUS: Record<Plan['status'], string> = { draft: 'Nháp', published: 'Đã phát hành', superseded: 'Đã thay thế' }
+const STATUS: Record<Plan['status'], string> = { draft: 'Nháp', published: 'Đã ban hành', superseded: 'Đã thay thế' }
 const metaOf = (p: Plan) => ({ name: p.name, note: p.note, weeks_hk1: p.weeks_hk1, weeks_hk2: p.weeks_hk2, periods_per_week: p.periods_per_week, rest_weeks: p.rest_weeks })
 const fmt = (s: string | null) => s ? new Date(s).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
 
@@ -105,7 +105,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
     await load(); setMsg(['Đã lưu bản nháp.', false]); return true
   }
   async function publish() {
-    if (!chk.ok) return setMsg(['Bản chưa hợp lệ, xem mục Kiểm tra trước khi phát hành.', true])
+    if (!chk.ok) return setMsg(['Bản chưa hợp lệ, xem mục Kiểm tra trước khi ban hành.', true])
     setBusy(true)
     if (dirty) { const e = await savePlan(plan!.id, metaOf(plan!), items); if (e) { setBusy(false); return setMsg([e, true]) } }
     setBusy(false)
@@ -179,7 +179,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
             <button type="button" disabled={busy} onClick={cancelEdit}>Huỷ</button>
             <button type="button" className="primary" disabled={busy} onClick={saveEdit}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
           </> : <>
-            {canEdit && <button type="button" disabled={busy} onClick={publish}>Phát hành</button>}
+            {canEdit && <button type="button" disabled={busy} onClick={publish}>Ban hành</button>}
             {admin && plan.status !== 'draft' && <button type="button" className="primary" disabled={busy} onClick={newVersion}>{versions.some(v => v.status === 'draft') ? 'Mở bản nháp mới' : 'Tạo phiên bản mới'}</button>}
             {admin && <button type="button" disabled={busy} onClick={() => setCopyOpen(true)} title="Nhân bản sang năm học khác">Nhân bản</button>}
             {canEdit && <button type="button" className="pp-ic" disabled={busy} onClick={startEdit} title="Chỉnh sửa" aria-label="Chỉnh sửa">
@@ -203,7 +203,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         <div><span>Tuần học</span><b>{W}</b><i> · nghỉ {plan.rest_weeks.length}</i></div>
         <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
         <div><span>Tổng tiết</span><b>{total}</b><i> · {plan.periods_per_week} tiết/tuần</i></div>
-        <div><span>Trường dùng</span><b>{usingThis}</b><i> · {plan.status === 'draft' ? 'chưa phát hành' : pendingThis ? `${pendingThis} trường chờ lên` : `cả chuỗi ${schools.length}`}</i></div>
+        <div><span>Trường dùng</span><b>{usingThis}</b><i> · {plan.status === 'draft' ? 'chưa ban hành' : pendingThis ? `${pendingThis} trường chờ lên` : `cả chuỗi ${schools.length}`}</i></div>
       </div>}
       <div className="pp-tabs" role="tablist">
         {([['weeks', 'Lịch theo tuần'], ['schools', `Trường đang dùng (${schools.length})`], ['history', 'Lịch sử phiên bản']] as [Tab, string][]).map(([k, l]) =>
@@ -211,7 +211,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
       </div>
 
       {tab === 'schools' && (!schools.length
-        ? <p className="sub pp-empty">Chưa có trường nào dùng gói và khối này trong năm học. Khi KDI gán gói cho trường, hệ thống tự tạo bản phân phối của trường theo bản chuẩn đã phát hành mới nhất và hiện ở đây.</p>
+        ? <p className="sub pp-empty">Chưa có trường nào dùng gói và khối này trong năm học. Khi KDI gán gói cho trường, hệ thống tự tạo bản phân phối của trường theo bản chuẩn đã ban hành mới nhất và hiện ở đây.</p>
         : <table className="table pp-tbl">
           <thead><tr><th>Trường</th><th>Đang dùng</th><th>Phiên bản mới chờ áp dụng</th><th>Cập nhật</th></tr></thead>
           <tbody>{schools.map(x => <tr key={x.id}>
@@ -222,7 +222,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
           </tr>)}</tbody>
         </table>)}
       {tab === 'history' && <table className="table pp-tbl">
-        <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Phát hành lúc</th><th>Cách áp dụng</th><th>Trường dùng</th><th>Sửa lần cuối</th><th /></tr></thead>
+        <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Ban hành lúc</th><th>Cách áp dụng</th><th>Trường dùng</th><th>Sửa lần cuối</th><th /></tr></thead>
         <tbody>{versions.map(v => <tr key={v.id} className={v.id === plan.id ? 'pp-cur' : ''}>
           <td><b>v{v.version}</b></td><td>{STATUS[v.status]}</td><td>{fmt(v.published_at) || '—'}</td>
           <td>{v.apply_mode && v.version > 1 ? APPLY_NAME[v.apply_mode] + (v.apply_orgs?.length ? ` · ${v.apply_orgs.length} trường` : '') : '—'}</td>
@@ -247,7 +247,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
           {items.length > 0 && view === 'cal' && <CalView plan={plan} items={sorted} restOf={restOf} title={title} tracks={usedTracks} edit={edit} onMove={moveSel} />}
         </div>
         <aside className="pp-side">
-          <section className="panel"><h4>Kiểm tra trước khi phát hành</h4>
+          <section className="panel"><h4>Kiểm tra trước khi ban hành</h4>
             {chk.checks.map(([ok, l, v]) => <div key={l} className={'pp-chkrow' + (ok ? '' : ' bad')}><span>{ok ? '✓' : '✗'} {l}</span><b>{v}</b></div>)}
             {chk.extra > 0 && <p className="sub">{chk.extra} chủ đề không còn trong gói. Bấm ✎ rồi "Rải lại tự động" để cập nhật theo gói.</p>}
           </section>
@@ -266,7 +266,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
           {!edit && <section className="panel"><h4>Ghi chú</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
         </aside>
       </div>}
-      {pubOpen && <Drawer title={`Phát hành ${plan.name} · v${plan.version}`} closeOnOutside={false} onClose={() => setPubOpen(false)}>
+      {pubOpen && <Drawer title={`Ban hành ${plan.name} · v${plan.version}`} closeOnOutside={false} onClose={() => setPubOpen(false)}>
         <PublishForm plans={[plan]} schools={versions.some(v => v.id !== plan.id && v.status !== 'draft') ? usingOld : undefined}
           onCancel={() => setPubOpen(false)} onDone={m => { setPubOpen(false); load().then(() => setMsg([m, false])) }} />
       </Drawer>}
@@ -274,7 +274,7 @@ export function PlanDetail({ id, ctx, admin, onBack, onOpen }: { id: string; ctx
         <div className="pp-form">
           <FormActions><button type="button" className="primary" disabled={busy || !copyYear || copyYear === plan.school_year} onClick={copyTo}>Nhân bản</button>
             <button type="button" onClick={() => setCopyOpen(false)}>Huỷ</button></FormActions>
-          <p>Chép <b>{plan.name} v{plan.version}</b> thành bản nháp của năm học khác (dùng khi phát hành "Từ năm học sau").</p>
+          <p>Chép <b>{plan.name} v{plan.version}</b> thành bản nháp của năm học khác (dùng khi ban hành "Từ năm học sau").</p>
           <label className="field">Năm học<YearSelect value={copyYear} onChange={setCopyYear} emptyLabel="Chọn năm học" /></label>
         </div>
       </Drawer>}

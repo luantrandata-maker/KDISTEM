@@ -141,7 +141,7 @@ export function SystemList({ spec, onOpen, actions, reloadKey = 0, listFirst, ro
   const cardFit = card ? spec.cards?.fit[card] : undefined
   const shown0 = cardFit ? base.filter(r => cardFit(r, extra)) : base
   // Cây Khối (spec.grades, 09/12 bỏ tầng Cấp) lọc thêm danh sách chi tiết; trong bảng cây chạy theo Lọc theo cột / ô tìm (tree)
-  const gt = useGradeTree('sys-' + spec.file, shown0, spec.grades ?? (() => []), undefined, true)
+  const gt = useGradeTree('sys-' + spec.file, shown0, spec.grades ?? (() => []), undefined)
   const shown = spec.grades ? gt.filter(shown0) : shown0
   const groups = [...shown.reduce((m, r) => m.set(r.org_id, [...(m.get(r.org_id) ?? []), r]), new Map<string, Row[]>())]
     .sort((a, b) => b[1].length - a[1].length || nameOf(a[0]).localeCompare(nameOf(b[0]), 'vi'))

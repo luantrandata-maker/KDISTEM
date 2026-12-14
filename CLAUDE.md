@@ -50,6 +50,8 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - **Bấm cả dòng để mở chi tiết** (`onRow`); bấm vào tên trong dòng cũng mở. Không có cột nút Sửa / Xoá / Xem trong bảng.
 - Cột trạng thái dùng `pill` (good / warn / inactive); có / không dùng ✓ / —; ô trống ghi "—".
 - Tên dài không kèm mã (mã chỉ hiện khi rê chuột); số đếm ghi gọn "x/y", "N CĐ".
+- Bảng nhỏ `simple` không ghi "N dòng" trên thanh công cụ (chỉ hiện "x/y dòng" khi đang lọc). Bảng nhỏ có số liệu cộng được (vd khối của trường ở Phân phối) thì thêm **dòng Tổng** bằng `foot` (`<tfoot><tr className="tttot">`), chốt 14/12.
+- Ô thông tin dạng thẻ nhỏ (`.tccards`, vd Thông tin loại chương trình) xuống dòng cho hết nội dung, không cắt "…".
 
 ## 4. Lọc và tìm
 - Lọc bằng **Lọc theo cột** của `DataTable` (mỗi cột tick chọn **nhiều** giá trị, cột số / ngày lọc Từ – Đến). Cột nào cần lọc thì khai báo `text` (và `values` nếu một dòng có nhiều giá trị).

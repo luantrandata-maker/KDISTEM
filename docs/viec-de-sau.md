@@ -69,7 +69,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - *Buổi dạy & điểm danh* (phân hệ 4, `teaching_sessions`) chỉ nối với PPCT kiểu cũ (`curriculum_lessons`, 057, đã ẩn), **chưa nối** với phân phối theo trường (`ppct_org_plans`). Điểm danh không cập nhật tiến độ phân hệ 1.
 
 **Đã chốt**
-- [ ] Điểm danh tiết STEM ở phân hệ 4 tự ghi "Đã dạy" cho chủ đề theo phân phối đã ban hành của lớp.
+- [ ] Điểm danh tiết STEM ở phân hệ 4 tự ghi "Đã dạy" cho chủ đề theo phân phối đã ban hành của lớp. Chỉ ghi cho lớp nằm trong **lớp áp dụng** của phiên bản đang dùng (`ppct_org_classes`, 215; ghi 14/12/2026).
 - [ ] Giữ nút "Đã dạy" để bấm tay, dùng khi trường chưa có thời khoá biểu / chưa điểm danh. Hai nguồn ghi vào cùng một chỗ, không đếm trùng.
 
 ## Trợ lý AI của giáo viên (ghi 11/12/2026)

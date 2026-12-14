@@ -663,15 +663,9 @@
 /* 215: Lớp áp dụng của bản phân phối khối */
 .pp-strip.pp-strip6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .pp-strip6>div>i{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pp .pp-mform .pp-cls{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;font-size:calc(12px * var(--fz,1));color:#5b6675;font-weight:600}
-.pp .pp-cls>span{display:flex;align-items:center;gap:4px}
-.pp .pp-cls-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:400;font-size:calc(13px * var(--fz,1));color:var(--text)}
-.pp .pp-seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-right:4px}
-.pp .pp-seg button{border:0;border-radius:0;background:#fff;padding:0 12px;height:calc(30px * var(--fz,1));font-size:calc(13px * var(--fz,1));color:var(--text);cursor:pointer}
-.pp .pp-seg button+button{border-left:1px solid var(--line)}
-.pp .pp-seg button.on{background:var(--primary);color:#fff}
-.pp .pp-seg button:disabled{opacity:.5;cursor:default}
-.pp .pp-cls-chip,.pp .pp-mform label.pp-cls-chip{display:inline-flex;flex-direction:row;font-size:calc(13px * var(--fz,1));font-weight:400;color:var(--text);align-items:center;gap:5px;border:1px solid var(--line);border-radius:6px;padding:0 10px;height:calc(30px * var(--fz,1));cursor:pointer;background:#fff}
-.pp .pp-cls-chip input{margin:0}
-.pp .pp-cls-chip.on,.pp .pp-mform label.pp-cls-chip.on{border-color:var(--primary);background:#eaf1fc;color:var(--primary);font-weight:600}
-.pp .pp-cls-row>.sub,.pp .pp-cls-row>.ppwarn{margin:0;line-height:calc(30px * var(--fz,1))}
+/* Form đang sửa chỉ các ô điền được: Tên | Lớp áp dụng | Ghi chú (chốt 14/12) */
+.pp .pp-mform.pp-mrow{grid-template-columns:minmax(200px,1.2fr) minmax(220px,1.2fr) minmax(220px,2fr)}
+.pp .pp-mrow .pp-cls{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:calc(12px * var(--fz,1));color:#5b6675;font-weight:600}
+.pp .pp-mrow .pp-cls>span{display:flex;align-items:center;gap:4px}
+.pp .pp-mrow .pp-cls .msel{min-height:calc(32px * var(--fz,1));font-weight:400}
+.pp-strip span.infotip{display:inline;margin-left:4px}

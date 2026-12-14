@@ -13,7 +13,7 @@ import { groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
 import { arrange, byOrder, capOf, defAt, itemKey, laneBase, LaneList, laneOf, laneTotal, readGaps, readLayout, weekLoad, YearStrip, type Layout, type PickCtx } from './OrgPick'
 import {
-  fmtAt, fmtDay, loadOrgPlans, loadSlots, slotBlock, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
+  clsText, fmtAt, fmtDay, loadOrgClasses, loadOrgPlans, type GradeCls, loadSlots, slotBlock, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
   type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
 } from './org'
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
@@ -200,6 +200,12 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const [prog, setProg] = useState<Map<string, Prog>>(new Map())
   useEffect(() => { supabase.rpc('ph1_progress', { p_year: year }).then(({ data }) => setProg(new Map(((data ?? []) as Prog[]).map(x => [x.plan_id, x])))) }, [year, d.plans])
   const [used, setUsed] = useState<Map<string, number>>(new Map())
+  // 215: lớp của trường trong năm học, cột Lớp áp dụng
+  const [gc, setGc] = useState<GradeCls[]>([])
+  useEffect(() => { loadOrgClasses(org, year).then(setGc) }, [org, year])
+  const clsOf = (r: { s: OrgSlot; plan?: OrgPlan }) => { const all = gc.filter(c => c.grade === r.s.grade)
+    const sel = r.plan?.class_ids ? all.filter(c => r.plan!.class_ids!.includes(c.id)) : all
+    return { all, sel, t: clsText(r.plan?.class_ids ? sel.map(c => c.id) : null, all) } }
   const allOf = (ts: { topic: { periods?: number | null } }[]) => ts.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
   useEffect(() => {
     const ids = rows.filter(r => r.plan).map(r => r.plan!.id)
@@ -231,16 +237,23 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
       foot={rows.length > 1 ? (keys: string[]) => {
         const all = rows.reduce((a, r) => a + allOf(r.topics), 0)
         const done = rows.reduce((a, r) => a + (r.plan ? used.get(r.plan.id) ?? 0 : 0), 0)
+        const cs = rows.map(clsOf)
         const cell: Record<string, ReactNode> = { g: <b>Tổng · {rows.length} khối</b>, per: <b>{all || '—'}</b>,
+          cls: <b>{cs.reduce((a, c) => a + c.sel.length, 0)}/{cs.reduce((a, c) => a + c.all.length, 0)} lớp</b>,
           used: <b className={done >= all ? 'ppok' : 'ppwarn'}>{done}{all > done ? ' · còn ' + (all - done) : ''}</b>,
           st: <span className="sub">{n('approved')}/{rows.length} đã ban hành</span> }
         return <tfoot><tr className="tttot">{keys.map(k => <td key={k}>{cell[k] ?? null}</td>)}</tr></tfoot>
       } : undefined}
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '10%', text: r => 'Khối ' + r.s.grade, cell: r => <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
-        { key: 'pkg', label: 'Gói · chương trình trong gói', w: '40%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
+        { key: 'pkg', label: 'Gói · chương trình trong gói', w: '28%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics }) => {
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></> } },
+        // 215: Lớp áp dụng: "Tất cả · N lớp" hoặc "x/y lớp · tên lớp"; chưa tạo phân phối thì "—"
+        { key: 'cls', label: 'Lớp áp dụng', w: '14%', text: r => r.plan ? clsOf(r).t.short : '', cell: r => { if (!r.plan) return <span className="sub">—</span>
+          const { t } = clsOf(r)
+          return r.plan.class_ids ? <span title={t.names}><b>{t.short}</b> <span className="sub">· {t.names}</span></span>
+            : <span title={t.names}>Tất cả <span className="sub">· {t.short.replace('Tất cả · ', '')}</span></span> } },
         // Tách 2 cột (chốt 11/12): Số tiết của gói · Số tiết đã xếp (xanh đủ, cam còn thiếu, — chưa tạo phân phối)
         { key: 'per', label: 'Số tiết của gói', w: '9%', text: r => String(allOf(r.topics) || ''), cell: ({ topics }) => allOf(topics) || '—' },
         { key: 'used', label: 'Số tiết đã xếp', w: '10%', cell: ({ topics, plan }) => {
@@ -340,6 +353,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   }, [vers])
   const [sub, setSub] = useState<null | { k: 'view'; v: number } | { k: 'cmp'; a: number; b: number }>(null)
   const [teachers, setTeachers] = useState(0)
+  const [gcls, setGcls] = useState<GradeCls[]>([])   // 215: lớp của khối trong năm học
   const [dirty, setDirty] = useState(false)
   const [editing, setEditing] = useState(false)
   // Mở ra luôn ở Lịch (nút Lịch đứng trước Danh sách)
@@ -392,6 +406,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   useEffect(() => { load() }, [id, d.slots.length, fr.packages.length])
   const orgOf = plan?.org_id ?? ''
   useEffect(() => { if (orgOf) { orgWeek1(orgOf, year).then(setWeek1); orgOffDays(orgOf, year).then(setOffs) } }, [orgOf, year])
+  const gradeOf = plan?.grade
+  useEffect(() => { if (orgOf && gradeOf != null) loadOrgClasses(orgOf, year).then(l => setGcls(l.filter(c => c.grade === gradeOf))) }, [orgOf, gradeOf, year])
   // Ngày nghỉ cụ thể (thứ Hai–Sáu) của từng tuần có ngày nghỉ lẻ, lấy từ ngày nghỉ hiệu lực của trường
   const hol = useHolidays(orgOf || null)
   const offDays = useMemo(() => {
@@ -430,6 +446,9 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   const backward = lanesOf.reduce((a, l) => a + l.filter((x, k) => k > 0 && x.week_from < l[k - 1].week_to).length, 0)
   const onRest = items.filter(i => restSet.has(i.week_from) || restSet.has(i.week_to)).length
   const lastWeek = items.reduce((a, i) => Math.max(a, i.week_to), 0)
+  // 215: lớp áp dụng (null = tất cả lớp của khối); bỏ lớp không còn trong khối
+  const selCls = plan?.class_ids ? (gcls.length ? plan.class_ids.filter(x => gcls.some(c => c.id === x)) : plan.class_ids) : null
+  const offCls = selCls ? gcls.filter(c => !selCls.includes(c.id)) : []
   // Tiết từng tuần của mọi loại (đã tính tuần nghỉ, tiết/tuần từng loại)
   const loadByLane = lanesOf.map(l => ({ code: l[0].track_code, load: weekLoad(l, laneOf(vlay, l[0].track_code).ppw, restSet, capOf(vlay, l[0].track_code, plan, items)).load }))
   const weekSum = new Map<number, number>()
@@ -485,7 +504,11 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     }
     return out
   }
-  const checks: Chk[] = items.length === 0 ? [{ lv: 'er', label: 'Chưa chọn chủ đề nào', val: '0' }] : [
+  const clsChk: Chk = !gcls.length ? { lv: 'wn', label: 'Khối chưa có lớp trong năm học', val: '0 lớp', note: 'Thêm lớp ở Lớp học để giáo viên ghi nhận đã dạy.' }
+    : selCls && !selCls.length ? { lv: 'er', label: 'Chưa chọn lớp áp dụng', val: `0/${gcls.length}`, note: edit ? 'Chọn ít nhất một lớp.' : 'Bấm ✎ để chọn lớp.' }
+    : { lv: 'ok', label: 'Lớp áp dụng', val: clsText(selCls, gcls).short, note: offCls.length ? 'Không học STEM: ' + offCls.map(c => c.name).join(', ') : undefined }
+  const checks: Chk[] = items.length === 0 ? [{ lv: 'er', label: 'Chưa chọn chủ đề nào', val: '0' }, clsChk] : [
+    clsChk,
     extra ? { lv: 'er', label: `${extra} chủ đề không còn trong gói`, val: `${items.length - extra}/${items.length}`, note: nm(items.filter(i => !topics.some(t => t.slot === i.slot && t.topic.id === i.topic_id))) + (edit ? '. Bỏ tick các chủ đề này.' : '. Bấm ✎ để bỏ.') }
       : { lv: 'ok', label: isNew ? 'Đã chọn ít nhất 1 mục' : 'Chủ đề đã chọn thuộc gói', val: `${items.length}/${items.length}` },
     backL.length ? { lv: 'er', label: 'Trùng tuần', val: `Tuần ${backL[0].week_from}`, note: `${nm(backL)} bắt đầu trước khi chủ đề trước cùng loại kết thúc.`, week: backL[0].week_from }
@@ -678,7 +701,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   async function createNew() {
     if (noCal) return setMsg([`Chưa có lịch năm học ${year} (cả lịch trường và lịch chung KDI). Thiết lập ở Quản trị › Năm học & học kỳ rồi tạo phân phối.`, true])
     setBusy(true)
-    const meta = { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay }
+    const meta = { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay, classes: selCls }
     const { data, error } = await supabase.rpc('ppct_org_create', { p_org: plan!.org_id, p_package: plan!.package_id, p_grade: plan!.grade, p_year: plan!.school_year, p_meta: meta, p_items: items })
     setBusy(false)
     if (error) return setMsg([orgErr(error.message + ' ' + (error.code ?? '')), true])
@@ -687,7 +710,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   async function saveEdit() {
     if (dirty) {
       setBusy(true)
-      const r = await saveOrgPlan(plan!.id, { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay }, items)
+      const r = await saveOrgPlan(plan!.id, { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay, classes: selCls }, items)
       setBusy(false)
       if (r.error) return setMsg([r.error, true])
       await load(); setMsg([st === 'approved' ? `Đã lưu v${ver + 1}. Gửi duyệt để thay v${ver}.` : 'Đã lưu bản nháp.', false])
@@ -703,7 +726,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       + `\n• Các phiên bản cũ giữ nguyên trong lịch sử.` + (drafting ? `\n• v${ver} đang soạn sẽ bị thay bằng nội dung v${k}.` : ''))) return
     setBusy(true)
     const m = v.meta
-    const r = await saveOrgPlan(plan!.id, { name: m.name, note: m.note, weeks_hk1: m.weeks_hk1, weeks_hk2: m.weeks_hk2, periods_per_week: m.periods_per_week, rest_weeks: m.rest_weeks ?? [], layout: m.layout }, v.items)
+    const r = await saveOrgPlan(plan!.id, { name: m.name, note: m.note, weeks_hk1: m.weeks_hk1, weeks_hk2: m.weeks_hk2, periods_per_week: m.periods_per_week, rest_weeks: m.rest_weeks ?? [], layout: m.layout, classes: Array.isArray(m.classes) ? m.classes : null }, v.items)
     setBusy(false)
     if (r.error) return setMsg([r.error, true])
     setSub(null); await load()
@@ -774,12 +797,15 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       <label><span>Tiết/tuần <i className="pp-lbh">· theo lịch đã xếp</i>{ppw.tip && <InfoTip label="">{ppw.tip}</InfoTip>}</span><input readOnly className="ro" value={ppw.text} /></label>
       <label><span>Tuần học <i className="pp-lbh">· theo lịch năm học</i></span><input readOnly className="ro" value={`${W} tuần · nghỉ ${plan.rest_weeks.length} tuần`} /></label>
       <label><span>Ghi chú</span><textarea className="pp-note1" rows={1} value={plan.note} title={plan.note || undefined} placeholder="VD: Tuần 3 trường tổ chức Hội thao" onChange={e => { setPlan({ ...plan, note: e.target.value }); setDirty(true) }} /></label>
+      <ClassPick grade={plan.grade} all={gcls} sel={selCls} onChange={v => { setPlan({ ...plan, class_ids: v }); setDirty(true) }} />
     </div>
-    : <div className="pp-strip pp-strip5">
+    : <div className="pp-strip pp-strip6">
       <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
       <div><span>Tổng tiết</span><b>{total}</b><i> · {ppw.text}/tuần</i></div>
       <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
+      <div title={clsText(selCls, gcls).names || undefined}><span>Lớp áp dụng</span>{selCls ? <><b>{selCls.length}/{gcls.length}</b><i> lớp · {clsText(selCls, gcls).names}</i></>
+        : <><b>Tất cả</b><i> · {gcls.length} lớp</i></>}</div>
       <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>}
 
@@ -838,5 +864,23 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
       </aside>
     </div>
     {rej && <RejectForm plan={plan} busy={busy} onCancel={() => setRej(false)} onOk={note => act('ppct_org_review', { p_plan: plan.id, p_ok: false, p_note: note }, 'Đã trả lại để sửa.')} />}
+  </div>
+}
+
+/** 215: Lớp áp dụng của bản phân phối khối: Tất cả lớp của khối (lớp thêm sau tự vào) hoặc chọn từng lớp */
+function ClassPick({ grade, all, sel, onChange }: { grade: number; all: GradeCls[]; sel: string[] | null; onChange: (v: string[] | null) => void }) {
+  const tog = (id: string) => { const s = sel ?? all.map(c => c.id); onChange(s.includes(id) ? s.filter(x => x !== id) : [...s, id]) }
+  return <div className="pp-cls">
+    <span>Lớp áp dụng *<InfoTip label="">Chọn Tất cả thì lớp mới thêm vào khối sau này tự được áp dụng. Chọn lớp thì chỉ các lớp đã tick học theo phân phối này; lớp khác không hiện ở lịch dạy, tiến độ.</InfoTip></span>
+    <div className="pp-cls-row">
+      <div className="pp-seg" role="radiogroup" aria-label="Lớp áp dụng">
+        <button type="button" role="radio" aria-checked={!sel} className={!sel ? 'on' : ''} onClick={() => onChange(null)}>Tất cả lớp khối {grade} ({all.length})</button>
+        <button type="button" role="radio" aria-checked={!!sel} className={sel ? 'on' : ''} disabled={!all.length} onClick={() => { if (!sel) onChange(all.map(c => c.id)) }}>Chọn lớp</button>
+      </div>
+      {sel && all.map(c => <label key={c.id} className={'pp-cls-chip' + (sel.includes(c.id) ? ' on' : '')}>
+        <input type="checkbox" checked={sel.includes(c.id)} onChange={() => tog(c.id)} />{c.name}</label>)}
+      {sel && <span className={sel.length ? 'sub' : 'ppwarn'}>{sel.length ? `${sel.length}/${all.length} lớp` : 'Chọn ít nhất một lớp'}</span>}
+      {!all.length && <span className="sub">Khối chưa có lớp trong năm học.</span>}
+    </div>
   </div>
 }

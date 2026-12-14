@@ -11,7 +11,7 @@ import { currentYear, useYears, yearLabel } from '../../lib/schoolPackages'
 import { loadFrame, type ProgramTopic } from '../../lib/programFrame'
 import { PartChips, PubPill, pubText, useTopicParts } from '../../lib/topicParts'
 import { myTeacherId } from '../../lib/persona'
-import { loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from '../ppct/org'
+import { liveHas, loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from '../ppct/org'
 import { itemKey } from '../ppct/school'
 import type { PlanItem } from '../ppct/lib'
 import { SOON_WEEKS, pct } from './status'
@@ -56,7 +56,7 @@ export function Ph1OverviewTeacher({ orgId, teacherId, go }: { orgId: string | n
   const start = d?.start ?? new Date(`${year.slice(0, 4)}-09-05T00:00:00`)
   const now = Math.max(1, Math.floor((Date.now() - start.getTime()) / WEEK) + 1)
   const plan = useMemo(() => new Map((d?.plans ?? []).map(b => [b.plan.grade, b])), [d])
-  const myCls = (d?.classes ?? []).filter(c => plan.has(c.grade))                     // lớp có phân phối đã ban hành
+  const myCls = (d?.classes ?? []).filter(c => liveHas(plan.get(c.grade), c))         // lớp áp dụng của phân phối đã ban hành (215)
   const grades = [...new Set(myCls.map(c => c.grade))].sort((a, b) => a - b)
   const clGrade = myCls.filter(c => !fGrade.length || fGrade.includes(String(c.grade)))
   const cl = clGrade.filter(c => !fClass.length || fClass.includes(c.id))

@@ -19,12 +19,14 @@ export type OrgPlan = {
   submitted_at: string | null; reviewed_at: string | null; approved_at: string | null; created_by_kdi: boolean
   /** 200: đường duyệt chốt lúc gửi, bước đang chờ (trống = ban giám hiệu) */
   review_route?: 'school' | 'kdi' | 'school_kdi' | null; review_step?: 'school' | 'kdi' | null
+  /** 215: lớp áp dụng của bản đang soạn, null = tất cả lớp của khối */
+  class_ids?: string[] | null
   created_at: string; updated_at: string
 }
 /** 179: ảnh chụp một phiên bản đã ban hành */
 export type OrgVersion = {
   version: number; approved_at: string; approved_by_name: string; made_by_name: string; items: PlanItem[]
-  meta: Pick<OrgPlan, 'name' | 'weeks_hk1' | 'weeks_hk2' | 'periods_per_week' | 'rest_weeks' | 'note' | 'layout'>
+  meta: Pick<OrgPlan, 'name' | 'weeks_hk1' | 'weeks_hk2' | 'periods_per_week' | 'rest_weeks' | 'note' | 'layout'> & { classes?: string[] | null }
 }
 export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen' | 'approve_step' | 'publish'; note: string; by_name: string; by_kdi: boolean; at: string }
 /** Một khối trường được gán gói trong năm học */
@@ -141,7 +143,7 @@ export async function createFromPackage(s: OrgSlot, year: string, pkg: ProgramPa
   return { id: (data as string) ?? '', error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
 
-export async function saveOrgPlan(id: string, meta: Partial<OrgPlan>, items: PlanItem[]) {
+export async function saveOrgPlan(id: string, meta: Partial<OrgPlan> & { classes: string[] | null }, items: PlanItem[]) {
   const { data, error } = await supabase.rpc('ppct_org_save', { p_plan: id, p_meta: meta, p_items: items })
   return { status: data as OrgStatus | null, error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
@@ -151,17 +153,35 @@ export async function orgRpc(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_o
 }
 
 /** 183: bản phân phối đang dùng của trường (đã ban hành ít nhất một lần) và chủ đề của phiên bản đang dùng */
-export type LivePlan = { plan: OrgPlan; items: PlanItem[] }
+/** 215: classes = lớp áp dụng của phiên bản đang dùng, null = tất cả lớp của khối */
+export type LivePlan = { plan: OrgPlan; items: PlanItem[]; classes: string[] | null }
+/** 215: lớp có học theo bản phân phối đang dùng không (đúng khối và nằm trong lớp áp dụng) */
+export const liveHas = (b: LivePlan | undefined, c: { id: string; grade: number }) =>
+  !!b && b.plan.grade === c.grade && (!b.classes || b.classes.includes(c.id))
 export async function loadLivePlans(year: string, org: string): Promise<{ list: LivePlan[]; error: string }> {
   const { data, error } = await supabase.from('ppct_org_plans').select('*').eq('school_year', year).eq('org_id', org).not('live_version', 'is', null)
   const plans = (data ?? []) as OrgPlan[]
   if (error || !plans.length) return { list: [], error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
-  const v = await supabase.from('ppct_org_versions').select('plan_id, version, items').in('plan_id', plans.map(p => p.id))
-  const rows = (v.data ?? []) as { plan_id: string; version: number; items: PlanItem[] }[]
+  const v = await supabase.from('ppct_org_versions').select('plan_id, version, items, meta').in('plan_id', plans.map(p => p.id))
+  const rows = (v.data ?? []) as { plan_id: string; version: number; items: PlanItem[]; meta: OrgVersion['meta'] | null }[]
   return {
-    list: plans.map(p => ({ plan: p, items: rows.find(r => r.plan_id === p.id && r.version === p.live_version)?.items ?? [] })).sort((a, b) => a.plan.grade - b.plan.grade),
+    list: plans.map(p => { const r = rows.find(r => r.plan_id === p.id && r.version === p.live_version)
+      return { plan: p, items: r?.items ?? [], classes: Array.isArray(r?.meta?.classes) ? r!.meta!.classes! : null } }).sort((a, b) => a.plan.grade - b.plan.grade),
     error: v.error ? orgErr(v.error.message) : '',
   }
+}
+/** 215: lớp của khối trong năm học (lớp không gắn năm học tính cho mọi năm), sắp theo tên */
+export type GradeCls = { id: string; name: string; grade: number }
+export async function loadOrgClasses(org: string, year: string): Promise<GradeCls[]> {
+  const { data } = await supabase.from('classes').select('id, name, grade, year_id, academic_years(name)').eq('org_id', org).order('name')
+  return ((data ?? []) as unknown as (GradeCls & { year_id: string | null; academic_years: { name: string } | null })[])
+    .filter(c => !c.year_id || c.academic_years?.name === year).map(({ id, name, grade }) => ({ id, name, grade }))
+}
+/** 215: ghi lớp áp dụng gọn: "Tất cả · 5 lớp" / "3/5 lớp" */
+export function clsText(sel: string[] | null | undefined, all: GradeCls[]): { short: string; names: string } {
+  if (!sel) return { short: `Tất cả · ${all.length} lớp`, names: all.map(c => c.name).join(', ') }
+  const on = all.filter(c => sel.includes(c.id))
+  return { short: `${on.length}/${all.length} lớp`, names: on.map(c => c.name).join(', ') }
 }
 /** 183: giáo viên ghi nhận đã dạy chủ đề cho lớp (theo bản phân phối của trường) */
 export type OrgTaught = { plan_id: string; class_id: string; slot: number; topic_id: string; periods: number; taught_at: string }

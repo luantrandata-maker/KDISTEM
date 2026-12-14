@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { myOrgId } from '../lib/org'
 import { MultiSelect, NumMultiSelect, type MsOption } from './MultiSelect'
 import { useSubjects } from '../pages/subjects'
 import { gradeRange, useEduLevels, gradeName } from '../lib/eduLevels'
@@ -18,6 +19,34 @@ export function useSubjectNames(level?: string | null, extra: string[] = []) {
   const { subjects } = useSubjects()
   const names = subjects.filter(s => s.active && (!level || !s.levels.length || s.levels.includes(level))).map(s => s.name)
   return [...new Set([...names, ...extra])]
+}
+
+/** Môn trong danh mục chia nhóm: của đơn vị mình trước, rồi môn dùng chung từ KDI / cấp trên. */
+export function useSubjectGroups(level?: string | null) {
+  const { subjects } = useSubjects()
+  const [org, setOrg] = useState<string | null>(null)
+  useEffect(() => { myOrgId().then(setOrg).catch(() => setOrg(null)) }, [])
+  const act = subjects.filter(s => s.active && (!level || !s.levels.length || s.levels.includes(level)))
+  const own = [...new Set(act.filter(s => s.org_id === org).map(s => s.name))]
+  const shared = [...new Set(act.filter(s => s.org_id !== org).map(s => s.name))].filter(n => !own.includes(n))
+  return { own, shared, names: [...own, ...shared] }
+}
+
+/** Chọn môn chỉ trong Danh mục môn học (không nhập tay). Giá trị cũ ngoài danh mục vẫn hiện, ghi "ngoài danh mục". */
+export function SubjectStrict({ value, onChange, level, required, disabled, emptyLabel = '— Chọn môn —', ariaLabel = 'Môn', style }: {
+  value: string | null | undefined; onChange: (v: string) => void; level?: string | null; required?: boolean; disabled?: boolean
+  emptyLabel?: string; ariaLabel?: string; style?: React.CSSProperties
+}) {
+  const { own, shared, names } = useSubjectGroups(level)
+  const v = value ?? ''
+  return (
+    <select required={required} disabled={disabled} value={v} aria-label={ariaLabel} style={style} onChange={e => onChange(e.target.value)}>
+      <option value="">{emptyLabel}</option>
+      {v && !names.includes(v) && <option value={v}>{v} (ngoài danh mục)</option>}
+      {own.length > 0 && <optgroup label="Danh mục môn học của trường">{own.map(n => <option key={n} value={n}>{n}</option>)}</optgroup>}
+      {shared.length > 0 && <optgroup label="Dùng chung từ KDI / Sở">{shared.map(n => <option key={n} value={n}>{n}</option>)}</optgroup>}
+    </select>
+  )
 }
 
 /** Chọn một môn theo tên. Có lựa chọn "Môn khác…" để nhập tay khi danh mục chưa có. */

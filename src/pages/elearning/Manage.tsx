@@ -29,7 +29,7 @@ import { StatCards } from '../../components/StatCards'
 import { useSubjects } from '../subjects'
 import { ExamMatrix, matrixTotal, type MRow } from '../../components/ExamMatrix'
 import { QuestionPicker } from '../../components/QuestionPicker'
-import { ESTATUS, LEVEL, LKIND, SHOW, courseGrades, courseMeta, courseSubjects, dueBadge, errText, gradesText, qGrades, pathName, type Attempt, type Course, type Exam, type Lesson, type Level, type Question, type Topic, groupLessons } from './common'
+import { ESTATUS, LEVEL, LKIND, SHOW, courseGrades, courseMeta, courseSubjects, dueBadge, errText, gradesText, qGrades, pathName, type Attempt, type Course, type Exam, type Lesson, type Level, type Question, type Topic, groupLessons, verNo } from './common'
 
 // E-learning & luyện thi (GV, trường, Sở, KDI): đề luyện, khoá học, phân tích kết quả, ngân hàng câu hỏi.
 type Cls = { id: string; name: string; grade: number | null }
@@ -209,7 +209,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
     setMsg([id ? 'Đã lưu đề.' : 'Đã tạo đề.', false]); setForm(null); load()
   }
   async function setStatus(x: Exam, status: Exam['status']) {
-    if (status === 'published' && x.replaces_id && !confirm('Công bố bản mới này? Bản đang dùng sẽ tự đóng; kết quả làm bài cũ vẫn giữ ở bản cũ.')) return
+    if (status === 'published' && x.replaces_id && !confirm(`Công bố v${verNo(rows, x)}? v${verNo(rows, x) - 1} đang dùng sẽ tự đóng; kết quả làm bài cũ vẫn giữ ở v${verNo(rows, x) - 1}.`)) return
     const { data, error } = await supabase.from('practice_exams').update({ status }).eq('id', x.id).select('id')
     if (error) setMsg([errText(error.message), true]); else if (!data?.length) setMsg([NOT_OWNER, true]); else load()
   }
@@ -222,12 +222,12 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
     const nid = crypto.randomUUID()
     const { error } = await supabase.from('practice_exams').insert({ ...rest, id: nid, status: 'draft', replaces_id: x.id })
     if (error) return setMsg([errText(error.message), true])
-    await load(); setOpen(nid); setMsg(['Đã tạo bản nháp mới từ đề này. Sửa xong bấm Công bố, bản cũ sẽ tự đóng.', false])
+    await load(); setOpen(nid); setMsg([`Đã tạo v${verNo(rows, x) + 1} (nháp) từ đề này. Sửa xong bấm Công bố, v${verNo(rows, x)} sẽ tự đóng.`, false])
   }
   const editForm = (x: Exam) => { const { program_topic_id, id, title, description, subject, grade, mode, question_ids, criteria, duration_min, max_attempts, show_answers, class_ids, group_ids, student_ids, shared, opens_at, closes_at, status, shuffle } = x
     setMsg(null); setForm({ program_topic_id: program_topic_id ?? null, id, org: x.org_id, title, description, subject, grade, subjects: courseSubjects(x), grades: courseGrades(x), mode, question_ids, criteria: { levels: {}, topics: [], ...criteria, matrix: toMatrix(criteria) }, duration_min, max_attempts, show_answers, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, shared, opens_at, closes_at, status, shuffle: !!shuffle }) }
   const statusBtns = (x: Exam) => <>
-    {x.status === 'draft' && <button className="primary" onClick={() => setStatus(x, 'published')}>Công bố</button>}
+    {x.status === 'draft' && <button className="primary" onClick={() => setStatus(x, 'published')}>{x.replaces_id ? `Công bố v${verNo(rows, x)}` : 'Công bố'}</button>}
     {x.status === 'published' && <button onClick={() => setStatus(x, 'closed')}>Đóng</button>}
     {x.status === 'closed' && <button onClick={() => setStatus(x, 'published')}>Mở lại</button>}</>
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
@@ -241,11 +241,11 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
   const cur = rows.find(x => x.id === open)
   if (cur) return <ElView back="Danh sách đề luyện" onBack={() => { setOpen(null); setMsg(null) }} title={cur.title}
     sub={<>{[courseSubjects(cur).join(', '), gradesText(courseGrades(cur)), howText(cur), cur.duration_min ? `${cur.duration_min} phút` : null,
-      `${dt(cur.opens_at)}${cur.closes_at ? ' → ' + dt(cur.closes_at) : ''}`].filter(Boolean).join(' · ')} <span className={'pill ' + ESTATUS[cur.status][1]}>{ESTATUS[cur.status][0]}</span></>}
+      `${dt(cur.opens_at)}${cur.closes_at ? ' → ' + dt(cur.closes_at) : ''}`].filter(Boolean).join(' · ')} <b className="elver">v{verNo(rows, cur)}</b> <span className={'pill ' + ESTATUS[cur.status][1]}>{ESTATUS[cur.status][0]}</span></>}
     actions={<><TryButton orgId={cur.org_id} spec={examSpec(cur)} title={cur.title} minutes={cur.duration_min} />{editable(cur) && <>{statusBtns(cur)}{cur.status === 'draft'
       ? <button aria-label="Sửa" title="Sửa" className="abtn iconbtn" onClick={() => editForm(cur)}><Icon n="pencil" size={17} /></button>
-      : <button onClick={() => newVersion(cur)} title="Đề đã công bố không sửa trực tiếp: tạo bản nháp mới để sửa, công bố bản mới thì bản cũ tự đóng">{draftOf(cur) ? 'Mở bản nháp mới' : 'Phát hành bản mới'}</button>}</>}</>}>
-    {note}{cur.replaces_id && cur.status === 'draft' && <p className="sub">Bản nháp mới thay cho đề <b>{rows.find(r => r.id === cur.replaces_id)?.title ?? 'cũ'}</b>. Công bố bản này thì đề cũ tự đóng.</p>}<ExamResults exam={cur} roster={schoolOf(cur.org_id) && editable(cur)} />
+      : <button onClick={() => newVersion(cur)} title="Đề đã công bố không sửa trực tiếp: tạo bản nháp mới để sửa, công bố bản mới thì bản cũ tự đóng">{draftOf(cur) ? `Mở v${verNo(rows, cur) + 1} (nháp)` : `Tạo v${verNo(rows, cur) + 1}`}</button>}</>}</>}>
+    {note}{cur.replaces_id && cur.status === 'draft' && <p className="sub">v{verNo(rows, cur)} (nháp) thay cho v{verNo(rows, cur) - 1} của đề <b>{rows.find(r => r.id === cur.replaces_id)?.title ?? 'cũ'}</b>. Công bố v{verNo(rows, cur)} thì v{verNo(rows, cur) - 1} tự đóng.</p>}<ExamResults exam={cur} roster={schoolOf(cur.org_id) && editable(cur)} />
     <ExamQuestionsPanel org={cur.org_id} qids={cur.question_ids ?? []} matrix={cur.criteria.matrix ?? []} subjects={courseSubjects(cur)} grades={courseGrades(cur)}
       randomCount={cur.mode === 'random' ? cur.criteria.count ?? 0 : 0} sampleNote={!cur.criteria.matrix?.length && cur.criteria.topics?.length ? `Câu ngẫu nhiên thuộc chủ đề ${cur.criteria.topics.join(', ')}.` : undefined} /></ElView>
   return (
@@ -268,6 +268,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
           { key: 'open', label: 'Mở', off: true, cell: x => <span className="nw">{dt(x.opens_at)}{x.closes_at ? ` → ${dt(x.closes_at)}` : ''}</span> },
           { key: 'n', label: 'Lượt nộp', thClass: 'c-fit', cell: x => { const c = counts.get(x.id); return <span className="nw">{c?.n ?? 0} · {c?.students.size ?? 0} HS</span> } },
           { key: 'avg', label: 'Điểm TB', thClass: 'c-fit', cell: x => { const c = counts.get(x.id); return c?.n ? (c.sum / c.n).toFixed(1) : '—' } },
+          { key: 'ver', label: 'Phiên bản', thClass: 'c-fit', text: x => 'v' + verNo(rows, x), cell: x => 'v' + verNo(rows, x) },
           { key: 'st', label: 'Trạng thái', thClass: 'c-fit', text: x => ESTATUS[x.status][0], cell: x => <span className={'pill ' + ESTATUS[x.status][1]}>{ESTATUS[x.status][0]}</span> },
         ] as Col<Exam>[]} />
     </>
@@ -401,7 +402,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
     else setMsg(['Đã lưu khoá học.', false])
   }
   async function setStatus(c: Course, status: Course['status']) {
-    if (status === 'published' && c.replaces_id && !confirm('Công bố bản mới này? Khoá đang dùng sẽ tự lưu trữ; tiến độ học của học sinh ở khoá cũ vẫn giữ ở khoá cũ.')) return
+    if (status === 'published' && c.replaces_id && !confirm(`Công bố v${verNo(rows, c)}? v${verNo(rows, c) - 1} đang dùng sẽ tự lưu trữ; tiến độ học của học sinh ở v${verNo(rows, c) - 1} vẫn giữ.`)) return
     const { data, error } = await supabase.from('courses').update({ status }).eq('id', c.id).select('id')
     if (error) setMsg([errText(error.message), true]); else if (!data?.length) setMsg([NOT_OWNER, true]); else load()
   }
@@ -420,7 +421,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
     const ls = lessons.filter(l => l.course_id === c.id).map(l => { const { id: _l, course_id: _cc, ...lr } = l as Lesson & { topic_id?: string | null }
       return { ...lr, course_id: nid, topic_id: lr.topic_id ? tmap.get(lr.topic_id) ?? null : null } })
     if (ls.length) { const r = await supabase.from('course_lessons').insert(ls); if (r.error) return fail(r.error.message) }
-    await load(); setOpen(nid); setMsg(['Đã tạo bản nháp mới từ khoá này (gồm chủ đề và bài học). Sửa xong bấm Công bố, khoá cũ sẽ tự lưu trữ.', false])
+    await load(); setOpen(nid); setMsg([`Đã tạo v${verNo(rows, c) + 1} (nháp) từ khoá này, gồm chủ đề và bài học. Sửa xong bấm Công bố, v${verNo(rows, c)} sẽ tự lưu trữ.`, false])
   }
   async function removeCourse(c: Course, done: () => void) {
     if (!confirm(`Xoá khoá học nháp "${c.title}"? Các bài học trong khoá cũng bị xoá.`)) return
@@ -474,15 +475,15 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
     const tps = topics.filter(t => t.course_id === cur.id)
     const learners = ls.reduce((m, l) => Math.max(m, progress.get(l.id) ?? 0), 0)
     const acts: (Act | false)[] = mine ? [
-      cur.status === 'draft' && { key: 'pub', label: 'Công bố', kind: 'primary', disabled: !ls.length, title: ls.length ? undefined : 'Thêm ít nhất một bài học trước khi công bố', onClick: () => setStatus(cur, 'published') },
+      cur.status === 'draft' && { key: 'pub', label: cur.replaces_id ? `Công bố v${verNo(rows, cur)}` : 'Công bố', kind: 'primary', disabled: !ls.length, title: ls.length ? undefined : 'Thêm ít nhất một bài học trước khi công bố', onClick: () => setStatus(cur, 'published') },
       cur.status === 'published' && { key: 'arch', label: 'Lưu trữ', onClick: () => setStatus(cur, 'archived') },
       cur.status === 'archived' && { key: 'reopen', label: 'Mở lại', onClick: () => setStatus(cur, 'published') },
       cur.status === 'draft' ? { key: 'edit', label: 'Sửa thông tin', icon: 'pencil', onClick: () => editCourse(cur) }
-        : { key: 'newver', label: courseDraftOf(cur) ? 'Mở bản nháp mới' : 'Phát hành bản mới', title: 'Khoá đã công bố không sửa trực tiếp: tạo bản nháp mới để sửa, công bố bản mới thì khoá cũ tự lưu trữ', onClick: () => newCourseVersion(cur) },
+        : { key: 'newver', label: courseDraftOf(cur) ? `Mở v${verNo(rows, cur) + 1} (nháp)` : `Tạo v${verNo(rows, cur) + 1}`, title: 'Khoá đã công bố không sửa trực tiếp: tạo bản nháp mới để sửa, công bố bản mới thì khoá cũ tự lưu trữ', onClick: () => newCourseVersion(cur) },
       cur.status === 'draft' && { key: 'del', label: 'Xoá khoá học nháp', icon: 'trash', kind: 'danger', onClick: () => removeCourse(cur, back) },
     ] : []
     return <>
-      <DetailHead back="Khoá học e-learning" onBack={back} title={cur.title} extra={<span className={'pill ' + ESTATUS[cur.status][1]}>{ESTATUS[cur.status][0]}</span>}
+      <DetailHead back="Khoá học e-learning" onBack={back} title={cur.title} extra={<><b className="elver">v{verNo(rows, cur)}</b> <span className={'pill ' + ESTATUS[cur.status][1]}>{ESTATUS[cur.status][0]}</span></>}
         sub={[...courseMeta(cur), !mine ? 'của cấp trên' : every ? orgName(cur.org_id) : null].filter(Boolean).join(' · ')}
         actions={<div className="tools"><ActionBar items={acts} /></div>} />
       {note}
@@ -496,8 +497,8 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
             {!side && <button type="button" className="pdsidetg" onClick={toggleSide} title="Mở cột thông tin khoá học">‹ Thông tin</button>}
           </div>
           <div className="panel pdcard pdsl"><h4>Chủ đề & bài học
-            {mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã công bố nên không sửa trực tiếp. Bấm <b>{courseDraftOf(cur) ? 'Mở bản nháp mới' : 'Phát hành bản mới'}</b> ở đầu trang để sửa trên bản sao.</InfoTip>}
-            {cur.replaces_id && cur.status === 'draft' && <InfoTip left label="Bản nháp mới">Bản nháp mới thay cho khoá <b>{rows.find(r => r.id === cur.replaces_id)?.title ?? 'cũ'}</b>. Công bố bản này thì khoá cũ tự lưu trữ.</InfoTip>}</h4><LessonEditor key={cur.id} autoAdd={mine && fresh === cur.id && !ls.length} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></div>
+            {mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã công bố nên không sửa trực tiếp. Bấm <b>{courseDraftOf(cur) ? `Mở v${verNo(rows, cur) + 1} (nháp)` : `Tạo v${verNo(rows, cur) + 1}`}</b> ở đầu trang để sửa trên bản sao.</InfoTip>}
+            {cur.replaces_id && cur.status === 'draft' && <InfoTip left label="Bản nháp mới">v{verNo(rows, cur)} (nháp) thay cho v{verNo(rows, cur) - 1} của khoá <b>{rows.find(r => r.id === cur.replaces_id)?.title ?? 'cũ'}</b>. Công bố v{verNo(rows, cur)} thì v{verNo(rows, cur) - 1} tự lưu trữ.</InfoTip>}</h4><LessonEditor key={cur.id} autoAdd={mine && fresh === cur.id && !ls.length} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></div>
           {mine && <CourseProgress key={ls.length} course={cur} />}
         </div>
         {side && <div className="pdside">
@@ -535,6 +536,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
             { key: 'n', label: 'Số bài', text: c => String(lessons.filter(l => l.course_id === c.id).length), cell: c => lessons.filter(l => l.course_id === c.id).length },
             { key: 'who', label: 'Đối tượng', text: c => String(whom(c) || ''), cell: c => whom(c) || '—' },
             { key: 'due', label: 'Hạn hoàn thành', cell: c => c.due_at ? dt(c.due_at) : '—' },
+            { key: 'ver', label: 'Phiên bản', text: c => 'v' + verNo(rows, c), cell: c => 'v' + verNo(rows, c) },
             { key: 'st', label: 'Trạng thái', text: c => ESTATUS[c.status][0], cell: c => <span className={'pill ' + ESTATUS[c.status][1]}>{ESTATUS[c.status][0]}</span> },
           ] as Col<Course>[]} />
           : <div className="tttools">{left && <div className="ttleft">{left}</div>}{right}</div>
@@ -546,7 +548,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
             <header>
               <div><b>{c.title}</b><small>{[...courseMeta(c), `${ls.length} bài`, whom(c)].filter(Boolean).join(' · ')}</small>
                 {c.due_at && <small className={'due ' + (c.status === 'published' ? dueBadge(c.due_at, false)!.tone : '')}>Hạn hoàn thành: {dt(c.due_at)}</small>}</div>
-              <span className={'pill ' + ESTATUS[c.status][1]}>{ESTATUS[c.status][0]}</span>
+              <span className="nw"><b className="elver">v{verNo(rows, c)}</b> <span className={'pill ' + ESTATUS[c.status][1]}>{ESTATUS[c.status][0]}</span></span>
             </header>
             {c.description && <p className="sub">{c.description}</p>}
           </section> })}

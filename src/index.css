@@ -5077,3 +5077,6 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .mdhead-t{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:calc(14px * var(--fz,1));margin-bottom:4px}
 .mdkv{display:grid;grid-template-columns:calc(130px * var(--fz,1)) 1fr;gap:4px 12px;margin:0;font-size:calc(13px * var(--fz,1))}
 .mdkv dt{color:var(--muted)}.mdkv dd{margin:0}
+
+/* Số phiên bản đề luyện / khoá học e-learning (chốt 14/12) */
+.elver{font-size:calc(12px * var(--fz,1));color:var(--muted);font-weight:700}

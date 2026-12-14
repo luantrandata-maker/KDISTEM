@@ -124,7 +124,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const gsOf = (r: R): GradeSt[] => r.slots.map((sl, k) => ({ grade: sl.grade, status: stOf(r.plans[k]) }))
   return <>
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
-    <DataTable<R> key={String(kdi)} id={kdi ? 'ppct-org-kdi' : 'ppct-org-so'} className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
+    <DataTable<R> key={String(kdi)} id={kdi ? 'ppct-org-kdi' : 'ppct-org-so'} className="ppw" report rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
       tree={groupTable<R>(r => [r.y, r.prov], { sel: tsel, onSel: setTsel, label: 'Năm học › Tỉnh, thành phố', unit: 'trường', defOpen: schoolYear() }, { desc: true, label1: y => y.replace('-', '–'), sort2: k => k === NOPROV ? '~' : k })}
       empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
@@ -141,13 +141,13 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
             : !kdi ? r.slots.filter((_, k) => stOf(r.plans[k]) !== 'approved').map(x => 'K' + x.grade).join(', ')   // Sở / Phòng không đọc được bản nháp nên chỉ ghi khối
             : <span className="dash-issues">{REST.map(([st]) => { const gs = r.slots.filter((_, k) => stOf(r.plans[k]) === st)
               return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}</span> },
-        ...(!kdi ? [] : [{ key: 'pend', label: 'Chờ duyệt', w: '7%', text: (r: R) => String(stOrg(r)?.pendingDays ?? ''),
+        ...(!kdi ? [] : [{ key: 'pend', label: 'Chờ duyệt', num: true, w: '7%', text: (r: R) => String(stOrg(r)?.pendingDays ?? ''),
           cell: (r: R) => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
         // Việc của KDI: bấm số xem chủ đề sắp dạy nào chưa ban hành học liệu (theo trạng thái, không theo số phần). Trường chưa ban hành khối nào thì chưa biết sắp dạy gì
         { key: 'miss', label: `Học liệu chưa ban hành (${SOON_WEEKS} tuần tới)`, w: '13%', text: (r: R) => missText(r),
           cell: (r: R) => { const t = missText(r), m = stOrg(r)?.missing
             return m ? <button type="button" className="pill warn linkpill" title="Xem chủ đề chưa ban hành học liệu" onClick={e => { e.stopPropagation(); setNeed({ org: r.o, view: 'missing' }) }}>{t} ›</button> : t === 'Đã ban hành đủ' ? <span className="pill good">Đã ban hành đủ</span> : <span className="sub">{t || '—'}</span> } }] as Col<R>[]),
-        { key: 'prog', label: 'Tiến độ dạy', w: kdi ? '13%' : '26%', text: r => { const x = stOrg(r); return x?.total ? String(pct(x.taught, x.total)) : '' },
+        { key: 'prog', label: 'Tiến độ dạy', num: true, w: kdi ? '13%' : '26%', text: r => { const x = stOrg(r); return x?.total ? String(pct(x.taught, x.total)) : '' },
           cell: r => { const x = stOrg(r), bar = <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} />
             return x?.issues.some(i => i.kind === 'slow') ? <button type="button" className="linkprog" aria-label="Xem tiến độ từng lớp" onClick={e => { e.stopPropagation(); setNeed({ org: r.o, view: 'slow' }) }}>{bar} ›</button> : bar } },
         { key: 'at', label: 'Cập nhật', off: true, w: '8%', text: r => r.last ? fmtDay(r.last) : '', cell: r => r.last ? fmtDay(r.last) : <span className="sub">—</span> },

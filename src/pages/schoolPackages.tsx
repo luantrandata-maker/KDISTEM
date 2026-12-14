@@ -386,7 +386,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
 
   return <>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable id="school-packages-v3" className="spfit" tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
+    <DataTable id="school-packages-v3" className="spfit" report tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
       empty={loaded ? (used.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'}
       left={<>{yearSel}
         <select aria-label="Gói" value={fPkg} onChange={e => setFPkg(e.target.value)}><option value="">Tất cả gói</option>
@@ -418,7 +418,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
         ...tracks.map(t => ({ key: 't' + t.code, label: t.name || trackLabel(t.code), off: true, cell: (r: School) => <Count {...summary(liveOf(r), t)} /> })),
         { key: 'ppct', label: 'Phân phối CT', w: '13%', text: r => ppctText(ppct.get(r.org_id) ?? []), cell: r => <PpctBar grades={ppct.get(r.org_id) ?? []} /> },
         // 183: tiến độ dạy (vạch = kế hoạch) và tình trạng triển khai (cùng quy tắc với Tổng quan)
-        { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = st.byOrg.get(r.org_id); return x?.total ? String(pct(x.taught, x.total)) : '' },
+        { key: 'prog', label: 'Tiến độ dạy', num: true, w: '10%', text: r => { const x = st.byOrg.get(r.org_id); return x?.total ? String(pct(x.taught, x.total)) : '' },
           cell: r => { const x = st.byOrg.get(r.org_id); return <Progress pct={x?.total ? pct(x.taught, x.total) : null} plan={x?.total ? pct(x.planned, x.total) : null} /> } },
         { key: 'stt', label: 'Tình trạng', w: '10%', text: r => stateOf(r.org_id)[0], cell: r => { const [t, tone, why] = stateOf(r.org_id)
           return t === '—' ? <span className="sub">—</span> : <span className={'pill ' + (tone ?? '')} title={why}>{t}</span> } },

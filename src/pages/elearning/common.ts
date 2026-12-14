@@ -92,3 +92,10 @@ export const courseMeta = (c: Course) => [courseSubjects(c).join(', ') || null, 
 /** Khối của câu hỏi (danh sách; dữ liệu cũ chỉ có một khối) */
 export const qGrades = (q: Pick<Question, 'grade' | 'grades'>) => q.grades?.length ? q.grades : q.grade ? [q.grade] : []
 export const gradesText = (g: number[]) => g.length ? 'Khối ' + g.join(', ') : ''
+
+/** Số phiên bản v1, v2… của đề / khoá học (chốt 14/12): đếm theo chuỗi "thay cho" (replaces_id), bản đầu là v1 */
+export function verNo<T extends { id: string; replaces_id?: string | null }>(rows: T[], x: T): number {
+  const by = new Map(rows.map(r => [r.id, r])); let n = 1, cur: T | undefined = x; const seen = new Set<string>()
+  while (cur?.replaces_id && !seen.has(cur.id)) { seen.add(cur.id); n++; cur = by.get(cur.replaces_id) }
+  return n
+}

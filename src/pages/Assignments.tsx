@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { myOrgId } from '../lib/org'
 import { type Year, sameSchoolYear } from '../lib/year'
+import { SubjectStrict, useSubjectGroups } from '../components/Pickers'
+import { MultiSelect } from '../components/MultiSelect'
 
 type Teacher = { id: string; full_name: string; subject: string | null }
 type Cls = { id: string; name: string; year_id: string | null }
@@ -15,7 +17,11 @@ export default function Assignments({ year, years = [] }: { year?: Year | null; 
   const [rows, setRows] = useState<Assign[]>([])
   const [form, setForm] = useState<{ teacher_id: string; class_id: string; subject: string } | null>(null)
   const [err, setErr] = useState('')
-  const [fSubject, setFSubject] = useState(''); const [fClass, setFClass] = useState('')
+  const [fSubject, setFSubject] = useState<string[]>([]); const [fClass, setFClass] = useState('')
+
+  // Môn dạy chọn trong Danh mục môn học (không gõ tay) để tên môn thống nhất; môn cũ gõ tay vẫn hiện, ghi "ngoài danh mục".
+  const { names: catalog } = useSubjectGroups()
+  const inCat = (s?: string | null) => (s && catalog.includes(s) ? s : '')
 
   async function load() {
     const [t, c, a] = await Promise.all([
@@ -42,7 +48,7 @@ export default function Assignments({ year, years = [] }: { year?: Year | null; 
     load()
   }
 
-  const fRows = rows.filter(r => (!fSubject || r.subject === fSubject) && (!fClass || r.class_id === fClass))
+  const fRows = rows.filter(r => (!fSubject.length || fSubject.includes(r.subject)) && (!fClass || r.class_id === fClass))
   const subjects = [...new Set(rows.map(r => r.subject))]
   const byTeacher = (id: string) => fRows.filter(r => r.teacher_id === id)
   const missing = teachers.filter(t => rows.filter(r => r.teacher_id === t.id).length === 0)
@@ -51,21 +57,21 @@ export default function Assignments({ year, years = [] }: { year?: Year | null; 
   return (
     <>
       <div className="bar">
-        <div className="tools"><select value={fSubject} onChange={e => setFSubject(e.target.value)} aria-label="Môn"><option value="">Tất cả môn</option>{subjects.map(x => <option key={x}>{x}</option>)}</select><select value={fClass} onChange={e => setFClass(e.target.value)} aria-label="Lớp"><option value="">Tất cả lớp</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-        <button className="primary" onClick={() => setForm({ teacher_id: teachers[0]?.id ?? '', class_id: classes[0]?.id ?? '', subject: teachers[0]?.subject ?? '' })}>Thêm phân công</button>
+        <div className="tools"><MultiSelect value={fSubject} onChange={setFSubject} options={subjects.map(x => [x, x])} placeholder="Môn" ariaLabel="Môn" /><select value={fClass} onChange={e => setFClass(e.target.value)} aria-label="Lớp"><option value="">Tất cả lớp</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+        <button className="primary" onClick={() => setForm({ teacher_id: teachers[0]?.id ?? '', class_id: classes[0]?.id ?? '', subject: inCat(teachers[0]?.subject) })}>Thêm phân công</button>
       </div>
       {missing.length > 0 && (
         <div className="panel warnbox">{missing.length} giáo viên chưa được phân công: {missing.map(t => t.full_name).join(', ')}</div>
       )}
       {form && (
         <form className="panel formgrid" onSubmit={add}>
-          <select value={form.teacher_id} onChange={e => setForm({ ...form, teacher_id: e.target.value, subject: teachers.find(t => t.id === e.target.value)?.subject ?? '' })}>
+          <select value={form.teacher_id} onChange={e => setForm({ ...form, teacher_id: e.target.value, subject: inCat(teachers.find(t => t.id === e.target.value)?.subject) })}>
             {teachers.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}
           </select>
           <select value={form.class_id} onChange={e => setForm({ ...form, class_id: e.target.value })}>
             {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <input required placeholder="Môn dạy" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} />
+          <SubjectStrict required ariaLabel="Môn dạy" emptyLabel="— Môn dạy —" value={form.subject} onChange={v => setForm({ ...form, subject: v })} />
           <div><button className="primary" type="submit">Lưu</button> <button type="button" onClick={() => setForm(null)}>Huỷ</button></div>
           {err && <p className="msg">{err}</p>}
         </form>
@@ -78,7 +84,7 @@ export default function Assignments({ year, years = [] }: { year?: Year | null; 
               <td><b>{t.full_name}</b><br /><small>{byTeacher(t.id).length} phân công</small></td>
               <td>
                 {byTeacher(t.id).map(a => (
-                  <span className="chip" key={a.id} style={{ background: colorOf(a.subject)[0], color: colorOf(a.subject)[1] }}>{a.subject} · {a.classes?.name}
+                  <span className="chip" key={a.id} style={{ background: colorOf(a.subject)[0], color: colorOf(a.subject)[1] }}>{a.subject} · {a.classes?.name}{catalog.length > 0 && !catalog.includes(a.subject) && <small title="Môn gõ tay trước đây, không có trong Danh mục môn học"> · ngoài danh mục</small>}
                     <button className="x" onClick={() => remove(a.id)} aria-label={`Xoá phân công ${a.classes?.name}`}>×</button></span>
                 ))}
                 {byTeacher(t.id).length === 0 && <small>Chưa phân công</small>}

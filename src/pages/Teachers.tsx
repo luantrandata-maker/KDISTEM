@@ -5,6 +5,7 @@ import { k12Sync } from '../lib/k12'
 import ImportExcel from '../components/ImportExcel'
 import { importSummary, downloadXlsx, type Column } from '../lib/sheet'
 import { Icon } from '../components/Icon'
+import { SubjectStrict } from '../components/Pickers'
 
 const COLS: Column[] = [
   { key: 'name', label: 'Họ tên', aliases: ['Họ và tên', 'Tên giáo viên'], required: true, width: 28 },
@@ -81,7 +82,7 @@ export default function Teachers() {
         <form className="panel formgrid" onSubmit={save}>
           <input required placeholder="Họ và tên" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} />
           <input type="email" placeholder="Email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
-          <input placeholder="Bộ môn" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} />
+          <SubjectStrict ariaLabel="Bộ môn" emptyLabel="— Bộ môn —" value={form.subject} onChange={v => setForm({ ...form, subject: v })} />
           <input type="number" min={1} max={12} placeholder="Khối phụ trách" value={form.grade} onChange={e => setForm({ ...form, grade: e.target.value })} />
           <div><button className="primary" type="submit">Lưu</button> <button type="button" onClick={() => setForm(null)}>Huỷ</button></div>
           {err && <p className="msg">{err}</p>}

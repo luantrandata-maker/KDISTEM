@@ -95,8 +95,10 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
 export const ONLY_PH1 = import.meta.env.VITE_ONLY_PH1 === '1'
 if (ONLY_PH1) {
   const keep = new Set(Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items))
+  // Cổng Trường giữ thêm Phân công giảng dạy (giáo viên · lớp · môn): giáo viên chỉ thấy phân phối, học liệu của lớp được phân công
+  const keepOf = (r: RoleKey) => r === 'school_admin' ? new Set([...keep, 'Phân công giảng dạy']) : keep
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
-    const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keep.has(i)) })).filter(g => g.items.length)
+    const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keepOf(r).has(i)) })).filter(g => g.items.length)
     if (gs.length) NAV[r] = gs
   })
   // Site chỉ phân hệ 1: cổng Giáo viên không còn Tổng quan chung nên gọi gọn là Tổng quan (như cổng KDI)

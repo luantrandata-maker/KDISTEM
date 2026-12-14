@@ -1,4 +1,4 @@
-// Cây nhóm theo Cấp → Khối (hoặc chỉ Khối với `flat`) đặt bên trái bảng (DataTable `aside`): đếm số dòng, bấm một mục để lọc bảng.
+// Cây nhóm theo Khối (chốt 14/12: bỏ tầng Cấp ở mọi bảng) đặt bên trái bảng (DataTable `aside`): đếm số dòng, bấm một mục để lọc bảng.
 // Dòng dạy từ 2 khối trở lên trong cùng một cấp vào "Liên khối"; trải nhiều cấp vào "Liên cấp"; chưa có khối vào "Chưa rõ khối".
 // `flat` (09/12): cây chỉ có Khối, không có tầng Cấp; dòng nhiều khối (cùng hoặc khác cấp) vào một mục "Liên khối".
 import { useState, type ReactNode } from 'react'
@@ -23,10 +23,13 @@ export type GradeSel = ReturnType<typeof useGradeSel>
 export function useGradeSel(id: string, flat?: boolean) {
   const { all } = useEduLevels()
   const key = 'gt:' + id
-  const [sel, setSelS] = useState(() => { try { return localStorage.getItem(key) ?? 'all' } catch { return 'all' } })
+  // Cây chỉ Khối (chốt 14/12): mục đã lưu theo kiểu Cấp › Khối cũ thì đổi sang mục tương ứng
+  const norm = (k: string) => k.startsWith('lv:') ? 'all' : k.startsWith('multi:') || k === 'cross' ? 'multi' : k
+  const [sel, setSelS] = useState(() => { try { return norm(localStorage.getItem(key) ?? 'all') } catch { return 'all' } })
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const setSel = (k: string) => { setSelS(k); try { localStorage.setItem(key, k) } catch { /* chỉ trong phiên */ } }
-  return { all, sel, setSel, open, setOpen, flat: !!flat }
+  void flat   // mọi cây đều chỉ Khối (chốt 14/12), tham số giữ cho các chỗ gọi cũ
+  return { all, sel, setSel, open, setOpen, flat: true }
 }
 
 /** Cây nhóm theo khối cho một bảng. `filter` lọc dòng theo mục đang chọn; `tree` đặt vào `aside` của DataTable. */

@@ -129,7 +129,7 @@ function AudiencePicker({ orgId, classes: allClasses, groups: allGroups, value, 
   return (
     <div>
       <div className="tools">
-        <label className="field inline"><input type="radio" checked={!targeted} onChange={() => { setTargeted(false); onChange({ class_ids: null, group_ids: null, student_ids: null }) }} /> Tất cả học sinh của trường</label>
+        <label className="field inline"><input type="radio" checked={!targeted} onChange={() => { setTargeted(false); onChange({ class_ids: null, group_ids: null, student_ids: null }) }} /> {grades?.length ? `Tất cả học sinh khối ${grades.join(', ')}` : 'Tất cả học sinh của trường'}</label>
         <label className="field inline"><input type="radio" checked={targeted} onChange={() => setTargeted(true)} /> Chọn lớp, nhóm hoặc học sinh</label>
       </div>
       {targeted && <div className="audience">
@@ -149,7 +149,7 @@ function AudiencePicker({ orgId, classes: allClasses, groups: allGroups, value, 
           {st.length > 0 && <div>{st.map(id => { const s = known.get(id)
             return <span className="chip" key={id}>{s ? `${s.full_name}${s.classes ? ' · ' + s.classes.name : ''}` : 'Học sinh'}<button type="button" className="x" onClick={() => set({ student_ids: st.filter(x => x !== id) })} aria-label="Bỏ học sinh">×</button></span> })}</div>}
         </div>
-        {!cls.length && !grp.length && !st.length && <p className="msg">Chưa chọn lớp, nhóm hay học sinh nào — nội dung sẽ dành cho tất cả học sinh của trường.</p>}
+        {!cls.length && !grp.length && !st.length && <p className="msg">Chưa chọn lớp, nhóm hay học sinh nào — nội dung sẽ dành cho {grades?.length ? `tất cả học sinh khối ${grades.join(', ')}` : 'tất cả học sinh của trường'}.</p>}
       </div>}
     </div>
   )

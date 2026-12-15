@@ -1,3 +1,5 @@
+// Học sinh (chốt 15/12, theo CLAUDE.md): bảng chuẩn có cây Khối › Lớp bên trái (thay ô chọn lớp và phân trang),
+// bấm dòng → chi tiết học sinh (thông tin, trạng thái một lần bấm, Đồng ý & dữ liệu cá nhân), thêm / sửa trang riêng.
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { myOrgId } from '../lib/org'
@@ -5,7 +7,14 @@ import ImportExcel from '../components/ImportExcel'
 import { type Year, sameSchoolYear } from '../lib/year'
 import StudentPrivacy, { type Consent, ConsentBadge, loadConsents, CONSENT_COLS, importConsents, printConsentForms } from './StudentPrivacy'
 import { norm, importSummary, downloadXlsx, type Column } from '../lib/sheet'
-import { Icon } from '../components/Icon'
+import { DataTable, type Col } from '../components/DataTable'
+import { HeadAction } from '../components/PageFrame'
+import { ElView, HeadSave } from '../components/ElView'
+import { ActionBar } from '../components/ActionBar'
+import { StatusSwitch, type StatusStep } from '../components/StatusSwitch'
+import { MoreMenu } from '../components/MoreMenu'
+import { InfoTip } from '../components/InfoTip'
+import { groupTable, useGroupSel } from '../components/GroupTree'
 
 const COLS: Column[] = [
   { key: 'code', label: 'Mã học sinh', aliases: ['Mã HS', 'Ma hoc sinh', 'MSHS'] },
@@ -13,49 +22,71 @@ const COLS: Column[] = [
   { key: 'cls', label: 'Lớp', aliases: ['Tên lớp'], required: true },
 ]
 
-type St = { id: string; full_name: string; student_code: string | null; class_id: string | null; status: string; classes: { name: string; grade: number } | null }
-const STATUS: Record<string, string> = { studying: 'Đang học', transferred: 'Chuyển trường', graduated: 'Đã tốt nghiệp' }
+type St = { id: string; full_name: string; student_code: string | null; class_id: string | null; status: string; classes: { name: string; grade: number; year_id: string | null } | null }
+const STATUS: Record<string, string> = { studying: 'Đang học', transferred: 'Chuyển trường', graduated: 'Đã tốt nghiệp', erased: 'Đã xoá dữ liệu' }
 const ERASED = 'erased'   // 039: đã xoá dữ liệu cá nhân
-const PAGE = 20
-type Cls = { id: string; name: string; year_id: string | null }
+type Cls = { id: string; name: string; grade: number; year_id: string | null }
+type Form = { id?: string; full_name: string; student_code: string; class_id: string }
+const pillOf = (s: St) => <span className={'pill ' + (s.status === 'studying' ? 'good' : 'inactive')}>{STATUS[s.status] ?? s.status}</span>
 
-export default function Students({ year, years = [] }: { year?: Year | null; years?: Year[] }) {
+export default function Students({ orgId, year, years = [] }: { orgId?: string | null; year?: Year | null; years?: Year[] }) {
+  const [org, setOrg] = useState<string | null>(null)
   const [rows, setRows] = useState<St[]>([])
   const [classes, setClasses] = useState<Cls[]>([])
-  const [cls, setCls] = useState('')
-  const [q, setQ] = useState('')
-  const [form, setForm] = useState<{ full_name: string; student_code: string; class_id: string } | null>(null)
-  const [err, setErr] = useState('')
-  const [page, setPage] = useState(1)
+  const [loaded, setLoaded] = useState(false)
+  const [form, setForm] = useState<Form | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const [privacy, setPrivacy] = useState(false)
+  const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [consents, setConsents] = useState<Record<string, Consent>>({})
-  const [sel, setSel] = useState<string | null>(null)
   const [school, setSchool] = useState('')
+  const [sel, setSel] = useGroupSel('students')
 
   async function load() {
-    const [s, c] = await Promise.all([
-      supabase.from('students').select('id, full_name, student_code, class_id, status, classes(name, grade)').order('student_code'),
-      supabase.from('classes').select('id, name, year_id').order('name'),
+    const o = orgId ?? await myOrgId(); setOrg(o)
+    const [s, c, n] = await Promise.all([
+      supabase.from('students').select('id, full_name, student_code, class_id, status, classes(name, grade, year_id)').eq('org_id', o).order('full_name'),
+      supabase.from('classes').select('id, name, grade, year_id').eq('org_id', o).order('name'),
+      supabase.from('organizations').select('name').eq('id', o).maybeSingle(),
     ])
-    setRows((s.data as unknown as St[]) ?? []); setClasses((c.data as Cls[]) ?? [])
-    setConsents(await loadConsents())
+    setRows((s.data as unknown as St[]) ?? []); setClasses((c.data as Cls[]) ?? []); setSchool((n.data as { name: string } | null)?.name ?? '')
+    setConsents(await loadConsents()); setLoaded(true)
   }
-  useEffect(() => { myOrgId().then(id => supabase.from('organizations').select('name').eq('id', id).single()).then(({ data }) => setSchool((data as { name: string } | null)?.name ?? '')) }, [])
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [orgId])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    if (!form) return
-    const { error } = await supabase.from('students').insert({ org_id: await myOrgId(), ...form, student_code: form.student_code || null })
-    if (error) return setErr(error.message)
-    setForm(null); setErr(''); load()
+  const yClasses = classes.filter(c => sameSchoolYear(years, c.year_id, year ?? null))
+  // Học sinh của lớp thuộc năm học đang chọn; học sinh chưa xếp lớp vẫn hiện (nhánh "Chưa xếp lớp")
+  const all = rows.filter(r => !r.classes || sameSchoolYear(years, r.classes.year_id, year ?? null))
+  const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
+
+  async function save() {
+    if (!form || !org) return
+    if (!form.full_name.trim()) return setMsg(['Nhập họ tên.', true])
+    const body = { full_name: form.full_name.trim(), student_code: form.student_code.trim() || null, class_id: form.class_id || null }
+    const { data, error } = form.id
+      ? await supabase.from('students').update(body).eq('id', form.id).select('id')
+      : await supabase.from('students').insert({ ...body, org_id: org }).select('id')
+    if (error) return setMsg([error.message, true])
+    setForm(null); setMsg(null); if (data?.[0]) setOpen((data[0] as { id: string }).id); load()
+  }
+  async function remove(s: St) {
+    if (!confirm(`Xoá học sinh ${s.full_name}?`)) return
+    const { error } = await supabase.from('students').delete().eq('id', s.id)
+    if (error) return setMsg([error.message, true])
+    setOpen(null); load()
+  }
+  async function setStatus(s: St, status: string) {
+    const { error } = await supabase.from('students').update({ status }).eq('id', s.id)
+    if (error) return error.message
+    load()
   }
   async function importRecords(recs: (Record<string, string> & { _line: number })[]) {
     // Lớp của năm học đang chọn được ưu tiên khi trùng tên với lớp năm cũ
     const short = (n: string) => norm(n.replace(/^lớp\s*/i, ''))
-    const ordered = [...classes.filter(c => !sameSchoolYear(years, c.year_id, year ?? null)), ...classes.filter(c => sameSchoolYear(years, c.year_id, year ?? null))]
+    const ordered = [...classes.filter(c => !sameSchoolYear(years, c.year_id, year ?? null)), ...yClasses]
     const byName = new Map(ordered.map(c => [short(c.name), c.id]))
     const byCode = new Map(rows.filter(r => r.student_code).map(r => [r.student_code!, r]))
-    const org = await myOrgId(); const bad: string[] = []; const newCls: string[] = []; let moved = 0
+    const bad: string[] = []; const newCls: string[] = []; let moved = 0
     // Lớp chưa có: tạo trong năm học đang chọn (khối lấy từ tên lớp, vd 6A1 → 6)
     for (const r of recs) {
       const k = short(r.cls ?? '')
@@ -66,7 +97,7 @@ export default function Students({ year, years = [] }: { year?: Year | null; yea
       if (!error && data) { byName.set(k, data.id); newCls.push(r.cls.trim()) }
     }
     const seen = new Set<string>()
-    const list: { org_id: string; student_code: string | null; full_name: string; class_id: string }[] = []
+    const list: { org_id: string | null; student_code: string | null; full_name: string; class_id: string }[] = []
     for (const r of recs) {
       const cid = byName.get(short(r.cls ?? ''))
       if (!r.name) { bad.push(`dòng ${r._line}: thiếu họ tên`); continue }
@@ -88,72 +119,67 @@ export default function Students({ year, years = [] }: { year?: Year | null; yea
     return importSummary(list.length, 'học sinh mới', bad) + (moved ? ` Cập nhật lớp/họ tên ${moved} học sinh đã có.` : '')
       + (newCls.length ? ` Đã tạo ${newCls.length} lớp mới: ${newCls.slice(0, 6).join(', ')}${newCls.length > 6 ? '…' : ''}.` : '')
   }
-  async function exportXlsx() {
-    await downloadXlsx('danh-sach-hoc-sinh', [...COLS, { key: 'st', label: 'Trạng thái' }],
-      all.map(r => [r.student_code, r.full_name, r.classes?.name, STATUS[r.status] ?? r.status]))
-  }
-  async function remove(s: St) {
-    if (!confirm(`Xoá học sinh ${s.full_name}?`)) return
-    await supabase.from('students').delete().eq('id', s.id); load()
+
+  if (form) return <ElView back={form.id ? form.full_name : 'Học sinh'} onBack={() => { setForm(null); setMsg(null) }} title={form.id ? 'Sửa học sinh' : 'Thêm học sinh'}
+    actions={<HeadSave onCancel={() => { setForm(null); setMsg(null) }} onSave={save} />}>
+    {note}
+    <section className="panel formgrid g3">
+      <label className="field"><span>Họ và tên *</span><input required value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></label>
+      <label className="field"><span>Mã học sinh</span><input value={form.student_code} onChange={e => setForm({ ...form, student_code: e.target.value })} /></label>
+      <label className="field"><span>Lớp</span><select value={form.class_id} onChange={e => setForm({ ...form, class_id: e.target.value })}>
+        <option value="">— Chưa xếp lớp —</option>{yClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    </section>
+  </ElView>
+
+  const cur = open ? rows.find(r => r.id === open) : undefined
+  if (cur) {
+    // Trạng thái một lần bấm: Đang học → Chuyển trường / Tốt nghiệp; trạng thái khác → Học lại
+    const steps: StatusStep[] = cur.status === ERASED ? [] : cur.status === 'studying'
+      ? [{ label: 'Chuyển trường', tone: 'stop', confirm: `Ghi ${cur.full_name} chuyển trường?`, run: () => setStatus(cur, 'transferred') },
+        { label: 'Tốt nghiệp', tone: 'stop', confirm: `Ghi ${cur.full_name} đã tốt nghiệp?`, run: () => setStatus(cur, 'graduated') }]
+      : [{ label: 'Học lại', run: () => setStatus(cur, 'studying') }]
+    return <ElView back="Học sinh" onBack={() => { setOpen(null); setPrivacy(false); setMsg(null) }} title={cur.full_name} sub={[cur.student_code, cur.classes?.name].filter(Boolean).join(' · ')}
+      actions={<><StatusSwitch now={STATUS[cur.status] ?? cur.status} tone={cur.status === 'studying' ? 'ok' : 'off'} steps={steps} onError={m => setMsg([m, true])} />
+        <ActionBar items={[cur.status !== ERASED && { key: 'priv', label: 'Đồng ý & dữ liệu', onClick: () => setPrivacy(true) },
+          { key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ id: cur.id, full_name: cur.full_name, student_code: cur.student_code ?? '', class_id: cur.class_id ?? '' }) } },
+          { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
+      {note}
+      {privacy && <StudentPrivacy s={cur} consent={consents[cur.id]} canErase onClose={() => setPrivacy(false)} onChanged={load} />}
+      <div className="panel pdcard"><dl className="pddl">
+        <dt>Mã học sinh</dt><dd>{cur.student_code || '—'}</dd>
+        <dt>Lớp</dt><dd>{cur.classes?.name ?? 'Chưa xếp lớp'}</dd>
+        <dt>Khối</dt><dd>{cur.classes?.grade ?? '—'}</dd>
+        <dt>Đồng ý của cha mẹ</dt><dd>{cur.status === ERASED ? '—' : <ConsentBadge c={consents[cur.id]} />}</dd>
+      </dl></div>
+    </ElView>
   }
 
-  async function setStatus(st: St, status: string) { await supabase.from('students').update({ status }).eq('id', st.id); load() }
-  const all = rows.filter(r => (!cls || r.class_id === cls) && (r.full_name + (r.student_code ?? '')).toLowerCase().includes(q.toLowerCase()))
   const active = all.filter(r => r.status === 'studying')
-  const pages = Math.max(1, Math.ceil(all.length / PAGE)); const cur = Math.min(page, pages)
-  const shown = all.slice((cur - 1) * PAGE, cur * PAGE)
-
-  return (
-    <>
-      <div className="bar">
-        <div>
-          <input className="search" placeholder="Tìm theo tên hoặc mã học sinh…" value={q} onChange={e => { setQ(e.target.value); setPage(1) }} />{' '}
-          <select value={cls} onChange={e => { setCls(e.target.value); setPage(1) }} aria-label="Lọc theo lớp">
-            <option value="">Tất cả lớp</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </div>
-        <div className="tools">
-          <ImportExcel columns={COLS} template="mau-nhap-hoc-sinh" sample={[['HS9A001', 'Nguyễn Minh Anh', classes[0]?.name ?? 'Lớp 9A']]}
-            onRecords={importRecords} onMessage={m => setErr(m)} />
-          <button onClick={exportXlsx} disabled={!all.length}>Xuất Excel</button>
-          <ImportExcel label="Nhập đồng ý PH" templateLabel="Mẫu đồng ý PH" columns={CONSENT_COLS} template="mau-dong-y-phu-huynh"
-            sample={all.filter(r => r.status === 'studying' && !consents[r.id]).map(r => [r.student_code ?? '', r.full_name, '', 'Mẹ', '', '', 'Giấy có chữ ký'])}
-            onRecords={async recs => { const m = await importConsents(recs, rows, consents); load(); return m }} onMessage={m => setErr(m)} />
-          <button onClick={() => { if (!printConsentForms(school, all.filter(r => r.status === 'studying'))) setErr('Trình duyệt chặn cửa sổ in — cho phép cửa sổ bật lên.') }}
-            disabled={!all.length} title="In giấy đồng ý cho các học sinh đang lọc (theo lớp)">In giấy đồng ý</button>
-          <button className="primary" onClick={() => setForm({ full_name: '', student_code: '', class_id: classes[0]?.id ?? '' })}>Thêm học sinh</button>
-        </div>
-      </div>
-      {err && !form && <p className="sub"><b>{err}</b></p>}
-      <p className="sub covhint">Đồng ý của cha mẹ: {active.filter(r => consents[r.id]).length}/{active.length} học sinh đang học{cls ? ' của lớp đang lọc' : ''} đã có.
-        Lọc theo lớp rồi bấm <i>In giấy đồng ý</i> để phát cho phụ huynh ký; thu lại thì nhập bằng <i>Nhập đồng ý PH</i> (file mẫu có sẵn học sinh chưa có đồng ý).</p>
-      {sel && rows.find(r => r.id === sel) && <StudentPrivacy s={rows.find(r => r.id === sel)!} consent={consents[sel]} canErase
-        onClose={() => setSel(null)} onChanged={load} />}
-      
-      {form && (
-        <form className="panel formgrid" onSubmit={add}>
-          <input required placeholder="Họ và tên" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} />
-          <input placeholder="Mã học sinh" value={form.student_code} onChange={e => setForm({ ...form, student_code: e.target.value })} />
-          <select value={form.class_id} onChange={e => setForm({ ...form, class_id: e.target.value })}>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <div><button className="primary" type="submit">Lưu</button> <button type="button" onClick={() => setForm(null)}>Huỷ</button></div>
-          {err && <p className="msg">{err}</p>}
-        </form>
-      )}
-      <table>
-        <thead><tr><th>Học sinh</th><th>Lớp</th><th>Khối</th><th>Trạng thái</th><th>Đồng ý PH</th><th></th></tr></thead>
-        <tbody>
-          {shown.map(s => (
-            <tr key={s.id}><td><b>{s.full_name}</b><br /><small>{s.student_code}</small></td><td>{s.classes?.name ?? '—'}</td><td>{s.classes?.grade ?? '—'}</td>
-              <td>{s.status === ERASED ? <small>Đã xoá dữ liệu</small>
-                : <select value={s.status} onChange={e => setStatus(s, e.target.value)}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</td>
-              <td>{s.status !== ERASED && <ConsentBadge c={consents[s.id]} />}</td>
-              <td className="nowrap">{s.status !== ERASED && <button onClick={() => setSel(s.id)}>Đồng ý & dữ liệu</button>} <button aria-label="Xoá" title="Xoá" className="abtn abdanger iconbtn" onClick={() => remove(s)}><Icon n="trash" size={17} /></button></td></tr>
-          ))}
-          {shown.length === 0 && <tr><td colSpan={6}>Không có học sinh phù hợp.</td></tr>}
-        </tbody>
-      </table>
-      <div className="bar" style={{ marginTop: 10 }}><small>Hiển thị {shown.length}/{PAGE} (trang {cur}/{pages}) · Tổng {all.length} học sinh</small>
-        <div className="tools"><button disabled={cur <= 1} onClick={() => setPage(cur - 1)}>‹ Trước</button><button disabled={cur >= pages} onClick={() => setPage(cur + 1)}>Sau ›</button></div></div>
-    </>
-  )
+  const cols: Col<St>[] = [
+    { key: 'name', label: 'Học sinh', fixed: true, text: s => s.full_name + ' ' + (s.student_code ?? ''), cell: s => <b title={s.student_code ?? undefined}>{s.full_name}</b> },
+    { key: 'code', label: 'Mã học sinh', text: s => s.student_code ?? '', cell: s => s.student_code || '—' },
+    { key: 'cls', label: 'Lớp', text: s => s.classes?.name ?? '', cell: s => s.classes?.name ?? '—' },
+    { key: 'st', label: 'Trạng thái', text: s => STATUS[s.status] ?? s.status, cell: pillOf },
+    { key: 'cs', label: 'Đồng ý PH', text: s => consents[s.id] ? 'Đã có' : 'Chưa có', cell: s => s.status === ERASED ? '—' : <ConsentBadge c={consents[s.id]} /> },
+  ]
+  const tree = groupTable<St>(s => [s.classes ? String(s.classes.grade) : '', s.classes?.name], { sel, onSel: setSel, label: 'Khối › Lớp', unit: 'học sinh' },
+    { label1: k => 'Khối ' + k, none: 'Chưa xếp lớp', sort2: k => k })
+  return <>
+    <HeadAction>
+      <ImportExcel menu label="Nhập từ file" columns={COLS} template="mau-nhap-hoc-sinh" sample={[['HS6A001', 'Nguyễn Minh Anh', yClasses[0]?.name ?? '6A1']]}
+        onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} />
+      <ImportExcel menu label="Nhập đồng ý PH" templateLabel="Mẫu đồng ý PH" columns={CONSENT_COLS} template="mau-dong-y-phu-huynh"
+        sample={active.filter(r => !consents[r.id]).map(r => [r.student_code ?? '', r.full_name, '', 'Mẹ', '', '', 'Giấy có chữ ký'])}
+        onRecords={async recs => { const m = await importConsents(recs, rows, consents); load(); return m }} onMessage={(m, e) => setMsg([m, !!e])} />
+      <MoreMenu>
+        <button type="button" disabled={!all.length} onClick={() => downloadXlsx('danh-sach-hoc-sinh', [...COLS, { key: 'st', label: 'Trạng thái' }], all.map(r => [r.student_code, r.full_name, r.classes?.name, STATUS[r.status] ?? r.status]))}>Xuất Excel</button>
+        <button type="button" disabled={!active.length} onClick={() => { if (!printConsentForms(school, active)) setMsg(['Trình duyệt chặn cửa sổ in — cho phép cửa sổ bật lên.', true]) }}>In giấy đồng ý</button>
+      </MoreMenu>
+      <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ full_name: '', student_code: '', class_id: yClasses[0]?.id ?? '' }) }}>+ Thêm học sinh</button>
+    </HeadAction>
+    {note}
+    <DataTable fit id="students-v2" rows={all} rowKey={s => s.id} cols={cols} noun="học sinh" tree={tree} onRow={s => { setMsg(null); setPrivacy(false); setOpen(s.id) }}
+      left={<InfoTip>Đồng ý của cha mẹ: {active.filter(r => consents[r.id]).length}/{active.length} học sinh đang học đã có. Bấm ⋯ › In giấy đồng ý để phát cho phụ huynh ký; thu lại thì Nhập đồng ý PH (file mẫu có sẵn học sinh chưa có đồng ý).</InfoTip>}
+      empty={!loaded ? 'Đang tải…' : 'Không có học sinh phù hợp.'} />
+  </>
 }

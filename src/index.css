@@ -5335,3 +5335,34 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .pgadd{display:flex;gap:8px;align-items:center;margin:0 0 8px}.pgadd>:first-child{flex:1;max-width:520px}
 .pgtools{display:inline-flex;gap:10px}.pgvers{margin:0 0 8px}
 @media (max-width:760px){.pgtop{grid-template-columns:1fr}}
+
+/* Khung chia đôi (chốt 15/12, components/SplitPane.tsx): bảng bên trái, chi tiết / form của dòng đang chọn bên phải */
+.ttsplitb{display:grid;grid-template-columns:minmax(300px,40%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0}
+.ttfill>.ttsplitb{flex:1}
+.ttsplitb>.wrap,.ttsplitb>.ttbody,.ttsplitb>.fitscreen{min-width:0;min-height:0}
+.ttfill>.ttsplitb>.wrap{overflow:auto}
+.ttpane{border-left:1px solid var(--line);min-width:0;min-height:0;overflow:auto;background:var(--surface)}
+.ttable>tbody>tr.ttrowsel>td{background:#e8effa}
+.ttable>tbody>tr.ttrowsel>td:first-child{box-shadow:inset 3px 0 var(--primary)}
+.ttable>tbody>tr.ttrowsel>td:first-child .tdc{font-weight:600}
+.splitpane{display:flex;flex-direction:column;min-height:100%}
+.sphead{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;min-height:calc(44px * var(--fz,1));padding:6px 10px 6px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.sphead>h2{margin:0;font-size:calc(16px * var(--fz,1));font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sphead>.spacts{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.sphead>.spx{flex:none;width:calc(30px * var(--fz,1));height:calc(30px * var(--fz,1));display:grid;place-items:center;padding:0;border:0;background:none;color:var(--muted);border-radius:6px;cursor:pointer}
+.sphead>.spx:hover{background:var(--soft);color:inherit}
+.sphead>.spx svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.spbody{padding:12px 14px 14px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.spbody>.formgrid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.spbody>.formgrid .s2{grid-column:span 2}
+.spinfo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;margin:0}
+.spinfo>div{min-width:0}.spinfo dt{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.spinfo dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.spsechead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.spsechead>h3{margin:0;font-size:calc(13.5px * var(--fz,1));font-weight:600}
+.spsechead>:last-child:not(h3){margin-left:auto}
+.spsec .tt,.spsec .ttpro{margin:0}
+.splink{border:0;background:none;padding:0;color:var(--primary);font-weight:500;cursor:pointer}
+.splink:disabled{color:var(--muted);cursor:default}
+@media (max-width:900px){.ttsplitb{grid-template-columns:minmax(0,1fr)}.ttsplitb>:not(.ttpane){display:none}.ttpane{border-left:0}.spinfo,.spbody>.formgrid.g3{grid-template-columns:minmax(0,1fr)}}
+.spbody>.panel,.spbody>section.panel{border:0;border-radius:0;padding:0;margin:0;background:none;box-shadow:none}

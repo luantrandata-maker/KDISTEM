@@ -366,7 +366,8 @@ const SCHOOL: PageMap = {
   'Khảo sát': SurveyManager,
   'Năng lực học sinh': ClassCompetencies,
   'Dashboard Trường': Dashboard,
-  'Giáo viên': framed(Teachers),
+  // Giáo viên (15/12): tab Danh sách · Phân công (mục Phân công giảng dạy riêng đã gộp vào đây)
+  'Giáo viên': (p: any) => <FramedTabs {...p} tabs={[['Danh sách', Teachers], ['Phân công', Assignments]]} />,
   'Lớp học': framed(Classes),
   'Quản lý Phòng STEM': Rooms,
   'Quản lý Thiết bị': Equipment,
@@ -375,7 +376,6 @@ const SCHOOL: PageMap = {
   'Vận chuyển vật tư': TransfersPage,
   'Kiểm kê': StocktakePage,
   'Bảo hành thiết bị': Warranty,
-  'Phân công giảng dạy': framed(Assignments),
   'Thời khóa biểu': Timetable,
   'Duyệt đăng ký dạy STEM': Registrations,
   'Học sinh': framed(Students),

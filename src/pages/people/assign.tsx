@@ -4,16 +4,16 @@ import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ONLY_PH1 } from '../../lib/nav'
 import { trackName } from '../../lib/stemTracks'
-import { ElView, HeadSave } from '../../components/ElView'
+import { SplitForm } from '../../components/SplitPane'
 import { MultiSelect } from '../../components/MultiSelect'
 import { SubjectStrict } from '../../components/Pickers'
 import { DataTable } from '../../components/DataTable'
 import { type Year } from '../../lib/year'
 import { addAssigns, assignLabel, classTracks, type PAssign, type People } from './data'
 
-/** Trang thêm phân công. Site xem thử: chọn loại chương trình (theo gói của khối); site chính: chọn môn */
-export function AssignForm({ p, year, teacherId, classIds, back, onDone }: {
-  p: People; year?: Year | null; teacherId?: string; classIds?: string[]; back: string; onDone: (msg?: string) => void
+/** Form thêm phân công (khung phải của bảng). Site xem thử: chọn loại chương trình (theo gói của khối); site chính: chọn môn */
+export function AssignForm({ p, year, teacherId, classIds, onDone }: {
+  p: People; year?: Year | null; teacherId?: string; classIds?: string[]; onDone: (msg?: string) => void
 }) {
   const [tid, setTid] = useState(teacherId ?? '')
   const [cls, setCls] = useState<string[]>(classIds ?? [])
@@ -33,9 +33,7 @@ export function AssignForm({ p, year, teacherId, classIds, back, onDone }: {
     if (r.error) return setErr(r.error)
     onDone(`Đã thêm ${r.n} phân công${r.skip ? `, bỏ qua ${r.skip} (đã có hoặc khối của lớp không có loại đó)` : ''}.`)
   }
-  return <ElView back={back} onBack={() => onDone()} title="Thêm phân công" actions={<HeadSave onCancel={() => onDone()} onSave={save} />}>
-    {err && <p className="msg" role="status">{err}</p>}
-    <section className="panel formgrid g3">
+  return <SplitForm title="Thêm phân công" onCancel={() => onDone()} onSave={save} err={err}>
       <label className="field"><span>Giáo viên *</span><select value={tid} disabled={!!teacherId} onChange={e => setTid(e.target.value)}>
         <option value="">— Chọn giáo viên —</option>{p.teachers.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
       <div className="field"><span>Lớp *</span>
@@ -45,8 +43,7 @@ export function AssignForm({ p, year, teacherId, classIds, back, onDone }: {
           <MultiSelect value={subs.filter(s => tracks.includes(s))} onChange={setSubs} options={tracks.map(t => [t, trackName(t)])}
             placeholder={!cls.length ? 'Chọn lớp trước' : tracks.length ? 'Chọn loại chương trình…' : 'Khối của lớp chưa có trong gói'} ariaLabel="Loại chương trình" /></div>
         : <label className="field"><span>Môn dạy *</span><SubjectStrict required ariaLabel="Môn dạy" emptyLabel="— Môn dạy —" value={subs[0] ?? ''} onChange={v => setSubs(v ? [v] : [])} /></label>}
-    </section>
-  </ElView>
+  </SplitForm>
 }
 
 /** Bảng phân công (của một giáo viên hoặc một lớp); xoá ở menu ⋮ */
@@ -60,7 +57,7 @@ export function AssignTable({ p, rows, by, canEdit, onChanged }: { p: People; ro
     if (error) alert(error.message); else onChanged()
   }
   const sorted = [...rows].sort((a, b) => (by === 'teacher' ? cName(a.class_id).localeCompare(cName(b.class_id), 'vi', { numeric: true }) : tName(a.teacher_id).localeCompare(tName(b.teacher_id), 'vi')))
-  return <DataTable id={'assign-of-' + by} fitCols simple className="ttwrap" rows={sorted} rowKey={a => a.id} noun="phân công"
+  return <DataTable id={'assign-of-' + by} fitCols simple noTools className="ttwrap" rows={sorted} rowKey={a => a.id} noun="phân công"
     empty="Chưa có phân công."
     cols={[
       ...(by === 'teacher' ? [{ key: 'c', label: 'Lớp', fixed: true, text: (a: PAssign) => cName(a.class_id), cell: (a: PAssign) => <b>{cName(a.class_id)}</b> },

@@ -1,5 +1,5 @@
-// Giáo viên (chốt 15/12, theo CLAUDE.md): bảng chuẩn, bấm dòng → chi tiết (thông tin + phân công giảng dạy),
-// Đang làm ⇄ Ngừng · ✎ · 🗑 trên đầu; thêm / sửa trang riêng; Nhập từ file, Xuất Excel, Đồng bộ K12 cạnh nút thêm.
+// Giáo viên (chốt 15/12, theo CLAUDE.md): khung chia đôi, bấm dòng → chi tiết ở khung phải (thông tin + phân công năm học),
+// Đang làm ⇄ Ngừng · ✎ · 🗑 trên đầu khung; thêm / sửa cũng trong khung phải; Nhập từ file, Xuất Excel, Đồng bộ K12 cạnh nút thêm.
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { k12Sync } from '../lib/k12'
@@ -9,7 +9,7 @@ import { importSummary, downloadXlsx, type Column } from '../lib/sheet'
 import { SubjectStrict } from '../components/Pickers'
 import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
-import { ElView, HeadSave } from '../components/ElView'
+import { SplitPane, SplitForm, SpInfo, SpSection } from '../components/SplitPane'
 import { ActionBar } from '../components/ActionBar'
 import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { MoreMenu } from '../components/MoreMenu'
@@ -70,37 +70,28 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
     p.reload(); return importSummary(list.length, 'giáo viên', bad)
   }
 
-  if (addFor) return <AssignForm p={p} year={year} teacherId={addFor} back={p.teachers.find(t => t.id === addFor)?.full_name ?? 'Giáo viên'}
-    onDone={m => { setAddFor(null); if (m) { setMsg([m, false]); p.reload() } }} />
-
-  if (form) return <ElView back={form.id ? form.full_name : 'Giáo viên'} onBack={() => { setForm(null); setMsg(null) }} title={form.id ? 'Sửa giáo viên' : 'Thêm giáo viên'}
-    actions={<HeadSave onCancel={() => { setForm(null); setMsg(null) }} onSave={save} />}>
-    {note}
-    <section className="panel formgrid g3">
-      <label className="field"><span>Họ và tên *</span><input required value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></label>
+  const cur = open ? p.teachers.find(t => t.id === open) : undefined
+  const close = () => { setOpen(null); setForm(null); setAddFor(null); setMsg(null) }
+  const pane = addFor
+    ? <AssignForm p={p} year={year} teacherId={addFor} onDone={m => { setAddFor(null); if (m) { setMsg([m, false]); p.reload() } }} />
+    : form
+    ? <SplitForm title={form.id ? 'Sửa giáo viên' : 'Thêm giáo viên'} onCancel={() => { setForm(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      <label className="field s2"><span>Họ và tên *</span><input required autoFocus value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></label>
       <label className="field"><span>Email</span><input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></label>
       <label className="field"><span>Bộ môn</span><SubjectStrict ariaLabel="Bộ môn" emptyLabel="— Bộ môn —" value={form.subject} onChange={v => setForm({ ...form, subject: v })} /></label>
       <label className="field"><span>Khối phụ trách</span><input type="number" min={1} max={12} value={form.grade} onChange={e => setForm({ ...form, grade: e.target.value })} /></label>
-    </section>
-  </ElView>
-
-  const cur = open ? p.teachers.find(t => t.id === open) : undefined
-  if (cur) return <ElView back="Giáo viên" onBack={() => { setOpen(null); setMsg(null) }} title={cur.full_name} sub={cur.email ?? undefined}
-    actions={<><StatusSwitch {...onOffSteps(cur.status === 'active', `giáo viên ${cur.full_name}`, v => setActive(cur, v), { on: 'Đang làm', off: 'Ngừng', stop: 'Ngừng', back: 'Làm lại' })} onError={m => setMsg([m, true])} />
-      <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ id: cur.id, full_name: cur.full_name, email: cur.email ?? '', subject: cur.subject ?? '', grade: cur.grade ? String(cur.grade) : '' }) } },
-        { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
-    {note}
-    <div className="pdgrid">
-      <div className="pdmain"><div className="panel pdcard"><div className="bar"><h4>Phân công giảng dạy</h4>
-        <button type="button" className="primary ttadd" disabled={!p.classes.length} onClick={() => { setMsg(null); setAddFor(cur.id) }}>+ Thêm phân công</button></div>
-        <AssignTable p={p} rows={p.assigns.filter(a => a.teacher_id === cur.id)} by="teacher" canEdit onChanged={p.reload} /></div></div>
-      <div className="pdside"><div className="panel pdcard"><h4>Thông tin chung</h4><dl className="pddl sm">
-        <dt>Email</dt><dd>{cur.email || '—'}</dd>
-        <dt>Bộ môn</dt><dd>{cur.subject || '—'}</dd>
-        <dt>Khối phụ trách</dt><dd>{cur.grade ? `Khối ${cur.grade}` : '—'}</dd>
-      </dl></div></div>
-    </div>
-  </ElView>
+    </SplitForm>
+    : cur ? <SplitPane title={cur.full_name} extra={pill(cur)} onClose={close}
+      actions={<><StatusSwitch {...onOffSteps(cur.status === 'active', `giáo viên ${cur.full_name}`, v => setActive(cur, v), { on: 'Đang làm', off: 'Ngừng', stop: 'Ngừng', back: 'Làm lại' })} onError={m => setMsg([m, true])} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ id: cur.id, full_name: cur.full_name, email: cur.email ?? '', subject: cur.subject ?? '', grade: cur.grade ? String(cur.grade) : '' }) } },
+          { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
+      <SpInfo items={[['Email', cur.email], ['Bộ môn', cur.subject], ['Khối phụ trách', cur.grade ? `Khối ${cur.grade}` : '']]} />
+      <SpSection title={`Phân công${year ? ' năm học ' + year.name : ''}`}
+        action={<button type="button" className="splink" disabled={!p.classes.length} onClick={() => { setMsg(null); setAddFor(cur.id) }}>+ Thêm phân công</button>}>
+        <AssignTable p={p} rows={p.assigns.filter(a => a.teacher_id === cur.id)} by="teacher" canEdit onChanged={p.reload} />
+      </SpSection>
+    </SplitPane>
+    : null
 
   const clsOf = (t: PTeacher) => [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => p.classes.find(c => c.id === a.class_id)?.name).filter((x): x is string => !!x))]
   const cols: Col<PTeacher>[] = [
@@ -120,10 +111,11 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
         onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} />
       <MoreMenu><button type="button" onClick={() => downloadXlsx('danh-sach-giao-vien', COLS, p.teachers.map(r => [r.full_name, r.email, r.subject, r.grade]))}>Xuất Excel</button>
         <button type="button" onClick={k12Sync}>Đồng bộ K12</button></MoreMenu>
-      <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...EMPTY }) }}>+ Thêm giáo viên</button>
+      <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setAddFor(null); setForm({ ...EMPTY }) }}>+ Thêm giáo viên</button>
     </HeadAction>
-    {note}
-    <DataTable fit id="teachers-v2" rows={p.teachers} rowKey={t => t.id} cols={cols} noun="giáo viên" onRow={t => { setMsg(null); setOpen(t.id) }}
+    {!(form && msg?.[1]) && note}
+    <DataTable fit id="teachers-v2" rows={p.teachers} rowKey={t => t.id} cols={cols} noun="giáo viên" onRow={t => { setMsg(null); setForm(null); setAddFor(null); setOpen(t.id) }}
+      pane={pane} paneCols={['name', 'sub', 'cls', 'st']} selKey={form && !form.id ? null : open}
       empty={!p.loaded ? 'Đang tải…' : 'Chưa có giáo viên nào.'} />
   </>
 }

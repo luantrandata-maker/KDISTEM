@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase'
 import { OrgPick, useAllMode } from '../components/OrgScope'
 import { useStemTracks } from '../lib/stemTracks'
 import { useEduLevels } from '../lib/eduLevels'
-import { ElView, HeadSave } from '../components/ElView'
+import { SplitPane, SplitForm, SpInfo } from '../components/SplitPane'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { InfoTip } from '../components/InfoTip'
@@ -122,67 +122,52 @@ export function SubjectsCatalog({ orgId, mode = 'school' }: { orgId: string | nu
     // Trạng thái lọc bằng Lọc theo cột (15/12: bỏ ô "Hiện môn ngừng dùng")
     { key: 'active', label: 'Trạng thái', text: s => s.active ? 'Đang dùng' : 'Ngừng dùng', cell: stPill },
   ]
-  const open = (s: Subject) => { setVtab('info'); setMsg(null); setView(s) }
+  const open = (s: Subject) => { setVtab('info'); setMsg(null); setForm(null); setView(s) }
   const table = (rows: Subject[], mine: boolean, empty: ReactNode) => (
-    <DataTable fit id={mine ? 'subjects-v3' : 'subjects-shared-v3'} rows={rows} rowKey={s => s.id} cols={subjCols(mine)} empty={empty} noun="môn" onRow={open} />
+    <DataTable fit id={mine ? 'subjects-v3' : 'subjects-shared-v3'} rows={rows} rowKey={s => s.id} cols={subjCols(mine)} empty={empty} noun="môn" onRow={open}
+      pane={paneMine === mine ? pane : null} paneCols={['name', 'levels', 'active']} selKey={form && !form.id ? null : view?.id ?? null} />
   )
   const domains = [...new Set(subjects.map(s => s.domain).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, 'vi'))
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
 
-  // Thêm / sửa: trang riêng, Huỷ · Lưu trên đầu trang (CLAUDE.md 5)
-  if (form) return (
-    <ElView back={form.id ? form.name ?? 'Môn học' : 'Môn học'} onBack={() => { setForm(null); setMsg(null) }} title={form.id ? 'Sửa môn học' : 'Thêm môn học'}
-      actions={<HeadSave onCancel={() => { setForm(null); setMsg(null) }} onSave={save} />}>
-      {note}
-      <section className="panel formgrid g3">
-        <label className="field"><span>Tên môn học *</span><input required value={form.name ?? ''} maxLength={120} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="VD: Lập trình và Điều khiển" /></label>
-        <label className="field"><span>Mã</span><input value={form.code ?? ''} maxLength={40} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: LTDK" /></label>
-        <label className="field"><span>Lĩnh vực kiến thức</span><input list="subject-domains" value={form.domain ?? ''} onChange={e => setForm({ ...form, domain: e.target.value })} placeholder="VD: Công nghệ – Kĩ thuật" /></label>
-        <datalist id="subject-domains">{domains.map(d => <option key={d} value={d} />)}</datalist>
-        <div className="field"><span>Cấp học (để trống = tất cả cấp)</span>
-          <MultiSelect value={form.levels ?? []} onChange={v => setForm({ ...form, levels: v })} options={LEVELS} placeholder="Tất cả cấp học" ariaLabel="Cấp học" /></div>
-        <div className="field s2"><span>Thuộc loại chương trình</span>
-          <MultiSelect value={form.ct_codes ?? []} onChange={v => setForm({ ...form, ct_codes: v })} placeholder="Chọn loại chương trình…" ariaLabel="Loại chương trình"
-            options={[...ctCodes, ...(form.ct_codes ?? []).filter(c => !ctCodes.includes(c) && allCodes.includes(c))].map(c => [c, trackName(c)])} /></div>
-        {!form.id && <OrgPick kind="any" value={form.org_id ?? orgId ?? ''} onChange={v => setForm({ ...form, org_id: v })} />}
-        {mode !== 'school' && <label className="field"><span>Phạm vi</span><select value={form.scope} onChange={e => setForm({ ...form, scope: e.target.value as Subject['scope'] })}>
-          <option value="children">Dùng chung cho đơn vị trực thuộc</option><option value="own">Chỉ đơn vị mình</option></select></label>}
-        <label className="field"><span>Thứ tự</span><input type="number" min={0} value={form.sort ?? 0} onChange={e => setForm({ ...form, sort: Number(e.target.value) })} /></label>
-        <label className="field wide"><span>Mô tả</span><textarea rows={2} value={form.description ?? ''} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
-      </section>
-    </ElView>
-  )
-
-  // Chi tiết: ← cạnh tên, Ngừng dùng ⇄ Dùng lại trước ✎ 🗑 trên hàng tiêu đề; Thông tin · Đề kiểm tra là hàng tab con
-  if (view) {
-    const mayEdit = canEdit && (every || view.org_id === orgId)
-    const acts: Act[] = mayEdit ? [
-      { key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm(view) } },
-      { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(view) },
-    ] : []
-    return (
-      <ElView back="Môn học" onBack={() => { setMsg(null); setView(null) }} title={view.name} sub={[view.code, view.domain, view.owner_name].filter(Boolean).join(' · ')}
-        actions={mayEdit ? <><StatusSwitch {...onOffSteps(view.active, `môn "${view.name}"`, v => setActive(view, v))} onError={m => setMsg([m, true])} /><ActionBar items={acts} /></>
-          : stPill(view)}>
-        {note}
-        <div className="subtabsrow"><Tabs value={vtab} onChange={setVtab} items={[['info', 'Thông tin'], ['exam', 'Đề kiểm tra']]} />
-          {vtab === 'exam' && <InfoTip>Đề kiểm tra của môn: rút câu từ Ngân hàng câu hỏi theo ma trận chủ đề × mức độ, đặt số câu, thời gian, số lượt, trộn câu. Đề hiện cùng ở mục E-learning & luyện thi.</InfoTip>}</div>
-        {vtab === 'info' ? <div className="panel pdcard"><dl className="pddl">
-          <dt>Lĩnh vực</dt><dd>{view.domain ?? '—'}</dd>
-          <dt>Cấp học</dt><dd>{view.levels.length ? view.levels.map(levelName).join(', ') : 'Tất cả cấp'}</dd>
-          <dt>Loại chương trình</dt><dd>{view.ct_codes.length ? view.ct_codes.map((c, i) => <span key={c}>{i > 0 && ', '}<TrackName code={c} /></span>) : '—'}</dd>
-          <dt>Phạm vi</dt><dd>{view.scope === 'children' ? 'Dùng chung cho đơn vị trực thuộc' : 'Chỉ đơn vị mình'}</dd>
-          <dt>Mô tả</dt><dd>{view.description || '—'}</dd>
-        </dl></div>
+  // Khung chia đôi (chốt 15/12): chi tiết, thêm / sửa ở khung phải của bảng; Huỷ · Lưu trên đầu khung
+  const close = () => { setMsg(null); setForm(null); setView(null) }
+  const mayEdit = !!view && canEdit && (every || view.org_id === orgId)
+  const pane = form ? <SplitForm title={form.id ? 'Sửa môn học' : 'Thêm môn học'} onCancel={() => { setForm(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      <label className="field s2"><span>Tên môn học *</span><input required autoFocus value={form.name ?? ''} maxLength={120} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="VD: Lập trình và Điều khiển" /></label>
+      <label className="field"><span>Mã</span><input value={form.code ?? ''} maxLength={40} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: LTDK" /></label>
+      <label className="field"><span>Lĩnh vực kiến thức</span><input list="subject-domains" value={form.domain ?? ''} onChange={e => setForm({ ...form, domain: e.target.value })} placeholder="VD: Công nghệ – Kĩ thuật" /></label>
+      <datalist id="subject-domains">{domains.map(d => <option key={d} value={d} />)}</datalist>
+      <div className="field s2"><span>Cấp học (để trống = tất cả cấp)</span>
+        <MultiSelect value={form.levels ?? []} onChange={v => setForm({ ...form, levels: v })} options={LEVELS} placeholder="Tất cả cấp học" ariaLabel="Cấp học" /></div>
+      <div className="field wide"><span>Thuộc loại chương trình</span>
+        <MultiSelect value={form.ct_codes ?? []} onChange={v => setForm({ ...form, ct_codes: v })} placeholder="Chọn loại chương trình…" ariaLabel="Loại chương trình"
+          options={[...ctCodes, ...(form.ct_codes ?? []).filter(c => !ctCodes.includes(c) && allCodes.includes(c))].map(c => [c, trackName(c)])} /></div>
+      {!form.id && <OrgPick kind="any" value={form.org_id ?? orgId ?? ''} onChange={v => setForm({ ...form, org_id: v })} />}
+      {mode !== 'school' && <label className="field"><span>Phạm vi</span><select value={form.scope} onChange={e => setForm({ ...form, scope: e.target.value as Subject['scope'] })}>
+        <option value="children">Dùng chung cho đơn vị trực thuộc</option><option value="own">Chỉ đơn vị mình</option></select></label>}
+      <label className="field"><span>Thứ tự</span><input type="number" min={0} value={form.sort ?? 0} onChange={e => setForm({ ...form, sort: Number(e.target.value) })} /></label>
+      <label className="field wide"><span>Mô tả</span><textarea rows={2} value={form.description ?? ''} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+    </SplitForm>
+    // Chi tiết: Ngừng dùng ⇄ Dùng lại trước ✎ 🗑 trên đầu khung; Thông tin · Đề kiểm tra là tab trong khung
+    : view ? <SplitPane title={view.name} extra={stPill(view)} onClose={close}
+      actions={mayEdit && <><StatusSwitch {...onOffSteps(view.active, `môn "${view.name}"`, v => setActive(view, v))} onError={m => setMsg([m, true])} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm(view) } },
+          { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(view) }] satisfies Act[]} /></>}>
+      <div className="subtabsrow"><Tabs value={vtab} onChange={setVtab} items={[['info', 'Thông tin'], ['exam', 'Đề kiểm tra']]} />
+        {vtab === 'exam' && <InfoTip>Đề kiểm tra của môn: rút câu từ Ngân hàng câu hỏi theo ma trận chủ đề × mức độ, đặt số câu, thời gian, số lượt, trộn câu. Đề hiện cùng ở mục E-learning & luyện thi.</InfoTip>}</div>
+      {vtab === 'info' ? <SpInfo items={[['Mã môn', view.code], ['Lĩnh vực', view.domain], ['Cấp học', view.levels.length ? view.levels.map(levelName).join(', ') : 'Tất cả cấp'],
+        ['Loại chương trình', view.ct_codes.length ? view.ct_codes.map((c, i) => <span key={c}>{i > 0 && ', '}<TrackName code={c} /></span>) : ''],
+        ['Phạm vi', view.scope === 'children' ? 'Dùng chung cho đơn vị trực thuộc' : 'Chỉ đơn vị mình'], ['Đơn vị', view.owner_name], ['Mô tả', view.description]]} />
         : <Suspense fallback={<p className="sub">Đang tải…</p>}><SubjectExams orgId={orgId} subject={view.name} /></Suspense>}
-      </ElView>
-    )
-  }
+    </SplitPane> : null
+  // Khung phải nằm cạnh bảng của dòng đang mở (môn của đơn vị / môn dùng chung); thêm mới ở bảng môn của đơn vị
+  const paneMine = form ? !form.id || every || form.org_id === orgId : !!view && (every || view.org_id === orgId)
 
-  const add = canEdit && orgId && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ levels: [], ct_codes: [], scope: mode === 'school' ? 'own' : 'children', active: true, sort: subjects.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1 }) }}>+ Thêm môn học</button></HeadAction>
+  const add = canEdit && orgId && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setView(null); setForm({ levels: [], ct_codes: [], scope: mode === 'school' ? 'own' : 'children', active: true, sort: subjects.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1 }) }}>+ Thêm môn học</button></HeadAction>
   return (
     <>
-      {(note || err) && (note || <p className="msg" role="status"><b>{err}</b></p>)}
+      {(note || err) && !(form && msg?.[1]) && (note || <p className="msg" role="status"><b>{err}</b></p>)}
       {add}
       {!loaded ? <p className="sub">Đang tải…</p> : (
         <>

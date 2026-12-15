@@ -117,7 +117,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng kiểu báo cáo (chốt 14/12): tiêu đề cột nền xanh đậm, chữ trắng */
   report?: boolean
@@ -166,6 +166,12 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   cards?: (shown: T[]) => ReactNode
   /** Dạng Thẻ: chỉ hiện các ô lọc theo cột có key trong danh sách này ([] = không hiện ô lọc nào). Bỏ trống = hiện hết */
   cardFilters?: string[]
+  /** Khung chia đôi (chốt 15/12): chi tiết / form của dòng đang chọn nằm bên phải bảng (`SplitPane`); có `pane` thì bảng thu hẹp bên trái */
+  pane?: ReactNode
+  /** Các cột còn hiện khi khung phải đang mở (bỏ trống = giữ các cột đang hiện) */
+  paneCols?: string[]
+  /** Khoá dòng đang mở ở khung phải (tô nền dòng đó) */
+  selKey?: string | null
 }) {
   // Phân hệ 1, 2: bảng tự dùng dạng mới (ProDefault), trừ bảng nhỏ `simple` hoặc trang đặt pro={false}
   const pro = proProp ?? (useContext(ProDefault) && !simple)
@@ -200,7 +206,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
     const base = (c: Col<T>, i: number) => 1000 + i + (c.label === 'Cập nhật' ? 500 : 0)
     return cols.map((c, i) => ({ c, i })).sort((a, b) => (pos.get(a.c.key) ?? base(a.c, a.i)) - (pos.get(b.c.key) ?? base(b.c, b.i))).map(x => x.c)
   }, [cols, view.order])
-  const shownCols = ordered.filter(c => c.fixed || !view.hidden.includes(c.key))
+  const shownCols = ordered.filter(c => c.fixed || !view.hidden.includes(c.key)).filter(c => !pane || !paneCols || c.fixed || paneCols.includes(c.key))
   const active = Object.entries(flt).filter(([k, v]) => v.length && (pro ? cols.some(c => c.key === k) : shownCols.some(c => c.key === k)))
   // Kiểu dữ liệu của từng cột để chọn cách lọc: ngày (dd/mm/yyyy) và số (hơn 8 giá trị) lọc Từ – Đến; ít giá trị (≤ 8) chỉ tick; còn lại là chữ, có ô tìm
   const kinds = useMemo(() => {
@@ -331,7 +337,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   // Phân hệ 1: bảng luôn gọn (dòng thấp, 1 dòng), bỏ nút thu gọn dòng; vẫn có nút thu gọn cột cho vừa màn hình
   const ph1 = typeof document !== 'undefined' && document.querySelector('main.main')?.getAttribute('data-ui') === 'std'
   // fitCols: bảng luôn vừa khít chiều ngang, không có nút Thu gọn cột
-  const vfit = !!fitCols || view.fit, vdense = !!view.dense || ph1
+  const vfit = !!fitCols || view.fit || !!pane, vdense = !!view.dense || ph1
   // Phân hệ 1: TẠM ẨN ngăn Bộ lọc, ghim, Lưu bộ lọc (mã vẫn giữ nguyên); mọi bảng dùng Lọc theo cột.
   // Muốn mở lại: đặt HIDE_FILTERS_PH1 = false ở đầu file.
   const hideF = ph1 && HIDE_FILTERS_PH1
@@ -397,18 +403,19 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
           : null}</th>)}</tr>}
       </thead>
       <tbody>{shown.map((r, i) => pro
-        ? <Fragment key={rowKey(r)}>{groupRows && !view.sort && groupRows(r, shown[i - 1], shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0), shown)}<tr className={'clickrow' + (picked.has(rowKey(r)) ? ' tsel' : '')} onClickCapture={e => { if (bulk && (e.shiftKey || e.ctrlKey || e.metaKey)) rowClick(r, i, e) }} onClick={e => rowClick(r, i, e)} {...rowProps?.(r)}>
+        ? <Fragment key={rowKey(r)}>{groupRows && !view.sort && groupRows(r, shown[i - 1], shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0), shown)}<tr className={'clickrow' + (picked.has(rowKey(r)) ? ' tsel' : '') + (selKey != null && rowKey(r) === selKey ? ' ttrowsel' : '')} onClickCapture={e => { if (bulk && (e.shiftKey || e.ctrlKey || e.metaKey)) rowClick(r, i, e) }} onClick={e => rowClick(r, i, e)} {...rowProps?.(r)}>
           {sideHead && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={[selOn && c === lead ? 'c-leadsel' : '', stick(c) ? 'c-stick' : '', c.num ? 'num' : ''].filter(Boolean).join(' ') || undefined}>
             {inSel && c === lead && <span className="tselbox">{head!.td(r)}</span>}
             {bulk && c === lead && <span className="tselbox"><input type="checkbox" checked={picked.has(rowKey(r))} onChange={() => { flipRow(r); lastIdx.current = i }} aria-label="Chọn dòng" /></span>}
             <div className="tdc" title={c.text?.(r) || undefined}>{c.cell(r)}</div></td>)}
           {rowMenu && <td className="c-menu"><RowMenu items={rowMenu(r)} label={String(lead?.text?.(r) ?? '')} /></td>}</tr></Fragment>
-        : <tr key={rowKey(r)} className={onRow ? 'clickrow' : undefined} onClick={onRow && (() => onRow(r))} {...rowProps?.(r)}>{head && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={c.num ? 'num' : undefined}><div className="tdc">{c.cell(r)}</div></td>)}
+        : <tr key={rowKey(r)} className={[onRow && 'clickrow', selKey != null && rowKey(r) === selKey && 'ttrowsel'].filter(Boolean).join(' ') || undefined} onClick={onRow && (() => onRow(r))} {...rowProps?.(r)}>{head && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={c.num ? 'num' : undefined}><div className="tdc">{c.cell(r)}</div></td>)}
           {rowMenu && <td className="c-menu"><RowMenu items={rowMenu(r)} label={String(lead?.text?.(r) ?? '')} /></td>}</tr>)}
         {!shown.length && <tr><td colSpan={shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0)}>{rows.length ? <small className="sub">{qk ? `Không có dòng nào khớp “${q.trim()}”.` : 'Không có dòng nào khớp bộ lọc cột.'}</small> : empty}</td></tr>}</tbody>
       {typeof foot === 'function' ? foot([...(sideHead ? ['_head'] : []), ...shownCols.map(c => c.key)]) : foot}
     </table></div>
   const tbl = fit ? <FitScreen>{tbl0}</FitScreen> : tbl0
+  const split = (body: ReactNode) => pane ? <div className="ttsplitb">{body}<div className="ttpane">{pane}</div></div> : body
 
   const colsMenu = (icon: boolean) => <>
       <div className="ttmenu" ref={menuRef}>
@@ -489,7 +496,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
           <button type="button" className="tlink" onClick={() => { setFlt({}); setRng({}) }}>Xoá tất cả</button></div>}
       <div ref={fill.ref} className="ttfill" style={fill.h ? { height: fill.h } : undefined}>
         {cards ? <div className="ttcards">{shown.length ? cards(shown) : <small className="sub">{rows.length ? (qk ? `Không có ${noun} nào khớp “${q.trim()}”.` : `Không có ${noun} nào khớp bộ lọc.`) : empty}</small>}</div>
-          : side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl}
+          : split(side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl)}
       </div>
       {!(noFoot && shown.length === rows.length) && <div className="ttfoot">{shown.length !== rows.length ? `${shown.length} / ${rows.length} ${noun}` : `${rows.length} ${noun}`}</div>}
     </div>
@@ -509,7 +516,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
       </div>
       {right}
     </div>}
-    {side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl}
+    {split(side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl)}
   </div>
 }
 

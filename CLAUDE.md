@@ -68,8 +68,10 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 ## 5. Chi tiết, thêm, sửa
 - Bấm dòng → **trang chi tiết tại chỗ** (`DetailHead` / `ElView`): nút ← nhỏ cạnh tiêu đề, Esc để quay lại, thanh nút cùng hàng tiêu đề, nội dung dạng `pdgrid` (cột chính + cột phụ là các thẻ `panel pdcard`).
 - Thanh tiêu đề trang chi tiết / form (tên, trạng thái, nút thao tác, Huỷ · Lưu) **đứng yên khi cuộn**, dính dưới thanh đường dẫn (CSS chung, không làm riêng từng trang). Trang tự vẽ đầu trang thì dùng `DetailHead` hoặc `.pp-head` + nút `.pp-back` để được dính.
+- **Khung chia đôi** (chốt 15/12): danh mục và màn ít nội dung (Danh mục: Môn học, Học phần, Nhóm vật tư, Cấp học; Nhân sự & lớp học: Giáo viên, Phân công, Lớp học, Học sinh) mở chi tiết và form ở khung phải của bảng: `DataTable pane={…} paneCols={[…]} selKey={…}` + `SplitPane` / `SplitForm` / `SpInfo` / `SpSection` (`components/SplitPane.tsx`). Bảng thu về các cột `paneCols` bên trái, dòng đang mở tô nền; đầu khung: tên + nhãn trạng thái, `StatusSwitch`, ✎ 🗑 (hoặc Huỷ · Lưu khi sửa), ✕ / Esc để đóng. Màn nhiều nội dung (gói, chủ đề, phân phối, chương trình…) vẫn mở trang chi tiết riêng.
+- Nhân sự & lớp học (15/12): menu Giáo viên · Lớp học · Học sinh; Phân công là tab trong Giáo viên (Danh sách · Phân công), thêm phân công được ở cả khung chi tiết giáo viên và lớp.
 - Khung trượt phải (`Drawer`) chỉ dùng cho xem nhanh trong một màn phức tạp; mở ở cỡ thu gọn, có nút ⤢ toàn màn hình, không phủ menu trái.
-- Thêm / sửa mở **trang riêng** (`ElView` + `HeadSave`), không mở form ngay dưới bảng, không hộp thoại cho form dài.
+- Thêm / sửa mở **trang riêng** (`ElView` + `HeadSave`), hoặc ở khung phải với màn dùng khung chia đôi; không mở form ngay dưới bảng, không hộp thoại cho form dài.
 - Mặc định **chỉ xem**; muốn sửa bấm ✎ rồi mới thành form.
 - Thông tin chung ở đầu trang chi tiết: nhãn + giá trị xếp lưới, không đóng khung từng ô.
 - Form dạng lưới **tối đa 3 cột** (`formgrid g3`; ô rộng dùng `s2` = 2 cột, `wide` = cả hàng). Mỗi hàng một nhóm thông tin, ô quan trọng (tên) lên đầu. Không chia form thành nhiều khung con; form dài có cột phụ thì dùng `pdgrid` (một khối chính + một thẻ phụ).

@@ -167,7 +167,7 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
       { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => delModule(cur) },
     ] : []
     return <>
-      <DetailHead back="Tất cả chủ đề" onBack={() => { setOpenId(null); setMsg('') }} title={<><TrackChip code={cur.track_code} /> {cur.name}</>} extra={pill(cur.active)} />
+      <DetailHead back="Tất cả chủ đề" onBack={() => { setOpenId(null); setMsg('') }} title={<><TrackChip code={cur.track_code} /> {cur.name}</>} extra={!admin && pill(cur.active)} />
       <div className="bar"><small className="sub">{ts.length} chủ đề · {sum(ts)} tiết · {gs.length ? fmtGrades(gs) : 'chưa có khối'}{cur.description ? ' · ' + cur.description : ''}</small>
         {acts.length > 0 && <div className="tools"><ActionBar items={acts} /></div>}</div>
       {msg && <p className="msg" role="status">{msg}</p>}
@@ -575,7 +575,7 @@ export function ModulesCatalog() {
         <TrackSelect value={edit.track_code} empty="— Chọn loại —" onChange={code => setEdit({ ...edit, track_code: code, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })} /></div></div>}
       <ModuleForm key={edit.track_code} m={edit} saveRef={modSave} onCancel={() => setEdit(null)} onSaved={id => { setEdit(null); setOpenId(id); load() }} />
     </SplitPane>
-    : cur ? <SplitPane title={cur.name} extra={<Chip tone={cur.active ? 'good' : ''}>{cur.active ? 'Đang dùng' : 'Ẩn'}</Chip>} onClose={() => setOpenId(null)}
+    : cur ? <SplitPane title={cur.name} extra={!admin && <Chip tone={cur.active ? 'good' : ''}>{cur.active ? 'Đang dùng' : 'Ẩn'}</Chip>} onClose={() => setOpenId(null)}
       actions={admin && <><StatusSwitch {...onOffSteps(cur.active, `học phần "${cur.name}"`, v => save(cur, { active: v }), { on: 'Đang dùng', off: 'Ẩn', stop: 'Ẩn', back: 'Hiện lại' })} onError={setMsg} />
         <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEdit(cur) }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
       <SpInfo items={[['Loại chương trình', <TrackName code={cur.track_code} />], ['Chủ đề/ Dự án', String(cur.nT)], ['Số tiết', String(cur.nP)],

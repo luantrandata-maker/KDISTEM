@@ -14,6 +14,8 @@ import { ActionBar } from '../components/ActionBar'
 import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { MoreMenu } from '../components/MoreMenu'
 import { usePeople, assignLabel, type PTeacher } from './people/data'
+import { ViewToggle, useViewMode } from '../components/ViewToggle'
+import { TrackName } from '../components/TrackName'
 import { AssignForm, AssignTable } from './people/assign'
 
 const COLS: Column[] = [
@@ -24,6 +26,8 @@ const COLS: Column[] = [
 ]
 type Form = { id?: string; full_name: string; email: string; subject: string; grade: string }
 const EMPTY: Form = { full_name: '', email: '', subject: '', grade: '' }
+/** Chữ cái đầu của tên (tên gọi là từ cuối) */
+const initial = (n: string) => (n.trim().split(/\s+/).pop() ?? '?').charAt(0).toUpperCase()
 const pill = (t: PTeacher) => <span className={'pill ' + (t.status === 'active' ? 'good' : 'inactive')}>{t.status === 'active' ? 'Đang làm' : 'Ngừng'}</span>
 
 export default function Teachers({ orgId, year, years = [] }: { orgId?: string | null; year?: Year | null; years?: Year[] }) {
@@ -32,6 +36,7 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
   const [form, setForm] = useState<Form | null>(null)
   const [addFor, setAddFor] = useState<string | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  const [mode, setMode] = useViewMode('teachers', 'cards', true)   // chốt 15/12: mặc định Thẻ
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
 
   async function save() {
@@ -81,7 +86,7 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
       <label className="field"><span>Bộ môn</span><SubjectStrict ariaLabel="Bộ môn" emptyLabel="— Bộ môn —" value={form.subject} onChange={v => setForm({ ...form, subject: v })} /></label>
       <label className="field"><span>Khối phụ trách</span><input type="number" min={1} max={12} value={form.grade} onChange={e => setForm({ ...form, grade: e.target.value })} /></label>
     </SplitForm>
-    : cur ? <SplitPane title={cur.full_name} extra={pill(cur)} onClose={close}
+    : cur ? <SplitPane title={cur.full_name} onClose={close}
       actions={<><StatusSwitch {...onOffSteps(cur.status === 'active', `giáo viên ${cur.full_name}`, v => setActive(cur, v), { on: 'Đang làm', off: 'Ngừng', stop: 'Ngừng', back: 'Làm lại' })} onError={m => setMsg([m, true])} />
         <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ id: cur.id, full_name: cur.full_name, email: cur.email ?? '', subject: cur.subject ?? '', grade: cur.grade ? String(cur.grade) : '' }) } },
           { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
@@ -95,15 +100,15 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
 
   const clsOf = (t: PTeacher) => [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => p.classes.find(c => c.id === a.class_id)?.name).filter((x): x is string => !!x))]
   const cols: Col<PTeacher>[] = [
-    { key: 'name', label: 'Giáo viên', fixed: true, text: t => t.full_name + ' ' + (t.email ?? ''), cell: t => <b title={t.email ?? undefined}>{t.full_name}</b> },
-    { key: 'email', label: 'Email', text: t => t.email ?? '', cell: t => t.email || '—' },
-    { key: 'sub', label: 'Bộ môn', text: t => t.subject ?? '', cell: t => t.subject || '—' },
-    { key: 'g', label: 'Khối phụ trách', text: t => t.grade ? 'Khối ' + t.grade : '', cell: t => t.grade ? `Khối ${t.grade}` : '—' },
-    { key: 'cls', label: 'Lớp phân công', values: t => clsOf(t).length ? clsOf(t) : ['Chưa phân công'], text: t => clsOf(t).join(', '), cell: t => clsOf(t).join(', ') || '—' },
+    { key: 'name', w: '26%', label: 'Giáo viên', fixed: true, text: t => t.full_name + ' ' + (t.email ?? ''), cell: t => <b title={t.email ?? undefined}>{t.full_name}</b> },
+    { key: 'email', w: '22%', label: 'Email', text: t => t.email ?? '', cell: t => t.email || '—' },
+    { key: 'sub', w: '14%', label: 'Bộ môn', text: t => t.subject ?? '', cell: t => t.subject || '—' },
+    { key: 'g', w: '12%', label: 'Khối phụ trách', text: t => t.grade ? 'Khối ' + t.grade : '', cell: t => t.grade ? `Khối ${t.grade}` : '—' },
+    { key: 'cls', w: '14%', label: 'Lớp phân công', values: t => clsOf(t).length ? clsOf(t) : ['Chưa phân công'], text: t => clsOf(t).join(', '), cell: t => clsOf(t).join(', ') || '—' },
     { key: 'tr', label: 'Loại chương trình', off: true, values: t => [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => assignLabel(p, a.subject)))],
       text: t => [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => assignLabel(p, a.subject)))].join(', '),
       cell: t => [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => assignLabel(p, a.subject)))].join(', ') || '—' },
-    { key: 'st', label: 'Trạng thái', text: t => t.status === 'active' ? 'Đang làm' : 'Ngừng', cell: pill },
+    { key: 'st', w: '12%', label: 'Trạng thái', text: t => t.status === 'active' ? 'Đang làm' : 'Ngừng', cell: pill },
   ]
   return <>
     <HeadAction>
@@ -116,6 +121,18 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
     {!(form && msg?.[1]) && note}
     <DataTable fit id="teachers-v2" rows={p.teachers} rowKey={t => t.id} cols={cols} noun="giáo viên" onRow={t => { setMsg(null); setForm(null); setAddFor(null); setOpen(t.id) }}
       pane={pane} paneCols={['name', 'sub', 'cls', 'st']} selKey={form && !form.id ? null : open}
+      right={<ViewToggle value={mode} onChange={setMode} />} cardFilters={['sub', 'cls', 'st']}
+      cards={mode === 'cards' ? shown => <div className="pcards">{shown.map(t => {
+        const cls = clsOf(t), trs = [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => a.subject))]
+        const pick = () => { setMsg(null); setForm(null); setAddFor(null); setOpen(t.id) }
+        return <div key={t.id} className={'pcard' + (open === t.id ? ' on' : '')} role="button" tabIndex={0} onClick={pick} onKeyDown={e => { if (e.key === 'Enter') pick() }}>
+          <div className="pchead"><span className="pcav" aria-hidden="true">{initial(t.full_name)}</span>
+            <span className="pcname"><b title={t.full_name}>{t.full_name}</b><small>{t.subject || 'Chưa ghi bộ môn'}</small></span>{pill(t)}</div>
+          <div className="pctags">{cls.length ? cls.map(c => <span key={c} className="pctag">{c}</span>)
+            : <button type="button" className="pill warn pcask" disabled={!p.classes.length} onClick={e => { e.stopPropagation(); setMsg(null); setForm(null); setOpen(t.id); setAddFor(t.id) }}>Chưa phân công ›</button>}</div>
+          <div className="pcfoot">{trs.length ? trs.map(x => <span key={x}>{p.trackCodes.has(x) ? <TrackName code={x} /> : assignLabel(p, x)}</span>) : '—'}</div>
+        </div>
+      })}</div> : undefined}
       empty={!p.loaded ? 'Đang tải…' : 'Chưa có giáo viên nào.'} />
   </>
 }

@@ -4,10 +4,11 @@ import { ProDefault } from './ProTools'
 export type ViewMode = 'cards' | 'list'
 
 /** Kiểu xem Thẻ / Danh sách, nhớ theo từng trang trên trình duyệt này. */
-export function useViewMode(key: string, initial: ViewMode = 'cards') {
-  // Phân hệ 1, 2 (bảng dạng mới): mặc định Danh sách; khoá nhớ mới để bỏ lựa chọn "Thẻ" cũ đã lưu
+export function useViewMode(key: string, initial: ViewMode = 'cards', keep = false) {
+  // Phân hệ 1, 2 (bảng dạng mới): mặc định Danh sách; khoá nhớ mới để bỏ lựa chọn "Thẻ" cũ đã lưu.
+  // keep: giữ mặc định của trang (vd Giáo viên, Lớp học mặc định Thẻ, chốt 15/12)
   const pro = useContext(ProDefault)
-  if (pro) initial = 'list'
+  if (pro && !keep) initial = 'list'
   const k = (pro ? 'kdi-view2-' : 'kdi-view-') + key
   const [v, setV] = useState<ViewMode>(() => {
     try { const s = localStorage.getItem(k); return s === 'cards' || s === 'list' ? s : initial } catch { return initial }

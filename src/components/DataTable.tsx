@@ -495,8 +495,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
             <button type="button" aria-label={'Bỏ lọc ' + c.label} onClick={() => setRng(x => ({ ...x, [k]: ['', ''] }))}>×</button></span> })}
           <button type="button" className="tlink" onClick={() => { setFlt({}); setRng({}) }}>Xoá tất cả</button></div>}
       <div ref={fill.ref} className="ttfill" style={fill.h ? { height: fill.h } : undefined}>
-        {cards ? <div className="ttcards">{shown.length ? cards(shown) : <small className="sub">{rows.length ? (qk ? `Không có ${noun} nào khớp “${q.trim()}”.` : `Không có ${noun} nào khớp bộ lọc.`) : empty}</small>}</div>
-          : split(side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl)}
+        {split(cards ? <div className="ttcards">{shown.length ? cards(shown) : <small className="sub">{rows.length ? (qk ? `Không có ${noun} nào khớp “${q.trim()}”.` : `Không có ${noun} nào khớp bộ lọc.`) : empty}</small>}</div>
+          : side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl)}
       </div>
       {!(noFoot && shown.length === rows.length) && <div className="ttfoot">{shown.length !== rows.length ? `${shown.length} / ${rows.length} ${noun}` : `${rows.length} ${noun}`}</div>}
     </div>

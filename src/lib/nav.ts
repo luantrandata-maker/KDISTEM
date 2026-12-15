@@ -52,7 +52,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
   // luôn có, nằm ở nhóm riêng. Mục thuộc phân hệ chưa có trong gói vẫn hiện, mờ, kèm "Chưa có trong gói" (UPSELL_PORTALS).
   school_admin: [
     { title: 'Tổng quan', items: ['Dashboard Trường', 'Hồ sơ Trường học', 'Hộp phê duyệt', 'Trợ lý AI'] },
-    { title: 'Nhân sự & lớp học', items: ['Giáo viên', 'Lớp học', 'Học sinh', 'Phụ huynh'] },
+    { title: 'Nhân sự & lớp học', items: ['Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh', 'Phụ huynh'] },
     { title: 'Đào tạo giáo viên', items: ['Kế hoạch đào tạo', 'Kết quả & chứng chỉ', 'Báo cáo đào tạo', 'Chương trình đào tạo', 'Học liệu đào tạo', 'Đánh giá năng lực GV', 'Giám sát đào tạo'] },
     { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Phòng & thiết bị STEM', items: ['Quản lý Phòng STEM', 'Quản lý Thiết bị', 'Vật tư tiêu hao', 'Đề xuất mua vật tư', 'Vận chuyển vật tư', 'Kiểm kê', 'Bảo hành thiết bị'] },
@@ -95,9 +95,9 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
 export const ONLY_PH1 = import.meta.env.VITE_ONLY_PH1 === '1'
 if (ONLY_PH1) {
   const keep = new Set(Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items))
-  // Cổng Trường giữ thêm Giáo viên (có tab Phân công), Lớp học, Học sinh (15/12): trường tự tạo / nhập Excel giáo viên, lớp
+  // Cổng Trường giữ thêm Giáo viên, Phân công giảng dạy, Lớp học, Học sinh (15/12): trường tự tạo / nhập Excel giáo viên, lớp
   // để chạy demo; giáo viên chỉ thấy phân phối, học liệu của lớp được phân công. Phụ huynh không cần cho phân hệ 1.
-  const keepOf = (r: RoleKey) => r === 'school_admin' ? new Set([...keep, 'Giáo viên', 'Lớp học', 'Học sinh']) : keep
+  const keepOf = (r: RoleKey) => r === 'school_admin' ? new Set([...keep, 'Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh']) : keep
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keepOf(r).has(i)) })).filter(g => g.items.length)
     if (gs.length) NAV[r] = gs

@@ -145,12 +145,13 @@ export default function Students({ orgId, year, years = [] }: { orgId?: string |
     : null
 
   const active = all.filter(r => r.status === 'studying')
+  // Ít cột: chia bề ngang theo tỉ lệ (w), không để cột Học sinh ăn hết chỗ trống (CLAUDE.md §3)
   const cols: Col<St>[] = [
-    { key: 'name', label: 'Học sinh', fixed: true, text: s => s.full_name + ' ' + (s.student_code ?? ''), cell: s => <b title={s.student_code ?? undefined}>{s.full_name}</b> },
-    { key: 'code', label: 'Mã học sinh', text: s => s.student_code ?? '', cell: s => s.student_code || '—' },
-    { key: 'cls', label: 'Lớp', text: s => s.classes?.name ?? '', cell: s => s.classes?.name ?? '—' },
-    { key: 'st', label: 'Trạng thái', text: s => STATUS[s.status] ?? s.status, cell: pillOf },
-    { key: 'cs', label: 'Đồng ý PH', text: s => consents[s.id] ? 'Đã có' : 'Chưa có', cell: s => s.status === ERASED ? '—' : <ConsentBadge c={consents[s.id]} /> },
+    { key: 'name', label: 'Học sinh', fixed: true, w: '34%', text: s => s.full_name + ' ' + (s.student_code ?? ''), cell: s => <b title={s.student_code ?? undefined}>{s.full_name}</b> },
+    { key: 'code', label: 'Mã học sinh', w: '18%', text: s => s.student_code ?? '', cell: s => s.student_code || '—' },
+    { key: 'cls', label: 'Lớp', w: '12%', text: s => s.classes?.name ?? '', cell: s => s.classes?.name ?? '—' },
+    { key: 'st', label: 'Trạng thái', w: '18%', text: s => STATUS[s.status] ?? s.status, cell: pillOf },
+    { key: 'cs', label: 'Đồng ý PH', w: '18%', text: s => consents[s.id] ? 'Đã có' : 'Chưa có', cell: s => s.status === ERASED ? '—' : <ConsentBadge c={consents[s.id]} /> },
   ]
   const tree = groupTable<St>(s => [s.classes ? String(s.classes.grade) : '', s.classes?.name], { sel, onSel: setSel, label: 'Khối › Lớp', unit: 'học sinh' },
     { label1: k => 'Khối ' + k, none: 'Chưa xếp lớp', sort2: k => k })

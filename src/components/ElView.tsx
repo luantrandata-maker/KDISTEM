@@ -9,7 +9,7 @@ export function ElView({ back, onBack, title, sub, actions, children }: { back?:
   const [top, setTop] = useState<boolean | null>(null)
   useLayoutEffect(() => {
     const el = ref.current
-    setTop(!!el?.closest('main') && !el.parentElement?.closest('.panel, .drawerwrap, dialog, [role=dialog], .elview'))
+    setTop(!!el?.closest('main') && !el.parentElement?.closest('.panel, .drawerwrap, dialog, [role=dialog], .elview, .ttpane'))
   }, [])
   return <div className="elview" ref={ref}>
     {top ? <>

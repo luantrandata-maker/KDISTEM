@@ -61,7 +61,7 @@ export const FAQ: Faq[] = [
   { id: 'import', cat: 'Quản trị', q: 'Nhập danh sách giáo viên / học sinh / lớp từ Excel', portals: ['school_admin'], keys: 'nhập excel import danh sách file mẫu',
     a: 'Ở màn **"Giáo viên"**, **"Học sinh"** hoặc **"Lớp học"**: bấm **Tải file mẫu**, điền đúng cột rồi **Nhập Excel**. Hệ thống báo dòng nào bị bỏ qua và lý do (trùng email, thiếu cột…).' },
   { id: 'timetable', cat: 'Quản trị', q: 'Xếp thời khoá biểu và phân công giảng dạy', portals: ['school_admin'], keys: 'thời khoá biểu phân công tkb',
-    a: 'Thứ tự: **"Năm học & học kỳ"** → **"Cấu hình tiết học"** → **"Lớp học"** → **"Phân công giảng dạy"** → **"Thời khóa biểu"**. Buổi dạy để điểm danh được sinh tự động từ thời khoá biểu.' },
+    a: 'Thứ tự: **"Năm học & học kỳ"** → **"Cấu hình tiết học"** → **"Lớp học"** → **"Giáo viên › Phân công"** → **"Thời khóa biểu"**. Buổi dạy để điểm danh được sinh tự động từ thời khoá biểu.' },
   { id: 'approval', cat: 'Quản trị', q: 'Duyệt đề xuất, đăng ký (Hộp phê duyệt)', portals: STAFF, keys: 'phê duyệt duyệt đề xuất quy trình',
     a: 'Tất cả việc chờ bạn duyệt nằm ở **"Hộp phê duyệt"**. Các bước duyệt (ai duyệt, mấy cấp) cấu hình ở **"Quy trình phê duyệt"**.' },
   { id: 'equipment', cat: 'Quản trị', q: 'Báo hỏng thiết bị, bảo hành', portals: ['school_admin', 'teacher'], keys: 'thiết bị hỏng bảo hành sửa chữa',

@@ -1,4 +1,4 @@
--- 218: Kho mô-đun & bài học dùng chung (PH2 · G1, chốt 15/12/2026, mô hình như PH1: Gói › Mô-đun › Bài học).
+-- 220 (đổi số từ 218 vì trùng 218_elearning_lock): Kho mô-đun & bài học dùng chung (PH2 · G1, chốt 15/12/2026, mô hình như PH1: Gói › Mô-đun › Bài học).
 -- Một chương trình ẩn "Kho mô-đun" (training_programs.is_library) giữ bản gốc mọi mô-đun (subject) và bài học (content).
 -- Gói đào tạo giữ BẢN SAO (training_program_units.source_id → bản gốc), nên mọi chỗ đọc mô-đun / bài theo program_id
 -- (đợt, kết quả, tiến độ, bài test, lịch) không phải đổi.

@@ -30,7 +30,7 @@ const onPill = (t: StemTrack) => <span className={'pill ' + (t.active === false 
 
 type View = { k: 'track'; code: string } | { k: 'all' } | { k: 'cat'; tab: string } | null
 
-export function ProgramTypes({ catalogs = [], go }: { catalogs?: [string, ComponentType<any>][]; go?: (page: string) => void }) {
+export function ProgramTypes({ catalogs = [], go, orgId }: { catalogs?: [string, ComponentType<any>][]; go?: (page: string) => void; orgId?: string | null }) {
   const { tracks, reload: reloadTracks } = useStemTracks()
   const [admin, setAdmin] = useState(false)
   const [modules, setModules] = useState<ProgramModule[]>([])
@@ -89,7 +89,8 @@ export function ProgramTypes({ catalogs = [], go }: { catalogs?: [string, Compon
   </>
   if (view?.k === 'cat') return <>
     <DetailHead back="Loại chương trình" onBack={back} title="Danh mục" />
-    <TabbedPages actsInRow tabs={catalogs} start={view.tab} />
+    {/* 15/12: truyền orgId để danh mục (Môn học…) hiện nút + Thêm như khi mở ở trang riêng */}
+    <TabbedPages actsInRow tabs={catalogs} start={view.tab} orgId={orgId} />
   </>
 
   // ----- Chi tiết loại: thông tin loại, học phần và chủ đề theo khối -----

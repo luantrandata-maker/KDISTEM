@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { StepTrail, StatusPill, useLatestRequests, fmt, approvalError } from './common'
 import { Icon } from '../../components/Icon'
+import { HeadAction } from '../../components/PageFrame'
+import { InfoTip } from '../../components/InfoTip'
 
 type Order = { id: string; name: string; tier: string; programs: string | null; grades: string | null; quantity: number; budget: number | null; note: string | null; status: string; created_at: string
   catalog_package_id?: string | null; fulfillment?: string | null; kdi_note?: string | null; quoted_value?: number | null; delivered_at?: string | null }
@@ -52,10 +54,8 @@ export function PackageOrders({ orgId }: { orgId: string | null }) {
 
   return (
     <>
-      <div className="bar">
-        <p className="sub" style={{ margin: 0 }}>Lập đề xuất mua gói, gửi duyệt và theo dõi từng bước. Quy trình đặt ở mục <b>Quy trình phê duyệt</b>.</p>
-        <button className="primary" onClick={() => setForm({ ...EMPTY })}>+ Lập đề xuất</button>
-      </div>
+      <HeadAction><button className="primary ttadd" onClick={() => setForm({ ...EMPTY })}>+ Lập đề xuất</button></HeadAction>
+      <div className="infotiprow"><InfoTip left label="Đề xuất mua gói">Lập đề xuất mua gói, gửi duyệt và theo dõi từng bước. Quy trình đặt ở mục <b>Quy trình phê duyệt</b>.</InfoTip></div>
       {msg && <p className="msg">{msg}</p>}
       {info && <p className="sub"><b>{info}</b></p>}
       {form && (

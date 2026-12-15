@@ -291,7 +291,10 @@ const DeptPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph
 const Ph1OverviewTeacher = lazy(() => import('./pages/ph1/OverviewTeacher').then(m => ({ default: m.Ph1OverviewTeacher })))
 const TeacherPh1Overview = (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', Ph1OverviewTeacher]]} />
 const SchoolTopics = lazy(() => import('./pages/ph1/SchoolTopics').then(m => ({ default: m.SchoolTopics })))
-const SchoolEduProgram = (p: any) => <FramedTabs {...p} tabs={[['Gói của trường', (q: any) => <SchoolPackages {...q} own />], ['Chủ đề theo khối', SchoolTopics], ['Các gói STEM', ProgramPackages]]} />
+// Trường › Chương trình giáo dục (15/12): "Đề xuất mua gói" là tab ngay cạnh Các gói STEM, không còn là mục menu riêng (PAGE_TAB giữ link cũ / thông báo)
+const SchoolEduProgram = (p: any) => <FramedTabs {...p} tabs={[['Gói của trường', (q: any) => <SchoolPackages {...q} own />], ['Chủ đề theo khối', SchoolTopics], ['Các gói STEM', ProgramPackages], ['Đề xuất mua gói', PackageOrders]]} />
+/** Trang cũ đã thành tab: tên trang cũ → [trang, tab, tab con] (link cũ, thông báo, nút "Đề xuất mua gói ›" trên thẻ gói) */
+const PAGE_TAB: Record<string, [string, string, string?]> = { 'Đề xuất mua gói': ['Chương trình giáo dục', 'Đề xuất mua gói'] }
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -676,6 +679,7 @@ function Shell({ session }: { session: Session }) {
   const home = usePlatformHome(session?.user.id)   // quản trị KDI: chọn vai trò xem (193); dải "Đang xem như" đã bỏ 11/12, về KDI qua menu tài khoản
   const [role, setRole] = useState<RoleKey | null>(null)
   const [page, setPage] = useState('')
+  const [tabReq, setTabReq] = useState<{ tab: string; sub?: string; n: number } | null>(null)
   // Thu gọn menu thành dải biểu tượng; rê chuột vào dải thì menu bung ra đè lên nội dung (nhớ theo trình duyệt)
   const [collapsed, setCollapsedS] = useState(() => { try { return localStorage.getItem('menu.rail') === '1' } catch { return false } })
   const setCollapsed = (v: boolean) => { setCollapsedS(v); setFly(null); try { localStorage.setItem('menu.rail', v ? '1' : '0') } catch { /* bỏ qua */ } }
@@ -791,12 +795,14 @@ function Shell({ session }: { session: Session }) {
   if (!role) return null
 
   // Tất cả lần đổi trang đi qua show() để ghi vào lịch sử trình duyệt
-  const show = (r: RoleKey, p0: string) => { const p = renamedPage(p0); navigatePage(r, p); setRole(r); setPage(p) }
+  const show = (r: RoleKey, p0: string) => { let p = renamedPage(p0); const al = PAGE_TAB[p]
+    if (al && NAV[r].some(g => g.items.includes(al[0]))) { p = al[0]; setTabReq(t => ({ tab: al[1], sub: al[2], n: (t?.n ?? 0) + 1 })) } else setTabReq(null)
+    navigatePage(r, p); setRole(r); setPage(p) }
   const changeRole = (r: RoleKey) => show(r, NAV[r][0].items[0])
   // Mở một trang từ thông báo (có thể ở giao diện khác)
   const openFrom = (portal: RoleKey | null, target: string) => {
     const p = portal && views.includes(portal) ? portal : role
-    if (!NAV[p].some(g => g.items.includes(target))) return
+    if (!NAV[p].some(g => g.items.includes(PAGE_TAB[target]?.[0] ?? target))) return
     show(p, target)
   }
   const myTeacher = teachers.find(t => t.profile_id === session.user.id)?.id ?? null
@@ -964,7 +970,7 @@ function Shell({ session }: { session: Session }) {
         <main className="main" data-ph={ph} data-ui={std ? 'std' : undefined}><ProDefault.Provider value={!!ph || std}><PageCtx.Provider value={page}><CatalogLists />
           <div className="pagehead" data-group={groups.find(g => g.items.includes(page))?.label}><h1>{lab(page)}</h1><PageButtons page={page} title={lab(page)} go={goPage} /></div>
           {locked.has(page) ? <LockedModule name={lab(page)} phase={PHASE_OF[ENT_MODULE_OF[page]] ?? null} entitlement={access.entitlement} go={goPage} />
-            : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (yrs.year?.id ?? '') + (studentId ?? '')} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
+            : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
             year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
         </PageCtx.Provider></ProDefault.Provider></main>
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />

@@ -38,7 +38,8 @@ export type Attempt = { id: string; exam_id: string; student_id: string; org_id:
 export const LEVEL: Record<Level, string> = { nhan_biet: 'Nhận biết', thong_hieu: 'Thông hiểu', van_dung: 'Vận dụng', van_dung_cao: 'Vận dụng cao' }
 export const QKIND: Record<QKind, string> = { single: 'Một đáp án', multi: 'Nhiều đáp án', truefalse: 'Đúng / sai' }
 export const SHOW: Record<Exam['show_answers'], string> = { after_submit: 'Ngay sau khi nộp', after_close: 'Sau khi đóng đề', never: 'Không hiện' }
-export const ESTATUS: Record<string, [string, string]> = { draft: ['Nháp', ''], published: ['Đang mở', 'active'], closed: ['Đã đóng', 'inactive'], archived: ['Lưu trữ', 'inactive'] }
+// Trạng thái theo chuẩn phân hệ 1 (chốt 15/12): Nháp → Ban hành → Đã ban hành ⇄ Ngừng dùng (đề: closed, khoá: archived)
+export const ESTATUS: Record<string, [string, string]> = { draft: ['Nháp', ''], published: ['Đã ban hành', 'active'], closed: ['Ngừng dùng', 'inactive'], archived: ['Ngừng dùng', 'inactive'] }
 export const LKIND: Record<Lesson['kind'], string> = { video: 'Video', reading: 'Bài đọc', link: 'Liên kết', exam: 'Đề luyện', file: 'Tệp', library: 'Học liệu' }
 export const letter = (i: number) => String.fromCharCode(65 + i)
 export const errText = (m: string, mig = '053') => (/schema cache|does not exist/i.test(m) ? `Hãy chạy migration ${mig} trên Supabase.` : /row-level|42501/i.test(m) ? 'Bạn không có quyền với nội dung này.' : m)
@@ -98,4 +99,20 @@ export function verNo<T extends { id: string; replaces_id?: string | null }>(row
   const by = new Map(rows.map(r => [r.id, r])); let n = 1, cur: T | undefined = x; const seen = new Set<string>()
   while (cur?.replaces_id && !seen.has(cur.id)) { seen.add(cur.id); n++; cur = by.get(cur.replaces_id) }
   return n
+}
+
+type Ver = { id: string; replaces_id?: string | null; status: string }
+/** Bản đang soạn thay cho x (nháp có replaces_id = x) */
+export const draftChild = <T extends Ver>(rows: T[], x: T) => rows.find(r => r.replaces_id === x.id && r.status === 'draft')
+/** Bản đã ban hành thay cho x (x là bản cũ, chỉ xem) */
+export const newerOf = <T extends Ver>(rows: T[], x: T) => rows.find(r => r.replaces_id === x.id && r.status !== 'draft')
+/** Danh sách mỗi đề / khoá một dòng (chốt 15/12): bỏ bản cũ đã có bản mới và bản đang soạn thay cho bản khác */
+export const latestOnly = <T extends Ver>(rows: T[]) => rows.filter(x => !(x.status === 'draft' && x.replaces_id && rows.some(r => r.id === x.replaces_id)) && !newerOf(rows, x))
+/** Mọi phiên bản cùng chuỗi với x, mới nhất trước */
+export function versionChain<T extends Ver>(rows: T[], x: T): T[] {
+  const by = new Map(rows.map(r => [r.id, r])); let root: T = x; const seen = new Set<string>()
+  while (root.replaces_id && by.has(root.replaces_id) && !seen.has(root.id)) { seen.add(root.id); root = by.get(root.replaces_id)! }
+  const out: T[] = [root]; const ids = new Set([root.id])
+  for (let i = 0; i < out.length; i++) rows.forEach(r => { if (r.replaces_id === out[i].id && !ids.has(r.id)) { ids.add(r.id); out.push(r) } })
+  return out.reverse()
 }

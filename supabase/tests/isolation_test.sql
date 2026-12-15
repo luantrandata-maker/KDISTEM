@@ -4500,7 +4500,7 @@ select pg_temp.probe('kdi@iso-test.local', $q$select training_program_new_versio
 select pg_temp.chk('kdi', 'GD 221: phiên bản mới chép màu, thẻ', $q$select color || ':' || card_highlights[1] || ':' || card_footer from training_programs where family_id = (select f from iso221) and version_no = 2$q$, '#13428a:A:Liên hệ');
 delete from training_programs where family_id = (select f from iso221);
 
--- ===== G4 mục 4: trường, Sở xem gói đào tạo (chỉ xem; không có migration, kiểm tra chính sách đọc 131, 220) =====
+-- ===== G4 mục 4: trường, Sở xem gói đào tạo (chỉ xem; chính sách đọc 131, 220, 222) =====
 select pg_temp.probe('kdi@iso-test.local', $q$with s as (insert into training_program_units (program_id, kind, seq, title, hours) values (training_library_id(), 'subject', 98, 'ISOG4 mô-đun', 0) returning id)
   insert into training_program_units (program_id, parent_id, kind, seq, title, hours, detail) select training_library_id(), s.id, 'content', x.n, x.t, 1, jsonb_build_object('body', jsonb_build_object('goal', x.t)) from s, (values (1, 'ISOG4 bài A'), (2, 'ISOG4 bài B')) x(n, t) returning 1$q$, true);
 select pg_temp.probe('kdi@iso-test.local', $q$select training_unit_publish(id) from training_program_units where title = 'ISOG4 bài A' and program_id = training_library_id()$q$, true);
@@ -4514,7 +4514,8 @@ select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status
 select pg_temp.probe('kdi@iso-test.local', $q$select training_program_new_version(g) from isog4$q$, true);
 select pg_temp.chk('admin_kb', 'G4.4: trường thấy gói Đang dùng, không thấy bản đang soạn v2', $q$select string_agg(version_no || status, ',') from training_programs where family_id = (select f from isog4)$q$, '1published');
 select pg_temp.chk('so_bn', 'G4.4: Sở thấy gói Đang dùng, không thấy bản đang soạn v2', $q$select string_agg(version_no || status, ',') from training_programs where family_id = (select f from isog4)$q$, '1published');
-select pg_temp.chk('admin_kb', 'G4.4: trường đọc bài trong gói (bản sao); bài v0 chỉ có tên, không có nội dung', $q$select string_agg(title || ':' || coalesce(detail->'body'->>'goal', '-'), ',' order by seq) from training_program_units where program_id = (select g from isog4) and kind = 'content'$q$, 'ISOG4 bài A:ISOG4 bài A,ISOG4 bài B:-');
+select pg_temp.chk('admin_kb', 'G4.4: trường chưa có gói không đọc được bài (222)', $q$select count(*) from training_program_units where program_id = (select g from isog4)$q$, '0');
+select pg_temp.chk('admin_kb', 'G4.4: trường chưa có gói vẫn xem tên bài; bài v0 = KDI đang soạn', $q$select string_agg(title || ':' || les_version || ':' || open, ',' order by seq) from training_units_outline(array[(select g from isog4)]) where kind = 'content'$q$, 'ISOG4 bài A:1:false,ISOG4 bài B:0:false');
 select pg_temp.chk('admin_kb', 'G4.4: trường không đọc kho mô-đun', $q$select (select count(*) from training_programs where is_library) || ':' || (select count(*) from training_program_units where program_id = training_library_id())$q$, '0:0');
 select pg_temp.chk('so_bn', 'G4.4: Sở không đọc kho mô-đun', $q$select (select count(*) from training_programs where is_library) || ':' || (select count(*) from training_program_units where program_id = training_library_id())$q$, '0:0');
 select pg_temp.chk('so_bn', 'G4.4: Sở không xem lịch sử phiên bản bài', $q$select count(*) from training_lesson_versions$q$, '0');
@@ -4547,6 +4548,108 @@ set app.mod_sync = 'on';
 delete from training_program_units where parent_id = (select m from isog4);
 delete from training_program_units where id = (select m from isog4);
 reset app.mod_sync;
+
+-- ===== GT 222: gói đào tạo của trường (gán riêng, đi kèm gói STEM, giữ bản / chuyển lên, khoá nội dung) =====
+create temp table iso222 (f uuid, v1 uuid, v2 uuid, f2 uuid, p2 uuid, stem uuid, kb uuid, ph uuid, tr uuid, plan uuid, plan2 uuid, y text);
+insert into iso222 (kb, ph, tr, y) values (pg_temp.oid_('THCS-KB'), pg_temp.oid_('THCS-PH'), pg_temp.oid_('ISO-TRUONG'), school_year_of(current_date));
+grant select on iso222 to public;
+select pg_temp.probe('kdi@iso-test.local', $q$insert into training_programs (title, code, is_package) values ('ISO222 gói', 'ISO222', true), ('ISO222 gói khác', 'ISO222B', true) returning 1$q$, true);
+update iso222 set (f, v1) = (select family_id, id from training_programs where title = 'ISO222 gói'), (f2, p2) = (select family_id, id from training_programs where title = 'ISO222 gói khác');
+select pg_temp.probe('kdi@iso-test.local', $q$with s as (insert into training_program_units (program_id, kind, seq, title, objective) select x, 'subject', 1, 'ISO222 M', 'MT bí mật' from iso222, unnest(array[v1, p2]) x returning id, program_id)
+  insert into training_program_units (program_id, parent_id, kind, seq, title, hours, detail) select program_id, id, 'content', 1, 'ISO222 bài', 2, jsonb_build_object('body', '{"goal":"G"}'::jsonb, 'docs', jsonb_build_array(jsonb_build_object('title', 'T', 'file', 'iso222/' || program_id || '.pdf'))) from s returning 1$q$, true);
+select pg_temp.chk('kdi', 'GT 222: gói Đang tạo chưa gán được', $q$select school_training_assign(f, array[kb], y, y) from iso222$q$, 'ERR 22023');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(v1, 'published'), training_program_set_status(p2, 'published') from iso222$q$, true);
+-- Quyền gán
+select pg_temp.chk('admin_kb', 'GT 222: trường không tự gán gói', $q$select school_training_assign(f, array[kb], y, y) from iso222$q$, 'ERR');
+select pg_temp.chk('so_bn', 'GT 222: Sở không gán gói', $q$select school_training_assign(f, array[kb], y, y) from iso222$q$, 'ERR');
+select pg_temp.chk('admin_kb', 'GT 222: trường không ghi thẳng bảng gói của trường', $q$insert into school_training_packages (org_id, family_id, program_id, from_year, to_year) select kb, f, v1, y, y from iso222 returning 1$q$, 'ERR');
+select pg_temp.chk('admin_kb', 'GT 222: trường không sửa gói kèm gói STEM', $q$insert into package_training select (select id from program_packages limit 1), f from iso222 returning 1$q$, 'ERR');
+select pg_temp.chk('kdi', 'GT 222: chỉ gán cho trường', $q$select school_training_assign(f, array[pg_temp.oid_('SO-BN')], y, y) from iso222$q$, 'ERR 22023');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_training_assign(f, array[kb], y, y) from iso222$q$, true);
+select pg_temp.chk('kdi', 'GT 222: gán nhận bản đã ban hành mới nhất, đang dùng', $q$select version_no || state || from_year from school_training_list() where family_id = (select f from iso222)$q$, (select '1live' || y from iso222));
+-- Khoá nội dung
+select pg_temp.chk('admin_kb', 'GT 222: trường có gói đọc được bài', $q$select detail->'body'->>'goal' from training_program_units where program_id = (select v1 from iso222) and kind = 'content'$q$, 'G');
+select pg_temp.chk('gv_both', 'GT 222: giáo viên của trường có gói đọc được bài', $q$select (my_org_id() = kb) || ':' || (select count(*) from training_program_units where program_id = v1) from iso222$q$, 'true:2');
+select pg_temp.chk('admin_kb', 'GT 222: gói chưa có thì không đọc được bài', $q$select count(*) from training_program_units where program_id = (select p2 from iso222)$q$, '0');
+select pg_temp.chk('admin_ph', 'GT 222: trường khác không đọc được bài', $q$select count(*) from training_program_units where program_id = (select v1 from iso222)$q$, '0');
+select pg_temp.chk('so_bn', 'GT 222: Sở đọc được gói trường của Sở đang dùng', $q$select count(*) from training_program_units where program_id = (select v1 from iso222)$q$, '2');
+select pg_temp.chk('so_hy', 'GT 222: Sở khác không đọc được', $q$select count(*) from training_program_units where program_id = (select v1 from iso222)$q$, '0');
+select pg_temp.chk('admin_ph', 'GT 222: dàn bài có tên, giờ; không có mục tiêu mô-đun', $q$select string_agg(title || ':' || hours || ':' || coalesce(objective, '-') || ':' || open, ',' order by kind desc) from training_units_outline(array[(select v1 from iso222)])$q$, 'ISO222 M:0.0:-:false,ISO222 bài:2.0:-:false');
+select pg_temp.chk('hs_kb', 'GT 222: học sinh không xem dàn bài', $q$select count(*) from training_units_outline(array[(select v1 from iso222)])$q$, '0');
+select pg_temp.chk('admin_kb', 'GT 222: dàn bài không có kho mô-đun', $q$select count(*) from training_units_outline(array[training_library_id()])$q$, '0');
+select pg_temp.chk('admin_kb', 'GT 222: trường có gói tải được tệp của bài', $q$select learning_file_readable('iso222/' || v1 || '.pdf')::text from iso222$q$, 'true');
+select pg_temp.chk('admin_ph', 'GT 222: trường chưa có gói không tải được tệp của bài', $q$select learning_file_readable('iso222/' || v1 || '.pdf')::text from iso222$q$, 'false');
+-- Phạm vi đọc danh sách trường áp dụng
+select pg_temp.chk('so_bn', 'GT 222: Sở thấy trường của Sở', $q$select count(*) from school_training_list() where family_id = (select f from iso222)$q$, '1');
+select pg_temp.chk('so_hy', 'GT 222: Sở khác không thấy', $q$select (select count(*) from school_training_list() where family_id = (select f from iso222)) || ':' || (select count(*) from school_training_packages where family_id = (select f from iso222))$q$, '0:0');
+-- Giữ bản, chuyển lên
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_new_version(v1) from iso222$q$, true);
+update iso222 set v2 = (select id from training_programs where family_id = f and version_no = 2);
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(v2, 'published') from iso222$q$, true);
+select pg_temp.chk('kdi', 'GT 222: ban hành v2, trường vẫn giữ v1 (có v2)', $q$select version_no || ':' || latest_no from school_training_list() where family_id = (select f from iso222)$q$, '1:2');
+select pg_temp.chk('admin_kb', 'GT 222: trường tải được tệp của bản đang giữ dù đã thay thế', $q$select learning_file_readable('iso222/' || v1 || '.pdf')::text from iso222$q$, 'true');
+select pg_temp.chk('kdi', 'GT 222: gán lại khi đang dùng thì giữ bản', $q$with a as (select school_training_assign(f, array[kb], y, school_year_add(y, 1)) n from iso222) select n from a$q$, '1');
+select pg_temp.chk('admin_kb', 'GT 222: trường không tự chuyển lên', $q$select school_training_upgrade(array(select id from school_training_packages))$q$, 'ERR');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_training_upgrade(array(select id from school_training_packages where family_id = (select f from iso222)))$q$, true);
+select pg_temp.chk('kdi', 'GT 222: KDI chuyển lên v2', $q$select version_no from school_training_list() where family_id = (select f from iso222)$q$, '2');
+update school_training_packages set program_id = (select v1 from iso222) where family_id = (select f from iso222);
+-- Đợt: trường không tự lập đợt để mở gói chưa có
+insert into training_plans (org_id, name, pub_status) select kb, 'ISO222 đợt của trường', 'draft' from iso222;
+select pg_temp.chk('admin_kb', 'GT 222: trường không chọn gói chưa có vào đợt tự lập', $q$insert into training_plan_items (plan_id, program_id) select (select id from training_plans where name = 'ISO222 đợt của trường'), p2 from iso222 returning 1$q$, 'ERR 22023');
+select pg_temp.chk('admin_kb', 'GT 222: trường chọn được gói đang có vào đợt tự lập', $q$insert into training_plan_items (plan_id, program_id) select (select id from training_plans where name = 'ISO222 đợt của trường'), v2 from iso222 returning 1$q$, 'rows:1');
+insert into training_plans (org_id, name, pub_status) select pg_temp.oid_('SO-HY'), 'ISO222 đợt của Sở', 'draft' from iso222;
+select pg_temp.chk('so_hy', 'GT 222: Sở không chọn gói chưa trường nào có', $q$insert into training_plan_items (plan_id, program_id) select (select id from training_plans where name = 'ISO222 đợt của Sở'), v2 from iso222 returning 1$q$, 'ERR 22023');
+-- Đợt của KDI: trường giữ v1 tự lên v2; trường chưa có gói vẫn vào được, đọc được bài của đợt
+insert into training_plans (org_id, name, pub_status, year_name, starts_on, ends_on) select pg_temp.oid_('@platform'), 'ISO222 đợt KDI', 'draft', y, current_date, current_date from iso222;
+update iso222 set plan = (select id from training_plans where name = 'ISO222 đợt KDI');
+insert into training_plan_items (plan_id, program_id) select plan, v2 from iso222;
+update training_plans set pub_status = 'published' where id = (select plan from iso222);
+select pg_temp.chk('kdi', 'GT 222: cảnh báo trường chưa có gói của đợt', $q$select count(*) || ':' || bool_and(x = (select ph from iso222)) from training_plan_no_package((select plan from iso222), (select array[kb, ph] from iso222)) x$q$, '1:true');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_plan_assign(plan, array[kb, ph]) from iso222$q$, true);
+select pg_temp.chk('kdi', 'GT 222: trường giữ v1 vào đợt v2 thì tự lên v2; trường chưa có gói không tự có gói', $q$select string_agg(org_id::text || version_no, ',') from school_training_list() where family_id = (select f from iso222)$q$, (select kb || '2' from iso222));
+select pg_temp.chk('admin_ph', 'GT 222: trường trong đợt đọc được bài của đợt', $q$select count(*) from training_program_units where program_id = (select v2 from iso222)$q$, '2');
+select pg_temp.chk('kdi', 'GT 222: nhật ký ghi tự chuyển lên', $q$select count(*) from school_package_log where org_id = (select kb from iso222) and detail like 'Gói đào tạo ISO222%tự chuyển v1 → v2%'$q$, '1');
+-- Ngừng, gia hạn
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(v2, 'archived') from iso222$q$, true);
+select pg_temp.chk('admin_kb', 'GT 222: gói Ngừng dùng, trường đang có gói vẫn xem tới hết hạn', $q$select status || (select count(*) from training_program_units where program_id = p.id) from training_programs p where id = (select v2 from iso222)$q$, 'archived2');
+select pg_temp.chk('kdi', 'GT 222: gói Ngừng dùng không gán mới', $q$select school_training_assign(f, array[ph], y, y) from iso222$q$, 'ERR 22023');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(v2, 'published') from iso222$q$, true);
+select pg_temp.probe('kdi@iso-test.local', $q$select school_training_renew(array(select id from school_training_packages where family_id = (select f from iso222)), 2)$q$, true);
+select pg_temp.chk('kdi', 'GT 222: gia hạn 2 năm', $q$select to_year from school_training_list() where family_id = (select f from iso222)$q$, (select school_year_add(y, 2) from iso222));
+-- Đi kèm gói STEM
+insert into program_packages (code, name, active) values ('ISO222', 'ISO222 gói STEM', true);
+update iso222 set stem = (select id from program_packages where code = 'ISO222');
+insert into school_packages (org_id, package_id, school_year, to_year, grades) select tr, stem, school_year_add(y, 5), school_year_add(y, 6), '{6}' from iso222;
+select pg_temp.chk('iso_admin', 'GT 222: chưa kèm thì chưa có gói đào tạo', $q$select count(*) from school_training_list()$q$, '0');
+select pg_temp.probe('kdi@iso-test.local', $q$insert into package_training select stem, f2 from iso222 returning 1$q$, true);
+select pg_temp.chk('iso_admin', 'GT 222: gói STEM chưa tới hạn → Sắp áp dụng, chưa đọc được bài', $q$select string_agg(state || version_no, '') || ':' || (select count(*) from training_program_units where program_id = (select p2 from iso222)) from school_training_list()$q$, 'pending1:0');
+delete from school_packages where package_id = (select stem from iso222);
+delete from school_training_packages where org_id = (select tr from iso222);
+do $$ begin
+  -- Trường thử có thể đã có gói STEM khác ở khối 6: dùng khối chưa có gói
+  insert into school_packages (org_id, package_id, school_year, to_year, grades)
+    select tr, stem, y, y, array[(select g from generate_series(6, 9) g where not exists (select 1 from school_packages sp where sp.org_id = tr and g = any(sp.grades) and y between sp.school_year and sp.to_year) limit 1)] from iso222;
+end $$;
+select pg_temp.chk('iso_admin', 'GT 222: có gói STEM thì tự có gói đào tạo kèm, đọc được bài', $q$select string_agg(state || version_no || coalesce(to_year, '-'), '') || ':' || (select count(*) from training_program_units where program_id = (select p2 from iso222)) from school_training_list()$q$, 'live1-:2');
+select pg_temp.chk('kdi', 'GT 222: gói đi kèm không ngừng riêng được', $q$select school_training_stop((select id from school_training_packages where org_id = (select tr from iso222)), 'x')$q$, 'ERR 22023');
+update school_packages set stop_reason = 'thử', ends_on = current_date - 1 where package_id = (select stem from iso222);
+select pg_temp.chk('iso_admin', 'GT 222: ngừng gói STEM thì hết quyền gói đào tạo kèm', $q$select string_agg(state, '') || ':' || (select count(*) from training_program_units where program_id = (select p2 from iso222)) from school_training_list()$q$, 'expired:0');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_training_assign(f2, array[tr], y, y) from iso222$q$, true);
+select pg_temp.chk('iso_admin', 'GT 222: gán riêng thì dùng lại được', $q$select string_agg(state, '') from school_training_list()$q$, 'live');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_training_stop(id, 'hết hợp đồng') from school_training_packages where org_id = (select tr from iso222)$q$, true);
+select pg_temp.chk('iso_admin', 'GT 222: ngừng gán riêng thì khoá bài', $q$select string_agg(state, '') || ':' || (select count(*) from training_program_units where program_id = (select p2 from iso222)) from school_training_list()$q$, 'stopped:0');
+-- Dọn
+set session_replication_role = 'replica';
+delete from training_plan_orgs where plan_id in (select id from training_plans where name like 'ISO222%');
+delete from training_plan_items where plan_id in (select id from training_plans where name like 'ISO222%');
+delete from training_plans where name like 'ISO222%';
+set session_replication_role = 'origin';
+delete from notifications where title like '%ISO222%';
+delete from school_training_packages where family_id in (select f from iso222 union select f2 from iso222);
+delete from school_packages where package_id = (select stem from iso222);
+delete from program_packages where id = (select stem from iso222);
+delete from school_package_log where detail like '%ISO222%';
+delete from training_programs where family_id in (select f from iso222 union select f2 from iso222);
 
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();

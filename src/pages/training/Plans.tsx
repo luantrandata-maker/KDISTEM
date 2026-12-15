@@ -8,6 +8,7 @@ import { DetailHead } from '../../components/DetailHead'
 import { ActionBar } from '../../components/ActionBar'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { loadOutline } from '../../lib/trainingOutline'
 import { OrgPick, useAllMode, useOrgName, useProvinceOf } from '../../components/OrgScope'
 import { MultiSelect } from '../../components/MultiSelect'
 import { SchoolPicker, useRegionFilter } from '../../components/SchoolPicker'
@@ -78,9 +79,9 @@ function usePrograms() {
     (async () => {
       const [p, u] = await Promise.all([
         supabase.from('training_programs').select('id, code, title, ct_code, levels, status, version_no, family_id').in('status', ['published', 'superseded']).order('code'),
-        supabase.from('training_program_units').select('id, program_id, parent_id, kind, seq, title, hours, mode'),
+        loadOutline(),   // 222: tên bài của cả gói đơn vị chưa có
       ])
-      const us = ((u.data ?? []) as PUnit[]).map(x => ({ ...x, hours: Number(x.hours) || 0 })).sort((a, b) => a.seq - b.seq)
+      const us: PUnit[] = u.data
       setList(((p.data ?? []) as Omit<Prog, 'hours' | 'subjects'>[]).map(x => {
         const subjects = us.filter(v => v.program_id === x.id && v.kind === 'subject').map(sj => ({ ...sj, contents: us.filter(v => v.parent_id === sj.id && v.kind === 'content') }))
         return { ...x, subjects, hours: subjects.reduce((a, sj) => a + sj.contents.reduce((b, c) => b + c.hours, 0), 0) }

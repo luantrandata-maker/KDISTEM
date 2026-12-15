@@ -5,6 +5,7 @@ import { RowMenu } from '../../components/ProTools'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DetailHead } from '../../components/DetailHead'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { loadOutline } from '../../lib/trainingOutline'
 import { LessonPage } from '../library/lesson/LessonPage'
 import { CreateLesson, type ProgRef } from '../library/lesson/Create'
 import { errMsg, type KitRow } from '../library/lesson/save'
@@ -41,8 +42,8 @@ export function TrainingByProgram({ orgId, tools }: { orgId: string; tools?: Rea
   useEffect(() => {
     Promise.all([
       supabase.from('training_programs').select('id, code, title, ct_code, status, version_no').eq('is_library', false).neq('status', 'archived').order('code'),
-      fetchAll(() => supabase.from('training_program_units').select('id, program_id, parent_id, kind, seq, title, hours').order('id')),
-    ]).then(([p, u]) => { setProgs((p.data as TProg[]) ?? []); setUnits(((u.data ?? []) as TUnit[]).sort((a, b) => a.seq - b.seq)) })
+      loadOutline(),   // 222: tên bài của cả gói đơn vị chưa có
+    ]).then(([p, u]) => { setProgs((p.data as TProg[]) ?? []); setUnits(u.data) })
   }, [])
   useEffect(() => {
     fetchAll(() => supabase.from('training_lessons').select(SEL).order('id'))

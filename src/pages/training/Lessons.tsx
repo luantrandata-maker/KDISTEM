@@ -6,6 +6,7 @@ import { useOrgFilter } from '../../components/OrgFilters'
 import { HeadAction } from '../../components/PageFrame'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { loadOutline } from '../../lib/trainingOutline'
 import { useAllMode } from '../../components/OrgScope'
 import { fmtDate } from '../../lib/time'
 import { LessonPage } from '../library/lesson/LessonPage'
@@ -27,8 +28,8 @@ export function useTrainingPrograms() {
   useEffect(() => {
     Promise.all([
       supabase.from('training_programs').select('id, code, title, ct_code, status').eq('is_library', false).neq('status', 'archived').order('code'),
-      supabase.from('training_program_units').select('id, program_id, parent_id, kind, seq, title'),
-    ]).then(([p, u]) => { setProgs((p.data as TProg[]) ?? []); setUnits(((u.data as TUnit[]) ?? []).sort((a, b) => a.seq - b.seq)) })
+      loadOutline(),   // 222: tên bài của cả gói đơn vị chưa có
+    ]).then(([p, u]) => { setProgs((p.data as TProg[]) ?? []); setUnits(u.data) })
   }, [])
   return useMemo(() => {
     const opts = new Map<string, [string, string][]>()

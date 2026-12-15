@@ -43,6 +43,10 @@ export async function allUnits() {
   }
 }
 
+/** 222: gói KDI đơn vị chưa có thì không đọc được bài nào → không liệt kê ở học liệu (tránh ghi nhầm là chưa có nội dung) */
+export const openProgs = <P extends { id: string; status: string },>(progs: P[], units: { program_id: string }[]) => {
+  const has = new Set(units.map(u => u.program_id)); return progs.filter(p => has.has(p.id) || !['published', 'superseded'].includes(p.status)) }
+
 function useData() {
   const [d, setD] = useState<{ progs: Prog[]; units: Unit[]; lessons: Lesson[] } | null>(null)
   const [err, setErr] = useState('')
@@ -56,7 +60,7 @@ function useData() {
       ])
       const e = p.error ?? u.error
       if (e) setErr(/schema cache|does not exist/i.test(e.message) ? 'Hãy chạy các migration Đào tạo & đánh giá năng lực nhà giáo trên Supabase.' : e.message)
-      setD({ progs: (p.data as Prog[]) ?? [], units: ((u.data as Unit[]) ?? []).map(x => ({ ...x, hours: Number(x.hours) || 0 })).sort((a, b) => a.seq - b.seq),
+      setD({ progs: openProgs((p.data as Prog[]) ?? [], (u.data as Unit[]) ?? []), units: ((u.data as Unit[]) ?? []).map(x => ({ ...x, hours: Number(x.hours) || 0 })).sort((a, b) => a.seq - b.seq),
         lessons: (l.data as Lesson[]) ?? [] })
     })()
   }, [rk])

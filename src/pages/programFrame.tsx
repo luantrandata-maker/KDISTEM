@@ -15,6 +15,7 @@ import { TreeHead } from '../components/TreeHead'
 import { HeadAction } from '../components/PageFrame'
 import { DetailHead } from '../components/DetailHead'
 import { ElView, HeadSave } from '../components/ElView'
+import { SplitPane, SpInfo } from '../components/SplitPane'
 import { ActionBar, type Act } from '../components/ActionBar'
 import { Chip } from './dist/Editor'
 import { OneLine } from '../components/LongCell'
@@ -566,27 +567,20 @@ export function ModulesCatalog() {
     setEdit(null); setOpenId(null); setMsg(''); load()
   }
   const note = msg && <p className="msg" role="status">{msg}</p>
-  if (edit) return <ElView back={edit.id ? edit.name : 'Học phần'} onBack={() => setEdit(null)} title={<><TrackChip code={edit.track_code} /> {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}
-    actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => modSave.current?.()} />}>
-    {!edit.id && <section className="panel formgrid g3"><div className="field"><span>Loại chương trình *</span>
-      <TrackSelect value={edit.track_code} empty="— Chọn loại —" onChange={code => setEdit({ ...edit, track_code: code, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })} /></div></section>}
-    <ModuleForm key={edit.track_code} m={edit} saveRef={modSave} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />
-  </ElView>
+  // Khung chia đôi (chốt 15/12): chi tiết, thêm / sửa ở khung phải của bảng
   const cur = openId ? rows.find(m => m.id === openId) : undefined
-  if (cur) return <ElView back="Học phần" onBack={() => setOpenId(null)} title={cur.name} sub={<TrackName code={cur.track_code} />}
-    actions={admin ? <><StatusSwitch {...onOffSteps(cur.active, `học phần "${cur.name}"`, v => save(cur, { active: v }), { on: 'Đang dùng', off: 'Ẩn', stop: 'Ẩn', back: 'Hiện lại' })} onError={setMsg} />
-      <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEdit(cur) }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>
-      : <Chip tone={cur.active ? 'good' : ''}>{cur.active ? 'Đang dùng' : 'Ẩn'}</Chip>}>
-    {note}
-    <div className="panel pdcard"><dl className="pddl">
-      <dt>Loại chương trình</dt><dd><TrackName code={cur.track_code} /></dd>
-      <dt>Mô tả</dt><dd>{cur.description || '—'}</dd>
-      <dt>Chủ đề/ Dự án</dt><dd>{cur.nT}</dd>
-      <dt>Số tiết</dt><dd>{cur.nP}</dd>
-      <dt>Gói đang dùng</dt><dd>{cur.pkgs.length ? cur.pkgs.join(', ') : 'Chưa gói nào'}</dd>
-      <dt>Thứ tự</dt><dd>{cur.sort}</dd>
-    </dl></div>
-  </ElView>
+  const pane = edit ? <SplitPane title={<><TrackChip code={edit.track_code} /> {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>} onClose={() => setEdit(null)}
+      actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => modSave.current?.()} />}>
+      {!edit.id && <div className="formgrid g3"><div className="field"><span>Loại chương trình *</span>
+        <TrackSelect value={edit.track_code} empty="— Chọn loại —" onChange={code => setEdit({ ...edit, track_code: code, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })} /></div></div>}
+      <ModuleForm key={edit.track_code} m={edit} saveRef={modSave} onCancel={() => setEdit(null)} onSaved={id => { setEdit(null); setOpenId(id); load() }} />
+    </SplitPane>
+    : cur ? <SplitPane title={cur.name} extra={<Chip tone={cur.active ? 'good' : ''}>{cur.active ? 'Đang dùng' : 'Ẩn'}</Chip>} onClose={() => setOpenId(null)}
+      actions={admin && <><StatusSwitch {...onOffSteps(cur.active, `học phần "${cur.name}"`, v => save(cur, { active: v }), { on: 'Đang dùng', off: 'Ẩn', stop: 'Ẩn', back: 'Hiện lại' })} onError={setMsg} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEdit(cur) }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
+      <SpInfo items={[['Loại chương trình', <TrackName code={cur.track_code} />], ['Chủ đề/ Dự án', String(cur.nT)], ['Số tiết', String(cur.nP)],
+        ['Gói đang dùng', cur.pkgs.length ? cur.pkgs.join(', ') : 'Chưa gói nào'], ['Thứ tự', String(cur.sort)], ['Mô tả', cur.description]]} />
+    </SplitPane> : null
   const cols: Col<ModRow>[] = [
     { key: 'name', label: 'Học phần', fixed: true, thClass: 'c-ttl', text: m => m.name, cell: m => <b>{m.name}</b> },
     { key: 'ct', label: 'Loại chương trình', text: m => trackName(m.track_code), cell: m => <TrackName code={m.track_code} /> },
@@ -600,16 +594,17 @@ export function ModulesCatalog() {
     : <tr className="grprow"><td colSpan={span}>{chip(r.track_code)} <b>{tracks.find(t => t.code === r.track_code)?.name}</b> <small className="sub">· {rows.filter(x => x.track_code === r.track_code).length} học phần</small></td></tr>
   return <>
     {admin && <HeadAction><button type="button" className="primary ttadd" disabled={!split.length}
-      onClick={() => { const code = split[0].code; setEdit({ id: '', track_code: code, name: '', description: '', periods: null, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true }) }}>+ Thêm học phần</button></HeadAction>}
+      onClick={() => { setOpenId(null); const code = split[0].code; setEdit({ id: '', track_code: code, name: '', description: '', periods: null, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true }) }}>+ Thêm học phần</button></HeadAction>}
     {note}
-    <DataTable fit id="program-modules-v2" rows={rows} rowKey={m => m.id} cols={cols} noun="học phần" groupRows={groupRows} onRow={m => setOpenId(m.id)}
+    <DataTable fit id="program-modules-v2" rows={rows} rowKey={m => m.id} cols={cols} noun="học phần" groupRows={groupRows} onRow={m => { setEdit(null); setOpenId(m.id) }}
+      pane={pane} paneCols={['name', 'nt', 'st']} selKey={edit && !edit.id ? null : openId}
       left={<InfoTip>Học phần ẩn không hiện khi thêm chủ đề hay ghép gói, chủ đề cũ vẫn giữ. Chỉ xoá được học phần chưa có chủ đề và chưa gói nào dùng.{admin ? '' : ' Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</InfoTip>}
       empty="Chưa có học phần." />
   </>
 }
 
 // ===== Danh mục nhóm vật tư (147): KDI thêm, sửa, xếp thứ tự; vật tư của chủ đề sẽ gắn vào các nhóm này =====
-// Theo CLAUDE.md (15/12): bấm dòng → chi tiết (Ngừng dùng ⇄ Dùng lại · ✎ · 🗑), form Huỷ · Lưu trên đầu, không chọn trạng thái trong form
+// Theo CLAUDE.md (15/12): khung chia đôi, bấm dòng → chi tiết ở khung phải (Ngừng dùng ⇄ Dùng lại · ✎ · 🗑), form Huỷ · Lưu trên đầu khung, không chọn trạng thái trong form
 export function MaterialGroupsCatalog() {
   const [admin, setAdmin] = useState(false)
   const [rows, setRows] = useState<MaterialGroup[]>([])
@@ -633,21 +628,16 @@ export function MaterialGroupsCatalog() {
     load()
   }
   const note = msg && <p className="msg" role="status">{msg}</p>
-  if (edit) return <ElView back={edit.id ? edit.name : 'Nhóm vật tư'} onBack={() => setEdit(null)} title={edit.id ? 'Sửa nhóm vật tư' : 'Thêm nhóm vật tư'}
-    actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => grpSave.current?.()} />}>
-    <GroupForm g={edit} saveRef={grpSave} onSaved={() => { setEdit(null); load() }} />
-  </ElView>
   const cur = openId ? rows.find(g => g.id === openId) : undefined
-  if (cur) return <ElView back="Nhóm vật tư" onBack={() => setOpenId(null)} title={cur.name}
-    actions={admin ? <><StatusSwitch {...onOffSteps(cur.active, `nhóm vật tư "${cur.name}"`, v => setActive(cur, v))} onError={setMsg} />
-      <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEdit(cur) }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>
-      : pill(cur.active)}>
-    {note}
-    <div className="panel pdcard"><dl className="pddl">
-      <dt>Thứ tự</dt><dd>{cur.sort}</dd>
-      <dt>Mô tả</dt><dd>{cur.description || '—'}</dd>
-    </dl></div>
-  </ElView>
+  const pane = edit ? <SplitPane title={edit.id ? 'Sửa nhóm vật tư' : 'Thêm nhóm vật tư'} onClose={() => setEdit(null)}
+      actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => grpSave.current?.()} />}>
+      <GroupForm g={edit} saveRef={grpSave} onSaved={() => { setEdit(null); load() }} />
+    </SplitPane>
+    : cur ? <SplitPane title={cur.name} extra={pill(cur.active)} onClose={() => setOpenId(null)}
+      actions={admin && <><StatusSwitch {...onOffSteps(cur.active, `nhóm vật tư "${cur.name}"`, v => setActive(cur, v))} onError={setMsg} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEdit(cur) }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
+      <SpInfo items={[['Thứ tự', String(cur.sort)], ['Mô tả', cur.description]]} />
+    </SplitPane> : null
   const cols: Col<MaterialGroup>[] = [
     { key: 'sort', label: 'TT', fixed: true, num: true, thClass: 'c-no', text: g => String(g.sort), cell: g => g.sort },
     { key: 'name', label: 'Nhóm vật tư', fixed: true, thClass: 'c-ttl', text: g => g.name, cell: g => <b>{g.name}</b> },
@@ -656,9 +646,10 @@ export function MaterialGroupsCatalog() {
   ]
   return <>
     {admin && <HeadAction><button type="button" className="primary ttadd"
-      onClick={() => setEdit({ id: '', name: '', description: '', sort: rows.reduce((x, g) => Math.max(x, g.sort), 0) + 1, active: true })}>+ Thêm nhóm vật tư</button></HeadAction>}
+      onClick={() => { setOpenId(null); setEdit({ id: '', name: '', description: '', sort: rows.reduce((x, g) => Math.max(x, g.sort), 0) + 1, active: true }) }}>+ Thêm nhóm vật tư</button></HeadAction>}
     {note}
-    <DataTable fit id="material-groups-v2" rows={rows} rowKey={g => g.id} cols={cols} noun="nhóm" onRow={g => setOpenId(g.id)}
+    <DataTable fit id="material-groups-v2" rows={rows} rowKey={g => g.id} cols={cols} noun="nhóm" onRow={g => { setEdit(null); setOpenId(g.id) }}
+      pane={pane} paneCols={['sort', 'name', 'st']} selKey={edit && !edit.id ? null : openId}
       left={<InfoTip>Nhóm vật tư dùng để chia vật tư, thiết bị của mỗi chủ đề (VD: Nhóm 1, Nhóm 2, Nhóm 3 hoặc theo loại).{admin ? '' : ' Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</InfoTip>}
       empty="Chưa có nhóm vật tư." />
   </>

@@ -5316,3 +5316,17 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .fv.fv-none{flex-direction:row;align-items:center;gap:12px;padding:14px;background:var(--surface);color:var(--text)}
 .fv.fv-none>div{flex:1;display:grid;gap:2px}.fv.fv-none small{color:var(--muted)}
 @media(max-width:760px){.fv-pages{height:70vh;padding:6px}.fv-bar{gap:6px}.fv-nav:last-of-type{display:none}}
+
+/* PH2 · Gói đào tạo (G3, training/Goi.tsx): bảng nhóm Mô-đun › Bài học, khối "Học xong gói này" */
+.main[data-ui="std"] .pgmrow td{background:#f3f6fa}
+.pgm{display:inline-flex;align-items:baseline;gap:4px;flex-wrap:wrap}.pgm b{color:var(--primary)}
+.pgcar{display:inline-block;width:calc(12px * var(--fz,1));color:var(--muted);font-size:calc(10px * var(--fz,1))}
+.pgobj{display:block;flex-basis:100%;margin-left:calc(16px * var(--fz,1));color:var(--muted);font-size:calc(12px * var(--fz,1));white-space:normal}
+.pgl{padding-left:calc(18px * var(--fz,1))}
+.pgact{display:inline-flex;gap:4px}.main .pgact button{min-height:0;height:calc(24px * var(--fz,1));padding:0 7px}
+.pgtop{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin:4px 0 8px}
+.pgout{background:#f3f6fa;border-radius:8px;padding:8px 12px}.pgout h4{margin:0 0 6px;font-size:calc(13px * var(--fz,1));color:var(--primary)}
+.pgkv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:calc(13px * var(--fz,1))}.pgkv dt{color:var(--muted)}.pgkv dd{margin:0}
+.pgadd{display:flex;gap:8px;align-items:center;margin:0 0 8px}.pgadd>:first-child{flex:1;max-width:520px}
+.pgtools{display:inline-flex;gap:10px}.pgvers{margin:0 0 8px}
+@media (max-width:760px){.pgtop{grid-template-columns:1fr}}

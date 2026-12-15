@@ -4484,6 +4484,22 @@ delete from training_program_units where parent_id = (select m from iso218);
 delete from training_program_units where id = (select m from iso218);
 reset app.mod_sync;
 
+-- ===== GD 221: gói đào tạo như gói STEM (thông tin sửa được khi đã ban hành) =====
+select pg_temp.probe('kdi@iso-test.local', $q$insert into training_programs (title, code, is_package, color, card_highlights) values ('ISO221 gói', 'ISO221', true, '#13428a', '{"A"}') returning 1$q$, true);
+create temp table iso221 as select id g, family_id f from training_programs where title = 'ISO221 gói';
+grant select on iso221 to public;
+select pg_temp.probe('kdi@iso-test.local', $q$with s as (insert into training_program_units (program_id, kind, seq, title, hours) select g, 'subject', 1, 'ISO221 M', 0 from iso221 returning id, program_id)
+  insert into training_program_units (program_id, parent_id, kind, seq, title, hours) select program_id, id, 'content', 1, 'ISO221 B', 2 from s returning 1$q$, true);
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(g, 'published') from iso221$q$, true);
+select pg_temp.probe('kdi@iso-test.local', $q$update training_programs set title = 'ISO221 gói mới', card_footer = 'Liên hệ', outcomes = 'X' where id = (select g from iso221) returning 1$q$, true);
+select pg_temp.chk('kdi', 'GD 221: gói đã ban hành vẫn sửa được tên, thẻ', $q$select title || ':' || card_footer from training_programs where id = (select g from iso221)$q$, 'ISO221 gói mới:Liên hệ');
+select pg_temp.chk('kdi', 'GD 221: không đổi số phiên bản gói', $q$update training_programs set version_no = 9 where id = (select g from iso221) returning 1$q$, 'ERR*');
+select pg_temp.chk('kdi', 'GD 221: gói đã ban hành không sửa cấu trúc trực tiếp', $q$update training_program_units set seq = 5 where program_id = (select g from iso221) and kind = 'subject' returning 1$q$, 'ERR*');
+select pg_temp.chk('admin_kb', 'GD 221: trường không sửa gói', $q$update training_programs set title = 'x' where id = (select g from iso221) returning 1$q$, 'rows:0');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_new_version(g) from iso221$q$, true);
+select pg_temp.chk('kdi', 'GD 221: phiên bản mới chép màu, thẻ', $q$select color || ':' || card_highlights[1] || ':' || card_footer from training_programs where family_id = (select f from iso221) and version_no = 2$q$, '#13428a:A:Liên hệ');
+delete from training_programs where family_id = (select f from iso221);
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

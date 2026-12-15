@@ -111,8 +111,8 @@ const MySurveys = lazy(() => import('./pages/surveys').then(m => ({ default: m.M
 const StudentMyCompetencies = lazy(() => import('./pages/competency').then(m => ({ default: m.StudentMyCompetencies })))
 const TeacherCompetencyProfile = lazy(() => import('./pages/competency').then(m => ({ default: m.TeacherCompetencyProfile })))
 const TrainingProgramsPage = lazy(() => import('./pages/training/Programs').then(m => ({ default: m.TrainingProgramsPage })))
+const TrainingPkgPage = lazy(() => import('./pages/training/Goi').then(m => ({ default: m.TrainingPkgPage })))
 const TrainingKhoPage = lazy(() => import('./pages/training/Kho').then(m => ({ default: m.TrainingLibraryPage })))
-const TrainingPackagesPage = lazy(() => import('./pages/training/Modules').then(m => ({ default: m.TrainingPackagesPage })))
 const TrainingPlansPage = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.TrainingPlansPage })))
 const TrainingCalendarPage = lazy(() => import('./pages/training/Schedule').then(m => ({ default: m.TrainingCalendarPage })))
 // Trường (13/12, PR E): Lịch đào tạo / Lớp học ảo dùng màn lịch chuẩn (bảng, chi tiết buổi, điểm danh), thay màn cũ (026)
@@ -569,7 +569,7 @@ const PLATFORM: PageMap = {
   'Đơn đặt gói STEM': (p: any) => <TabbedPages {...p} tabs={[['Đơn đặt gói', PlatformOrders], ['Gói STEM của KDI', PlatformCatalog]]} />,
   'Tích hợp & dữ liệu': PlatformIntegrations,
   // 1. Đào tạo & đánh giá năng lực nhà giáo — làm lại theo khuôn Phân hệ 2 (kế hoạch: Chương trình → Kế hoạch & lịch → … → Giám sát)
-  'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun & bài học', TrainingKhoPage], ['Gói đào tạo', TrainingPackagesPage], ['Tất cả chương trình', TrainingProgramsPage]]} />,
+  'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Gói đào tạo', TrainingPkgPage], ['Mô-đun & bài học', TrainingKhoPage]]} />,
   // 06/11: tách thành 2 trang — Kế hoạch & lịch (lớp học ảo là bộ lọc Hình thức trong Lịch) và Giám sát & kết quả
   'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', PH1_TABS.plans], ['Lịch đào tạo', PH1_TABS.cal], ['Giảng viên', PH1_TABS.trainers]]} />,
   'Giám sát & kết quả đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', CertificatesBoth], ['Giám sát', PlatformTrainingMonitor],

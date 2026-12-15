@@ -224,7 +224,9 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved }: { mods: KUnit[]
 
 // ----- Trang bài học (kiểu chi tiết chủ đề PH1) -----
 type Draft = { title: string; hours: number; mode: Mode; has_test: boolean; detail: Detail }
-function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted }: { l: KUnit; mod?: KUnit; uses: Use[]; onBack: () => void; onChanged: () => void; onDeleted: () => void }) {
+export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnly, back = 'Mô-đun & bài học' }: { l: KUnit; mod?: KUnit; uses: Use[]; onBack: () => void; onChanged: () => void; onDeleted: () => void
+  /** Xem bài trong gói (bản đã ban hành gói đang giữ): không nút, không phiên bản */
+  readOnly?: boolean; back?: string }) {
   const [vers, setVers] = useState<Ver[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
   const [snap, setSnap] = useState<Ver | null>(null)
@@ -234,6 +236,7 @@ function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted }: { l: KUnit; 
   const [cur, setCur] = useState('ov')
   const refs = useRef<Record<string, HTMLElement | null>>({})
   useEffect(() => {
+    if (readOnly) return
     supabase.from('training_lesson_versions').select('id, version, title, hours, mode, has_test, detail, pub_note, published_at, published_by').eq('lesson_id', l.id).order('version', { ascending: false })
       .then(async ({ data }) => {
         const v = (data as Ver[]) ?? []; setVers(v)
@@ -267,7 +270,7 @@ function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted }: { l: KUnit; 
     if (note === null) return
     run(supabase.rpc('training_unit_publish', { p_lesson: l.id, p_note: note }), `Đã ban hành v${nv}.`)
   }
-  const acts: (Act | false)[] = ed ? [] : [
+  const acts: (Act | false)[] = ed || readOnly ? [] : [
     canPub && { key: 'pub', label: `Ban hành v${l.les_version + 1}`, kind: 'primary', disabled: busy, onClick: publish },
     { key: 'edit', label: 'Sửa bài', icon: 'pencil', onClick: () => { setSnap(null); setEd({ title: l.title, hours: l.hours, mode: l.mode, has_test: l.has_test, detail: JSON.parse(JSON.stringify(l.detail ?? {})) }) } },
     !l.les_version && { key: 'del', label: 'Xoá bài', icon: 'trash', kind: 'danger', onClick: async () => {
@@ -281,13 +284,13 @@ function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted }: { l: KUnit; 
   const listSec = (k: ListKey) => ed ? <ListEditor cols={LISTS[k].cols} rows={d[k] ?? []} edit empty={LISTS[k].empty} onChange={r => setD({ ...d, [k]: r })} />
     : d[k]?.length ? <ListEditor cols={LISTS[k].cols} rows={d[k] ?? []} edit={false} empty="" onChange={() => {}} /> : <p className="tcempty">Chưa có {LISTS[k].tab.toLowerCase()}.</p>
   return <>
-    <DetailHead back="Mô-đun & bài học" onBack={() => { if (!ed || confirm('Bỏ các thay đổi chưa lưu?')) onBack() }}
+    <DetailHead back={back} onBack={() => { if (!ed || confirm('Bỏ các thay đổi chưa lưu?')) onBack() }}
       title={ed ? `Sửa ${l.title}` : l.title} sub={mod ? `${mod.title}${mod.mod_code ? ' · ' + mod.mod_code : ''}` : undefined}
-      extra={!ed && <span className={'pill ' + stCls}>{stTxt}</span>}
+      extra={readOnly ? (l.les_version ? <small className="pdver">v{l.les_version}</small> : <span className="pill warn">KDI đang soạn</span>) : !ed && <span className={'pill ' + stCls}>{stTxt}</span>}
       actions={ed ? <HeadSave onCancel={() => setEd(null)} onSave={busy ? undefined : save} /> : <ActionBar items={acts} />} />
     <div className="tconewrap">
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-      {snap ? <div className="tcverban"><span>ⓘ Đang xem <b>v{snap.version}</b> (ban hành {day(snap.published_at)}{snap.published_by && names[snap.published_by] ? ' · ' + names[snap.published_by] : ''}).</span>
+      {readOnly ? null : snap ? <div className="tcverban"><span>ⓘ Đang xem <b>v{snap.version}</b> (ban hành {day(snap.published_at)}{snap.published_by && names[snap.published_by] ? ' · ' + names[snap.published_by] : ''}).</span>
           {snap.version !== l.les_version || l.les_dirty ? <button type="button" className="linkbtn" onClick={() => { run(supabase.rpc('training_unit_restore', { p_lesson: l.id, p_version: snap.version }), `Đã chép v${snap.version} vào bản đang soạn.`); setSnap(null) }}>Dùng lại phiên bản này</button> : null}
           <button type="button" className="linkbtn" onClick={() => setSnap(null)}>Quay lại bản hiện tại</button></div>
         : l.les_dirty ? <div className="tcverban"><span>ⓘ Các gói đang dùng <b>v{l.les_version}</b>{live ? ` (ban hành ${day(live.published_at)})` : ''}. Thay đổi đang soạn chỉ áp dụng khi bấm Ban hành.</span>
@@ -321,7 +324,7 @@ function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted }: { l: KUnit; 
               <dt>Mục tiêu</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{body.goal || '—'}</dd>
               <dt>Nội dung chính</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{body.text || '—'}</dd>
               <dt>Yêu cầu cần đạt</dt><dd>{body.reqs?.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{body.reqs.map((r, i) => <li key={i}>{r}</li>)}</ul> : '—'}</dd>
-              <dt>Gói đang dùng</dt><dd>{uses.length ? uses.map(u => u.title).join(', ') : '—'}</dd>
+              {!readOnly && <><dt>Gói đang dùng</dt><dd>{uses.length ? uses.map(u => u.title).join(', ') : '—'}</dd></>}
             </dl>}
           </section>
           <div className="tcbox tcsix">

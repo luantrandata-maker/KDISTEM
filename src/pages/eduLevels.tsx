@@ -78,7 +78,7 @@ export function EduLevelsCatalog() {
         <NumMultiSelect value={gradeVal} onChange={pickGrades} options={GRADES.map(g => ({ value: g, label: gradeName(g) }))} placeholder="Chọn khối…" ariaLabel="Khối" /></div>
       <label className="field"><span>Thứ tự</span><input type="number" min={0} value={form.sort ?? 0} onChange={e => setForm({ ...form, sort: Number(e.target.value) })} /></label>
     </SplitForm>
-    : cur ? <SplitPane title={cur.name} extra={pill(cur)} onClose={() => { setOpenCode(null); setMsg(null) }}
+    : cur ? <SplitPane title={cur.name} extra={!admin && pill(cur)} onClose={() => { setOpenCode(null); setMsg(null) }}
       actions={admin && <><StatusSwitch {...onOffSteps(cur.active !== false, `cấp học "${cur.name}"`, v => setActive(cur, v))} onError={m => setMsg([m, true])} />
         <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setGradePick(null); setForm({ ...cur }) } }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
       <SpInfo items={[['Mã', cur.code], ['Khối', fmtGrades(gradeRange(cur.grade_from, cur.grade_to))], ['Chương trình đang dùng', String(used[cur.code] ?? 0)], ['Thứ tự', cur.sort == null ? '' : String(cur.sort)]]} />

@@ -150,7 +150,7 @@ export function SubjectsCatalog({ orgId, mode = 'school' }: { orgId: string | nu
       <label className="field wide"><span>Mô tả</span><textarea rows={2} value={form.description ?? ''} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
     </SplitForm>
     // Chi tiết: Ngừng dùng ⇄ Dùng lại trước ✎ 🗑 trên đầu khung; Thông tin · Đề kiểm tra là tab trong khung
-    : view ? <SplitPane title={view.name} extra={stPill(view)} onClose={close}
+    : view ? <SplitPane title={view.name} extra={!mayEdit && stPill(view)} onClose={close}
       actions={mayEdit && <><StatusSwitch {...onOffSteps(view.active, `môn "${view.name}"`, v => setActive(view, v))} onError={m => setMsg([m, true])} />
         <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm(view) } },
           { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(view) }] satisfies Act[]} /></>}>

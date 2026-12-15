@@ -12,12 +12,12 @@ import { type Year } from '../../lib/year'
 import { addAssigns, assignLabel, classTracks, type PAssign, type People } from './data'
 
 /** Form thêm phân công (khung phải của bảng). Site xem thử: chọn loại chương trình (theo gói của khối); site chính: chọn môn */
-export function AssignForm({ p, year, teacherId, classIds, onDone }: {
-  p: People; year?: Year | null; teacherId?: string; classIds?: string[]; onDone: (msg?: string) => void
+export function AssignForm({ p, year, teacherId, classIds, subs: subs0, onDone }: {
+  p: People; year?: Year | null; teacherId?: string; classIds?: string[]; subs?: string[]; onDone: (msg?: string) => void
 }) {
   const [tid, setTid] = useState(teacherId ?? '')
   const [cls, setCls] = useState<string[]>(classIds ?? [])
-  const [subs, setSubs] = useState<string[]>([])
+  const [subs, setSubs] = useState<string[]>(subs0 ?? [])
   const [err, setErr] = useState('')
   const busy = useRef(false)
   const chosen = p.classes.filter(c => cls.includes(c.id))

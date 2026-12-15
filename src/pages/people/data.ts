@@ -7,6 +7,7 @@ import { type Year, sameSchoolYear } from '../../lib/year'
 import { currentYear } from '../../lib/schoolPackages'
 import { trackName } from '../../lib/stemTracks'
 import { liveHas, loadLivePlans, type LivePlan } from '../ppct/org'
+import { teachWeeks } from '../ppct/lib'
 
 export type PTeacher = { id: string; full_name: string; email: string | null; subject: string | null; grade: number | null; status: string }
 export type PClass = { id: string; name: string; grade: number; year_id: string | null; homeroom_teacher_id: string | null; room_id: string | null }
@@ -76,4 +77,13 @@ export async function addAssigns(p: People, yearId: string | null, teacherId: st
   }
   if (rows.length) { const { error } = await supabase.from('teaching_assignments').insert(rows); if (error) return { n: 0, skip, error: error.message } }
   return { n: rows.length, skip, error: '' }
+}
+
+/** Số tiết / tuần (trung bình) một lớp học một loại chương trình theo bản phân phối đang dùng; null = khối chưa có phân phối ban hành */
+export function weekPeriods(p: Pick<People, 'plans'>, c: PClass, track: string): number | null {
+  const b = p.plans.find(x => liveHas(x, c))
+  if (!b) return null
+  const w = teachWeeks(b.plan).length
+  const sum = b.items.filter(i => i.track_code === track).reduce((n, i) => n + (i.periods || 0), 0)
+  return w ? sum / w : null
 }

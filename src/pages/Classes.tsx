@@ -18,6 +18,7 @@ import { ActionBar } from '../components/ActionBar'
 import { MoreMenu } from '../components/MoreMenu'
 import { usePeople, assignLabel, classTracks, type PClass } from './people/data'
 import { AssignForm, AssignTable } from './people/assign'
+import { ViewToggle, useViewMode } from '../components/ViewToggle'
 
 const COLS: Column[] = [
   { key: 'name', label: 'Tên lớp', required: true, aliases: ['Lớp', 'Ten lop'] },
@@ -38,6 +39,7 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
   const [addFor, setAddFor] = useState<string | null>(null)
   const [stus, setStus] = useState<Stu[]>([])
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  const [mode, setMode] = useViewMode('classes', 'cards', true)   // chốt 15/12: mặc định Thẻ, nhóm theo khối
   useEffect(() => { loadRooms('classroom').then(setRooms) }, [])
   useEffect(() => {
     if (!open) return
@@ -139,14 +141,14 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
     : null
 
   const cols: Col<PClass>[] = [
-    { key: 'name', label: 'Lớp', fixed: true, text: c => c.name, cell: c => <b>{c.name}</b> },
-    { key: 'g', label: 'Khối', num: true, values: c => ['Khối ' + c.grade], text: c => String(c.grade), cell: c => c.grade },
-    { key: 'n', label: 'Sĩ số', num: true, text: c => String(p.size[c.id] ?? 0), cell: c => p.size[c.id] ?? 0 },
-    { key: 'room', label: 'Phòng học', text: roomOf, cell: c => roomOf(c) || '—' },
-    { key: 'gvcn', label: 'GVCN', text: c => tName(c.homeroom_teacher_id), cell: c => tName(c.homeroom_teacher_id) || '—' },
-    { key: 'ct', label: 'Loại chương trình', values: c => classTracks(p, c).map(trackName), text: c => classTracks(p, c).map(trackName).join(', '),
+    { key: 'name', w: '9%', label: 'Lớp', fixed: true, text: c => c.name, cell: c => <b>{c.name}</b> },
+    { key: 'g', w: '7%', label: 'Khối', num: true, values: c => ['Khối ' + c.grade], text: c => String(c.grade), cell: c => c.grade },
+    { key: 'n', w: '8%', label: 'Sĩ số', num: true, text: c => String(p.size[c.id] ?? 0), cell: c => p.size[c.id] ?? 0 },
+    { key: 'room', w: '11%', label: 'Phòng học', text: roomOf, cell: c => roomOf(c) || '—' },
+    { key: 'gvcn', w: '17%', label: 'GVCN', text: c => tName(c.homeroom_teacher_id), cell: c => tName(c.homeroom_teacher_id) || '—' },
+    { key: 'ct', w: '24%', label: 'Loại chương trình', values: c => classTracks(p, c).map(trackName), text: c => classTracks(p, c).map(trackName).join(', '),
       cell: c => { const tr = classTracks(p, c); return tr.length ? <span className="nw">{tr.map((t, i) => <span key={t}>{i > 0 && ', '}<TrackName code={t} /></span>)}</span> : '—' } },
-    { key: 'gv', label: 'GV STEM', values: c => stemOf(c).length ? [...new Set(p.assigns.filter(a => a.class_id === c.id).map(a => tName(a.teacher_id)))] : ['Chưa phân công'],
+    { key: 'gv', w: '24%', label: 'GV STEM', values: c => stemOf(c).length ? [...new Set(p.assigns.filter(a => a.class_id === c.id).map(a => tName(a.teacher_id)))] : ['Chưa phân công'],
       text: c => stemOf(c).join(', '), cell: c => stemOf(c).join(', ') || '—' },
   ]
   return <>
@@ -161,7 +163,23 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
     {!(form && msg?.[1]) && note}
     <DataTable fit id="classes-v2" rows={p.classes} rowKey={c => c.id} cols={cols} noun="lớp" onRow={c => { setMsg(null); setForm(null); setAddFor(null); setOpen(c.id) }}
       pane={pane} paneCols={['name', 'n', 'gvcn', 'gv']} selKey={form && !form.id ? null : open}
-      left={year && <InfoTip>Lớp thêm mới thuộc năm học {year.name}. Nhập từ file: lớp đã có (trùng tên) chỉ cập nhật GVCN, khối, phòng nếu file có ghi. Loại chương trình tự theo gói của trường ở khối của lớp; GV STEM lấy từ Giáo viên › Phân công.</InfoTip>}
+      right={<ViewToggle value={mode} onChange={setMode} />} cardFilters={['g', 'ct', 'gv']}
+      cards={mode === 'cards' ? shown => [...new Set(shown.map(c => c.grade))].sort((a, b) => a - b).map(g => {
+        const list = shown.filter(c => c.grade === g)
+        return <section key={g} className="pcgrp"><h3>Khối {g} <small>{list.length} lớp · {list.reduce((n, c) => n + (p.size[c.id] ?? 0), 0)} học sinh</small></h3>
+          <div className="pcards">{list.map(c => {
+            const tr = classTracks(p, c), gv = [...new Set(p.assigns.filter(a => a.class_id === c.id).map(a => tName(a.teacher_id)))]
+            const pick = () => { setMsg(null); setForm(null); setAddFor(null); setOpen(c.id) }
+            return <div key={c.id} className={'pcard' + (open === c.id ? ' on' : '')} role="button" tabIndex={0} onClick={pick} onKeyDown={e => { if (e.key === 'Enter') pick() }}>
+              <div className="pchead"><span className="pcbig">{c.name}</span><small className="sub">{p.size[c.id] ?? 0} học sinh</small></div>
+              <dl className="pckv"><dt>GVCN</dt><dd>{tName(c.homeroom_teacher_id) || '—'}</dd>
+                <dt>GV STEM</dt><dd>{gv.length ? gv.join(', ') : tr.length
+                  ? <button type="button" className="pill warn pcask" disabled={!p.teachers.length} onClick={e => { e.stopPropagation(); setMsg(null); setForm(null); setOpen(c.id); setAddFor(c.id) }}>Chưa phân công ›</button> : '—'}</dd></dl>
+              <div className="pcfoot">{tr.length ? tr.map(t => <span key={t}><TrackName code={t} /></span>) : 'Khối chưa có trong gói'}</div>
+            </div>
+          })}</div></section>
+      }) : undefined}
+      left={year && <InfoTip>Lớp thêm mới thuộc năm học {year.name}. Nhập từ file: lớp đã có (trùng tên) chỉ cập nhật GVCN, khối, phòng nếu file có ghi. Loại chương trình tự theo gói của trường ở khối của lớp; GV STEM lấy từ Phân công giảng dạy.</InfoTip>}
       empty={!p.loaded ? 'Đang tải…' : 'Chưa có lớp nào trong năm học này.'} />
   </>
 }

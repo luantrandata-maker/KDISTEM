@@ -5214,3 +5214,78 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
   .elx-head{top:56px;flex-wrap:wrap}
   .elx-q .choices label{padding:14px}
 }
+
+/* ===== Soạn nội dung khoá học e-learning: dàn bài kiểu Coursera (chốt 15/12) =====
+   Mỗi chủ đề một khối mở / gập; cột cố định (#, biểu tượng, Nội dung, Phút, nút), Tên bài lấy phần dư; phút chủ đề thẳng cột phút bài; dòng Tổng khoá cuối */
+.elctabs .elctabact{margin-left:auto;display:flex;gap:6px}
+.elctabs .elctabact[hidden]{display:none}
+.elol{display:grid;gap:8px}
+.elolbar{display:flex;align-items:center;gap:8px;min-height:calc(32px * var(--fz,1))}
+.elolbar input[type=search]{width:260px;margin:0}
+.elolbar .sp{flex:1}
+.impmenu>summary{display:inline-flex;align-items:center;gap:6px;font-weight:500;padding:5px 12px}
+.main .impmenu .distmenu{min-width:180px}
+.main .impmenu .impitem{cursor:pointer;padding:8px 10px;border-radius:4px}
+.main .impmenu .impitem:hover{background:var(--soft)}
+.elols{border:1px solid var(--line);border-radius:6px;background:var(--surface);overflow:hidden}
+.elols.eldrop{outline:2px dashed var(--primary);outline-offset:-2px}
+.elolh,.elolr,.elolfoot{display:grid;grid-template-columns:18px 26px 24px minmax(0,1fr) minmax(120px,220px) 76px 64px;align-items:center;gap:6px;padding:0 10px;min-height:calc(32px * var(--fz,1));font-size:calc(13px * var(--fz,1))}
+.elolh{grid-template-columns:18px minmax(0,auto) auto 1fr 76px 64px;background:var(--surface-2,#f4f6fa);border-bottom:1px solid var(--line);min-height:calc(34px * var(--fz,1))}
+.elolh .elolmin{grid-column:5}
+.elolh .elolact{grid-column:6}
+.elolh .elnavin{grid-column:2/4;height:calc(26px * var(--fz,1));margin:0}
+.elolh[draggable=true]{cursor:grab}
+.main .elolx{border:0;background:none;padding:0;width:18px;height:18px;display:grid;place-items:center;color:var(--muted);cursor:pointer}
+.elolht{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.elolr{border-bottom:1px solid #f0f2f5}
+.elolr.clickrow{cursor:pointer}
+.elolr.clickrow:hover{background:var(--soft)}
+.elolr.slover{box-shadow:inset 0 2px 0 var(--primary)}
+.elolr.sldragging{opacity:.4}
+.elolr .sldrag{cursor:grab;color:var(--muted);opacity:.45;user-select:none;text-align:center}
+.elolr:hover .sldrag{opacity:1}
+.elolno{color:var(--muted);text-align:right}
+.elolic{width:22px;height:22px;border-radius:4px;background:#e8eef8;color:var(--primary);display:grid;place-items:center}
+.elolt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.elolsrc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.elolsrc>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:inline-block;vertical-align:middle}
+.elolmin,.elolhs{text-align:right;white-space:nowrap}
+.elolr .elolmin{color:var(--muted)}
+.elolact{display:flex;gap:2px;justify-content:flex-end}
+.main .elolact .iconbtn{border:0;background:none;padding:3px;color:var(--muted)}
+.main .elolact .iconbtn:hover{color:var(--primary);background:var(--soft)}
+.main .elolact .iconbtn.danger:hover{color:#c0392b}
+.elolr .elolact{opacity:.6}.elolr:hover .elolact{opacity:1}
+.elol.ro .elolr{grid-template-columns:26px 24px minmax(0,1fr) minmax(120px,260px) 76px 110px}
+.elol.ro .elolh{grid-template-columns:18px minmax(0,auto) auto 1fr 76px 110px}
+.main .eloladd{display:block;width:100%;text-align:left;border:0;background:none;color:var(--primary);font-weight:600;padding:0 10px;min-height:calc(32px * var(--fz,1));cursor:pointer}
+.main .eloladd:hover{background:var(--soft)}
+.elolnone{margin:0;padding:8px 10px}
+.elolfoot{border:1px solid var(--line);border-top:2px solid var(--primary);border-radius:6px;background:var(--surface);font-weight:600;grid-template-columns:auto 1fr 76px 64px;min-height:calc(34px * var(--fz,1))}
+.elolfoot>span:first-of-type{color:var(--muted);font-weight:400}
+.elol.ro .elolfoot{grid-template-columns:auto 1fr 76px 110px}
+.elblank{max-width:720px;margin:24px auto;text-align:center;display:grid;gap:14px}
+.elblank>b{font-size:calc(15px * var(--fz,1))}
+.elblankc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:left}
+.main .elblankc>button,.elblankf{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:14px 12px;display:grid;gap:4px;align-content:start;text-align:left;font-weight:400;cursor:pointer}
+.main .elblankc>button:hover{border-color:var(--primary);background:var(--soft)}
+.elblankf{cursor:default}
+.elblankc b{color:var(--primary);display:inline-flex;align-items:center;gap:6px}
+.elblankc span{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.elblankf .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.elblankf .tools>*{font-size:calc(12px * var(--fz,1));padding:4px 10px}
+@media(max-width:760px){
+  .elblankc{grid-template-columns:1fr}
+  .elolr .elolsrc{display:none}
+  .elolr{grid-template-columns:18px 22px 24px minmax(0,1fr) 64px 56px}
+  .elol.ro .elolr{grid-template-columns:22px 24px minmax(0,1fr) 64px 80px}
+  .elolbar input[type=search]{width:auto;flex:1}
+}
+.elol .sub{margin:0;display:inline}
+.elolh>*,.elolr>*,.elolfoot>*{align-self:center;margin:0}
+.main .elblankf .tools>:is(.filebtn,button){font-size:calc(12px * var(--fz,1));padding:4px 10px;line-height:1.4;font-weight:500}
+.main .elblankc>button{min-height:96px}
+.elblankc{align-items:stretch}
+.main .elolsrc a,.main .elolsrc .slsubjlink{color:var(--primary);text-decoration:none;font-weight:400}
+.main .elolsrc a:hover,.main .elolsrc .slsubjlink:hover{text-decoration:underline}
+.elolh>.linkbtn{justify-self:start}

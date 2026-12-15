@@ -58,6 +58,9 @@ const P: Record<string, string> = {
   arrows: 'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4',
   dot: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
   chevUp: 'M18 15l-6-6-6 6',
+  chevRight: 'M9 6l6 6-6 6',
+  upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   chevDown: 'M6 9l6 6 6-6',
 }
 // Ký tự cũ (emoji) → tên biểu tượng, để dữ liệu cũ vẫn hiện đúng

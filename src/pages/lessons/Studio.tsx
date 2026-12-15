@@ -182,7 +182,7 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated, onTemplates
       <form id="newplan" onSubmit={create} className="panel">
         <div className="formgrid g3">
           <label className="field s2"><span>Tên bài *</span><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={200} autoFocus /></label>
-          <div className="field"><span>Khối</span><GradeChecks value={gradeList(f.grades)} onChange={g => setF({ ...f, grades: g.join(',') })} /></div>
+          <div className="field"><span>Khối</span><GradeChecks org={orgId} value={gradeList(f.grades)} onChange={g => setF({ ...f, grades: g.join(',') })} /></div>
           <label className="field s2"><span>Chủ đề</span><TopicPicker value={f.topic_id} grades={gradeList(f.grades).map(Number)}
             onChange={(id, tr, g, subs) => setF({ ...f, topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !f.grades ? { grades: String(g) } : {}), ...(subs?.length ? { subject: subs[0] } : {}) })} /></label>
           <label className="field"><span>Loại chương trình</span><TrackSelect value={f.program} onChange={v => setF({ ...f, program: v })} /></label>
@@ -430,7 +430,7 @@ function InfoTab({ p, upd, ro, templates, programs, units }: TabP & { templates:
     <fieldset disabled={ro} className="panel formgrid g3 lsinfo">
       {/* Form 3 cột (191, vòng 2): tên + khối, chủ đề + loại CT, môn + gói, tóm tắt */}
       <label className="field s2"><span>Tên bài *</span><input value={p.title} onChange={e => upd({ title: e.target.value })} maxLength={200} /></label>
-      <div className="field"><span>Khối</span><GradeChecks value={gradeList(p.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
+      <div className="field"><span>Khối</span><GradeChecks org={p.org_id} value={gradeList(p.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
       <label className="field s2"><span>Chủ đề</span>
         <TopicPicker value={p.topic_id ?? null} disabled={ro} grades={gradeList(p.grades ?? '').map(Number)}
           onChange={(id, tr, g) => upd({ topic_id: id, ...(tr ? { program: tr } : {}), ...(g && !p.grades ? { grades: String(g) } : {}) })} /></label>

@@ -90,7 +90,11 @@ function audienceText(x: Aud & { shared: boolean }, classes: Cls[], groups: Grp[
 }
 
 // Giao cho: cả trường, hoặc chọn lớp / nhóm học sinh / từng học sinh (học sinh thuộc một trong số đó thì thấy nội dung)
-function AudiencePicker({ orgId, classes, groups, value, onChange }: { orgId: string | null; classes: Cls[]; groups: Grp[]; value: Aud; onChange: (v: Aud) => void }) {
+// Có khối (grades) thì chỉ hiện lớp / nhóm / học sinh của các khối đó và tự bỏ lớp, nhóm đã chọn không còn thuộc khối (chốt 15/12)
+function AudiencePicker({ orgId, classes: allClasses, groups: allGroups, value, onChange, grades }: { orgId: string | null; classes: Cls[]; groups: Grp[]; value: Aud; onChange: (v: Aud) => void; grades?: number[] }) {
+  const gk = (grades ?? []).join()
+  const classes = grades?.length ? allClasses.filter(c => c.grade != null && grades.includes(c.grade)) : allClasses
+  const groups = allGroups.filter(g => classes.some(c => c.id === g.class_id))
   const [targeted, setTargeted] = useState(!!(value.class_ids?.length || value.group_ids?.length || value.student_ids?.length))
   const withGroups = classes.filter(c => groups.some(g => g.class_id === c.id))
   const [q, setQ] = useState('')
@@ -108,12 +112,18 @@ function AudiencePicker({ orgId, classes, groups, value, onChange }: { orgId: st
     const t = q.replace(/[,()%*\\]/g, ' ').trim()
     if (t.length < 2 || !orgId) { setFound([]); return }
     const h = setTimeout(() => {
-      supabase.from('students').select('id, full_name, student_code, classes(name)').eq('org_id', orgId).eq('status', 'studying')
-        .or(`full_name.ilike.%${t}%,student_code.ilike.%${t}%`).order('full_name').limit(20).then(({ data }) => setFound((data as any[]) ?? []))
+      let qq = supabase.from('students').select(grades?.length ? 'id, full_name, student_code, classes!inner(name, grade)' : 'id, full_name, student_code, classes(name)').eq('org_id', orgId).eq('status', 'studying')
+      if (grades?.length) qq = qq.in('classes.grade', grades)
+      qq.or(`full_name.ilike.%${t}%,student_code.ilike.%${t}%`).order('full_name').limit(20).then(({ data }) => setFound((data as any[]) ?? []))
     }, 250)
     return () => clearTimeout(h)
-  }, [q, orgId])
+  }, [q, orgId, gk])
   const set = (p: Partial<Aud>) => onChange({ class_ids: some(p.class_ids ?? cls), group_ids: some(p.group_ids ?? grp), student_ids: some(p.student_ids ?? st) })
+  useEffect(() => {
+    if (!grades?.length || !allClasses.length) return
+    const c2 = cls.filter(id => classes.some(c => c.id === id)), g2 = grp.filter(id => groups.some(g => g.id === id))
+    if (c2.length !== cls.length || g2.length !== grp.length) onChange({ class_ids: some(c2), group_ids: some(g2), student_ids: some(st) })
+  }, [gk, allClasses.length, allGroups.length])
   const addStudent = (s: Stu) => { setKnown(m => new Map(m).set(s.id, s)); if (!st.includes(s.id)) set({ student_ids: [...st, s.id] }); setQ('') }
   const cn = (id: string) => classes.find(c => c.id === id)?.name ?? ''
   return (
@@ -124,7 +134,7 @@ function AudiencePicker({ orgId, classes, groups, value, onChange }: { orgId: st
       </div>
       {targeted && <div className="audience">
         <div><small>Lớp</small>
-          <MultiSelect value={cls} onChange={v => set({ class_ids: v })} options={classes.map(c => [c.id, c.name])} placeholder="Chọn lớp…" ariaLabel="Lớp" empty="Trường chưa có lớp." /></div>
+          <MultiSelect value={cls} onChange={v => set({ class_ids: v })} options={classes.map(c => [c.id, c.name])} placeholder="Chọn lớp…" ariaLabel="Lớp" empty={grades?.length ? `Trường chưa có lớp thuộc khối ${grades.join(', ')}.` : 'Trường chưa có lớp.'} /></div>
         <div><small>Nhóm học sinh</small>
           {withGroups.length ? <MultiSelect value={grp} onChange={v => set({ group_ids: v })} placeholder="Chọn nhóm…" ariaLabel="Nhóm học sinh"
             options={withGroups.flatMap(c => groups.filter(g => g.class_id === c.id).map(g => ({ value: g.id, label: `${g.name} · ${c.name}`, group: c.name })))} />
@@ -311,14 +321,14 @@ function ExamForm({ form, setForm, onSubmit, orgId, classes, groups, isSchool }:
             <label className="field" style={S(4)}><span>Chủ đề</span><TopicPicker value={form.program_topic_id ?? null} grades={fg}
               onChange={(id, _tr, g) => set({ program_topic_id: id, ...(g && !fg.length ? { grades: [g], grade: g } : {}) })} /></label>
             <div className="field" style={S(6)}><span>Môn (chọn được nhiều)</span><SubjectMulti value={fs} onChange={v => set({ subjects: v, subject: v[0] ?? null })} placeholder="Tất cả môn" ariaLabel="Môn của đề" /></div>
-            <div className="field" style={S(6)}><span>Khối (chọn được nhiều)</span><GradeMulti value={fg} onChange={v => set({ grades: v, grade: v[0] ?? null })} /></div>
+            <div className="field" style={S(6)}><span>Khối (chọn được nhiều)</span><GradeMulti org={orgId} value={fg} onChange={v => set({ grades: v, grade: v[0] ?? null })} /></div>
             <label className="field" style={S(3)}><span>Thời gian làm (phút)</span><input type="number" min={1} max={300} value={form.duration_min ?? ''} onChange={e => set({ duration_min: e.target.value ? Number(e.target.value) : null })} placeholder="Không giới hạn" /></label>
             <label className="field" style={S(3)}><span>Số lượt làm</span><input type="number" min={0} max={50} value={form.max_attempts} onChange={e => set({ max_attempts: Number(e.target.value) })} /><small className="sub">0 = không giới hạn</small></label>
             <label className="field" style={S(3)}><span>Hiện đáp án</span><select value={form.show_answers} onChange={e => set({ show_answers: e.target.value as EForm['show_answers'] })}>{Object.entries(SHOW).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <div className="field" style={S(3)}><span>Trộn câu</span><label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={!!form.shuffle} onChange={e => set({ shuffle: e.target.checked })} /> Trộn thứ tự câu mỗi lượt</label></div>
             <label className="field" style={S(6)}><span>Mở từ</span><input type="datetime-local" value={toLocal(form.opens_at)} onChange={e => set({ opens_at: new Date(e.target.value).toISOString() })} /></label>
             <label className="field" style={S(6)}><span>Đóng lúc</span><input type="datetime-local" value={toLocal(form.closes_at)} onChange={e => set({ closes_at: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
-            <div className="field" style={S(12)}><span>Giao cho</span>{isSchool ? <AudiencePicker key={form.id ?? 'new'} orgId={orgId} classes={classes} groups={groups} value={form} onChange={v => set(v)} />
+            <div className="field" style={S(12)}><span>Giao cho</span>{isSchool ? <AudiencePicker key={form.id ?? 'new'} orgId={orgId} classes={classes} groups={groups} value={form} onChange={v => set(v)} grades={fg} />
               : <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={form.shared} onChange={e => set({ shared: e.target.checked })} /> Học sinh tất cả trường trực thuộc</label>}</div>
             <label className="field" style={S(12)}><span>Hướng dẫn cho học sinh</span><textarea rows={2} value={form.description ?? ''} onChange={e => set({ description: e.target.value })} /></label>
           </div>
@@ -520,9 +530,9 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           <div className="field"><span>Môn *</span>
             <SubjectMulti value={fs} onChange={v => setForm({ ...form, subjects: v, subject: v[0] ?? null })} placeholder="Chọn môn…" ariaLabel="Môn của khoá học" /></div>
           <div className="field"><span>Khối *</span>
-            <GradeChecks value={fg} onChange={v => setForm({ ...form, grades: v, grade: [...v].sort((a, b) => a - b)[0] ?? null })} ariaLabel="Khối của khoá học" /></div>
+            <GradeChecks org={fOrg} value={fg} onChange={v => setForm({ ...form, grades: v, grade: [...v].sort((a, b) => a - b)[0] ?? null })} ariaLabel="Khối của khoá học" /></div>
           <label className="field"><span>Ảnh bìa (https://…)</span><input value={form.cover_url ?? ''} onChange={e => setForm({ ...form, cover_url: e.target.value })} placeholder="Không bắt buộc" /></label>
-          <div className="field wide"><span>Đối tượng</span>{fSchool ? <AudiencePicker key={(form.id ?? 'new') + fOrg} orgId={fOrg} classes={fClasses} groups={fGroups} value={form} onChange={v => setForm({ ...form, ...v })} />
+          <div className="field wide"><span>Đối tượng</span>{fSchool ? <AudiencePicker key={(form.id ?? 'new') + fOrg} orgId={fOrg} classes={fClasses} groups={fGroups} value={form} onChange={v => setForm(f => f && { ...f, ...v })} grades={fg} />
                 : <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={form.shared} onChange={e => setForm({ ...form, shared: e.target.checked })} /> Dành cho học sinh tất cả trường trực thuộc</label>}</div>
           <label className="field wide"><span>Giới thiệu khoá học</span><textarea rows={4} value={form.description ?? ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Học sinh thấy phần này khi mở khoá học" /></label>
         </div>

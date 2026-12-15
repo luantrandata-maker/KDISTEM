@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { myOrgId } from '../lib/org'
 import { MultiSelect, NumMultiSelect, type MsOption } from './MultiSelect'
 import { useSubjects } from '../pages/subjects'
-import { gradeRange, useEduLevels, gradeName } from '../lib/eduLevels'
+import { gradeRange, useEduLevels, useOrgGrades, gradeName } from '../lib/eduLevels'
 
 // Ô chọn dùng chung thay cho ô nhập tay: môn học (danh mục môn, 064), cấp học và khối (danh mục cấp học, 065).
 // Giá trị cũ không có trong danh mục vẫn hiện thành một lựa chọn để không mất dữ liệu.
@@ -135,22 +135,27 @@ export function GradePicker({ value, onChange, from, to, level, disabled, emptyL
 }
 
 /** Chọn nhiều khối, nhóm theo cấp học (ô chọn gọn có ô tick). */
-export function GradeChecks({ value, onChange, disabled, from, to, placeholder = 'Chọn khối…', ariaLabel = 'Khối' }: {
+export function GradeChecks({ value, onChange, disabled, from, to, placeholder = 'Chọn khối…', ariaLabel = 'Khối', org }: {
   value: number[]; onChange: (v: number[]) => void; disabled?: boolean; inline?: boolean; from?: number; to?: number; placeholder?: string; ariaLabel?: string
+  /** Đơn vị soạn nội dung: là trường thì chỉ hiện khối của trường (useOrgGrades); khối đã chọn trước đó vẫn hiện */
+  org?: string | null
 }) {
-  const { levels } = useEduLevels()
+  const { levels } = useEduLevels(), own = useOrgGrades(org)
   const shown = new Set<number>()
   const opts = levels.flatMap(l => gradeRange(l.grade_from, l.grade_to).filter(g => !shown.has(g) && (shown.add(g), true)).map(g => ({ value: g, label: gradeName(g), group: l.name })))
-  const list = (from && to ? opts.filter(o => o.value >= from && o.value <= to) : opts.length ? opts : gradeRange(1, 12).map(g => ({ value: g, label: `Khối ${g}` })))
+  const list0 = (from && to ? opts.filter(o => o.value >= from && o.value <= to) : opts.length ? opts : gradeRange(1, 12).map(g => ({ value: g, label: `Khối ${g}` })))
+  const list = own ? list0.filter(o => own.includes(o.value) || value.includes(o.value)) : list0
   return <NumMultiSelect value={value} onChange={onChange} options={list} disabled={disabled} placeholder={placeholder} ariaLabel={ariaLabel} />
 }
 
 /** Chọn nhiều khối (ô tick). Để trống = tất cả khối. */
-export function GradeMulti({ value, onChange, disabled, placeholder = 'Tất cả khối', ariaLabel = 'Khối', compact }: {
+export function GradeMulti({ value, onChange, disabled, placeholder = 'Tất cả khối', ariaLabel = 'Khối', compact, org }: {
   value: number[]; onChange: (v: number[]) => void; disabled?: boolean; placeholder?: string; ariaLabel?: string; compact?: boolean
+  /** Như GradeChecks: trường chỉ thấy khối của trường */
+  org?: string | null
 }) {
-  const { grades } = useEduLevels()
-  const list = [...new Set([...(grades.length ? grades : gradeRange(1, 12)), ...value])].sort((a, b) => a - b)
+  const { grades } = useEduLevels(), own = useOrgGrades(org)
+  const list = [...new Set([...(own ?? (grades.length ? grades : gradeRange(1, 12))), ...value])].sort((a, b) => a - b)
   return <NumMultiSelect value={value} onChange={onChange} options={list.map(g => ({ value: g, label: gradeName(g) }))} disabled={disabled}
     placeholder={placeholder} ariaLabel={ariaLabel} compact={compact} empty="Chưa có khối" />
 }

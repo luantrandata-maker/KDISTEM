@@ -217,7 +217,7 @@ function Editor({ a, onClose, onPlay }: { a: Activity; onClose: () => void; onPl
           <input value={x.title} onChange={e => upd({ title: e.target.value })} maxLength={200} /></label>
         <label className="field"><span>Loại chương trình</span><TrackSelect value={x.program} onChange={v => upd({ program: v || null })} /></label>
         <label className="field"><span>Môn</span><SubjectPicker value={x.subject ?? ''} onChange={v => upd({ subject: v })} emptyLabel="— Không chọn —" /></label>
-        <div className="field s2"><span>Khối</span><GradeChecks value={gradeList(x.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
+        <div className="field s2"><span>Khối</span><GradeChecks org={x.org_id} value={gradeList(x.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
         <label className="field wide"><span>Hướng dẫn cho học sinh</span>
           <textarea rows={Math.min(6, Math.max(2, (x.instructions ?? '').split('\n').length))} value={x.instructions ?? ''} onChange={e => upd({ instructions: e.target.value })} /></label>
       </div></div>

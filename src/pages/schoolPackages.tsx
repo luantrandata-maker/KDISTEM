@@ -308,7 +308,8 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
               : <th key={t.code} style={{ ...GAP, borderTop: `3px solid ${TRACK_COLOR[t.code]}` }}>{trackTh(t)}</th>)}
             <th rowSpan={rs} style={GAP}>Phân phối CT</th><th rowSpan={rs}>Tiến độ dạy</th></tr>
             {/* Tên 4 loại chương trình cùng một hàng; loại không chia học phần ghi "Chủ đề" ở hàng dưới */}
-            {two && <tr>{shownT.flatMap(t => nSl(t) > 0 ? Array.from({ length: nSl(t) }, (_, i) => <th key={t.code + i} style={i ? undefined : GAP}>HP{i + 1}</th>)
+            {/* Hàng dưới không chạm mép phải bảng (còn cột Phân phối CT, Tiến độ dạy) nên ô cuối vẫn cần vạch phải; CSS chung bỏ vạch ở :last-child */}
+            {two && <tr className="cmpsub">{shownT.flatMap(t => nSl(t) > 0 ? Array.from({ length: nSl(t) }, (_, i) => <th key={t.code + i} style={i ? undefined : GAP}>HP{i + 1}</th>)
               : [<th key={t.code} style={GAP}>Chủ đề/ Dự án</th>])}</tr>}</thead>
           <tbody>{grades.map(g => { const r = spAt(g)!
             return <tr key={g} style={live.length > 1 ? { boxShadow: `inset 3px 0 0 ${pkgColor(r.package_id)}` } : undefined}><td><b>{gradeShort(g)}</b></td>

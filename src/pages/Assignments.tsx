@@ -11,7 +11,8 @@ type Assign = { id: string; year_id: string | null; subject: string; teacher_id:
 const COLORS = [['#fff1e0', '#b45309'], ['#e6f1fd', '#1c63bb'], ['#e3f5ea', '#23824f'], ['#f1e8fb', '#7a3fc4'], ['#fde8ea', '#c0324a'], ['#e3f4f8', '#0f7490']]
 const colorOf = (s: string) => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length]
 
-export default function Assignments({ year, years = [] }: { year?: Year | null; years?: Year[] }) {
+// Chỉ đọc giáo viên, lớp, phân công của trường đang mở (15/12): tài khoản KDI "Xem như" trường có quyền đọc mọi trường nên phải lọc theo orgId
+export default function Assignments({ year, years = [], orgId }: { year?: Year | null; years?: Year[]; orgId?: string | null }) {
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [classes, setClasses] = useState<Cls[]>([])
   const [rows, setRows] = useState<Assign[]>([])
@@ -23,16 +24,18 @@ export default function Assignments({ year, years = [] }: { year?: Year | null; 
   const { names: catalog } = useSubjectGroups()
   const inCat = (s?: string | null) => (s && catalog.includes(s) ? s : '')
 
+  const [onlyMissing, setOnlyMissing] = useState(false)
   async function load() {
+    const org = orgId ?? await myOrgId()
     const [t, c, a] = await Promise.all([
-      supabase.from('teachers').select('id, full_name, subject').order('full_name'),
-      supabase.from('classes').select('id, name, year_id').order('name'),
-      supabase.from('teaching_assignments').select('id, year_id, subject, teacher_id, class_id, classes(name)'),
+      supabase.from('teachers').select('id, full_name, subject').eq('org_id', org).order('full_name'),
+      supabase.from('classes').select('id, name, year_id').eq('org_id', org).order('name'),
+      supabase.from('teaching_assignments').select('id, year_id, subject, teacher_id, class_id, classes(name)').eq('org_id', org),
     ])
     setTeachers((t.data as Teacher[]) ?? []); setClasses(((c.data as Cls[]) ?? []).filter(x => sameSchoolYear(years, x.year_id, year ?? null)))
     setRows(((a.data as unknown as Assign[]) ?? []).filter(x => sameSchoolYear(years, x.year_id, year ?? null)))
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [orgId])
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -52,7 +55,8 @@ export default function Assignments({ year, years = [] }: { year?: Year | null; 
   const subjects = [...new Set(rows.map(r => r.subject))]
   const byTeacher = (id: string) => fRows.filter(r => r.teacher_id === id)
   const missing = teachers.filter(t => rows.filter(r => r.teacher_id === t.id).length === 0)
-  const visible = teachers.filter(t => (!fSubject && !fClass) || byTeacher(t.id).length > 0)
+  // Không lọc: hiện mọi giáo viên (cả người chưa phân công); có lọc Môn / Lớp: chỉ người có phân công khớp
+  const visible = onlyMissing ? missing : teachers.filter(t => (!fSubject.length && !fClass) || byTeacher(t.id).length > 0)
 
   return (
     <>
@@ -61,7 +65,7 @@ export default function Assignments({ year, years = [] }: { year?: Year | null; 
         <button className="primary" onClick={() => setForm({ teacher_id: teachers[0]?.id ?? '', class_id: classes[0]?.id ?? '', subject: inCat(teachers[0]?.subject) })}>Thêm phân công</button>
       </div>
       {missing.length > 0 && (
-        <div className="panel warnbox">{missing.length} giáo viên chưa được phân công: {missing.map(t => t.full_name).join(', ')}</div>
+        <div className="panel warnbox">{missing.length} giáo viên chưa được phân công <button type="button" className="linkbtn" onClick={() => setOnlyMissing(!onlyMissing)}>{onlyMissing ? 'Xem tất cả giáo viên' : 'Xem danh sách ›'}</button></div>
       )}
       {form && (
         <form className="panel formgrid" onSubmit={add}>

@@ -27,8 +27,8 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
   const { names: catalog } = useSubjectGroups()
   const inCat = (s?: string | null) => (s && catalog.includes(s) ? s : '')
   // Site xem thử chỉ phân hệ 1 (chốt 15/12): phân phối chương trình không có môn, nên phân công chọn Loại chương trình
-  // (các loại trong gói của trường ở khối của lớp), lưu mã loại vào cột subject. Chỉ để ghi nhận: giáo viên vẫn thấy
-  // cả phân phối của lớp được phân công, chưa lọc theo loại.
+  // (các loại trong gói của trường ở khối của lớp), lưu mã loại vào cột subject. Giáo viên chỉ thấy, chỉ ghi nhận Đã dạy
+  // chủ đề thuộc loại được giao (lib/myTracks.ts: Lịch dạy STEM, Tổng quan giáo viên, Học liệu).
   useStemTracks()
   const [tracksOf, setTracksOf] = useState<Map<number, string[]>>(new Map())
   const label = (s: string) => (ONLY_PH1 ? trackName(s) : s)

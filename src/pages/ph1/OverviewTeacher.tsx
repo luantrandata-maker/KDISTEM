@@ -11,6 +11,7 @@ import { currentYear, useYears, yearLabel } from '../../lib/schoolPackages'
 import { loadFrame, type ProgramTopic } from '../../lib/programFrame'
 import { PartChips, PubPill, pubText, useTopicParts } from '../../lib/topicParts'
 import { myTeacherId } from '../../lib/persona'
+import { loadMyClassTracks, teachesTrack, type ClassTracks } from '../../lib/myTracks'
 import { liveHas, loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from '../ppct/org'
 import { itemKey } from '../ppct/school'
 import type { PlanItem } from '../ppct/lib'
@@ -18,7 +19,7 @@ import { SOON_WEEKS, pct } from './status'
 import { GradeTopics, byWeek, weekText, type TopicRow } from './GradeTopics'
 
 type Cls = { id: string; name: string; grade: number }
-type Data = { classes: Cls[]; assigned: boolean; plans: LivePlan[]; taught: OrgTaught[]; topics: Map<string, ProgramTopic>; start: Date | null; msg: string }
+type Data = { classes: Cls[]; assigned: boolean; mine: ClassTracks; plans: LivePlan[]; taught: OrgTaught[]; topics: Map<string, ProgramTopic>; start: Date | null; msg: string }
 const WEEK = 7 * 86400000
 const span = (it: PlanItem) => Math.max(1, it.week_to - it.week_from + 1)
 /** Phần tiết của một mục phân phối tính tới tuần w (mục kéo dài nhiều tuần chia đều) */
@@ -41,14 +42,12 @@ export function Ph1OverviewTeacher({ orgId, teacherId, go }: { orgId: string | n
     ;(async () => {
       const [f, cl, w1, lp, tid] = await Promise.all([loadFrame(), supabase.from('classes').select('id, name, grade').eq('org_id', orgId).order('name'),
         orgWeek1(orgId, year), loadLivePlans(year, orgId), myTeacherId(teacherId)])
-      const [a, b] = tid ? await Promise.all([supabase.from('timetable_entries').select('class_id').eq('teacher_id', tid).eq('kind', 'stem'),
-        supabase.from('teaching_assignments').select('class_id').eq('teacher_id', tid)]) : [{ data: [] }, { data: [] }]
-      const mine = new Set([...(a.data ?? []), ...(b.data ?? [])].map((x: { class_id: string }) => x.class_id))
+      const mine: ClassTracks = tid ? await loadMyClassTracks(tid) : new Map()
       const taught = await loadOrgTaught(lp.list.map(x => x.plan.id))
       const all = (cl.data ?? []) as Cls[]
       // Chưa được phân công lớp nào (vd KDI xem như giáo viên chưa có lịch): xem các lớp của trường, như Lịch dạy STEM của tôi
       const classes = mine.size ? all.filter(c => mine.has(c.id)) : all
-      if (!off) setD({ classes, assigned: mine.size > 0, plans: lp.list, taught, topics: new Map(f.topics.map(t => [t.id, t])), start: w1, msg: lp.error })
+      if (!off) setD({ classes, assigned: mine.size > 0, mine, plans: lp.list, taught, topics: new Map(f.topics.map(t => [t.id, t])), start: w1, msg: lp.error })
     })()
     return () => { off = true }
   }, [orgId, teacherId, year])
@@ -63,13 +62,13 @@ export function Ph1OverviewTeacher({ orgId, teacherId, go }: { orgId: string | n
   const filtered = fGrade.length + fClass.length > 0
   const tog = (id: string) => setFClass(v => v.includes(id) ? v.filter(x => x !== id) : [...v, id])
 
-  // Mỗi lớp: các mục phân phối của khối, đã ghi nhận hay chưa
+  // Mỗi lớp: các mục phân phối của khối (chỉ loại chương trình được phân công, chốt 15/12), đã ghi nhận hay chưa
   const rowsOf = (c: Cls) => { const b = plan.get(c.grade)!
-    return b.items.map(it => ({ c, it, b, done: d!.taught.find(t => t.plan_id === b.plan.id && t.class_id === c.id && itemKey(t) === itemKey(it)) })) }
+    return b.items.filter(it => !d!.assigned || teachesTrack(d!.mine, c.id, it.track_code)).map(it => ({ c, it, b, done: d!.taught.find(t => t.plan_id === b.plan.id && t.class_id === c.id && itemKey(t) === itemKey(it)) })) }
   const all = cl.flatMap(rowsOf)
   const prog = cl.map(c => { const r = rowsOf(c)
     const total = r.reduce((a, x) => a + x.it.periods, 0), planned = Math.round(r.reduce((a, x) => a + dueBy(x.it, now), 0))
-    const taught = d!.taught.filter(t => t.plan_id === plan.get(c.grade)!.plan.id && t.class_id === c.id).reduce((a, t) => a + t.periods, 0)
+    const taught = r.reduce((a, x) => a + (x.done?.periods ?? 0), 0)   // chỉ chủ đề thuộc loại được giao
     return { c, total, planned, taught } })
   const T = prog.reduce((a, p) => a + p.total, 0), P = prog.reduce((a, p) => a + p.planned, 0), D = prog.reduce((a, p) => a + p.taught, 0)
   const toneOf = (p: typeof prog[number]) => p.total ? progressTone(pct(p.taught, p.total), pct(p.planned, p.total)) : undefined

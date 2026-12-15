@@ -5092,3 +5092,25 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 
 /* Số phiên bản đề luyện / khoá học e-learning (chốt 14/12) */
 .elver{font-size:calc(12px * var(--fz,1));color:var(--muted);font-weight:700}
+/* Chi tiết khoá học e-learning (chốt 15/12): dải thông tin dưới tiêu đề, 2 tab Nội dung · Tiến độ học sinh, bảng bài nhóm theo chủ đề, xem như học sinh */
+.elcinfo{padding:10px 14px}
+.elcfacts{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0}
+.elcfacts>div{display:flex;gap:6px;align-items:baseline}
+.elcfacts dt{color:var(--muted);font-size:calc(12.5px * var(--fz,1))}
+.elcfacts dd{margin:0;font-weight:600;font-size:calc(13px * var(--fz,1))}
+.elcfacts dd.late{color:var(--bad)}
+.elcdesc{margin:8px 0 0;color:var(--muted);font-size:calc(13px * var(--fz,1));white-space:pre-line;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
+.elcdesc.open{display:block}
+.elcdesc .linkbtn{margin-left:8px}
+.elcbody{padding:10px 14px}
+.elctabs{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.elreadt{width:100%;border-collapse:collapse;font-size:calc(13px * var(--fz,1))}
+.elreadt th{text-align:left;background:#e9eef5;font-weight:600;padding:6px 10px}
+.elreadt td{padding:6px 10px;border-bottom:1px solid var(--line)}
+.elreadt .num{text-align:right;white-space:nowrap}
+.elreadt .c-ic{width:28px;color:var(--muted)}
+.elreadt tr.elgrp td{background:var(--soft,#f6f8fb);padding:7px 10px}
+.elreadt .elsrccell{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.elprevban{display:flex;align-items:center;gap:8px;background:#fff8e6;border:1px solid #f5d28a;color:#8a5a00;border-radius:8px;padding:7px 12px;margin-bottom:10px;font-size:calc(13px * var(--fz,1))}
+.elprevban .linkbtn{margin-left:auto}
+.elpreview .courseview{background:#fff;border-radius:10px;padding:12px}

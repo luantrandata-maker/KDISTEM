@@ -4,7 +4,8 @@ import { supabase } from '../../lib/supabase'
 import { Tabs } from '../teacher/common'
 import { md } from '../ai'
 import { openFile } from '../../lib/files'
-import { courseMeta, dueBadge, embedUrl, errText, letter, LKIND, pathName, type Course, type Exam, type Lesson, type Material, type Topic, groupLessons } from './common'
+import { courseMeta, errText, letter, type Course, type Exam, type Lesson, type Topic } from './common'
+import { CourseViewer, Due } from './CourseViewer'
 
 // Học sinh: E-learning & luyện thi — khoá học, đề luyện (có giờ), lịch sử và xem lại bài.
 type Paper = { attempt: string; deadline: string | null; title: string; questions: { id: string; stem: string; options: string[]; kind: string }[]; answers: Record<string, number[]> | null }
@@ -201,34 +202,9 @@ function CourseList({ studentId, onExam }: { studentId: string; onExam: (id: str
   if (!courses) return <p className="sub">Đang tải…</p>
   const c = courses.find(x => x.id === open)
   if (c) {
-    const groups = groupLessons(lessons.filter(l => l.course_id === c.id), topics.filter(t => t.course_id === c.id))
-    const ls = groups.flatMap(g => g.lessons), n = ls.filter(l => done.has(l.id)).length
-    const cur = lesson ?? ls.find(l => !done.has(l.id)) ?? ls[0]
-    return (
-      <div className="courseview">
-        <div className="bar"><div><b>{c.title}</b><br /><small>Đã học {n}/{ls.length} bài</small> <Due c={c} finished={!!ls.length && n >= ls.length} /></div><button onClick={() => { setOpen(null); setLesson(null) }}>Tất cả khoá học</button></div>
-        <div className="progress"><i style={{ width: (ls.length ? (100 * n) / ls.length : 0) + '%' }} /></div>
-        <div className="coursebody">
-          <ol className="lessonnav">{groups.flatMap((g, gi) => [
-            ...(g.topic || groups.length > 1 ? [<li key={'t' + gi} className="lntopic">{g.topic ? `Chủ đề ${gi + 1}: ${g.topic.title}` : 'Bài khác'}</li>] : []),
-            ...g.lessons.map(l => <li key={l.id}><button className={cur?.id === l.id ? 'on' : ''} onClick={() => setLesson(l)}>
-            <span className={'chk' + (done.has(l.id) ? ' yes' : '')} aria-label={done.has(l.id) ? 'Đã học' : 'Chưa học'}>{done.has(l.id) ? '✓' : ''}</span>
-            <span>{l.title}<small>{LKIND[l.kind]}{l.duration_min ? ` · ${l.duration_min} phút` : ''}</small></span></button></li>)])}</ol>
-          {cur && <article className="panel lessonbody">
-            <h3>{cur.title}</h3>
-            {cur.kind === 'video' && (embedUrl(cur.url) ? <div className="video"><iframe src={embedUrl(cur.url)!} title={cur.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
-              : <p><a href={cur.url!} target="_blank" rel="noreferrer">Mở video ↗</a></p>)}
-            {cur.kind === 'link' && <p><a className="primary btnlink" href={cur.url!} target="_blank" rel="noreferrer">Mở tài liệu ↗</a></p>}
-            {cur.kind === 'exam' && cur.exam_id && <p><button className="primary" onClick={() => onExam(cur.exam_id!)}>Làm đề luyện</button></p>}
-            {cur.kind === 'file' && cur.path && <p><button className="primary" onClick={() => openFile(cur.path!)}>Mở tệp: {pathName(cur.path)}</button></p>}
-            {cur.kind === 'library' && <LibraryLesson lesson={cur} />}
-            {cur.body && <div className="mdbody" dangerouslySetInnerHTML={{ __html: md(cur.body) }} />}
-            <div className="formactions"><label className="field inline"><input type="checkbox" checked={done.has(cur.id)} onChange={e => mark(cur, e.target.checked)} /> Em đã học xong bài này</label>
-              {ls[ls.indexOf(cur) + 1] && <button onClick={() => setLesson(ls[ls.indexOf(cur) + 1])}>Bài tiếp →</button>}</div>
-          </article>}
-        </div>
-      </div>
-    )
+    return <CourseViewer course={c} lessons={lessons.filter(l => l.course_id === c.id)} topics={topics.filter(t => t.course_id === c.id)} done={done}
+      onMark={mark} examAction={l => <button className="primary" onClick={() => onExam(l.exam_id!)}>Làm đề luyện</button>}
+      lesson={lesson} onLesson={setLesson} onBack={() => { setOpen(null); setLesson(null) }} />
   }
   return (
     <div className="coursegrid">
@@ -242,32 +218,4 @@ function CourseList({ studentId, onExam }: { studentId: string; onExam: (id: str
       {!courses.length && <p className="sub">Chưa có khoá học nào dành cho em.</p>}
     </div>
   )
-}
-
-function Due({ c, finished }: { c: Course; finished: boolean }) {
-  const d = dueBadge(c.due_at, finished)
-  if (!d) return null
-  return <span className={'gpill ' + (d.tone || (finished ? 'good' : ''))} title={'Hạn hoàn thành: ' + new Date(c.due_at!).toLocaleString('vi-VN')}>{d.tone === 'bad' ? <><Icon n="alert" size={12} /> </> : ''}{d.text}</span>
-}
-
-// Bài học dạng "Học liệu": lấy đường dẫn / tệp từ Kho học liệu qua course_lesson_material
-function LibraryLesson({ lesson }: { lesson: Lesson }) {
-  const [m, setM] = useState<Material | null | undefined>(undefined)
-  const [err, setErr] = useState('')
-  useEffect(() => {
-    setM(undefined); setErr('')
-    supabase.rpc('course_lesson_material', { p_lesson: lesson.id }).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setM((data as Material) ?? null) })
-  }, [lesson.id])
-  if (m === undefined && !err) return <p className="sub">Đang tải học liệu…</p>
-  if (!m) return <p className="msg">{err || 'Học liệu này không còn được chia sẻ — báo thầy cô.'}</p>
-  const emb = embedUrl(m.url)
-  return <div className="libless">
-    {(m.title !== lesson.title || m.summary) && <p>{m.title !== lesson.title && <b>{m.title}</b>}{m.summary && <><br /><small>{m.summary}</small></>}</p>}
-    {emb && <div className="video"><iframe src={emb} title={m.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>}
-    <p className="tools">
-      {m.path && <button className="primary" onClick={() => openFile(m.path!)}>Mở tệp{m.file_name ? ': ' + m.file_name : ''}</button>}
-      {m.url && !emb && <a className="primary btnlink" href={m.url} target="_blank" rel="noreferrer">Mở học liệu ↗</a>}
-    </p>
-    {!m.path && !m.url && <p className="sub">Học liệu chưa có tệp hay đường dẫn để mở.</p>}
-  </div>
 }

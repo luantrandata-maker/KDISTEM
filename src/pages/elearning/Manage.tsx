@@ -19,6 +19,7 @@ import { downloadXlsx, importSummary, type Column } from '../../lib/sheet'
 import { OrgPick, useAllMode, useOrgName } from '../../components/OrgScope'
 import { uploadLearningFile, openFile, MAX_FILE_MB } from '../../lib/files'
 import { Tabs } from '../teacher/common'
+import { CourseViewer } from './CourseViewer'
 import QuestionBank from './Bank'
 import Analytics from './Analytics'
 import { ElView, HeadSave } from '../../components/ElView'
@@ -490,8 +491,10 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
     if (child) setOpen(c.replaces_id!); else done()
     setMsg([child ? 'Đã huỷ thay đổi.' : 'Đã xoá khoá học.', false]); load()
   }
-  const [side, setSide] = useState(() => { try { const v = localStorage.getItem('pd-side'); if (v) return v === '1' } catch { /* bỏ qua */ } return true })
-  const toggleSide = () => setSide(v => { try { localStorage.setItem('pd-side', v ? '0' : '1') } catch { /* bỏ qua */ } return !v })
+  const [ctab, setCtab] = useState<'content' | 'prog'>('content'), [more, setMore] = useState(false)
+  const [pc, setPc] = useState<{ n: number; late: number } | null>(null)
+  const [preview, setPreview] = useState(false)
+  useEffect(() => { setCtab('content'); setMore(false); setPc(null); setPreview(false) }, [open])
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
   const [view, setView] = useViewMode('el-courses')
   const fitC = latestOnly(rows).filter(c => ofl.fit(c.org_id))
@@ -530,7 +533,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   if (cur) { const ls = lessons.filter(l => l.course_id === cur.id); const mine = cur.org_id === orgId || !!every
     const back = () => { setOpen(null); setFresh(null); setMsg(null) }
     const tps = topics.filter(t => t.course_id === cur.id)
-    const learners = ls.reduce((m, l) => Math.max(m, progress.get(l.id) ?? 0), 0)
+    const mins = ls.reduce((t, l) => t + (l.duration_min || 0), 0)
     const n = verNo(rows, cur), dr = draftChild(rows, cur), nw = newerOf(rows, cur), child = cur.status === 'draft' && !!cur.replaces_id && rows.some(r => r.id === cur.replaces_id)
     // Thanh nút như chủ đề (chốt 15/12): trạng thái một nút bấm + ✎ (bản đã ban hành thì mở bản đang soạn), 🗑 (nháp / huỷ thay đổi), ⋮ Lịch sử phiên bản
     const acts: (Act | false)[] = mine ? [
@@ -538,9 +541,11 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
       cur.status === 'draft' && { key: 'del', label: child ? 'Huỷ thay đổi' : 'Xoá khoá học nháp', icon: 'trash', kind: 'danger', onClick: () => removeCourse(cur, back) },
     ] : []
     const chain = versionChain(rows, cur)
+    if (preview) return <CoursePreview course={cur} lessons={ls} topics={tps} onExit={() => setPreview(false)} />
     return <>
-      <DetailHead back="Khoá học e-learning" onBack={back} title={cur.title} sub={[...courseMeta(cur), !mine ? 'của cấp trên' : every ? orgName(cur.org_id) : null].filter(Boolean).join(' · ')}
-        actions={<div className="tools">{mine ? <VerSwitch n={n} status={cur.status} child={child} newer={nw ? verNo(rows, nw) : null} kind="course" onError={m => setMsg([m, true])}
+      <DetailHead back="Khoá học e-learning" onBack={back} title={cur.title} sub={!mine ? 'Của cấp trên, chỉ xem' : undefined}
+        actions={<div className="tools"><button type="button" onClick={() => setPreview(true)} disabled={!ls.length} title={ls.length ? 'Mở khoá học đúng như học sinh thấy; không ghi tiến độ' : 'Khoá chưa có bài'}><Icon n="eye" size={15} /> Xem như học sinh</button>
+          {mine ? <VerSwitch n={n} status={cur.status} child={child} newer={nw ? verNo(rows, nw) : null} kind="course" onError={m => setMsg([m, true])}
           run={st => setStatus(cur, st as Course['status'])} /> : <VerPill n={n} status={cur.status} />}
           <ActionBar items={acts} menuExtra={chain.length > 1 ? <button type="button" onClick={() => setHist(cur.id)}>Lịch sử phiên bản</button> : undefined} /></div>} />
       {note}<VerBanner n={n} draft={dr ? n + 1 : null} newer={nw ? verNo(rows, nw) : null} child={child} what="khoá học"
@@ -548,38 +553,25 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
       {hist && <VerHistory rows={chain.map(x => ({ id: x.id, n: verNo(rows, x), status: x.status, at: x.created_at,
         extra: `${lessons.filter(l => l.course_id === x.id).length} bài · ${lessons.filter(l => l.course_id === x.id).reduce((m, l) => Math.max(m, progress.get(l.id) ?? 0), 0)} HS đã học` }))}
         cur={cur.id} onOpen={id => { setHist(null); setOpen(id) }} onClose={() => setHist(null)} />}
-      <div className={'pdgrid' + (side ? '' : ' pdnoside')}>
-        <div className="pdmain">
-          <div className="pdstats">
-            <div><b>{tps.length}</b><span>chủ đề</span></div>
-            <div><b>{ls.length}</b><span>bài học</span></div>
-            <div><b>{ls.filter(l => l.kind === 'exam').length}</b><span>đề luyện</span></div>
-            <div><b>{learners}</b><span>học sinh đã học</span></div>
-            {!side && <button type="button" className="pdsidetg" onClick={toggleSide} title="Mở cột thông tin khoá học">‹ Thông tin</button>}
-          </div>
-          <div className="panel pdcard pdsl"><h4>Chủ đề & bài học
-            {mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã ban hành nên không sửa trực tiếp. Bấm ✎ ở đầu trang để sửa trên bản đang soạn v{n + 1}; học sinh vẫn học v{n} tới khi ban hành.</InfoTip>}</h4><LessonEditor key={cur.id} autoAdd={mine && fresh === cur.id && !ls.length} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></div>
-          {mine && <CourseProgress key={ls.length} course={cur} />}
-        </div>
-        {side && <div className="pdside">
-          <div className="panel pdcard"><h4 className="pdcardh">Thông tin chung<button type="button" className="pdsidetg incard" onClick={toggleSide} title="Thu cột thông tin để bảng rộng hơn">Thu gọn ›</button></h4>
-            <dl className="pddl sm">
-              <dt>Môn</dt><dd>{courseSubjects(cur).join(', ') || '—'}</dd>
-              <dt>Khối</dt><dd>{courseGrades(cur).join(', ') || '—'}</dd>
-              <dt>Đơn vị mở</dt><dd>{orgName(cur.org_id) || '—'}</dd>
-              <dt>Ngày tạo</dt><dd>{new Date(cur.created_at).toLocaleDateString('vi-VN')}</dd>
-            </dl>
-          </div>
-          <div className="panel pdcard"><h4>Đối tượng & thời hạn{mine && cur.status === 'draft' && <button type="button" className="linkbtn" onClick={() => editCourse(cur)}>Điều chỉnh ›</button>}</h4>
-            <dl className="pddl sm">
-              <dt>Đối tượng</dt><dd>{(isSchool ? audienceText(cur, classes, groups) : cur.shared ? 'Học sinh tất cả trường trực thuộc' : 'Chỉ đơn vị mình') || '—'}</dd>
-              <dt>Hạn hoàn thành</dt><dd>{cur.due_at ? dt(cur.due_at) : <span className="sub">Không đặt</span>}</dd>
-            </dl>
-          </div>
-          <div className="panel pdcard"><h4>Giới thiệu</h4>
-            {cur.description ? <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{cur.description}</p> : <small className="sub">Chưa có giới thiệu{mine && cur.status === 'draft' ? ' · bấm biểu tượng bút ở đầu trang để thêm' : ''}</small>}
-          </div>
-        </div>}
+      {/* Chi tiết khoá học gọn (chốt 15/12): một dải thông tin dưới tiêu đề (bỏ hàng ô số và cột phải), giới thiệu 1 dòng "Xem thêm",
+          2 tab Nội dung · Tiến độ học sinh (bản nháp / đang soạn chưa ban hành: không có tab Tiến độ vì học sinh chưa học được); nút "Xem như học sinh" mở đúng màn học của học sinh (CourseViewer), không ghi tiến độ */}
+      <div className="panel elcinfo">
+        <dl className="elcfacts">
+          <div><dt>Môn</dt><dd>{courseSubjects(cur).join(', ') || '—'}</dd></div>
+          <div><dt>Khối</dt><dd>{courseGrades(cur).join(', ') || '—'}</dd></div>
+          <div><dt>Giao cho</dt><dd>{(isSchool ? audienceText(cur, classes, groups).replace(/^Giao: /, '') : cur.shared ? 'Học sinh tất cả trường trực thuộc' : 'Chỉ đơn vị mình') || '—'}</dd></div>
+          <div><dt>Hạn</dt><dd className={cur.due_at && +new Date(cur.due_at) < Date.now() ? 'late' : undefined}>{cur.due_at ? dt(cur.due_at) + (+new Date(cur.due_at) < Date.now() ? ' · đã qua' : '') : 'Không đặt'}</dd></div>
+          <div><dt>Đơn vị</dt><dd>{orgName(cur.org_id) || '—'}</dd></div>
+          <div><dt>Ngày tạo</dt><dd>{new Date(cur.created_at).toLocaleDateString('vi-VN')}</dd></div>
+        </dl>
+        {cur.description && <p className={'elcdesc' + (more ? ' open' : '')}>{cur.description}{cur.description.length > 140 && <button type="button" className="linkbtn" onClick={() => setMore(!more)}>{more ? 'Thu gọn' : 'Xem thêm'}</button>}</p>}
+      </div>
+      <div className="panel elcbody">
+        <div className="elctabs"><Tabs value={ctab} onChange={setCtab} items={[['content', `Nội dung · ${ls.length} bài${mins ? ` · ${mins} phút` : ''}`],
+          ...(mine && cur.status !== 'draft' ? [['prog', `Tiến độ học sinh${pc ? ` · ${pc.n}` : ''}${pc?.late ? ` (${pc.late} quá hạn)` : ''}`] as ['prog', string]] : [])]} />
+          {ctab === 'content' && mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã ban hành nên không sửa trực tiếp. Bấm ✎ ở đầu trang để sửa trên bản đang soạn v{n + 1}; học sinh vẫn học v{n} tới khi ban hành.</InfoTip>}</div>
+        <div hidden={ctab !== 'content'}><LessonEditor key={cur.id} autoAdd={mine && fresh === cur.id && !ls.length} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></div>
+        {mine && cur.status !== 'draft' && <div hidden={ctab !== 'prog'}><CourseProgress key={cur.id + ls.length} course={cur} onSummary={setPc} /></div>}
       </div>
     </> }
   return (
@@ -925,6 +917,17 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
           <span className="slnm">{label}</span><span className="slcnt">{key === '' && tloc.length ? `${tloc.length} chủ đề · ` : ''}{cnt(ls)}</span></button>}
     {editable && t && tf?.id !== t.id && <button type="button" className="slnavx" title={`Xoá chủ đề ${t.title}`} aria-label={`Xoá chủ đề ${t.title}`} onClick={() => removeTopic(t, ls.length)}><Icon n="trash" size={14} /></button>}
   </div>
+  // Chỉ xem (khoá đã ban hành / của cấp trên, chốt 15/12): bài nhóm theo chủ đề, mỗi chủ đề một dòng tiêu đề; không có cây chủ đề bên trái
+  const KIND_ICON: Record<Lesson['kind'], string> = { video: 'film', reading: 'book', link: 'link', exam: 'checkCircle', file: 'file', library: 'layers' }
+  if (!editable) return <div className="elread">
+    {!flat.length && <p className="sub">Khoá chưa có bài học.</p>}
+    {flat.length > 0 && <table className="slt elreadt"><thead><tr><th className="c-ic" /><th>Tên bài</th><th>Loại</th><th>Nội dung</th><th className="num">Phút</th><th className="num">Đã học</th></tr></thead>
+      <tbody>{groups.flatMap((g, gi) => [
+        ...(g.topic || groups.length > 1 ? [<tr key={'t' + gi} className="elgrp"><td colSpan={6}><b>{g.topic ? `Chủ đề ${gi + 1}: ${g.topic.title}` : 'Chưa xếp chủ đề'}</b> <span className="sub">· {cnt(g.lessons)}</span></td></tr>] : []),
+        ...g.lessons.map(l => <tr key={l.id}><td className="c-ic"><Icon n={KIND_ICON[l.kind] ?? 'file'} size={15} /></td><td><b className="eltitle">{l.title}</b></td>
+          <td className="sub">{LKIND[l.kind] ?? l.kind}</td><td className="elsrccell">{srcView(l)}</td><td className="num">{l.duration_min ?? '—'}</td>
+          <td className="num">{progress.get(l.id) ? `${progress.get(l.id)} HS` : '—'}</td></tr>)])}</tbody></table>}
+  </div>
   const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addDraft() } }
   return (<>
     <div className="slwrap ellessons">
@@ -1018,22 +1021,43 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
   </>)
 }
 
+/** Xem như học sinh (chốt 15/12): đúng màn học của học sinh (CourseViewer), dấu "đã học xong" chỉ giữ trong lúc xem, đề luyện mở Làm thử (không tạo lượt nộp) */
+function CoursePreview({ course, lessons, topics, onExit }: { course: Course; lessons: Lesson[]; topics: Topic[]; onExit: () => void }) {
+  const [done, setDone] = useState<Set<string>>(new Set())
+  const [lesson, setLesson] = useState<Lesson | null>(null)
+  return <div className="elpreview">
+    <CourseViewer course={course} lessons={lessons} topics={topics} done={done} lesson={lesson} onLesson={setLesson} onBack={onExit} backLabel="Thoát xem thử"
+      onMark={(l, on) => setDone(d => { const n = new Set(d); if (on) n.add(l.id); else n.delete(l.id); return n })}
+      examAction={l => <PreviewExam id={l.exam_id!} />}
+      banner={<div className="elprevban"><Icon n="eye" size={15} /> Đang xem như học sinh · không ghi tiến độ, đề luyện là làm thử</div>} />
+  </div>
+}
+/** Nút Làm thử cho bài đề luyện trong bản xem thử */
+function PreviewExam({ id }: { id: string }) {
+  const [x, setX] = useState<Exam | null | undefined>(undefined)
+  useEffect(() => { supabase.from('practice_exams').select('*').eq('id', id).maybeSingle().then(({ data }) => setX((data as Exam) ?? null)) }, [id])
+  if (x === undefined) return <span className="sub">Đang tải đề…</span>
+  if (!x) return <span className="sub">Không mở được đề này.</span>
+  return <TryButton orgId={x.org_id} spec={examSpec(x)} title={x.title} minutes={x.duration_min} />
+}
+
 // Tiến độ từng học sinh được giao khoá học (course_progress_summary, 061)
 type Prog = { student_id: string; full_name: string; class_name: string | null; done: number; total: number; last_done_at: string | null; exam_avg: number | null; overdue: boolean }
-function CourseProgress({ course }: { course: Course }) {
+function CourseProgress({ course, onSummary }: { course: Course; onSummary?: (s: { n: number; late: number }) => void }) {
   const [rows, setRows] = useState<Prog[] | null>(null)
   const [err, setErr] = useState('')
   const [only, setOnly] = useState<'' | 'overdue' | 'todo'>('')
   useEffect(() => {
-    supabase.rpc('course_progress_summary', { p_course: course.id }).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setRows((data as Prog[]) ?? []) })
+    supabase.rpc('course_progress_summary', { p_course: course.id }).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); const r = (data as Prog[]) ?? []
+      setRows(r); onSummary?.({ n: r.length, late: r.filter(x => x.overdue).length }) })
   }, [course.id])
   if (!rows) return <p className="sub">Đang tải tiến độ…</p>
   const fin = rows.filter(r => r.total > 0 && r.done >= r.total).length, late = rows.filter(r => r.overdue).length
   const list = rows.filter(r => only === 'overdue' ? r.overdue : only === 'todo' ? r.done < r.total : true)
-  const state = (r: Prog) => (r.total > 0 && r.done >= r.total ? ['Hoàn thành', 'active'] : r.overdue ? ['Quá hạn', 'inactive'] : r.done ? ['Đang học', 'maintenance'] : ['Chưa bắt đầu', ''])
+  const state = (r: Prog) => (r.total > 0 && r.done >= r.total ? ['Hoàn thành', 'active'] : r.overdue ? ['Quá hạn', 'bad'] : r.done ? ['Đang học', 'maintenance'] : ['Chưa bắt đầu', ''])
   return (
     <section className="courseprog">
-      <div className="bar"><h3>Tiến độ học sinh</h3>
+      <div className="bar"><p className="sub" style={{ margin: 0 }}>{rows.length} học sinh được giao · {fin} hoàn thành{course.due_at ? <> · hạn {dt(course.due_at)}{late ? <> · <b className="late">{late} quá hạn</b></> : null}</> : ' · không đặt hạn'}</p>
         <span className="tools">
           <select value={only} onChange={e => setOnly(e.target.value as typeof only)} aria-label="Lọc tiến độ"><option value="">Tất cả ({rows.length})</option><option value="todo">Chưa học xong ({rows.length - fin})</option><option value="overdue">Quá hạn ({late})</option></select>
           <button disabled={!rows.length} onClick={() => downloadXlsx('tien-do-' + course.title.slice(0, 40), [{ key: 'a', label: 'Họ tên', width: 26 }, { key: 'b', label: 'Lớp' }, { key: 'c', label: 'Đã học' }, { key: 'd', label: 'Số bài' },
@@ -1041,11 +1065,10 @@ function CourseProgress({ course }: { course: Course }) {
             rows.map(r => [r.full_name, r.class_name, r.done, r.total, dt(r.last_done_at), r.exam_avg, state(r)[0]]))}>Xuất Excel</button>
         </span></div>
       {err && <p className="msg">{err}</p>}
-      <p className="sub">{rows.length} học sinh được giao · {fin} hoàn thành{course.due_at ? <> · hạn {dt(course.due_at)}{late ? <> · <b className="late">{late} quá hạn</b></> : null}</> : ' · không đặt hạn'}</p>
       <div className="wrap"><table className="systable"><thead><tr><th>Học sinh</th><th>Lớp</th><th>Đã học</th><th>Học gần nhất</th><th className="num">Điểm TB đề</th><th>Trạng thái</th></tr></thead><tbody>
         {list.slice(0, 500).map(r => { const [t, c] = state(r)
-          return <tr key={r.student_id} className={r.overdue ? 'overdue' : ''}><td>{r.full_name}</td><td>{r.class_name}</td>
-            <td><span className="ibar" title={`${r.done}/${r.total} bài`}><i style={{ width: (r.total ? (100 * r.done) / r.total : 0) + '%', background: r.overdue ? 'var(--bad)' : 'var(--ok)' }} /><b>{r.done}/{r.total}</b></span></td>
+          return <tr key={r.student_id}><td>{r.full_name}</td><td>{r.class_name}</td>
+            <td><span className="ibar" title={`${r.done}/${r.total} bài`}><i style={{ width: (r.total ? (100 * r.done) / r.total : 0) + '%', background: 'var(--ok)' }} /><b>{r.done}/{r.total}</b></span></td>
             <td><small>{dt(r.last_done_at) || '—'}</small></td><td className="num">{r.exam_avg ?? '—'}</td><td><span className={'pill ' + c}>{t}</span></td></tr> })}
         {!list.length && <tr><td colSpan={6}>{rows.length ? 'Không có học sinh nào.' : 'Chưa có học sinh nào được giao khoá học này.'}</td></tr>}
       </tbody></table></div>

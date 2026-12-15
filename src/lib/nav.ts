@@ -95,8 +95,9 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
 export const ONLY_PH1 = import.meta.env.VITE_ONLY_PH1 === '1'
 if (ONLY_PH1) {
   const keep = new Set(Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items))
-  // Cổng Trường giữ thêm Phân công giảng dạy (giáo viên · lớp · môn): giáo viên chỉ thấy phân phối, học liệu của lớp được phân công
-  const keepOf = (r: RoleKey) => r === 'school_admin' ? new Set([...keep, 'Phân công giảng dạy']) : keep
+  // Cổng Trường giữ thêm Giáo viên, Lớp học, Học sinh, Phân công giảng dạy (15/12): trường tự tạo / nhập Excel giáo viên, lớp
+  // để chạy demo; giáo viên chỉ thấy phân phối, học liệu của lớp được phân công. Phụ huynh không cần cho phân hệ 1.
+  const keepOf = (r: RoleKey) => r === 'school_admin' ? new Set([...keep, 'Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh']) : keep
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keepOf(r).has(i)) })).filter(g => g.items.length)
     if (gs.length) NAV[r] = gs

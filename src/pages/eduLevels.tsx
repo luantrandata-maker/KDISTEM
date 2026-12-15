@@ -3,7 +3,7 @@ import { DataTable, type Col } from '../components/DataTable'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useEduLevels, type EduLevel, gradeName, fmtGrades, gradeRange } from '../lib/eduLevels'
-import { ElView, HeadSave } from '../components/ElView'
+import { SplitPane, SplitForm, SpInfo } from '../components/SplitPane'
 import { ActionBar } from '../components/ActionBar'
 import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { InfoTip } from '../components/InfoTip'
@@ -68,40 +68,27 @@ export function EduLevelsCatalog() {
   const pickGrades = (gs: number[]) => { setGradePick(gs); if (form && gs.length) setForm({ ...form, grade_from: gs[0], grade_to: gs[gs.length - 1] }) }
 
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
-  if (form) return (
-    <ElView back={form.isNew ? 'Cấp học & khối' : form.name} onBack={() => { setForm(null); setMsg(null) }} title={form.isNew ? 'Thêm cấp học' : 'Sửa cấp học'}
-      actions={<HeadSave onCancel={() => { setForm(null); setMsg(null) }} onSave={save} />}>
-      {note}
-      <section className="panel formgrid g3">
-        <label className="field"><span>Tên cấp học *</span><input required maxLength={60} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="VD: Liên cấp THCS–THPT" /></label>
-        <label className="field"><span>Mã {form.isNew ? '*' : '(không đổi được)'}</span><input required disabled={!form.isNew} maxLength={20} value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: lien_cap" /></label>
-        <label className="field"><span>Thứ tự</span><input type="number" min={0} value={form.sort ?? 0} onChange={e => setForm({ ...form, sort: Number(e.target.value) })} /></label>
-        <div className="field s2"><span>Khối *</span>
-          <NumMultiSelect value={gradeVal} onChange={pickGrades} options={GRADES.map(g => ({ value: g, label: gradeName(g) }))} placeholder="Chọn khối…" ariaLabel="Khối" /></div>
-      </section>
-    </ElView>
-  )
   const cur = openCode ? all.find(l => l.code === openCode) : undefined
   const pill = (l: EduLevel) => <span className={'pill ' + (l.active === false ? 'inactive' : 'good')}>{l.active === false ? 'Ngừng dùng' : 'Đang dùng'}</span>
-  if (cur) return (
-    <ElView back="Cấp học & khối" onBack={() => { setOpenCode(null); setMsg(null) }} title={cur.name}
-      actions={admin ? <><StatusSwitch {...onOffSteps(cur.active !== false, `cấp học "${cur.name}"`, v => setActive(cur, v))} onError={m => setMsg([m, true])} />
-        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ ...cur }) } }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>
-        : pill(cur)}>
-      {note}
-      <div className="panel pdcard"><dl className="pddl">
-        <dt>Mã</dt><dd>{cur.code}</dd>
-        <dt>Khối</dt><dd>{fmtGrades(gradeRange(cur.grade_from, cur.grade_to))}</dd>
-        <dt>Chương trình đang dùng</dt><dd>{used[cur.code] ?? 0}</dd>
-        <dt>Thứ tự</dt><dd>{cur.sort ?? '—'}</dd>
-      </dl></div>
-    </ElView>
-  )
+  // Khung chia đôi (chốt 15/12): chi tiết, thêm / sửa ở khung phải của bảng
+  const pane = form ? <SplitForm title={form.isNew ? 'Thêm cấp học' : 'Sửa cấp học'} onCancel={() => { setForm(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      <label className="field s2"><span>Tên cấp học *</span><input required autoFocus maxLength={60} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="VD: Liên cấp THCS–THPT" /></label>
+      <label className="field"><span>Mã {form.isNew ? '*' : '(không đổi được)'}</span><input required disabled={!form.isNew} maxLength={20} value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: lien_cap" /></label>
+      <div className="field s2"><span>Khối *</span>
+        <NumMultiSelect value={gradeVal} onChange={pickGrades} options={GRADES.map(g => ({ value: g, label: gradeName(g) }))} placeholder="Chọn khối…" ariaLabel="Khối" /></div>
+      <label className="field"><span>Thứ tự</span><input type="number" min={0} value={form.sort ?? 0} onChange={e => setForm({ ...form, sort: Number(e.target.value) })} /></label>
+    </SplitForm>
+    : cur ? <SplitPane title={cur.name} extra={pill(cur)} onClose={() => { setOpenCode(null); setMsg(null) }}
+      actions={admin && <><StatusSwitch {...onOffSteps(cur.active !== false, `cấp học "${cur.name}"`, v => setActive(cur, v))} onError={m => setMsg([m, true])} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setGradePick(null); setForm({ ...cur }) } }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
+      <SpInfo items={[['Mã', cur.code], ['Khối', fmtGrades(gradeRange(cur.grade_from, cur.grade_to))], ['Chương trình đang dùng', String(used[cur.code] ?? 0)], ['Thứ tự', cur.sort == null ? '' : String(cur.sort)]]} />
+    </SplitPane> : null
   return (
     <>
-      {note}
-      {admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ code: '', name: '', grade_from: 1, grade_to: 5, sort: all.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1, active: true, isNew: true }) }}>+ Thêm cấp học</button></HeadAction>}
-      <DataTable fit id="cat-edu-levels-v2" rows={all} rowKey={l => l.code} noun="cấp học" onRow={l => { setMsg(null); setOpenCode(l.code) }} cols={[
+      {!(form && msg?.[1]) && note}
+      {admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setOpenCode(null); setGradePick(null); setForm({ code: '', name: '', grade_from: 1, grade_to: 5, sort: all.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1, active: true, isNew: true }) }}>+ Thêm cấp học</button></HeadAction>}
+      <DataTable fit id="cat-edu-levels-v2" rows={all} rowKey={l => l.code} noun="cấp học" onRow={l => { setMsg(null); setForm(null); setOpenCode(l.code) }}
+        pane={pane} paneCols={['name', 'grades', 'st']} selKey={form?.isNew ? null : openCode} cols={[
         { key: 'name', label: 'Cấp học', fixed: true, text: l => l.name + ' ' + l.code, cell: l => <b title={l.code}>{l.name}</b> },
         { key: 'grades', label: 'Khối', text: l => fmtGrades(gradeRange(l.grade_from, l.grade_to)), cell: l => fmtGrades(gradeRange(l.grade_from, l.grade_to)) },
         { key: 'used', label: 'Chương trình', num: true, text: l => String(used[l.code] ?? 0), cell: l => used[l.code] ?? 0 },

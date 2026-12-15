@@ -1,5 +1,5 @@
 // Học sinh (chốt 15/12, theo CLAUDE.md): bảng chuẩn có cây Khối › Lớp bên trái (thay ô chọn lớp và phân trang),
-// bấm dòng → chi tiết học sinh (thông tin, trạng thái một lần bấm, Đồng ý & dữ liệu cá nhân), thêm / sửa trang riêng.
+// khung chia đôi: bấm dòng → chi tiết học sinh ở khung phải (thông tin, trạng thái một lần bấm, Đồng ý & dữ liệu cá nhân), thêm / sửa trong khung phải.
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { myOrgId } from '../lib/org'
@@ -9,7 +9,7 @@ import StudentPrivacy, { type Consent, ConsentBadge, loadConsents, CONSENT_COLS,
 import { norm, importSummary, downloadXlsx, type Column } from '../lib/sheet'
 import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
-import { ElView, HeadSave } from '../components/ElView'
+import { SplitPane, SplitForm, SpInfo } from '../components/SplitPane'
 import { ActionBar } from '../components/ActionBar'
 import { StatusSwitch, type StatusStep } from '../components/StatusSwitch'
 import { MoreMenu } from '../components/MoreMenu'
@@ -120,39 +120,29 @@ export default function Students({ orgId, year, years = [] }: { orgId?: string |
       + (newCls.length ? ` Đã tạo ${newCls.length} lớp mới: ${newCls.slice(0, 6).join(', ')}${newCls.length > 6 ? '…' : ''}.` : '')
   }
 
-  if (form) return <ElView back={form.id ? form.full_name : 'Học sinh'} onBack={() => { setForm(null); setMsg(null) }} title={form.id ? 'Sửa học sinh' : 'Thêm học sinh'}
-    actions={<HeadSave onCancel={() => { setForm(null); setMsg(null) }} onSave={save} />}>
-    {note}
-    <section className="panel formgrid g3">
-      <label className="field"><span>Họ và tên *</span><input required value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></label>
+  const cur = open ? rows.find(r => r.id === open) : undefined
+  // Trạng thái một lần bấm: Đang học → Chuyển trường / Tốt nghiệp; trạng thái khác → Học lại
+  const steps: StatusStep[] = !cur || cur.status === ERASED ? [] : cur.status === 'studying'
+    ? [{ label: 'Chuyển trường', tone: 'stop', confirm: `Ghi ${cur.full_name} chuyển trường?`, run: () => setStatus(cur, 'transferred') },
+      { label: 'Tốt nghiệp', tone: 'stop', confirm: `Ghi ${cur.full_name} đã tốt nghiệp?`, run: () => setStatus(cur, 'graduated') }]
+    : [{ label: 'Học lại', run: () => setStatus(cur, 'studying') }]
+  const pane = form
+    ? <SplitForm title={form.id ? 'Sửa học sinh' : 'Thêm học sinh'} onCancel={() => { setForm(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      <label className="field"><span>Họ và tên *</span><input required autoFocus value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></label>
       <label className="field"><span>Mã học sinh</span><input value={form.student_code} onChange={e => setForm({ ...form, student_code: e.target.value })} /></label>
       <label className="field"><span>Lớp</span><select value={form.class_id} onChange={e => setForm({ ...form, class_id: e.target.value })}>
         <option value="">— Chưa xếp lớp —</option>{yClasses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-    </section>
-  </ElView>
-
-  const cur = open ? rows.find(r => r.id === open) : undefined
-  if (cur) {
-    // Trạng thái một lần bấm: Đang học → Chuyển trường / Tốt nghiệp; trạng thái khác → Học lại
-    const steps: StatusStep[] = cur.status === ERASED ? [] : cur.status === 'studying'
-      ? [{ label: 'Chuyển trường', tone: 'stop', confirm: `Ghi ${cur.full_name} chuyển trường?`, run: () => setStatus(cur, 'transferred') },
-        { label: 'Tốt nghiệp', tone: 'stop', confirm: `Ghi ${cur.full_name} đã tốt nghiệp?`, run: () => setStatus(cur, 'graduated') }]
-      : [{ label: 'Học lại', run: () => setStatus(cur, 'studying') }]
-    return <ElView back="Học sinh" onBack={() => { setOpen(null); setPrivacy(false); setMsg(null) }} title={cur.full_name} sub={[cur.student_code, cur.classes?.name].filter(Boolean).join(' · ')}
+    </SplitForm>
+    : cur ? <SplitPane title={cur.full_name} onClose={() => { setOpen(null); setPrivacy(false); setMsg(null) }}
       actions={<><StatusSwitch now={STATUS[cur.status] ?? cur.status} tone={cur.status === 'studying' ? 'ok' : 'off'} steps={steps} onError={m => setMsg([m, true])} />
         <ActionBar items={[cur.status !== ERASED && { key: 'priv', label: 'Đồng ý & dữ liệu', onClick: () => setPrivacy(true) },
           { key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ id: cur.id, full_name: cur.full_name, student_code: cur.student_code ?? '', class_id: cur.class_id ?? '' }) } },
           { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>}>
-      {note}
+      <SpInfo items={[['Mã học sinh', cur.student_code], ['Lớp', cur.classes?.name ?? 'Chưa xếp lớp'], ['Khối', cur.classes ? String(cur.classes.grade) : ''],
+        ['Đồng ý của cha mẹ', cur.status === ERASED ? '' : <ConsentBadge c={consents[cur.id]} />]]} />
       {privacy && <StudentPrivacy s={cur} consent={consents[cur.id]} canErase onClose={() => setPrivacy(false)} onChanged={load} />}
-      <div className="panel pdcard"><dl className="pddl">
-        <dt>Mã học sinh</dt><dd>{cur.student_code || '—'}</dd>
-        <dt>Lớp</dt><dd>{cur.classes?.name ?? 'Chưa xếp lớp'}</dd>
-        <dt>Khối</dt><dd>{cur.classes?.grade ?? '—'}</dd>
-        <dt>Đồng ý của cha mẹ</dt><dd>{cur.status === ERASED ? '—' : <ConsentBadge c={consents[cur.id]} />}</dd>
-      </dl></div>
-    </ElView>
-  }
+    </SplitPane>
+    : null
 
   const active = all.filter(r => r.status === 'studying')
   const cols: Col<St>[] = [
@@ -177,8 +167,9 @@ export default function Students({ orgId, year, years = [] }: { orgId?: string |
       </MoreMenu>
       <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ full_name: '', student_code: '', class_id: yClasses[0]?.id ?? '' }) }}>+ Thêm học sinh</button>
     </HeadAction>
-    {note}
-    <DataTable fit id="students-v2" rows={all} rowKey={s => s.id} cols={cols} noun="học sinh" tree={tree} onRow={s => { setMsg(null); setPrivacy(false); setOpen(s.id) }}
+    {!(form && msg?.[1]) && note}
+    <DataTable fit id="students-v2" rows={all} rowKey={s => s.id} cols={cols} noun="học sinh" tree={tree} onRow={s => { setMsg(null); setForm(null); setPrivacy(false); setOpen(s.id) }}
+      pane={pane} paneCols={['name', 'cls', 'st']} selKey={form && !form.id ? null : open}
       left={<InfoTip>Đồng ý của cha mẹ: {active.filter(r => consents[r.id]).length}/{active.length} học sinh đang học đã có. Bấm ⋯ › In giấy đồng ý để phát cho phụ huynh ký; thu lại thì Nhập đồng ý PH (file mẫu có sẵn học sinh chưa có đồng ý).</InfoTip>}
       empty={!loaded ? 'Đang tải…' : 'Không có học sinh phù hợp.'} />
   </>

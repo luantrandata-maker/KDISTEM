@@ -1,4 +1,4 @@
-// Lớp học (chốt 15/12, theo CLAUDE.md): bảng chuẩn, bấm dòng → chi tiết lớp (thông tin, học sinh, giáo viên được phân công).
+// Lớp học (chốt 15/12, theo CLAUDE.md): khung chia đôi, bấm dòng → chi tiết lớp ở khung phải (thông tin, GV STEM được phân công, học sinh).
 // Loại chương trình của lớp KHÔNG nhập tay nữa: tự theo gói của trường ở khối (khối đã có phân phối ban hành thì chỉ lớp áp dụng);
 // cột GV STEM lấy từ Phân công giảng dạy. Ô "Chương trình STEM" cũ (class_programs, CT1–CT5) bỏ khỏi form và file nhập.
 import { useEffect, useState } from 'react'
@@ -13,7 +13,7 @@ import { TrackName } from '../components/TrackName'
 import { InfoTip } from '../components/InfoTip'
 import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
-import { ElView, HeadSave } from '../components/ElView'
+import { SplitPane, SplitForm, SpInfo, SpSection } from '../components/SplitPane'
 import { ActionBar } from '../components/ActionBar'
 import { MoreMenu } from '../components/MoreMenu'
 import { usePeople, assignLabel, classTracks, type PClass } from './people/data'
@@ -107,48 +107,36 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
       + (warn.length ? ` Chưa gán: ${warn.slice(0, 4).join('; ')}${warn.length > 4 ? '…' : ''}.` : '')
   }
 
-  if (addFor) return <AssignForm p={p} year={year} classIds={[addFor]} back={p.classes.find(c => c.id === addFor)?.name ?? 'Lớp học'}
-    onDone={m => { setAddFor(null); if (m) { setMsg([m, false]); p.reload() } }} />
-
-  if (form) return <ElView back={form.id ? form.name : 'Lớp học'} onBack={() => { setForm(null); setMsg(null) }} title={form.id ? 'Sửa lớp' : 'Thêm lớp'}
-    actions={<HeadSave onCancel={() => { setForm(null); setMsg(null) }} onSave={save} />}>
-    {note}
-    <section className="panel formgrid g3">
-      <label className="field"><span>Tên lớp *</span><input required value={form.name} placeholder="VD: 6A1" onChange={e => setForm({ ...form, name: e.target.value, grade: form.grade || String(gradeOf(e.target.value) ?? '') })} /></label>
+  const cur = open ? p.classes.find(c => c.id === open) : undefined
+  const tr = cur ? classTracks(p, cur) : []
+  const close = () => { setOpen(null); setForm(null); setAddFor(null); setMsg(null) }
+  const pane = addFor
+    ? <AssignForm p={p} year={year} classIds={[addFor]} onDone={m => { setAddFor(null); if (m) { setMsg([m, false]); p.reload() } }} />
+    : form
+    ? <SplitForm title={form.id ? 'Sửa lớp' : 'Thêm lớp'} onCancel={() => { setForm(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      <label className="field"><span>Tên lớp *</span><input required autoFocus value={form.name} placeholder="VD: 6A1" onChange={e => setForm({ ...form, name: e.target.value, grade: form.grade || String(gradeOf(e.target.value) ?? '') })} /></label>
       <label className="field"><span>Khối *</span><input type="number" min={1} max={12} value={form.grade} onChange={e => setForm({ ...form, grade: e.target.value })} /></label>
       <label className="field"><span>Giáo viên chủ nhiệm</span><select value={form.homeroom_teacher_id} onChange={e => setForm({ ...form, homeroom_teacher_id: e.target.value })}>
         <option value="">—</option>{p.teachers.map(t => <option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
       {rooms.length > 0 && <label className="field"><span>Phòng học</span><select value={form.room_id} onChange={e => setForm({ ...form, room_id: e.target.value })}>
         <option value="">—</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>}
-    </section>
-  </ElView>
-
-  const cur = open ? p.classes.find(c => c.id === open) : undefined
-  if (cur) {
-    const tr = classTracks(p, cur)
-    return <ElView back="Lớp học" onBack={() => { setOpen(null); setMsg(null) }} title={cur.name} sub={`Khối ${cur.grade} · ${p.size[cur.id] ?? 0} học sinh`}
+    </SplitForm>
+    : cur ? <SplitPane title={cur.name} onClose={close}
       actions={<ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ id: cur.id, name: cur.name, grade: String(cur.grade), homeroom_teacher_id: cur.homeroom_teacher_id ?? '', room_id: cur.room_id ?? '' }) } },
         { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} />}>
-      {note}
-      <div className="pdgrid">
-        <div className="pdmain">
-          <div className="panel pdcard"><div className="bar"><h4>Giáo viên được phân công</h4>
-            <button type="button" className="primary ttadd" disabled={!p.teachers.length} onClick={() => { setMsg(null); setAddFor(cur.id) }}>+ Thêm phân công</button></div>
-            <AssignTable p={p} rows={p.assigns.filter(a => a.class_id === cur.id)} by="class" canEdit onChanged={p.reload} /></div>
-          <div className="panel pdcard"><h4>Học sinh ({stus.length})</h4>
-            <DataTable id="class-students" fitCols simple className="ttwrap" rows={stus} rowKey={s => s.id} noun="học sinh" empty="Lớp chưa có học sinh."
-              cols={[{ key: 'n', label: 'Họ tên', fixed: true, text: s => s.full_name, cell: s => <b>{s.full_name}</b> },
-                { key: 'c', label: 'Mã học sinh', text: s => s.student_code ?? '', cell: s => s.student_code || '—' }]} /></div>
-        </div>
-        <div className="pdside"><div className="panel pdcard"><h4>Thông tin chung</h4><dl className="pddl sm">
-          <dt>Khối</dt><dd>{cur.grade}</dd>
-          <dt>GVCN</dt><dd>{tName(cur.homeroom_teacher_id) || '—'}</dd>
-          <dt>Phòng học</dt><dd>{roomOf(cur) || '—'}</dd>
-          <dt>Loại chương trình</dt><dd>{tr.length ? tr.map((t, i) => <span key={t}>{i > 0 && ', '}<TrackName code={t} /></span>) : '—'}</dd>
-        </dl></div></div>
-      </div>
-    </ElView>
-  }
+      <SpInfo items={[['Khối', String(cur.grade)], ['Sĩ số', String(p.size[cur.id] ?? 0)], ['GVCN', tName(cur.homeroom_teacher_id)], ['Phòng học', roomOf(cur)],
+        ['Loại chương trình', tr.length ? tr.map((t, i) => <span key={t}>{i > 0 && ', '}<TrackName code={t} /></span>) : '']]} />
+      <SpSection title="Giáo viên STEM được phân công"
+        action={<button type="button" className="splink" disabled={!p.teachers.length} onClick={() => { setMsg(null); setAddFor(cur.id) }}>+ Thêm phân công</button>}>
+        <AssignTable p={p} rows={p.assigns.filter(a => a.class_id === cur.id)} by="class" canEdit onChanged={p.reload} />
+      </SpSection>
+      <SpSection title={`Học sinh (${stus.length})`}>
+        <DataTable id="class-students" fitCols simple className="ttwrap" rows={stus} rowKey={s => s.id} noun="học sinh" empty="Lớp chưa có học sinh."
+          cols={[{ key: 'n', label: 'Họ tên', fixed: true, text: s => s.full_name, cell: s => <b>{s.full_name}</b> },
+            { key: 'c', label: 'Mã học sinh', text: s => s.student_code ?? '', cell: s => s.student_code || '—' }]} />
+      </SpSection>
+    </SplitPane>
+    : null
 
   const cols: Col<PClass>[] = [
     { key: 'name', label: 'Lớp', fixed: true, text: c => c.name, cell: c => <b>{c.name}</b> },
@@ -168,11 +156,12 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
       <MoreMenu><button type="button" disabled={!p.classes.length} onClick={() => downloadXlsx('danh-sach-lop', [...COLS, { key: 'n', label: 'Sĩ số' }, { key: 'ct', label: 'Loại chương trình' }, { key: 'gv', label: 'GV STEM' }],
         p.classes.map(c => [c.name, c.grade, tName(c.homeroom_teacher_id), roomOf(c), p.size[c.id] ?? 0, classTracks(p, c).map(trackName).join(', '), stemOf(c).join('; ')]))}>Xuất Excel</button>
         <button type="button" onClick={k12Sync}>Đồng bộ K12</button></MoreMenu>
-      <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ name: '', grade: '', homeroom_teacher_id: '', room_id: '' }) }}>+ Thêm lớp</button>
+      <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setAddFor(null); setForm({ name: '', grade: '', homeroom_teacher_id: '', room_id: '' }) }}>+ Thêm lớp</button>
     </HeadAction>
-    {note}
-    <DataTable fit id="classes-v2" rows={p.classes} rowKey={c => c.id} cols={cols} noun="lớp" onRow={c => { setMsg(null); setOpen(c.id) }}
-      left={year && <InfoTip>Lớp thêm mới thuộc năm học {year.name}. Nhập từ file: lớp đã có (trùng tên) chỉ cập nhật GVCN, khối, phòng nếu file có ghi. Loại chương trình tự theo gói của trường ở khối của lớp; GV STEM lấy từ Phân công giảng dạy.</InfoTip>}
+    {!(form && msg?.[1]) && note}
+    <DataTable fit id="classes-v2" rows={p.classes} rowKey={c => c.id} cols={cols} noun="lớp" onRow={c => { setMsg(null); setForm(null); setAddFor(null); setOpen(c.id) }}
+      pane={pane} paneCols={['name', 'n', 'gvcn', 'gv']} selKey={form && !form.id ? null : open}
+      left={year && <InfoTip>Lớp thêm mới thuộc năm học {year.name}. Nhập từ file: lớp đã có (trùng tên) chỉ cập nhật GVCN, khối, phòng nếu file có ghi. Loại chương trình tự theo gói của trường ở khối của lớp; GV STEM lấy từ Giáo viên › Phân công.</InfoTip>}
       empty={!p.loaded ? 'Đang tải…' : 'Chưa có lớp nào trong năm học này.'} />
   </>
 }

@@ -1,12 +1,12 @@
-// Phân công giảng dạy (chốt 15/12, theo CLAUDE.md): mỗi giáo viên một dòng (lớp, loại chương trình, khối, số phân công),
-// lọc theo cột (có giá trị "Chưa phân công"), bấm dòng mở phân công của giáo viên; thêm: 1 giáo viên × nhiều lớp × nhiều loại.
+// Tab Phân công của Giáo viên (chốt 15/12, khung chia đôi): mỗi giáo viên một dòng (lớp, loại chương trình, khối, số phân công),
+// lọc theo cột (có giá trị "Chưa phân công"), bấm dòng mở phân công của giáo viên ở khung phải; thêm: 1 giáo viên × nhiều lớp × nhiều loại.
 // Site xem thử (ONLY_PH1): phân công ghi mã loại chương trình (cột subject); giáo viên chỉ thấy chủ đề của loại được giao (lib/myTracks.ts).
 import { useState } from 'react'
 import { type Year } from '../lib/year'
 import { ONLY_PH1 } from '../lib/nav'
 import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
-import { ElView } from '../components/ElView'
+import { SplitPane, SpInfo } from '../components/SplitPane'
 import { usePeople, assignLabel, type PTeacher } from './people/data'
 import { AssignForm, AssignTable } from './people/assign'
 
@@ -20,15 +20,15 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
   const [msg, setMsg] = useState('')
   const note = msg && <p className="sub" role="status"><b>{msg}</b></p>
 
-  if (add) return <AssignForm p={p} year={year} teacherId={add.teacherId} back={add.teacherId ? p.teachers.find(t => t.id === add.teacherId)?.full_name ?? 'Phân công' : 'Phân công giảng dạy'}
-    onDone={m => { setAdd(null); if (m) { setMsg(m); p.reload() } }} />
-
   const cur = open ? p.teachers.find(t => t.id === open) : undefined
-  if (cur) return <ElView back="Phân công giảng dạy" onBack={() => { setOpen(null); setMsg('') }} title={cur.full_name} sub={[cur.subject, cur.email].filter(Boolean).join(' · ')}
-    actions={<button type="button" className="primary ttadd" onClick={() => { setMsg(''); setAdd({ teacherId: cur.id }) }}>+ Thêm phân công</button>}>
-    {note}
-    <AssignTable p={p} rows={p.assigns.filter(a => a.teacher_id === cur.id)} by="teacher" canEdit onChanged={p.reload} />
-  </ElView>
+  const pane = add
+    ? <AssignForm p={p} year={year} teacherId={add.teacherId} onDone={m => { setAdd(null); if (m) { setMsg(m); p.reload() } }} />
+    : cur ? <SplitPane title={cur.full_name} onClose={() => { setOpen(null); setMsg('') }}
+      actions={<button type="button" className="primary" onClick={() => { setMsg(''); setAdd({ teacherId: cur.id }) }}>+ Thêm phân công</button>}>
+      <SpInfo items={[['Bộ môn', cur.subject], ['Email', cur.email], ['Khối phụ trách', cur.grade ? `Khối ${cur.grade}` : '']]} />
+      <AssignTable p={p} rows={p.assigns.filter(a => a.teacher_id === cur.id)} by="teacher" canEdit onChanged={p.reload} />
+    </SplitPane>
+    : null
 
   const cName = new Map(p.classes.map(c => [c.id, c]))
   const rows: Row[] = p.teachers.map(t => {
@@ -47,7 +47,8 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
   return <>
     <HeadAction><button type="button" className="primary ttadd" disabled={!p.teachers.length || !p.classes.length} onClick={() => { setMsg(''); setAdd({}) }}>+ Thêm phân công</button></HeadAction>
     {note}
-    <DataTable fit id="assignments-v2" rows={rows} rowKey={r => r.id} cols={cols} noun="giáo viên" onRow={r => { setMsg(''); setOpen(r.id) }}
-      empty={!p.loaded ? 'Đang tải…' : !p.teachers.length ? 'Trường chưa có giáo viên. Thêm ở mục Giáo viên.' : 'Không có giáo viên phù hợp.'} />
+    <DataTable fit id="assignments-v2" rows={rows} rowKey={r => r.id} cols={cols} noun="giáo viên" onRow={r => { setMsg(''); setAdd(null); setOpen(r.id) }}
+      pane={pane} paneCols={['name', 'cls', 'sub']} selKey={add && !add.teacherId ? null : open}
+      empty={!p.loaded ? 'Đang tải…' : !p.teachers.length ? 'Trường chưa có giáo viên. Thêm ở tab Danh sách.' : 'Không có giáo viên phù hợp.'} />
   </>
 }

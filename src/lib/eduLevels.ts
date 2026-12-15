@@ -85,3 +85,26 @@ export const fmtGrades = (gs: number[], prefix = 'Khối ') => {
 }
 /** 092: khối của học phần / bài (danh sách); bản ghi cũ chỉ có grade. Rỗng = theo mục cha. */
 export const unitGradesOf = (u: { grade?: number | null; grades?: number[] | null }) => u.grades?.length ? u.grades : u.grade ? [u.grade] : []
+
+/** Khối của một trường (chốt 15/12): theo cấp học ghi cho trường (organizations.level, gồm liên cấp) và các lớp trường đang có.
+ *  Không phải trường (Sở, KDI) hoặc chưa rõ thì trả null = không giới hạn. Dùng cho ô chọn khối của nội dung trường tự soạn. */
+const orgInfo = new Map<string, Promise<{ school: boolean; level: string | null; classGrades: number[] }>>()
+export function useOrgGrades(org?: string | null): number[] | null {
+  const { all } = useEduLevels()
+  const [info, setInfo] = useState<{ school: boolean; level: string | null; classGrades: number[] } | null>(null)
+  useEffect(() => {
+    if (!org) { setInfo(null); return }
+    let p = orgInfo.get(org)
+    if (!p) {
+      p = Promise.all([supabase.from('organizations').select('type, level').eq('id', org).maybeSingle(), supabase.from('classes').select('grade').eq('org_id', org)])
+        .then(([o, c]) => ({ school: (o.data as any)?.type === 'school', level: (o.data as any)?.level ?? null,
+          classGrades: [...new Set(((c.data as any[]) ?? []).map(x => x.grade).filter((g: unknown): g is number => typeof g === 'number'))] }))
+      orgInfo.set(org, p)
+    }
+    let live = true; p.then(x => { if (live) setInfo(x) }); return () => { live = false }
+  }, [org])
+  if (!info?.school) return null
+  const lv = info.level ? all.find(l => l.code === info.level) : undefined
+  const gs = [...new Set([...(lv ? gradeRange(lv.grade_from, lv.grade_to) : []), ...info.classGrades])].sort((a, b) => a - b)
+  return gs.length ? gs : null
+}

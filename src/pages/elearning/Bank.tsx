@@ -132,7 +132,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
   if (form) return (
     <ElView back={cur ? 'Chi tiết câu hỏi' : 'Ngân hàng câu hỏi'} onBack={() => setForm(null)} title={form.id ? 'Sửa câu hỏi' : 'Thêm câu hỏi'}
       actions={<HeadSave onCancel={() => setForm(null)} form="qform" />}>
-      {note}<QuestionForm subjects={subjects} form={form} setForm={setForm} onSubmit={save} canShare={every ? every.find(o => o.id === (form.org || cur?.org_id))?.type !== 'school' : orgType !== 'school'} />
+      {note}<QuestionForm org={form.org || cur?.org_id || orgId} subjects={subjects} form={form} setForm={setForm} onSubmit={save} canShare={every ? every.find(o => o.id === (form.org || cur?.org_id))?.type !== 'school' : orgType !== 'school'} />
     </ElView>)
   if (cur) return (
     <ElView back="Ngân hàng câu hỏi" onBack={() => setOpen(null)} title="Chi tiết câu hỏi"
@@ -196,7 +196,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
 }
 
 /** buttons: hiện Huỷ · Lưu cuối form (khi form nằm trong ngăn trượt, không có đầu trang để đặt HeadSave) */
-export function QuestionForm({ form, setForm, onSubmit, canShare, subjects = [], buttons }: { form: Form; setForm: (f: Form | null) => void; onSubmit: (e: React.FormEvent) => void; canShare: boolean; subjects?: string[]; buttons?: boolean }) {
+export function QuestionForm({ form, setForm, onSubmit, canShare, subjects = [], buttons, org }: { org?: string | null; form: Form; setForm: (f: Form | null) => void; onSubmit: (e: React.FormEvent) => void; canShare: boolean; subjects?: string[]; buttons?: boolean }) {
   const set = (p: Partial<Form>) => setForm({ ...form, ...p })
   const opts = form.kind === 'truefalse' ? ['Đúng', 'Sai'] : form.options
   const toggle = (i: number) => set({ answer: form.kind === 'multi' ? (form.answer.includes(i) ? form.answer.filter(x => x !== i) : [...form.answer, i]) : [i] })
@@ -204,7 +204,7 @@ export function QuestionForm({ form, setForm, onSubmit, canShare, subjects = [],
     <form id="qform" className="panel formgrid g3" onSubmit={onSubmit}>
       {!form.id && <OrgPick kind="any" value={form.org ?? ''} onChange={org => set({ org, shared: false })} />}
       <label className="field"><span>Môn *</span><SubjectPicker required value={form.subject} onChange={v => set({ subject: v })} extra={subjects} /></label>
-      <div className="field"><span>Khối (chọn được nhiều)</span><GradeMulti value={form.grades} onChange={v => set({ grades: v })} /></div>
+      <div className="field"><span>Khối (chọn được nhiều)</span><GradeMulti org={org} value={form.grades} onChange={v => set({ grades: v })} /></div>
       <label className="field"><span>Chủ đề</span><TopicPicker value={form.program_topic_id ?? null} grades={form.grades}
         onChange={(id, _tr, g) => set({ program_topic_id: id, ...(g && !form.grades.length ? { grades: [g] } : {}) })} /></label>
       <label className="field"><span>Mức độ</span><select value={form.level} onChange={e => set({ level: e.target.value as Level })}>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

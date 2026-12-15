@@ -1,12 +1,13 @@
 import { HeadAction } from '../components/PageFrame'
-import { NameLink } from '../components/TableSel'
 import { DataTable, type Col } from '../components/DataTable'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useEduLevels, type EduLevel, gradeName, fmtGrades, gradeRange } from '../lib/eduLevels'
-import { ElView } from '../components/ElView'
+import { ElView, HeadSave } from '../components/ElView'
+import { ActionBar } from '../components/ActionBar'
+import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
+import { InfoTip } from '../components/InfoTip'
 import { NumMultiSelect } from '../components/MultiSelect'
-import { Icon } from '../components/Icon'
 
 // Danh mục cấp học & khối (migration 065): KDI thêm / sửa cấp học và khoảng khối áp dụng; chương trình giáo dục,
 // môn học và các ô chọn khối ở tất cả màn dùng danh mục này. Đơn vị khác chỉ xem.
@@ -23,6 +24,7 @@ export function EduLevelsCatalog() {
   const [admin, setAdmin] = useState(false)
   const [used, setUsed] = useState<Record<string, number>>({})
   const [form, setForm] = useState<(EduLevel & { isNew?: boolean }) | null>(null)
+  const [openCode, setOpenCode] = useState<string | null>(null)   // 15/12: bấm dòng → chi tiết chỉ xem, ✎ mới thành form
   const [gradePick, setGradePick] = useState<number[] | null>(null)
   useEffect(() => { setGradePick(null) }, [form === null])
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -35,8 +37,8 @@ export function EduLevelsCatalog() {
     })
   }, [])
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault(); if (!form) return
+  async function save() {
+    if (!form) return
     const row = { name: form.name.trim(), grade_from: Number(form.grade_from), grade_to: Number(form.grade_to), sort: Number(form.sort) || 0, active: form.active !== false }
     if (!row.name) return setMsg(['Nhập tên cấp học.', true])
     if (row.grade_to < row.grade_from) return setMsg([errText('grade_to'), true])
@@ -47,51 +49,66 @@ export function EduLevelsCatalog() {
       : await supabase.from('edu_levels').update(row).eq('code', form.code).select('code')
     if (error) return setMsg([errText(error.message + ' ' + (error.code ?? '')), true])
     if (!data?.length) return setMsg([errText('row-level'), true])
-    setForm(null); setMsg([form.isNew ? 'Đã thêm cấp học.' : 'Đã lưu cấp học.', false]); reload()
+    setForm(null); setMsg(null); reload()
   }
   async function setActive(l: EduLevel, active: boolean) {
     const { error } = await supabase.from('edu_levels').update({ active }).eq('code', l.code)
-    if (error) return setMsg([errText(error.message), true])
-    setForm(null); setMsg([active ? `Đã dùng lại cấp học "${l.name}".` : `Đã ngừng dùng cấp học "${l.name}".`, false]); reload()
+    if (error) return errText(error.message)
+    reload()
   }
   async function remove(l: EduLevel) {
     if (!confirm(`Xoá cấp học "${l.name}"? Cấp đang có chương trình dùng thì không xoá được, hãy ngừng dùng.`)) return
     const { data, error } = await supabase.from('edu_levels').delete().eq('code', l.code).select('code')
     if (error) return setMsg([errText(error.message + ' ' + (error.code ?? '')), true])
     if (!data?.length) return setMsg([errText('row-level'), true])
-    setForm(null); setMsg([`Đã xoá cấp học "${l.name}".`, false]); reload()
+    setOpenCode(null); setMsg(null); reload()
   }
   // Chọn khối bằng danh sách tick; cấp học lưu khối nhỏ nhất – lớn nhất nên các khối phải liền nhau
   const gradeVal = gradePick ?? (form ? GRADES.filter(g => g >= form.grade_from && g <= form.grade_to) : [])
   const pickGrades = (gs: number[]) => { setGradePick(gs); if (form && gs.length) setForm({ ...form, grade_from: gs[0], grade_to: gs[gs.length - 1] }) }
 
+  const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
   if (form) return (
-    <ElView back="Cấp học & khối" onBack={() => setForm(null)} title={form.isNew ? 'Thêm cấp học' : 'Sửa cấp học'}>
-      {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-        <form className="panel formgrid" onSubmit={save} style={{ marginBottom: 12 }}>
-          <label className="field"><span>Tên cấp học *</span><input required maxLength={60} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="VD: Liên cấp THCS–THPT" /></label>
-          <label className="field"><span>Mã {form.isNew ? '*' : '(không đổi được)'}</span><input required disabled={!form.isNew} maxLength={20} value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: lien_cap" /></label>
-          <div className="field" style={{ gridColumn: 'span 2' }}><span>Khối *</span>
-            <NumMultiSelect value={gradeVal} onChange={pickGrades} options={GRADES.map(g => ({ value: g, label: gradeName(g) }))} placeholder="Chọn khối…" ariaLabel="Khối" /></div>
-          <label className="field"><span>Thứ tự</span><input type="number" min={0} value={form.sort ?? 0} onChange={e => setForm({ ...form, sort: Number(e.target.value) })} /></label>
-          <div className="formactions tools"><button className="primary" type="submit">{form.isNew ? 'Thêm' : 'Lưu'}</button> <button type="button" onClick={() => setForm(null)}>Huỷ</button>
-            {!form.isNew && <><button type="button" onClick={() => setActive(form, form.active === false)}>{form.active === false ? 'Dùng lại' : 'Ngừng dùng'}</button>
-              <button aria-label="Xoá" title="Xoá" type="button" className="abtn abdanger iconbtn" onClick={() => remove(form)}><Icon n="trash" size={17} /></button></>}</div>
-        </form>
+    <ElView back={form.isNew ? 'Cấp học & khối' : form.name} onBack={() => { setForm(null); setMsg(null) }} title={form.isNew ? 'Thêm cấp học' : 'Sửa cấp học'}
+      actions={<HeadSave onCancel={() => { setForm(null); setMsg(null) }} onSave={save} />}>
+      {note}
+      <section className="panel formgrid g3">
+        <label className="field"><span>Tên cấp học *</span><input required maxLength={60} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="VD: Liên cấp THCS–THPT" /></label>
+        <label className="field"><span>Mã {form.isNew ? '*' : '(không đổi được)'}</span><input required disabled={!form.isNew} maxLength={20} value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="VD: lien_cap" /></label>
+        <label className="field"><span>Thứ tự</span><input type="number" min={0} value={form.sort ?? 0} onChange={e => setForm({ ...form, sort: Number(e.target.value) })} /></label>
+        <div className="field s2"><span>Khối *</span>
+          <NumMultiSelect value={gradeVal} onChange={pickGrades} options={GRADES.map(g => ({ value: g, label: gradeName(g) }))} placeholder="Chọn khối…" ariaLabel="Khối" /></div>
+      </section>
+    </ElView>
+  )
+  const cur = openCode ? all.find(l => l.code === openCode) : undefined
+  const pill = (l: EduLevel) => <span className={'pill ' + (l.active === false ? 'inactive' : 'good')}>{l.active === false ? 'Ngừng dùng' : 'Đang dùng'}</span>
+  if (cur) return (
+    <ElView back="Cấp học & khối" onBack={() => { setOpenCode(null); setMsg(null) }} title={cur.name}
+      actions={admin ? <><StatusSwitch {...onOffSteps(cur.active !== false, `cấp học "${cur.name}"`, v => setActive(cur, v))} onError={m => setMsg([m, true])} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ ...cur }) } }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>
+        : pill(cur)}>
+      {note}
+      <div className="panel pdcard"><dl className="pddl">
+        <dt>Mã</dt><dd>{cur.code}</dd>
+        <dt>Khối</dt><dd>{fmtGrades(gradeRange(cur.grade_from, cur.grade_to))}</dd>
+        <dt>Chương trình đang dùng</dt><dd>{used[cur.code] ?? 0}</dd>
+        <dt>Thứ tự</dt><dd>{cur.sort ?? '—'}</dd>
+      </dl></div>
     </ElView>
   )
   return (
     <>
-      {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-      <DataTable fit id="cat-edu-levels" rows={all} rowKey={l => l.code} cols={[
-        { key: 'name', label: 'Cấp học', fixed: true, text: l => l.name, cell: l => <>{admin ? <NameLink onClick={() => { setMsg(null); setForm({ ...l }) }}><b>{l.name}</b></NameLink> : <b>{l.name}</b>}{l.active === false && <> <span className="pill">Ngừng dùng</span></>}</> },
-        { key: 'code', label: 'Mã', text: l => l.code, cell: l => <small className="sub">{l.code}</small> },
+      {note}
+      {admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ code: '', name: '', grade_from: 1, grade_to: 5, sort: all.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1, active: true, isNew: true }) }}>+ Thêm cấp học</button></HeadAction>}
+      <DataTable fit id="cat-edu-levels-v2" rows={all} rowKey={l => l.code} noun="cấp học" onRow={l => { setMsg(null); setOpenCode(l.code) }} cols={[
+        { key: 'name', label: 'Cấp học', fixed: true, text: l => l.name + ' ' + l.code, cell: l => <b title={l.code}>{l.name}</b> },
         { key: 'grades', label: 'Khối', text: l => fmtGrades(gradeRange(l.grade_from, l.grade_to)), cell: l => fmtGrades(gradeRange(l.grade_from, l.grade_to)) },
-        { key: 'used', label: 'Chương trình', cell: l => used[l.code] ?? 0 },
+        { key: 'used', label: 'Chương trình', num: true, text: l => String(used[l.code] ?? 0), cell: l => used[l.code] ?? 0 },
+        { key: 'st', label: 'Trạng thái', text: l => l.active === false ? 'Ngừng dùng' : 'Đang dùng', cell: pill },
       ] as Col<(typeof all)[number]>[]}
-        empty={<small className="sub">Chưa có cấp học nào.</small>}
-        left={<span className="infotip" tabIndex={0} title={`Ô "Cấp học" và "Khối" khi soạn chương trình, môn học, học liệu lấy từ danh mục này.${admin ? ' Thu hẹp khoảng khối chỉ được khi không có chương trình nào nằm ngoài khoảng mới.' : ' Chỉ quản trị nền tảng KDI sửa được.'}`} aria-label="Giải thích">ⓘ Giải thích</span>}
-        right={admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ code: '', name: '', grade_from: 1, grade_to: 5, sort: all.reduce((m, x) => Math.max(m, x.sort ?? 0), 0) + 1, active: true, isNew: true }) }}>+ Thêm cấp học</button></HeadAction>} />
+        empty="Chưa có cấp học nào."
+        left={<InfoTip>Ô "Cấp học" và "Khối" khi soạn chương trình, môn học, học liệu lấy từ danh mục này.{admin ? ' Thu hẹp khoảng khối chỉ được khi không có chương trình nào nằm ngoài khoảng mới.' : ' Chỉ quản trị nền tảng KDI sửa được.'}</InfoTip>} />
     </>
   )
 }

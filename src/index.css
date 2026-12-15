@@ -2811,6 +2811,9 @@ body.ttdragging{cursor:col-resize;user-select:none}
 .pdcrumb .linkbtn{font-size:calc(13px * var(--fz,1));padding:0}
 .pdcrumb>span:last-child{color:var(--text);font-weight:600}
 .pagehead:has(.pdclose)>.pagecorner:not(:has(.pdclose)){display:none}
+/* Trang chi tiết lồng nhau (15/12, vd Danh mục › Môn học › chi tiết môn): chỉ hiện đầu trang mở sau cùng; hàng tab con của trang ngoài ẩn khi trang con mở ElView */
+.pagehead>.pagecrumb:has(~.pagecrumb){display:none}
+.subtabsrow:has(~.elview){display:none}
 .main button.pdclose{border-radius:6px}
 /* Nút đóng chỉ là dấu ✕ */
 .main button.xclose{width:34px;height:34px;min-height:0;padding:0;display:inline-grid;place-items:center;border-radius:5px;font-size:calc(16px * var(--fz,1));line-height:1;color:var(--muted);flex:none}

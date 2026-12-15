@@ -164,7 +164,7 @@ const examSpec = (x: Pick<Exam, 'mode' | 'subject' | 'grade' | 'subjects' | 'gra
       levels: Object.fromEntries(Object.entries(x.criteria.levels ?? {}).filter(([, v]) => v != null)) as Record<string, number> }
 type EForm = Omit<Exam, 'id' | 'org_id' | 'created_by' | 'created_at'> & { id?: string; org?: string }
 const EEMPTY: EForm = { title: '', description: '', subject: '', grade: null, subjects: [], grades: [], mode: 'fixed', question_ids: [], criteria: { count: 0, levels: {}, topics: [], matrix: [] },
-  duration_min: 15, max_attempts: 0, show_answers: 'after_submit', class_ids: null, group_ids: null, student_ids: null, shared: false, opens_at: new Date().toISOString(), closes_at: null, status: 'draft', shuffle: true }
+  duration_min: 15, max_attempts: 0, show_answers: 'after_submit', class_ids: null, group_ids: null, student_ids: null, shared: false, opens_at: new Date().toISOString(), closes_at: null, status: 'draft', shuffle: true, pass_pct: 0 }
 const howText = (x: Exam) => {
   const fixed = x.question_ids?.length ?? 0
   if (x.mode === 'fixed') return `${fixed} câu cố định`
@@ -244,8 +244,8 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
     if (error) return errText(error.message)
     setOpen(child ? x.replaces_id ?? null : null); setMsg([child ? 'Đã huỷ thay đổi.' : 'Đã xoá đề nháp.', false]); load()
   }
-  const editForm = (x: Exam) => { const { program_topic_id, id, title, description, subject, grade, mode, question_ids, criteria, duration_min, max_attempts, show_answers, class_ids, group_ids, student_ids, shared, opens_at, closes_at, status, shuffle } = x
-    setMsg(null); setForm({ program_topic_id: program_topic_id ?? null, id, org: x.org_id, title, description, subject, grade, subjects: courseSubjects(x), grades: courseGrades(x), mode, question_ids, criteria: { levels: {}, topics: [], ...criteria, matrix: toMatrix(criteria) }, duration_min, max_attempts, show_answers, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, shared, opens_at, closes_at, status, shuffle: !!shuffle }) }
+  const editForm = (x: Exam) => { const { program_topic_id, id, title, description, subject, grade, mode, question_ids, criteria, duration_min, max_attempts, show_answers, class_ids, group_ids, student_ids, shared, opens_at, closes_at, status, shuffle, pass_pct } = x
+    setMsg(null); setForm({ program_topic_id: program_topic_id ?? null, id, org: x.org_id, title, description, subject, grade, subjects: courseSubjects(x), grades: courseGrades(x), mode, question_ids, criteria: { levels: {}, topics: [], ...criteria, matrix: toMatrix(criteria) }, duration_min, max_attempts, show_answers, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, shared, opens_at, closes_at, status, shuffle: !!shuffle, pass_pct: pass_pct ?? 0 }) }
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
   const fitRows = latestOnly(rows).filter(x => ofl.fit(x.org_id))
   const gt = useGradeTree('elearning-exams', fitRows, courseGrades, 'bài thi')
@@ -324,6 +324,7 @@ function ExamForm({ form, setForm, onSubmit, orgId, classes, groups, isSchool }:
             <div className="field" style={S(6)}><span>Khối (chọn được nhiều)</span><GradeMulti org={orgId} value={fg} onChange={v => set({ grades: v, grade: v[0] ?? null })} /></div>
             <label className="field" style={S(3)}><span>Thời gian làm (phút)</span><input type="number" min={1} max={300} value={form.duration_min ?? ''} onChange={e => set({ duration_min: e.target.value ? Number(e.target.value) : null })} placeholder="Không giới hạn" /></label>
             <label className="field" style={S(3)}><span>Số lượt làm</span><input type="number" min={0} max={50} value={form.max_attempts} onChange={e => set({ max_attempts: Number(e.target.value) })} /><small className="sub">0 = không giới hạn</small></label>
+            <label className="field" style={S(3)}><span>Điểm cần đạt (%)</span><input type="number" min={0} max={100} value={form.pass_pct ?? 0} onChange={e => set({ pass_pct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /><small className="sub">% câu đúng; 0 = nộp là xong</small></label>
             <label className="field" style={S(3)}><span>Hiện đáp án</span><select value={form.show_answers} onChange={e => set({ show_answers: e.target.value as EForm['show_answers'] })}>{Object.entries(SHOW).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <div className="field" style={S(3)}><span>Trộn câu</span><label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={!!form.shuffle} onChange={e => set({ shuffle: e.target.checked })} /> Trộn thứ tự câu mỗi lượt</label></div>
             <label className="field" style={S(6)}><span>Mở từ</span><input type="datetime-local" value={toLocal(form.opens_at)} onChange={e => set({ opens_at: new Date(e.target.value).toISOString() })} /></label>
@@ -421,7 +422,7 @@ function VerHistory({ rows, cur, onOpen, onClose }: { rows: { id: string; n: num
 
 // ================= Khoá học =================
 type CForm = Omit<Course, 'id' | 'org_id' | 'created_by' | 'created_at'> & { id?: string; org?: string }
-const CEMPTY: CForm = { title: '', description: '', subject: '', grade: null, subjects: [], grades: [], cover_url: null, class_ids: null, group_ids: null, student_ids: null, due_at: null, shared: false, status: 'draft' }
+const CEMPTY: CForm = { title: '', description: '', subject: '', grade: null, subjects: [], grades: [], cover_url: null, class_ids: null, group_ids: null, student_ids: null, due_at: null, shared: false, status: 'draft', sequential: false }
 
 function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const { classes, groups, isSchool } = useOrgCtx(orgId)
@@ -513,7 +514,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const whom = (c: Course) => { const mine = c.org_id === orgId || !!every
     return !mine ? 'của cấp trên' : every ? orgName(c.org_id) : isSchool ? audienceText(c, classes, groups) : c.shared ? 'dùng chung' : null }
   const editCourse = (c: Course) => { const { id, title, description, subject, grade, cover_url, class_ids, group_ids, student_ids, due_at, shared, status } = c
-    setMsg(null); setForm({ id, org: c.org_id, title, description, subject, grade, subjects: courseSubjects(c), grades: courseGrades(c), cover_url, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, due_at: due_at ?? null, shared, status }) }
+    setMsg(null); setForm({ id, org: c.org_id, title, description, subject, grade, subjects: courseSubjects(c), grades: courseGrades(c), cover_url, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, due_at: due_at ?? null, shared, status, sequential: !!c.sequential }) }
   // Thêm / sửa khoá học: trang riêng
   if (form) {
     const fs = form.subjects ?? [], fg = form.grades ?? []
@@ -532,6 +533,10 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           <div className="field"><span>Khối *</span>
             <GradeChecks org={fOrg} value={fg} onChange={v => setForm({ ...form, grades: v, grade: [...v].sort((a, b) => a - b)[0] ?? null })} ariaLabel="Khối của khoá học" /></div>
           <label className="field"><span>Ảnh bìa (https://…)</span><input value={form.cover_url ?? ''} onChange={e => setForm({ ...form, cover_url: e.target.value })} placeholder="Không bắt buộc" /></label>
+          {/* Cách học (217, chốt 15/12): giáo viên bật / tắt học theo thứ tự cho từng khoá */}
+          <div className="field"><span>Cách học</span>
+            <span className="elswitch"><label><input type="checkbox" checked={!!form.sequential} onChange={e => setForm({ ...form, sequential: e.target.checked })} /> Học theo thứ tự</label>
+              <InfoTip label="">Bật: chủ đề sau chỉ mở khi học sinh học xong mọi bài (và đạt đề luyện) của các chủ đề trước. Tắt: học sinh chọn bài tự do.</InfoTip></span></div>
           <div className="field wide"><span>Đối tượng</span>{fSchool ? <AudiencePicker key={(form.id ?? 'new') + fOrg} orgId={fOrg} classes={fClasses} groups={fGroups} value={form} onChange={v => setForm(f => f && { ...f, ...v })} grades={fg} />
                 : <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={form.shared} onChange={e => setForm({ ...form, shared: e.target.checked })} /> Dành cho học sinh tất cả trường trực thuộc</label>}</div>
           <label className="field wide"><span>Giới thiệu khoá học</span><textarea rows={4} value={form.description ?? ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Học sinh thấy phần này khi mở khoá học" /></label>
@@ -570,6 +575,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           <div><dt>Môn</dt><dd>{courseSubjects(cur).join(', ') || '—'}</dd></div>
           <div><dt>Khối</dt><dd>{courseGrades(cur).join(', ') || '—'}</dd></div>
           <div><dt>Giao cho</dt><dd>{(isSchool ? audienceText(cur, classes, groups).replace(/^Giao: /, '') : cur.shared ? 'Học sinh tất cả trường trực thuộc' : 'Chỉ đơn vị mình') || '—'}</dd></div>
+          <div><dt>Cách học</dt><dd>{cur.sequential ? 'Theo thứ tự' : 'Tự do'}</dd></div>
           <div><dt>Hạn</dt><dd className={cur.due_at && +new Date(cur.due_at) < Date.now() ? 'late' : undefined}>{cur.due_at ? dt(cur.due_at) + (+new Date(cur.due_at) < Date.now() ? ' · đã qua' : '') : 'Không đặt'}</dd></div>
           <div><dt>Đơn vị</dt><dd>{orgName(cur.org_id) || '—'}</dd></div>
           <div><dt>Ngày tạo</dt><dd>{new Date(cur.created_at).toLocaleDateString('vi-VN')}</dd></div>
@@ -581,7 +587,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           ...(mine && cur.status !== 'draft' ? [['prog', `Tiến độ học sinh${pc ? ` · ${pc.n}` : ''}${pc?.late ? ` (${pc.late} quá hạn)` : ''}`] as ['prog', string]] : [])]} />
           {ctab === 'content' && mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã ban hành nên không sửa trực tiếp. Bấm ✎ ở đầu trang để sửa trên bản đang soạn v{n + 1}; học sinh vẫn học v{n} tới khi ban hành.</InfoTip>}</div>
         <div hidden={ctab !== 'content'}><LessonEditor key={cur.id} autoAdd={mine && fresh === cur.id && !ls.length} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></div>
-        {mine && cur.status !== 'draft' && <div hidden={ctab !== 'prog'}><CourseProgress key={cur.id + ls.length} course={cur} onSummary={setPc} /></div>}
+        {mine && cur.status !== 'draft' && <div hidden={ctab !== 'prog'}><CourseProgress key={cur.id + ls.length} course={cur} lessons={ls} topics={tps} onSummary={setPc} /></div>}
       </div>
     </> }
   return (
@@ -1051,37 +1057,65 @@ function PreviewExam({ id }: { id: string }) {
   return <TryButton orgId={x.org_id} spec={examSpec(x)} title={x.title} minutes={x.duration_min} />
 }
 
-// Tiến độ từng học sinh được giao khoá học (course_progress_summary, 061)
+// Tiến độ từng học sinh được giao khoá học (course_progress_summary, 061). Hai kiểu xem (chốt 15/12):
+//  • Danh sách %: mỗi học sinh một dòng (thanh tiến độ, học gần nhất, điểm đề TB, trạng thái), lọc theo cột.
+//  • Chi tiết từng bài: học sinh × bài (✓ đã học; bài đề luyện ghi điểm cao nhất, đỏ khi dưới điểm cần đạt), để biết em nào kẹt ở bài nào.
 type Prog = { student_id: string; full_name: string; class_name: string | null; done: number; total: number; last_done_at: string | null; exam_avg: number | null; overdue: boolean }
-function CourseProgress({ course, onSummary }: { course: Course; onSummary?: (s: { n: number; late: number }) => void }) {
+function CourseProgress({ course, lessons, topics, onSummary }: { course: Course; lessons: Lesson[]; topics: Topic[]; onSummary?: (s: { n: number; late: number }) => void }) {
   const [rows, setRows] = useState<Prog[] | null>(null)
   const [err, setErr] = useState('')
-  const [only, setOnly] = useState<'' | 'overdue' | 'todo'>('')
+  const [view, setView] = useState<'list' | 'grid'>(() => (localStorage.getItem('el-prog-view') === 'grid' ? 'grid' : 'list'))
+  const [marks, setMarks] = useState<Set<string>>(new Set())
+  const [best, setBest] = useState<Map<string, number | null>>(new Map())
+  const [pass, setPass] = useState<Map<string, number>>(new Map())
+  const groups = groupLessons(lessons, topics), ls = groups.flatMap(g => g.lessons)
+  const exIds = [...new Set(ls.filter(l => l.kind === 'exam' && l.exam_id).map(l => l.exam_id!))]
   useEffect(() => {
     supabase.rpc('course_progress_summary', { p_course: course.id }).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); const r = (data as Prog[]) ?? []
       setRows(r); onSummary?.({ n: r.length, late: r.filter(x => x.overdue).length }) })
   }, [course.id])
+  useEffect(() => {
+    if (view !== 'grid' || !ls.length) return
+    supabase.from('course_progress').select('lesson_id, student_id').in('lesson_id', ls.map(l => l.id)).limit(50000)
+      .then(({ data }) => setMarks(new Set(((data as any[]) ?? []).map(x => x.lesson_id + ':' + x.student_id))))
+    if (!exIds.length) return
+    supabase.from('practice_exams').select('id, pass_pct').in('id', exIds).then(({ data }) => setPass(new Map(((data as any[]) ?? []).map(x => [x.id, Number(x.pass_pct ?? 0)]))))
+    Promise.all(exIds.map(id => supabase.rpc('exam_roster', { p_exam: id }).then(({ data }) => ((data as any[]) ?? []).map(r => [id + ':' + r.student_id, r.best] as [string, number | null]))))
+      .then(all => setBest(new Map(all.flat())))
+  }, [view, course.id, ls.length])
+  const pick = (v: 'list' | 'grid') => { setView(v); try { localStorage.setItem('el-prog-view', v) } catch { /* bỏ qua */ } }
   if (!rows) return <p className="sub">Đang tải tiến độ…</p>
-  const fin = rows.filter(r => r.total > 0 && r.done >= r.total).length, late = rows.filter(r => r.overdue).length
-  const list = rows.filter(r => only === 'overdue' ? r.overdue : only === 'todo' ? r.done < r.total : true)
   const state = (r: Prog) => (r.total > 0 && r.done >= r.total ? ['Hoàn thành', 'active'] : r.overdue ? ['Quá hạn', 'bad'] : r.done ? ['Đang học', 'maintenance'] : ['Chưa bắt đầu', ''])
+  const tabs = <Tabs value={view} onChange={pick} items={[['list', 'Danh sách %'], ['grid', 'Chi tiết từng bài']]} />
+  const xls = <button type="button" disabled={!rows.length} onClick={() => downloadXlsx('tien-do-' + course.title.slice(0, 40), [{ key: 'a', label: 'Họ tên', width: 26 }, { key: 'b', label: 'Lớp' }, { key: 'c', label: 'Đã học' }, { key: 'd', label: 'Số bài' },
+    { key: 'e', label: 'Học gần nhất', width: 18 }, { key: 'f', label: 'Điểm TB đề' }, { key: 'g', label: 'Trạng thái', width: 14 }],
+    rows.map(r => [r.full_name, r.class_name, r.done, r.total, dt(r.last_done_at), r.exam_avg, state(r)[0]]))}>Xuất Excel</button>
+  const base: Col<Prog>[] = [
+    { key: 'name', label: 'Học sinh', fixed: true, text: r => r.full_name, cell: r => r.full_name },
+    { key: 'cls', label: 'Lớp', text: r => r.class_name ?? '', cell: r => r.class_name || '—' },
+  ]
+  // Ô bài của một học sinh: đề luyện ghi điểm cao nhất (/10), đỏ khi dưới điểm cần đạt; bài khác ✓ / —
+  const cellOf = (l: Lesson, r: Prog) => {
+    const ok = marks.has(l.id + ':' + r.student_id)
+    if (l.kind === 'exam' && l.exam_id) { const b = best.get(l.exam_id + ':' + r.student_id), need = (pass.get(l.exam_id) ?? 0) / 10
+      return b === null || b === undefined ? <span className="elg none">—</span> : <span className={'elg ' + (ok || b >= need ? 'ok' : 'bad')} title={need ? `Cần đạt ${need * 10}%` : undefined}>{b}</span> }
+    return ok ? <span className="elg ok">✓</span> : <span className="elg none">—</span>
+  }
+  const lcols: Col<Prog>[] = groups.flatMap((g, gi) => g.lessons.map((l, k) => ({ key: 'l' + l.id, label: `${groups.length > 1 || g.topic ? gi + 1 + '.' : ''}${k + 1}${l.kind === 'exam' ? ' Đề' : ''}`, cell: (r: Prog) => cellOf(l, r) })))
   return (
     <section className="courseprog">
-      <div className="bar"><p className="sub" style={{ margin: 0 }}>{rows.length} học sinh được giao · {fin} hoàn thành{course.due_at ? <> · hạn {dt(course.due_at)}{late ? <> · <b className="late">{late} quá hạn</b></> : null}</> : ' · không đặt hạn'}</p>
-        <span className="tools">
-          <select value={only} onChange={e => setOnly(e.target.value as typeof only)} aria-label="Lọc tiến độ"><option value="">Tất cả ({rows.length})</option><option value="todo">Chưa học xong ({rows.length - fin})</option><option value="overdue">Quá hạn ({late})</option></select>
-          <button disabled={!rows.length} onClick={() => downloadXlsx('tien-do-' + course.title.slice(0, 40), [{ key: 'a', label: 'Họ tên', width: 26 }, { key: 'b', label: 'Lớp' }, { key: 'c', label: 'Đã học' }, { key: 'd', label: 'Số bài' },
-            { key: 'e', label: 'Học gần nhất', width: 18 }, { key: 'f', label: 'Điểm TB đề' }, { key: 'g', label: 'Trạng thái', width: 14 }],
-            rows.map(r => [r.full_name, r.class_name, r.done, r.total, dt(r.last_done_at), r.exam_avg, state(r)[0]]))}>Xuất Excel</button>
-        </span></div>
       {err && <p className="msg">{err}</p>}
-      <div className="wrap"><table className="systable"><thead><tr><th>Học sinh</th><th>Lớp</th><th>Đã học</th><th>Học gần nhất</th><th className="num">Điểm TB đề</th><th>Trạng thái</th></tr></thead><tbody>
-        {list.slice(0, 500).map(r => { const [t, c] = state(r)
-          return <tr key={r.student_id}><td>{r.full_name}</td><td>{r.class_name}</td>
-            <td><span className="ibar" title={`${r.done}/${r.total} bài`}><i style={{ width: (r.total ? (100 * r.done) / r.total : 0) + '%', background: 'var(--ok)' }} /><b>{r.done}/{r.total}</b></span></td>
-            <td><small>{dt(r.last_done_at) || '—'}</small></td><td className="num">{r.exam_avg ?? '—'}</td><td><span className={'pill ' + c}>{t}</span></td></tr> })}
-        {!list.length && <tr><td colSpan={6}>{rows.length ? 'Không có học sinh nào.' : 'Chưa có học sinh nào được giao khoá học này.'}</td></tr>}
-      </tbody></table></div>
+      {view === 'list' ? <DataTable id="el-course-prog" fit rows={rows} rowKey={r => r.student_id} left={tabs} right={xls}
+        empty={<small className="sub">Chưa có học sinh nào được giao khoá học này.</small>}
+        cols={[...base,
+          { key: 'prog', label: 'Tiến độ', text: r => `${r.done}/${r.total}`, cell: r => <span className="ibar" title={`${r.done}/${r.total} bài`}><i style={{ width: (r.total ? (100 * r.done) / r.total : 0) + '%', background: r.overdue ? 'var(--bad)' : 'var(--ok)' }} /><b>{r.total ? Math.round((100 * r.done) / r.total) : 0}%</b></span> },
+          { key: 'n', label: 'Bài đã học', num: true, cell: r => `${r.done}/${r.total}` },
+          { key: 'avg', label: 'Điểm TB đề', num: true, cell: r => r.exam_avg ?? '—' },
+          { key: 'last', label: 'Học gần nhất', cell: r => dt(r.last_done_at) || '—' },
+          { key: 'st', label: 'Trạng thái', text: r => state(r)[0], vfirst: ['Quá hạn', 'Chưa bắt đầu', 'Đang học', 'Hoàn thành'], cell: r => <span className={'pill ' + state(r)[1]}>{state(r)[0]}</span> },
+        ] as Col<Prog>[]} />
+        : <DataTable id={'el-course-grid-' + ls.length} fit rows={rows} rowKey={r => r.student_id} left={tabs} right={xls} className="elgrid"
+          empty={<small className="sub">Chưa có học sinh nào được giao khoá học này.</small>} cols={[...base, ...lcols]} />}
     </section>
   )
 }

@@ -36,7 +36,7 @@ const SHEET: Record<Exclude<Part, 'content'>, string> = { docs: 'Link-tai-lieu',
 export async function allUnits() {
   const out: Unit[] = []
   for (let i = 0; ; i += 1000) {
-    const r = await supabase.from('training_program_units').select('id, program_id, parent_id, kind, seq, title, hours, has_test, detail').order('id').range(i, i + 999)
+    const r = await supabase.from('training_program_units').select('id, program_id, parent_id, kind, seq, title, hours, has_test, detail, training_programs!inner(is_library)').eq('training_programs.is_library', false).order('id').range(i, i + 999)
     if (r.error) return { data: out.length ? out : null, error: r.error }
     out.push(...((r.data as Unit[]) ?? []))
     if ((r.data?.length ?? 0) < 1000) return { data: out, error: null }
@@ -50,7 +50,7 @@ function useData() {
   useEffect(() => {
     (async () => {
       const [p, u, l] = await Promise.all([
-        supabase.from('training_programs').select('id, code, title, status, pass_score, family_id').order('code'),
+        supabase.from('training_programs').select('id, code, title, status, pass_score, family_id').eq('is_library', false).order('code'),
         allUnits(),
         supabase.from('training_lessons').select('id, org_id, title, program_id, unit_id, status, content').order('title'),
       ])

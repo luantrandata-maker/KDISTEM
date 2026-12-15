@@ -26,7 +26,7 @@ export function useTrainingPrograms() {
   const [units, setUnits] = useState<TUnit[]>([])
   useEffect(() => {
     Promise.all([
-      supabase.from('training_programs').select('id, code, title, ct_code, status').neq('status', 'archived').order('code'),
+      supabase.from('training_programs').select('id, code, title, ct_code, status').eq('is_library', false).neq('status', 'archived').order('code'),
       supabase.from('training_program_units').select('id, program_id, parent_id, kind, seq, title'),
     ]).then(([p, u]) => { setProgs((p.data as TProg[]) ?? []); setUnits(((u.data as TUnit[]) ?? []).sort((a, b) => a.seq - b.seq)) })
   }, [])

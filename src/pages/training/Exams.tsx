@@ -40,7 +40,7 @@ function usePrograms(rk: number) {
   const [progs, setProgs] = useState<Prog[] | null>(null)
   const [err, setErr] = useState('')
   useEffect(() => {
-    supabase.from('training_programs').select('id, org_id, code, title, status, version_no, family_id, pass_score, final_exam').order('code').order('version_no', { ascending: false })
+    supabase.from('training_programs').select('id, org_id, code, title, status, version_no, family_id, pass_score, final_exam').eq('is_library', false).order('code').order('version_no', { ascending: false })
       .then(({ data, error }) => { if (error) setErr(error.message); setProgs((data as Prog[]) ?? []) })
   }, [rk])
   return { progs, err }

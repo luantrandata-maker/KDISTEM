@@ -71,7 +71,7 @@ export function TrainingProgramsPage({ go }: { go?: (page: string) => void } = {
   useEffect(() => {
     (async () => {
       const [p, u, t] = await Promise.all([
-        supabase.from('training_programs').select(SEL).order('code'),
+        supabase.from('training_programs').select(SEL).eq('is_library', false).order('code'),
         supabase.from('training_program_units').select('program_id, kind, hours'),
         supabase.from('training_program_targets').select('program_id'),
       ])
@@ -165,7 +165,7 @@ const lvsOf = (p: { levels?: string[] | null; level: string | null }) => p.level
 function useFamilies(self?: string | null) {
   const [list, setList] = useState<[string, string][]>([])
   useEffect(() => {
-    supabase.from('training_programs').select('family_id, code, title, version_no').neq('status', 'archived').order('version_no', { ascending: false }).then(({ data }) => {
+    supabase.from('training_programs').select('family_id, code, title, version_no').eq('is_library', false).neq('status', 'archived').order('version_no', { ascending: false }).then(({ data }) => {
       const m = new Map<string, string>()
       for (const r of (data ?? []) as { family_id: string; code: string; title: string }[]) if (r.family_id !== self && !m.has(r.family_id)) m.set(r.family_id, `${r.code} · ${r.title}`)
       setList([...m].sort((a, b) => a[1].localeCompare(b[1], 'vi')))

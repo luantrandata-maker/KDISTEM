@@ -5289,3 +5289,8 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .main .elolsrc a,.main .elolsrc .slsubjlink{color:var(--primary);text-decoration:none;font-weight:400}
 .main .elolsrc a:hover,.main .elolsrc .slsubjlink:hover{text-decoration:underline}
 .elolh>.linkbtn{justify-self:start}
+/* Khoá học: lý do bài tiếp còn khoá, cảnh báo tua / tốc độ trên video (218) */
+.elc-lockwhy{display:inline-flex;align-items:center;gap:6px;color:#8a5a00;background:#fff4d6;border-radius:6px;padding:4px 10px;font-weight:600;font-size:calc(12px * var(--fz,1));margin:0}
+.elc-exam .elc-lockwhy{margin:8px 0}
+.elc-video .video{position:relative}
+.elc-vwarn{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#1f2937;padding:6px 12px;border-radius:6px;font-weight:600;font-size:calc(13px * var(--fz,1));box-shadow:0 2px 8px rgba(0,0,0,.2);pointer-events:none}

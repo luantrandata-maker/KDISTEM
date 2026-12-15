@@ -22,6 +22,9 @@ export type Course = { id: string; org_id: string; created_by: string | null; ti
   status: 'draft' | 'published' | 'archived'; created_at: string
   /** Học theo thứ tự (217): chủ đề sau mở khi xong chủ đề trước */
   sequential?: boolean
+  /** Không cho tua video YouTube vượt phần đã xem; tốc độ phát tối đa (null = không giới hạn), 218 */
+  no_seek?: boolean
+  max_rate?: number | null
   /** Bản nháp mới thay cho khoá nào (ban hành bản này thì khoá cũ tự lưu trữ) */
   replaces_id?: string | null }
 export type Lesson = { id: string; course_id: string; position: number; title: string; kind: 'video' | 'reading' | 'link' | 'exam' | 'file' | 'library'; url: string | null; body: string | null

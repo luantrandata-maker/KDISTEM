@@ -63,10 +63,11 @@ export function CourseViewer({ course: c, lessons, topics, done, onMark, examAct
   const isDone = (l: Lesson) => done.has(l.id) || passed(l)
   useEffect(() => { ls.filter(l => passed(l) && !done.has(l.id)).forEach(l => onMark(l, true)) }, [exams])
   const n = ls.filter(isDone).length
-  // Khoá theo thứ tự: chủ đề gi khoá khi các chủ đề trước còn bài chưa xong
-  const lockedAt = (gi: number) => !!c.sequential && groups.slice(0, gi).some(g => g.lessons.some(l => !isDone(l)))
-  const gOf = (l: Lesson) => groups.findIndex(g => g.lessons.some(x => x.id === l.id))
-  const locked = (l: Lesson) => lockedAt(gOf(l))
+  // Khoá theo thứ tự (chốt 15/12, 218): từng bài mở khi mọi bài trước đã xong (video đủ 90%, đề luyện đạt Điểm cần đạt, bài khác Đã học);
+  // chủ đề khoá khi bài đầu của nó còn khoá. Máy chủ kiểm tra cùng thứ tự (course_lesson_unlocked)
+  const firstOpen = c.sequential ? ls.findIndex(l => !isDone(l)) : -1
+  const locked = (l: Lesson) => firstOpen >= 0 && ls.indexOf(l) > firstOpen
+  const lockedAt = (gi: number) => !!groups[gi]?.lessons.length && locked(groups[gi].lessons[0])
   const next = ls.find(l => !isDone(l) && !locked(l))
   const cur = lesson && ls.find(l => l.id === lesson.id)
   const examScores = [...exams.values()].filter(x => x.best !== null)
@@ -99,7 +100,7 @@ export function CourseViewer({ course: c, lessons, topics, done, onMark, examAct
       {!ls.length && <p className="sub">Khoá học chưa có bài.</p>}
       <div className="elc-outline">
         {groups.map((g, gi) => g.lessons.length > 0 && <TopicBlock key={g.topic?.id ?? 'rest'} gi={gi} title={g.topic ? `Chủ đề ${gi + 1} · ${g.topic.title}` : groups.length > 1 ? 'Bài khác' : 'Nội dung khoá học'}
-          lessons={g.lessons} isDone={isDone} locked={lockedAt(gi)} next={next} exams={exams} onLesson={onLesson} open={!lockedAt(gi) && g.lessons.some(l => !isDone(l))} />)}
+          lessons={g.lessons} isDone={isDone} locked={lockedAt(gi)} lockedL={locked} next={next} exams={exams} onLesson={onLesson} open={!lockedAt(gi) && g.lessons.some(l => !isDone(l))} />)}
       </div>
     </div>
   )
@@ -114,22 +115,23 @@ export function CourseViewer({ course: c, lessons, topics, done, onMark, examAct
         <span className="progress"><i style={{ width: pct(n, ls.length) + '%' }} /></span><small>{pct(n, ls.length)}% · {n}/{ls.length} bài</small>
         <ol>{groups.flatMap((g, gi) => g.lessons.length ? [
           ...(g.topic || groups.length > 1 ? [<li key={'t' + gi} className="elc-ntopic">{lockedAt(gi) && <Icon n="lock" size={12} />} {g.topic ? `Chủ đề ${gi + 1} · ${g.topic.title}` : 'Bài khác'}</li>] : []),
-          ...g.lessons.map(l => { const lk = lockedAt(gi)
-            return <li key={l.id}><button type="button" className={cur.id === l.id ? 'on' : ''} disabled={lk} onClick={() => onLesson(l)} title={lk ? 'Học xong chủ đề trước để mở' : undefined}>
+          ...g.lessons.map(l => { const lk = locked(l)
+            return <li key={l.id}><button type="button" className={cur.id === l.id ? 'on' : ''} disabled={lk} onClick={() => onLesson(l)} title={lk ? 'Học xong các bài trước để mở' : undefined}>
               <Chk done={isDone(l)} cur={cur.id === l.id} lock={lk} />
               <span>{l.title}<small><Icon n={KICON[l.kind]} size={12} /> {LKIND[l.kind]}{l.duration_min ? ` · ${l.duration_min} phút` : ''}</small></span></button></li> })] : [])}</ol>
       </aside>
       <article className="elc-main">
         <button type="button" className="linkbtn elc-back elc-mback" onClick={() => onLesson(null)}>← {c.title}</button>
-        {cur.kind === 'video' && (isYt(cur) ? <YtVideo key={cur.id} lesson={cur} done={isDone(cur)} onDone={() => onMark(cur, true)} />
+        {cur.kind === 'video' && (isYt(cur) ? <YtVideo key={cur.id} lesson={cur} done={isDone(cur)} onDone={() => onMark(cur, true)} noSeek={!!c.no_seek} maxRate={c.max_rate ?? null} />
           : embedUrl(cur.url) ? <div className="video"><iframe src={embedUrl(cur.url)!} title={cur.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
             : <p><a href={cur.url!} target="_blank" rel="noreferrer">Mở video ↗</a></p>)}
         <div className="elc-titlebar">
           <div><h3>{cur.title}</h3><small><Icon n={KICON[cur.kind]} size={12} /> {LKIND[cur.kind]}{cur.duration_min ? ` · ${cur.duration_min} phút` : ''}</small></div>
           <span className="tools">{prev && <button type="button" onClick={() => onLesson(prev)}>‹ Bài trước</button>}
-            {nx && <button type="button" className="primary" disabled={locked(nx)} title={locked(nx) ? 'Học xong chủ đề này để mở chủ đề sau' : undefined} onClick={() => onLesson(nx)}>Bài tiếp theo ›</button>}</span>
+            {nx && locked(nx) && <span className="elc-lockwhy"><Icon n="lock" size={13} /> {lockWhy(cur, isDone(cur), ex)}</span>}
+            {nx && <button type="button" className="primary" disabled={locked(nx)} onClick={() => onLesson(nx)}>Bài tiếp theo ›</button>}</span>
         </div>
-        <DoneLine l={cur} done={isDone(cur)} ex={ex} onMark={onMark} />
+        <DoneLine l={cur} done={isDone(cur)} ex={ex} onMark={onMark} noSeek={!!c.no_seek} />
         <div className="panel elc-body">
           {cur.kind === 'link' && <p><a className="primary btnlink" href={cur.url!} target="_blank" rel="noreferrer">Mở tài liệu ↗</a></p>}
           {cur.kind === 'exam' && cur.exam_id && <ExamCard x={ex} action={examAction(cur, ex)} />}
@@ -146,7 +148,15 @@ function Chk({ done, cur, lock }: { done: boolean; cur?: boolean; lock?: boolean
   return <span className={'elc-chk' + (done ? ' yes' : cur ? ' cur' : '')} aria-label={lock ? 'Chưa mở' : done ? 'Đã học' : 'Chưa học'}>{lock ? <Icon n="lock" size={11} /> : done ? '✓' : ''}</span>
 }
 
-function TopicBlock({ gi, title, lessons, isDone, locked, next, exams, onLesson, open: open0 }: { gi: number; title: string; lessons: Lesson[]; isDone: (l: Lesson) => boolean; locked: boolean
+/** Lý do bài tiếp còn khoá, theo bài đang mở */
+function lockWhy(l: Lesson, done: boolean, ex: ExamInfo | undefined) {
+  if (done) return 'Học xong các bài trước để mở bài tiếp'
+  if (l.kind === 'exam') return ex?.pass_pct ? `Cần đạt ${ex.pass_pct}% đề luyện để học tiếp` : 'Nộp đề luyện để học tiếp'
+  if (isYt(l)) return 'Xem đủ 90% video để mở bài tiếp'
+  return 'Đánh dấu đã học để mở bài tiếp'
+}
+
+function TopicBlock({ gi, title, lessons, isDone, locked, lockedL, next, exams, onLesson, open: open0 }: { gi: number; title: string; lessons: Lesson[]; isDone: (l: Lesson) => boolean; locked: boolean; lockedL: (l: Lesson) => boolean
   next: Lesson | undefined; exams: Map<string, ExamInfo>; onLesson: (l: Lesson) => void; open: boolean }) {
   const [open, setOpen] = useState(open0)
   const k = lessons.filter(isDone).length, all = k === lessons.length
@@ -160,17 +170,17 @@ function TopicBlock({ gi, title, lessons, isDone, locked, next, exams, onLesson,
       <span className="elc-caret">{open ? '▴' : '▾'}</span>
     </button>
     {open && <ol className="elc-lessons">{lessons.map(l => { const x = l.exam_id ? exams.get(l.exam_id) : undefined
-      return <li key={l.id}><button type="button" disabled={locked} onClick={() => onLesson(l)} className={next?.id === l.id ? 'next' : ''}>
-        <Chk done={isDone(l)} lock={locked} /><Icon n={KICON[l.kind]} size={14} />
+      return <li key={l.id}><button type="button" disabled={lockedL(l)} onClick={() => onLesson(l)} className={next?.id === l.id ? 'next' : ''}>
+        <Chk done={isDone(l)} lock={lockedL(l)} /><Icon n={KICON[l.kind]} size={14} />
         <span>{l.title}<small>{LKIND[l.kind]}{l.duration_min ? ` · ${l.duration_min} phút` : ''}{x?.pass_pct ? ` · cần đạt ${x.pass_pct}%` : ''}{x?.best !== null && x?.best !== undefined ? ` · cao nhất ${x.best}%` : ''}</small></span>
         {next?.id === l.id && <span className="pill">Học tiếp</span>}</button></li> })}</ol>}
   </section>
 }
 
 /** Dòng trạng thái xong bài dưới tiêu đề: tự tính (video YouTube, đề luyện) hoặc nút Đánh dấu đã học */
-function DoneLine({ l, done, ex, onMark }: { l: Lesson; done: boolean; ex: ExamInfo | undefined; onMark: (l: Lesson, on: boolean) => void }) {
+function DoneLine({ l, done, ex, onMark, noSeek }: { l: Lesson; done: boolean; ex: ExamInfo | undefined; onMark: (l: Lesson, on: boolean) => void; noSeek?: boolean }) {
   if (l.kind === 'exam') return <p className="elc-done">{done ? <><span className="elc-chk yes">✓</span> Đã đạt đề luyện</> : <>Xong bài khi {ex?.pass_pct ? `đạt từ ${ex.pass_pct}% số câu đúng` : 'nộp bài'}</>}</p>
-  if (isYt(l)) return <p className="elc-done">{done ? <><span className="elc-chk yes">✓</span> Đã học</> : 'Tự đánh dấu đã học khi em xem đủ 90% video'}</p>
+  if (isYt(l)) return <p className="elc-done">{done ? <><span className="elc-chk yes">✓</span> Đã học</> : 'Tự đánh dấu đã học khi em xem đủ 90% video' + (noSeek ? ' · không tua vượt phần đã xem' : '')}</p>
   return <p className="elc-done"><label className="elc-mark"><input type="checkbox" checked={done} onChange={e => onMark(l, e.target.checked)} /> Đánh dấu đã học</label></p>
 }
 
@@ -184,37 +194,46 @@ function ExamCard({ x, action }: { x: ExamInfo | undefined; action: ReactNode })
       <div><dt>Lượt làm</dt><dd>{x.max_attempts ? `${x.tries}/${x.max_attempts}` : `${x.tries} · không giới hạn`}</dd></div>
       <div><dt>Cao nhất</dt><dd className={x.best === null ? '' : x.passed ? 'ok' : 'late'}>{x.best === null ? '—' : x.best + '%' + (x.pass_pct ? (x.passed ? ' · Đạt' : ' · Chưa đạt') : '')}</dd></div>
     </dl>
+    {!!x.max_attempts && x.left === 0 && !x.passed && <p className="elc-lockwhy"><Icon n="lock" size={13} /> Em đã hết lượt làm{x.pass_pct ? ' mà chưa đạt' : ''}. Nhờ thầy cô mở thêm lượt.</p>}
     <div className="tools">{action}</div>
   </div>
 }
 
-/** Video YouTube có đo thời gian xem (IFrame API qua postMessage): cộng dồn giây đã xem thật (không tính tua), đủ 90% thì tự đánh dấu */
-function YtVideo({ lesson, done, onDone }: { lesson: Lesson; done: boolean; onDone: () => void }) {
+/** Video YouTube có đo thời gian xem (IFrame API qua postMessage): cộng dồn giây đã xem thật (không tính tua), đủ 90% thì tự đánh dấu.
+ *  Khoá "Không cho tua" (218): tua vượt chỗ xem xa nhất thì quay về đó (tua lùi được; chỗ xa nhất nhớ theo máy); tốc độ quá max_rate thì hạ về max_rate. */
+function YtVideo({ lesson, done, onDone, noSeek, maxRate }: { lesson: Lesson; done: boolean; onDone: () => void; noSeek?: boolean; maxRate?: number | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
-  const st = useRef({ last: -1, seen: 0, dur: 0, sent: done })
-  const [seen, setSeen] = useState(0)
+  const key = 'el-far:' + lesson.id
+  const st = useRef({ last: -1, seen: 0, dur: 0, sent: done, far: Number(localStorage.getItem(key)) || 0 })
+  const [seen, setSeen] = useState(0), [warn, setWarn] = useState('')
   useEffect(() => {
+    const cmd = (func: string, args: unknown[]) => ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*')
+    let t: number | undefined
+    const say = (m: string) => { setWarn(m); clearTimeout(t); t = window.setTimeout(() => setWarn(''), 2500) }
     const on = (e: MessageEvent) => {
       if (e.source !== ref.current?.contentWindow || !/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return
       let d: any; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data } catch { return }
       const info = d?.info; if (d?.event !== 'infoDelivery' || !info) return
       const s = st.current
       if (info.duration) s.dur = info.duration
+      if (maxRate && typeof info.playbackRate === 'number' && info.playbackRate > maxRate) { cmd('setPlaybackRate', [maxRate]); say(`Tốc độ tối đa ${String(maxRate).replace('.', ',')}x`) }
       if (typeof info.currentTime === 'number') {
-        const dt = info.currentTime - s.last
-        if (s.last >= 0 && dt > 0 && dt <= 2.5) s.seen += dt
-        s.last = info.currentTime
+        const now = info.currentTime, dt = now - s.last
+        if (noSeek && !s.sent && now > s.far + 3) { cmd('seekTo', [s.far, true]); s.last = s.far; say('Không tua quá phần đã xem'); return }
+        if (s.last >= 0 && dt > 0 && dt <= 2.5) { s.seen += dt; if (now > s.far) { s.far = now; localStorage.setItem(key, String(Math.floor(now))) } }
+        s.last = now
         if (s.dur) { const r = Math.min(1, s.seen / s.dur); setSeen(Math.round(r * 100)); if (r >= 0.9 && !s.sent) { s.sent = true; onDone() } }
       }
     }
     window.addEventListener('message', on)
-    return () => window.removeEventListener('message', on)
+    return () => { window.removeEventListener('message', on); clearTimeout(t) }
   }, [])
   const listen = () => ref.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: lesson.id, channel: 'widget' }), '*')
   return <div className="elc-video">
     <div className="video"><iframe ref={ref} onLoad={listen} src={embedUrl(lesson.url)! + '?enablejsapi=1&rel=0&origin=' + encodeURIComponent(location.origin)} title={lesson.title}
-      allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
-    {!done && seen > 0 && <small className="elc-seen">Đã xem {seen}%</small>}
+      allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+      {warn && <span className="elc-vwarn" role="status">{warn}</span>}</div>
+    {!done && seen > 0 && <small className="elc-seen">Đã xem {seen}%{noSeek ? ' · không tua được' : ''}{maxRate ? ` · tốc độ tối đa ${String(maxRate).replace('.', ',')}x` : ''}</small>}
   </div>
 }
 

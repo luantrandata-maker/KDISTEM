@@ -10,7 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { downloadXlsx } from '../../lib/sheet'
 import { StatCards } from '../../components/StatCards'
 import { kitOf } from '../library/lesson/model'
-import { allUnits } from './Materials'
+import { allUnits, openProgs } from './Materials'
 import { TrainingByProgram } from './ByProgram'
 import type { Detail } from './Content'
 
@@ -31,7 +31,7 @@ function useTrainingLib() {
       supabase.from('training_programs').select('id, code, title, status').eq('is_library', false).neq('status', 'archived').order('code'),
       allUnits(),
       supabase.from('training_lessons').select('id, title, program_id, unit_id, status, content'),
-    ]).then(([p, u, l]) => setD({ progs: (p.data as Prog[]) ?? [], units: ((u.data ?? []) as unknown as Unit[]).filter(x => x.kind === 'content'), lessons: (l.data as Lesson[]) ?? [] }))
+    ]).then(([p, u, l]) => setD({ progs: openProgs((p.data as Prog[]) ?? [], (u.data ?? []) as unknown as Unit[]), units: ((u.data ?? []) as unknown as Unit[]).filter(x => x.kind === 'content'), lessons: (l.data as Lesson[]) ?? [] }))
   }, [])
   return d
 }

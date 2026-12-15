@@ -13,11 +13,15 @@ export type Exam = { id: string; org_id: string; created_by: string | null; titl
   duration_min: number | null; max_attempts: number; show_answers: 'after_submit' | 'after_close' | 'never'; class_ids: string[] | null; group_ids: string[] | null; student_ids: string[] | null; shared: boolean
   opens_at: string; closes_at: string | null; status: 'draft' | 'published' | 'closed'; created_at: string
   program_topic_id?: string | null
+  /** Điểm cần đạt, % số câu đúng (217); 0 = không đặt */
+  pass_pct?: number
   /** Bản nháp mới thay cho đề nào (ban hành bản này thì đề cũ tự đóng) */
   replaces_id?: string | null }
 export type Course = { id: string; org_id: string; created_by: string | null; title: string; description: string | null; subject: string | null; grade: number | null; subjects?: string[]; grades?: number[]
   cover_url: string | null; class_ids: string[] | null; group_ids: string[] | null; student_ids: string[] | null; due_at: string | null; shared: boolean
   status: 'draft' | 'published' | 'archived'; created_at: string
+  /** Học theo thứ tự (217): chủ đề sau mở khi xong chủ đề trước */
+  sequential?: boolean
   /** Bản nháp mới thay cho khoá nào (ban hành bản này thì khoá cũ tự lưu trữ) */
   replaces_id?: string | null }
 export type Lesson = { id: string; course_id: string; position: number; title: string; kind: 'video' | 'reading' | 'link' | 'exam' | 'file' | 'library'; url: string | null; body: string | null

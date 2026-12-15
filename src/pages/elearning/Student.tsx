@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { Tabs } from '../teacher/common'
 import { md } from '../ai'
 import { openFile } from '../../lib/files'
-import { courseMeta, errText, letter, type Course, type Exam, type Lesson, type Topic } from './common'
+import { courseMeta, errText, groupLessons, letter, type Course, type Exam, type Lesson, type Topic } from './common'
 import { CourseViewer, Due } from './CourseViewer'
 
 // Học sinh: E-learning & luyện thi — khoá học, đề luyện (có giờ), lịch sử và xem lại bài.
@@ -14,31 +14,50 @@ type Result = { attempt: string; exam: string; score: number | null; correct: nu
 type Hist = { id: string; exam_id: string; score: number | null; correct: number | null; total: number | null; submitted_at: string | null; status: string; practice_exams: { title: string } | null }
 const KEY = (a: string) => 'exam.answers.' + a
 
+/** Đề đang làm / vừa nộp: điểm cần đạt, số lượt (217) và bài trong khoá (nếu mở từ khoá học) */
+type Meta = { examId: string; pass_pct: number; max_attempts: number; tries: number; lesson: Lesson | null }
+
 export default function StudentElearning({ studentId }: { studentId: string | null }) {
   const [tab, setTab] = useState<'course' | 'exam' | 'hist'>('course')
   const [paper, setPaper] = useState<Paper | null>(null)
   const [result, setResult] = useState<Result | null>(null)
+  const [meta, setMeta] = useState<Meta | null>(null)
   const [err, setErr] = useState('')
-  async function start(examId: string) {
+  // Khoá / bài đang mở giữ ở đây để làm đề xong quay lại đúng bài
+  const [open, setOpen] = useState<string | null>(null)
+  const [lesson, setLesson] = useState<Lesson | null>(null)
+  const [examKey, setExamKey] = useState(0)
+  async function start(examId: string, from: Lesson | null = null) {
     setErr(''); setResult(null)
-    const { data, error } = await supabase.rpc('exam_start', { p_exam: examId })
+    const [{ data, error }, e, t] = await Promise.all([supabase.rpc('exam_start', { p_exam: examId }),
+      supabase.from('practice_exams').select('pass_pct, max_attempts').eq('id', examId).maybeSingle(),
+      supabase.from('exam_attempts').select('id', { count: 'exact', head: true }).eq('exam_id', examId).eq('student_id', studentId ?? '').eq('status', 'submitted')])
     if (error) return setErr(errText(error.message))
+    setMeta({ examId, pass_pct: Number((e.data as any)?.pass_pct ?? 0), max_attempts: Number((e.data as any)?.max_attempts ?? 0), tries: t.count ?? 0, lesson: from })
     setPaper(data as Paper); window.scrollTo(0, 0)
   }
   async function review(attempt: string) {
     const { data, error } = await supabase.rpc('exam_result', { p_attempt: attempt })
     if (error) return setErr(errText(error.message))
-    setPaper(null); setResult(data as Result); window.scrollTo(0, 0)
+    setPaper(null); setMeta(null); setResult(data as Result); window.scrollTo(0, 0)
+  }
+  async function submitted(r: Result) {
+    setPaper(null); setResult(r); setExamKey(k => k + 1)
+    // Bài đề luyện trong khoá: đạt điểm cần đạt thì ghi đã học
+    const l = meta?.lesson
+    if (l && studentId && r.total && pct(r.correct ?? 0, r.total) >= (meta?.pass_pct ?? 0)) await supabase.from('course_progress').upsert({ lesson_id: l.id, student_id: studentId }, { ignoreDuplicates: true })
   }
   if (!studentId) return <p className="sub">Trang dành cho tài khoản học sinh.</p>
-  if (paper) return <TakeExam paper={paper} onDone={r => { setPaper(null); setResult(r) }} onExit={() => setPaper(null)} />
-  if (result) return <ResultView r={result} onBack={() => setResult(null)} />
+  if (paper) return <TakeExam paper={paper} meta={meta} onDone={submitted} onExit={() => setPaper(null)} />
+  if (result) return <ResultView r={result} meta={meta} onBack={() => { setResult(null); setMeta(null) }} onRetry={meta && (!meta.max_attempts || meta.tries + 1 < meta.max_attempts) ? () => start(meta.examId, meta.lesson) : undefined} />
   return <>
-    <Tabs value={tab} onChange={setTab} items={[['course', 'Khoá học'], ['exam', 'Luyện thi'], ['hist', 'Bài đã làm']]} />
+    {!open && <Tabs value={tab} onChange={setTab} items={[['course', 'Khoá học'], ['exam', 'Luyện thi'], ['hist', 'Bài đã làm']]} />}
     {err && <p className="msg">{err}</p>}
-    {tab === 'course' ? <CourseList studentId={studentId} onExam={start} /> : tab === 'exam' ? <ExamList studentId={studentId} onStart={start} /> : <History onReview={review} />}
+    {tab === 'course' ? <CourseList studentId={studentId} onExam={start} open={open} setOpen={setOpen} lesson={lesson} setLesson={setLesson} examKey={examKey} />
+      : tab === 'exam' ? <ExamList studentId={studentId} onStart={id => start(id)} /> : <History onReview={review} />}
   </>
 }
+const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0)
 
 function ExamList({ studentId, onStart }: { studentId: string; onStart: (id: string) => void }) {
   const [rows, setRows] = useState<Exam[] | null>(null)
@@ -100,13 +119,16 @@ function MyReview({ studentId, exams, onStart }: { studentId: string; exams: Exa
   )
 }
 
-function TakeExam({ paper, onDone, onExit }: { paper: Paper; onDone: (r: Result) => void; onExit: () => void }) {
+// Làm đề từng câu (chốt 15/12): câu hỏi ở giữa, bảng số câu bên phải (đã trả lời / đang xem / đánh dấu xem lại), Nộp bài ở bảng số câu
+function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | null; onDone: (r: Result) => void; onExit: () => void }) {
   const [ans, setAns] = useState<Record<string, number[]>>(() => {
     try { return JSON.parse(localStorage.getItem(KEY(paper.attempt)) ?? 'null') ?? paper.answers ?? {} } catch { return paper.answers ?? {} }
   })
   const [left, setLeft] = useState<number | null>(paper.deadline ? +new Date(paper.deadline) - Date.now() : null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [i, setI] = useState(0)
+  const [flag, setFlag] = useState<Set<string>>(new Set())
   const sent = useRef(false)
   useEffect(() => { try { localStorage.setItem(KEY(paper.attempt), JSON.stringify(ans)) } catch { /* bỏ qua */ } }, [ans])
   async function submit(auto = false) {
@@ -124,36 +146,59 @@ function TakeExam({ paper, onDone, onExit }: { paper: Paper; onDone: (r: Result)
     const t = setInterval(() => { const l = +new Date(paper.deadline!) - Date.now(); setLeft(l); if (l <= 0) { clearInterval(t); submit(true) } }, 1000)
     return () => clearInterval(t)
   }, [])
-  const done = paper.questions.filter(q => ans[q.id]?.length).length
+  const qs = paper.questions, q = qs[i]
+  const done = qs.filter(x => ans[x.id]?.length).length
   const mmss = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+  const tries = meta ? (meta.max_attempts ? `Lượt ${meta.tries + 1}/${meta.max_attempts}` : `Lượt ${meta.tries + 1}`) : ''
   return (
-    <div className="takeexam">
-      <div className="examhead">
-        <div><b>{paper.title}</b><small>Đã trả lời {done}/{paper.questions.length}</small></div>
+    <div className="elx">
+      <div className="elx-head">
+        <div><b>{paper.title}</b><small>{[`${qs.length} câu`, meta?.pass_pct ? `cần đạt ${meta.pass_pct}%` : '', tries].filter(Boolean).join(' · ')}</small></div>
         {left !== null && <span className={'timer' + (left < 60000 ? ' hot' : '')} role="timer" aria-live="off"><Icon n="clock" /> {mmss(left)}</span>}
-        <span className="tools"><button onClick={onExit}>Tạm rời</button><button className="primary" onClick={() => submit()} disabled={busy}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button></span>
+        <button type="button" onClick={onExit} title="Bài làm lưu trên máy, vào lại làm tiếp được">Tạm rời</button>
       </div>
       {err && <p className="msg">{err}</p>}
-      <ol className="paper">{paper.questions.map((q, i) => <li key={q.id} id={'q' + i}>
-        <p className="stem">{q.stem}{q.kind === 'multi' && <small> (chọn tất cả đáp án đúng)</small>}</p>
-        <div className="choices">{q.options.map((o, k) => {
-          const on = ans[q.id]?.includes(k)
-          return <label key={k} className={on ? 'on' : ''}>
-            <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={q.id} checked={!!on} onChange={() => setAns(a => ({ ...a, [q.id]: q.kind === 'multi' ? (on ? a[q.id].filter(x => x !== k) : [...(a[q.id] ?? []), k]) : [k] }))} />
-            <b>{letter(k)}</b><span>{o}</span></label>
-        })}</div>
-      </li>)}</ol>
-      <div className="formactions"><button className="primary" onClick={() => submit()} disabled={busy}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button></div>
-      <p className="sub">Bài làm tự lưu trên máy; tạm rời rồi vào lại vẫn làm tiếp được{paper.deadline ? ' (đồng hồ vẫn chạy)' : ''}.</p>
+      <div className="elx-grid">
+        {q && <section className="panel elx-q">
+          <small className="elx-no">Câu {i + 1}/{qs.length}{q.kind === 'multi' ? ' · chọn tất cả đáp án đúng' : ''}</small>
+          <p className="stem">{q.stem}</p>
+          <div className="choices">{q.options.map((o, k) => {
+            const on = ans[q.id]?.includes(k)
+            return <label key={k} className={on ? 'on' : ''}>
+              <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={q.id} checked={!!on} onChange={() => setAns(a => ({ ...a, [q.id]: q.kind === 'multi' ? (on ? a[q.id].filter(x => x !== k) : [...(a[q.id] ?? []), k]) : [k] }))} />
+              <b>{letter(k)}</b><span>{o}</span></label>
+          })}</div>
+          <div className="elx-foot">
+            <button type="button" disabled={!i} onClick={() => setI(i - 1)}>‹ Câu trước</button>
+            <button type="button" className={'linkbtn' + (flag.has(q.id) ? ' on' : '')} onClick={() => setFlag(f => { const n = new Set(f); if (n.has(q.id)) n.delete(q.id); else n.add(q.id); return n })}><Icon n="flag" size={13} /> {flag.has(q.id) ? 'Bỏ đánh dấu' : 'Đánh dấu xem lại'}</button>
+            {i < qs.length - 1 ? <button type="button" className="primary" onClick={() => setI(i + 1)}>Câu tiếp ›</button> : <button type="button" className="primary" onClick={() => submit()} disabled={busy}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button>}
+          </div>
+        </section>}
+        <aside className="panel elx-side">
+          <b>Câu hỏi</b>
+          <div className="elx-nums">{qs.map((x, k) => <button type="button" key={x.id} onClick={() => setI(k)} aria-label={'Câu ' + (k + 1)}
+            className={(k === i ? 'cur ' : '') + (flag.has(x.id) ? 'flag ' : ans[x.id]?.length ? 'ans' : '')}>{k + 1}</button>)}</div>
+          <small>{done}/{qs.length} đã trả lời{flag.size ? ` · ${flag.size} đánh dấu xem lại` : ''}</small>
+          <button type="button" className="primary" onClick={() => submit()} disabled={busy}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button>
+        </aside>
+      </div>
     </div>
   )
 }
 
-function ResultView({ r, onBack }: { r: Result; onBack: () => void }) {
+function ResultView({ r, meta, onBack, onRetry }: { r: Result; meta: Meta | null; onBack: () => void; onRetry?: () => void }) {
+  const p = r.total ? pct(r.correct ?? 0, r.total) : 0, need = meta?.pass_pct ?? 0, ok = p >= need
+  const left = meta?.max_attempts ? meta.max_attempts - meta.tries - 1 : null
   return (
     <div className="takeexam">
       <div className="examhead"><div><b>{r.exam}</b><small>{r.submitted_at ? 'Nộp lúc ' + new Date(r.submitted_at).toLocaleString('vi-VN') : ''}{r.late ? ' · quá giờ' : ''}</small></div>
-        <span className="bigscore">{r.score ?? '—'}<small>/10</small></span><button onClick={onBack}>Quay lại</button></div>
+        <span className="bigscore">{r.score ?? '—'}<small>/10</small></span><button onClick={onBack}>{meta?.lesson ? 'Quay lại khoá học' : 'Quay lại'}</button></div>
+      {meta && <div className={'panel elx-result ' + (ok ? 'ok' : 'bad')}>
+        <span className="elx-ring">{p}%</span>
+        <div><b>{need ? (ok ? 'Đạt' : 'Chưa đạt') : 'Đã nộp'}: đúng {r.correct}/{r.total} câu</b>
+          <small>{need ? `Cần đạt ${need}%. ` : ''}{ok ? (meta.lesson ? 'Bài này đã tính là học xong.' : '') : left === 0 ? 'Em đã hết lượt làm, nhờ thầy cô mở thêm.' : left !== null ? `Em còn ${left} lượt.` : 'Em làm lại được.'}</small></div>
+        <span className="tools">{onRetry && !ok && <button type="button" onClick={onRetry}>Làm lại</button>}{meta.lesson && <button type="button" className="primary" onClick={onBack}>Học tiếp ›</button>}</span>
+      </div>}
       <p>Đúng <b>{r.correct}</b>/{r.total} câu.{!r.revealed && ' Thầy cô chưa cho xem đáp án của đề này.'}</p>
       <ol className="paper">{r.questions.map(q => {
         const mine = r.answers?.[q.id] ?? [], right = q.answer ?? []
@@ -180,42 +225,61 @@ function History({ onReview }: { onReview: (a: string) => void }) {
   </tbody></table></div>
 }
 
-function CourseList({ studentId, onExam }: { studentId: string; onExam: (id: string) => void }) {
+// Khoá học của em (chốt 15/12): thẻ "Học tiếp" ở đầu (bài chưa học của khoá học gần nhất), các khoá dạng thẻ có tiến độ
+function CourseList({ studentId, onExam, open, setOpen, lesson, setLesson, examKey }: { studentId: string; onExam: (id: string, from: Lesson | null) => void
+  open: string | null; setOpen: (id: string | null) => void; lesson: Lesson | null; setLesson: (l: Lesson | null) => void; examKey: number }) {
   const [courses, setCourses] = useState<Course[] | null>(null)
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
-  const [done, setDone] = useState<Set<string>>(new Set())
-  const [open, setOpen] = useState<string | null>(null)
-  const [lesson, setLesson] = useState<Lesson | null>(null)
+  const [done, setDone] = useState<Map<string, string>>(new Map())
+  const [st, setSt] = useState<'doing' | 'done' | 'new'>('doing')
   async function load() {
-    supabase.from('course_topics').select('*').order('position').then(({ data }) => setTopics((data as Topic[]) ?? []))
-    const [c, l, p] = await Promise.all([supabase.from('courses').select('*').eq('status', 'published').order('created_at', { ascending: false }),
-      supabase.from('course_lessons').select('*').order('position'), supabase.from('course_progress').select('lesson_id').eq('student_id', studentId)])
-    setCourses((c.data as Course[]) ?? []); setLessons((l.data as Lesson[]) ?? []); setDone(new Set(((p.data as any[]) ?? []).map(x => x.lesson_id)))
+    const [c, l, p, t] = await Promise.all([supabase.from('courses').select('*').eq('status', 'published').order('created_at', { ascending: false }),
+      supabase.from('course_lessons').select('*').order('position'), supabase.from('course_progress').select('lesson_id, done_at').eq('student_id', studentId),
+      supabase.from('course_topics').select('*').order('position')])
+    setCourses((c.data as Course[]) ?? []); setLessons((l.data as Lesson[]) ?? []); setTopics((t.data as Topic[]) ?? [])
+    setDone(new Map(((p.data as any[]) ?? []).map(x => [x.lesson_id, x.done_at])))
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [examKey])
   async function mark(l: Lesson, on: boolean) {
-    if (on) await supabase.from('course_progress').insert({ lesson_id: l.id, student_id: studentId })
-    else await supabase.from('course_progress').delete().eq('lesson_id', l.id).eq('student_id', studentId)
-    load()
+    if (on) { if (done.has(l.id)) return; setDone(d => new Map(d).set(l.id, new Date().toISOString())); await supabase.from('course_progress').upsert({ lesson_id: l.id, student_id: studentId }, { ignoreDuplicates: true }) }
+    else { setDone(d => { const n = new Map(d); n.delete(l.id); return n }); await supabase.from('course_progress').delete().eq('lesson_id', l.id).eq('student_id', studentId) }
   }
   if (!courses) return <p className="sub">Đang tải…</p>
+  const doneSet = new Set(done.keys())
   const c = courses.find(x => x.id === open)
   if (c) {
-    return <CourseViewer course={c} lessons={lessons.filter(l => l.course_id === c.id)} topics={topics.filter(t => t.course_id === c.id)} done={done}
-      onMark={mark} examAction={l => <button className="primary" onClick={() => onExam(l.exam_id!)}>Làm đề luyện</button>}
-      lesson={lesson} onLesson={setLesson} onBack={() => { setOpen(null); setLesson(null) }} />
+    return <CourseViewer course={c} lessons={lessons.filter(l => l.course_id === c.id)} topics={topics.filter(t => t.course_id === c.id)} done={doneSet} studentId={studentId} examKey={examKey}
+      onMark={mark} examAction={(l, x) => x && x.left === 0 && !x.passed ? <span className="pill">Hết lượt làm</span>
+        : <button className="primary" onClick={() => onExam(l.exam_id!, l)}>{x?.tries ? 'Làm lại' : 'Làm đề'}</button>}
+      lesson={lesson} onLesson={l => { setLesson(l); window.scrollTo(0, 0) }} onBack={() => { setOpen(null); setLesson(null) }} />
   }
+  const info = courses.map(x => { const ls = lessons.filter(l => l.course_id === x.id), n = ls.filter(l => doneSet.has(l.id)).length
+    const last = ls.reduce((m, l) => (done.get(l.id) ?? '') > m ? done.get(l.id)! : m, '')
+    return { c: x, ls, n, last, state: ls.length && n >= ls.length ? 'done' : n ? 'doing' : 'new' } })
+  // Học tiếp: khoá có bài học gần nhất mà chưa xong; bài tiếp theo là bài đầu tiên chưa học
+  const go = info.filter(x => x.state === 'doing').sort((a, b) => b.last.localeCompare(a.last))[0]
+  const goL = go && groupLessons(go.ls, topics.filter(t => t.course_id === go.c.id)).flatMap(g => g.lessons).find(l => !doneSet.has(l.id))
+  const cnt = (k: string) => info.filter(x => x.state === k).length
+  const tab = cnt(st) ? st : (['doing', 'new', 'done'] as const).find(k => cnt(k)) ?? 'doing'
   return (
-    <div className="coursegrid">
-      {courses.map(x => { const ls = lessons.filter(l => l.course_id === x.id), n = ls.filter(l => done.has(l.id)).length
-        return <button key={x.id} className="panel coursecard pick" onClick={() => setOpen(x.id)}>
-          {x.cover_url && <img src={x.cover_url} alt="" loading="lazy" />}
+    <div className="elhome">
+      {go && goL && <button type="button" className="panel elgo" onClick={() => { setOpen(go.c.id); setLesson(goL) }}>
+        <span className="elgo-ic"><Icon n={goL.kind === 'video' ? 'film' : goL.kind === 'exam' ? 'clipboard' : 'book'} size={28} /></span>
+        <span className="elgo-txt"><small>Học tiếp</small><b>{go.c.title} · {goL.title}</b>
+          <span className="elgo-bar"><span className="progress"><i style={{ width: pct(go.n, go.ls.length) + '%' }} /></span><small>{pct(go.n, go.ls.length)}% khoá học</small></span></span>
+        <span className="primary btnlink">Tiếp tục ›</span>
+      </button>}
+      {courses.length > 0 && <Tabs value={tab} onChange={setSt} items={[['doing', 'Đang học', cnt('doing')], ['new', 'Được giao, chưa bắt đầu', cnt('new')], ['done', 'Đã hoàn thành', cnt('done')]]} />}
+      <div className="coursegrid">
+        {info.filter(x => x.state === tab).map(({ c: x, ls, n }) => <button key={x.id} className="panel coursecard pick" onClick={() => setOpen(x.id)}>
+          {x.cover_url ? <img src={x.cover_url} alt="" loading="lazy" /> : <span className="elcover"><Icon n="book" size={28} /></span>}
           <b>{x.title}</b><small>{[...courseMeta(x), `${ls.length} bài`].filter(Boolean).join(' · ')}</small>
-          <div className="progress"><i style={{ width: (ls.length ? (100 * n) / ls.length : 0) + '%' }} /></div>
-          <small>{n ? `Đã học ${n}/${ls.length}` : 'Chưa bắt đầu'} <Due c={x} finished={!!ls.length && n >= ls.length} /></small>
-        </button> })}
-      {!courses.length && <p className="sub">Chưa có khoá học nào dành cho em.</p>}
+          <div className="progress"><i style={{ width: pct(n, ls.length) + '%' }} /></div>
+          <small>{n ? `${pct(n, ls.length)}% · ${n}/${ls.length} bài` : 'Chưa bắt đầu'} <Due c={x} finished={!!ls.length && n >= ls.length} /></small>
+        </button>)}
+        {!courses.length && <p className="sub">Chưa có khoá học nào dành cho em.</p>}
+      </div>
     </div>
   )
 }

@@ -13,7 +13,7 @@ import { InfoTip } from '../../components/InfoTip'
 import { type Detail } from './Content'
 
 export type TUnit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string; hours: number
-  mode: 'online' | 'offline' | null; has_test: boolean; note: string | null; detail: Detail }
+  mode: 'online' | 'offline' | null; has_test: boolean; note: string | null; detail: Detail; source_id?: string | null; les_version?: number }
 type Mode = 'online' | 'offline' | 'hybrid'
 const MODE: Record<Mode, string> = { online: 'Trực tuyến', offline: 'Trực tiếp', hybrid: 'Kết hợp' }
 const KIND = { subject: 'Môn', content: 'Nội dung' }

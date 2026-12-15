@@ -51,7 +51,7 @@ export const detailCount = (d: Detail | null | undefined) => {
     x.acts?.length && `${x.acts.length} hoạt động`, x.test?.kind === 'link' ? x.test.url && 'bài kiểm tra qua link' : x.test?.qids?.length && `${x.test.qids.length} câu kiểm tra`].filter(Boolean).join(' · ')
 }
 
-function ListEditor({ cols, rows, edit, empty, onChange }: { cols: Col[]; rows: Row[]; edit: boolean; empty: string; onChange: (r: Row[]) => void }) {
+export function ListEditor({ cols, rows, edit, empty, onChange }: { cols: Col[]; rows: Row[]; edit: boolean; empty: string; onChange: (r: Row[]) => void }) {
   const set = (i: number, k: string, v: string) => onChange(rows.map((r, j) => j === i ? { ...r, [k]: v } : r))
   return <div className="wrap"><table className="libtable">
     <thead><tr><th style={{ width: 40 }}>STT</th>{cols.map(c => <th key={c.key} style={c.width ? { width: c.width } : undefined}>{c.label}</th>)}{edit && <th style={{ width: 50 }}></th>}</tr></thead>

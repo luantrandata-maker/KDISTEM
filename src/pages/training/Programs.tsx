@@ -43,7 +43,7 @@ export const STATUS: Record<Status, [string, string]> = {
   published: ['Đã phát hành', 'good'], superseded: ['Đã thay thế', 'off'], archived: ['Ngừng dùng', 'off'],
 }
 const EDITABLE: Status[] = ['draft', 'rejected']
-type Unit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string; hours: number; mode: 'online' | 'offline' | null; has_test: boolean; note: string | null; detail: Detail }
+type Unit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string; hours: number; mode: 'online' | 'offline' | null; has_test: boolean; note: string | null; detail: Detail; source_id?: string | null }
 const MODE: Record<Mode, string> = { online: 'Trực tuyến', offline: 'Trực tiếp', hybrid: 'Kết hợp' }
 const SEL = 'id, org_id, code, title, ct_code, level, ct_codes, levels, audience, mode, description, competencies, target_level, competency_levels, pass_attendance, pass_score, need_product, status, version_no, source_id, updated_at, published_at, family_id, note, objectives, entry_conditions, outcomes, prereq_families, scope, effective_from, effective_to, builder, is_package'
 const SEL_X = SEL + ', final_exam, eval_frame'
@@ -429,7 +429,8 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
   const oc = openC ? units.find(u => u.id === openC) : undefined
   if (oc) {
     const sj = units.find(u => u.id === oc.parent_id)
-    return <ContentDetail key={oc.id} title={oc.title} crumb={`${p.title} › ${sj?.title ?? ''}`} hours={Number(oc.hours)} detail={oc.detail ?? {}} editable={edit} hasTest={oc.has_test} passScore={p.pass_score}
+    return <ContentDetail key={oc.id} title={oc.title} crumb={`${p.title} › ${sj?.title ?? ''}`} hours={Number(oc.hours)} detail={oc.detail ?? {}} editable={edit && !oc.source_id} hasTest={oc.has_test} passScore={p.pass_score}
+      notice={oc.source_id ? 'Bài lấy từ kho dùng chung: sửa và ban hành ở Chương trình đào tạo › Mô-đun & bài học.' : undefined}
       initialTab={initialContent === oc.id ? 'test' : undefined} onBack={() => setOpenC(null)} onSave={dd => run(supabase.from('training_program_units').update({ detail: dd }).eq('id', oc.id))} />
   }
   const warn = [!contents.length && 'chưa có nội dung đào tạo nào', p.pass_score != null && !contents.some(u => u.has_test) && 'có điều kiện điểm bài test nhưng chưa nội dung nào có bài test',
@@ -463,7 +464,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
       <div className="pdmain">
         {!side && <div className="pdtoprow"><button type="button" className="pdsidetg" onClick={toggleSide} title="Mở cột thông tin chương trình">‹ Thông tin</button></div>}
         <div className="panel pdcard pdsl">
-          <TrainingUnits programId={p.id} programTitle={p.title} programMode={p.mode} units={units} editable={edit} catalog={suggest} pkg={!!p.is_package}
+          <TrainingUnits programId={p.id} programTitle={p.title} programMode={p.mode} units={units} editable={edit && !units.some(u => u.source_id)} catalog={suggest} pkg={!!p.is_package}
             onReload={load} onMessage={(m, e) => setMsg([errText(m), !!e])} onOpen={setOpenC} />
         </div>
         <ProgramExams p={p} units={units} edit={edit} onOpen={setOpenC} autoStart={startFinal} save={saveP} />

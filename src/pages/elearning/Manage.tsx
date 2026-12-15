@@ -554,7 +554,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
         extra: `${lessons.filter(l => l.course_id === x.id).length} bài · ${lessons.filter(l => l.course_id === x.id).reduce((m, l) => Math.max(m, progress.get(l.id) ?? 0), 0)} HS đã học` }))}
         cur={cur.id} onOpen={id => { setHist(null); setOpen(id) }} onClose={() => setHist(null)} />}
       {/* Chi tiết khoá học gọn (chốt 15/12): một dải thông tin dưới tiêu đề (bỏ hàng ô số và cột phải), giới thiệu 1 dòng "Xem thêm",
-          2 tab Nội dung · Tiến độ học sinh; nút "Xem như học sinh" mở đúng màn học của học sinh (CourseViewer), không ghi tiến độ */}
+          2 tab Nội dung · Tiến độ học sinh (bản nháp / đang soạn chưa ban hành: không có tab Tiến độ vì học sinh chưa học được); nút "Xem như học sinh" mở đúng màn học của học sinh (CourseViewer), không ghi tiến độ */}
       <div className="panel elcinfo">
         <dl className="elcfacts">
           <div><dt>Môn</dt><dd>{courseSubjects(cur).join(', ') || '—'}</dd></div>
@@ -568,10 +568,10 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
       </div>
       <div className="panel elcbody">
         <div className="elctabs"><Tabs value={ctab} onChange={setCtab} items={[['content', `Nội dung · ${ls.length} bài${mins ? ` · ${mins} phút` : ''}`],
-          ...(mine ? [['prog', `Tiến độ học sinh${pc ? ` · ${pc.n}` : ''}${pc?.late ? ` (${pc.late} quá hạn)` : ''}`] as ['prog', string]] : [])]} />
+          ...(mine && cur.status !== 'draft' ? [['prog', `Tiến độ học sinh${pc ? ` · ${pc.n}` : ''}${pc?.late ? ` (${pc.late} quá hạn)` : ''}`] as ['prog', string]] : [])]} />
           {ctab === 'content' && mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã ban hành nên không sửa trực tiếp. Bấm ✎ ở đầu trang để sửa trên bản đang soạn v{n + 1}; học sinh vẫn học v{n} tới khi ban hành.</InfoTip>}</div>
         <div hidden={ctab !== 'content'}><LessonEditor key={cur.id} autoAdd={mine && fresh === cur.id && !ls.length} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></div>
-        {mine && <div hidden={ctab !== 'prog'}><CourseProgress key={cur.id + ls.length} course={cur} onSummary={setPc} /></div>}
+        {mine && cur.status !== 'draft' && <div hidden={ctab !== 'prog'}><CourseProgress key={cur.id + ls.length} course={cur} onSummary={setPc} /></div>}
       </div>
     </> }
   return (

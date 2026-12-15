@@ -4,6 +4,8 @@
 // • Phiên bản gói chỉ khi đổi cấu trúc (thêm / bỏ / đổi thứ tự mô-đun): sửa cấu trúc gói đang dùng tạo bản đang soạn (training_program_new_version)
 //   → dải "Thay đổi chưa ban hành" → Ban hành vn+1 / Huỷ thay đổi. Sửa thông tin gói chỉ Lưu (cho cả họ phiên bản, 220).
 // • Chưa chọn gói: bảng So sánh gói (dòng = mô-đun, cột = gói của tab đang chọn).
+// PH2 · G4 mục 4: cổng Trường và Sở dùng cùng màn ở chế độ chỉ xem (`view`): chỉ gói Đang dùng, không hàng tab, không nút, không số phiên bản;
+//   bài chưa ban hành lần nào: tên mờ + "KDI đang soạn", không mở được. Sở: số trường chỉ tính trường thuộc Sở (RLS).
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable, type Col } from '../../components/DataTable'
@@ -42,10 +44,15 @@ const lines = (s: string | null | undefined) => (s ?? '').split('\n').map(x => x
 const errText = (m: string) => /42501|permission|quyền/i.test(m) ? 'Bạn không có quyền thao tác này.' : m
 const day = (s: string | null) => s ? new Date(s).toLocaleDateString('vi-VN') : '—'
 
+/** Gói của trường (G4 mục 1–3): họ gói → bản trường đang giữ (training_programs.id). null = chưa có bảng trường ↔ gói đào tạo:
+ *  thẻ không gắn nhãn, không mờ, không có nút đề xuất, vì chưa biết gói nào là của trường. */
+export type HeldPkgs = Map<string, string> | null
+
 type Tab = 'all' | 'on' | 'draft' | 'off'
 const TAB_KEY = 'ph2-goi-tab'
 
-export function TrainingPkgPage() {
+export function TrainingPkgPage({ view, held = null, go }: { view?: 'school' | 'dept'; held?: HeldPkgs; go?: (page: string) => void } = {}) {
+  const ro = !!view   // Trường / Sở chỉ xem. Không dựa vào training_program_can_create: cán bộ quản lý của trường, Sở cũng có quyền đó (131)
   const [rk, setRk] = useState(0)
   const reload = () => setRk(k => k + 1)
   const [list, setList] = useState<Pkg[] | null>(null)
@@ -63,7 +70,7 @@ export function TrainingPkgPage() {
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const stemRows = usePackageSchoolRows(currentYear())
   const totSchools = new Set(stemRows.filter(x => x.package_id).map(x => x.org_id)).size
-  useEffect(() => { supabase.rpc('training_program_can_create').then(({ data }) => setAdmin(!!data)) }, [])
+  useEffect(() => { if (!ro) supabase.rpc('training_program_can_create').then(({ data }) => setAdmin(!!data)) }, [ro])
   useEffect(() => {
     let off = false
     ;(async () => {
@@ -105,7 +112,11 @@ export function TrainingPkgPage() {
   }, [list])
   const cnt = (t: Tab) => t === 'all' ? fams.length : fams.filter(f => f.state === t).length
   const tabOn: Tab = admin ? (cnt(tab) ? tab : 'all') : 'on'
-  const shown = fams.filter(f => tabOn === 'all' || f.state === tabOn)
+  const mine = (f: Fam) => !!held?.has(f.fam)
+  // Trường: gói của trường lên đầu hàng (như gói STEM)
+  const shown = fams.filter(f => tabOn === 'all' || f.state === tabOn).sort((a, b) => Number(mine(b)) - Number(mine(a)))
+  // Bản đang xem của gói: trường xem đúng bản đang giữ; còn lại là bản đang dùng
+  const verOf = (f: Fam): Pkg => f.vers.find(v => v.id === held?.get(f.fam)) ?? f.pub ?? f.head
   const color = (f: Fam) => f.head.color || COLORS[Math.max(0, fams.indexOf(f)) % COLORS.length]
   const mods = (p: Pkg | undefined) => p ? units.filter(u => u.program_id === p.id && u.kind === 'subject').sort((a, b) => a.seq - b.seq) : []
   const lessons = (p: Pkg | undefined) => p ? units.filter(u => u.program_id === p.id && u.kind === 'content') : []
@@ -113,7 +124,7 @@ export function TrainingPkgPage() {
   // Mô-đun có ở mọi gói đang hiện = phần chung; còn lại = điểm riêng của gói (như gói STEM)
   const common = useMemo(() => {
     if (shown.length < 2) return new Set<string>()
-    const sets = shown.map(f => new Set(mods(f.pub ?? f.head).map(modKey)))
+    const sets = shown.map(f => new Set(mods(verOf(f)).map(modKey)))
     return new Set([...sets[0]].filter(k => sets.every(s => s.has(k))))
   }, [shown, units]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -122,7 +133,7 @@ export function TrainingPkgPage() {
     onBack={() => setForm(null)} onSaved={(fam, t) => { setForm(null); setMsg([t, false]); if (fam) { setCur(fam); setTab('all') } reload() }} />
   if (prog) return <ProgramDetail key={prog + ':' + rk} id={prog} admin={admin} back="Gói đào tạo" onBack={() => { setProg(null); reload() }}
     onOpen={id => { setProg(id); reload() }} onMsg={m => { setMsg(m); reload() }} />
-  if (lesson) return <LessonPage l={lesson} mod={units.find(u => u.id === lesson.parent_id)} uses={[]} readOnly back="Gói đào tạo"
+  if (lesson) return <LessonPage l={lesson} mod={units.find(u => u.id === lesson.parent_id)} uses={[]} readOnly plain={ro} back="Gói đào tạo"
     onBack={() => setLesson(null)} onChanged={() => {}} onDeleted={() => {}} />
 
   const curF = fams.find(f => f.fam === cur && shown.includes(f))
@@ -130,7 +141,7 @@ export function TrainingPkgPage() {
     active: f.state === 'on', draft: f.state === 'draft', color: f.head.color, bg_url: f.head.bg_url, card_tagline: f.head.card_tagline ?? '',
     card_highlights: f.head.card_highlights ?? [], card_footer: f.head.card_footer ?? '' })
   const auto = (f: Fam) => {
-    const p = f.pub ?? f.head, ms = mods(p), ls = lessons(p), hours = ls.reduce((a, l) => a + (Number(l.hours) || 0), 0)
+    const p = verOf(f), ms = mods(p), ls = lessons(p), hours = ls.reduce((a, l) => a + (Number(l.hours) || 0), 0)
     const row = (m: U, c?: string) => { const n = ls.filter(l => l.parent_id === m.id); return <div key={m.id} className="pkgc-row">
       <span className="pkgtick" style={c ? { background: c, color: '#fff' } : { background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span>
       <div>{m.title}<small>{n.length} bài · {num(n.reduce((a, l) => a + (Number(l.hours) || 0), 0))} giờ</small></div></div> }
@@ -142,6 +153,8 @@ export function TrainingPkgPage() {
     </>
   }
   const schoolsTxt = (f: Fam) => { const n = trained.get(f.fam)?.size ?? 0
+    if (view === 'school') return undefined
+    if (view === 'dept') return <><b>{n}<span className="pkgc-tot">/{totSchools}</span></b> trường của Sở đã đào tạo{totSchools ? <span className="pkgc-pct">{Math.round(100 * n / totSchools)}%</span> : null}</>
     return f.state === 'draft' ? <span className="pkgc-draftnote">Chưa dùng cho trường</span>
       : <><b>{n}<span className="pkgc-tot">/{totSchools}</span></b> trường đã đào tạo{totSchools ? <span className="pkgc-pct">{Math.round(100 * n / totSchools)}%</span> : null}</> }
 
@@ -150,25 +163,29 @@ export function TrainingPkgPage() {
       <button type="button" className="primary ttadd" onClick={() => setForm('new')}>+ Thêm gói</button>
       <MoreMenu label="⋮"><button type="button" onClick={() => setCodes(true)}>Danh mục năng lực</button></MoreMenu></span></HeadAction>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!list ? <p className="sub">Đang tải…</p> : !fams.length ? <p className="sub">Chưa có gói đào tạo.</p> : <>
+    {!list ? <p className="sub">Đang tải…</p> : !(ro ? shown : fams).length ? <p className="sub">Chưa có gói đào tạo.</p> : <>
       {admin && <div className="pkgtabs" role="tablist" aria-label="Trạng thái gói">
         {(['all', 'on', 'draft', 'off'] as Tab[]).filter(k => k === 'all' || cnt(k)).map(k => <button key={k} type="button" role="tab" aria-selected={tabOn === k}
           className={tabOn === k ? 'on' : ''} onClick={() => { setTab(k); setCur(null) }}>{k === 'all' ? 'Tất cả' : ST_LABEL[k]}<span>{cnt(k)}</span></button>)}
       </div>}
       <div className="pkgcardsrow"><div className={'pkgcards' + (curF ? ' mini' : '')}>
         {shown.map(f => <PkgCard key={f.fam} p={toCard(f)} color={color(f)} auto={auto(f)} selected={f.fam === curF?.fam} schools={schoolsTxt(f)}
-          faded={f.state === 'off'} onOpen={() => setCur(f.fam === curF?.fam ? null : f.fam)} />)}
+          faded={f.state === 'off'} badge={view === 'school' && mine(f) ? 'Gói của trường' : undefined} dim={ro && !!held && !mine(f)}
+          act={view === 'school' && held && !mine(f) && go ? <button type="button" className="linkbtn" onClick={() => go('Đề xuất mua gói')}>Đề xuất mua gói ›</button> : undefined}
+          onOpen={() => setCur(f.fam === curF?.fam ? null : f.fam)} />)}
       </div></div>
-      {curF ? <PkgDetail key={curF.fam + ':' + rk} f={curF} color={color(curF)} admin={admin} units={units} lib={lib}
+      {curF ? <PkgDetail key={curF.fam + ':' + rk} f={curF} shownP={ro ? verOf(curF) : curF.draft ?? curF.head} color={color(curF)} admin={admin} ro={ro} units={units} lib={lib}
           onEdit={() => setForm(curF)} onLesson={setLesson} onProgram={setProg} onChanged={(t, e) => { setMsg([t, !!e]); if (!e) reload() }} onGone={() => { setCur(null); reload() }} />
-        : shown.length > 1 && <PkgCompare fams={shown} mods={f => mods(f.pub ?? f.head)} lessons={f => lessons(f.pub ?? f.head)} modKey={modKey} />}
+        : shown.length > 1 && <PkgCompare fams={shown} mods={f => mods(verOf(f))} lessons={f => lessons(verOf(f))} modKey={modKey} />}
     </>}
   </>
 }
 
 // ----- Chi tiết gói -----
 type Row = { k: 'm'; u: U; n: number; h: number } | { k: 'l'; u: U; no: number }
-function PkgDetail({ f, color, admin, units, lib, onEdit, onLesson, onProgram, onChanged, onGone }: { f: Fam; color: string; admin: boolean; units: U[]; lib: Map<string, Lib>
+function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, onProgram, onChanged, onGone }: { f: Fam
+  /** Bản đang hiện: KDI thấy bản đang soạn (nếu có); trường / Sở thấy bản đang giữ / đang dùng */
+  shownP: Pkg; color: string; admin: boolean; ro: boolean; units: U[]; lib: Map<string, Lib>
   onEdit: () => void; onLesson: (u: U) => void; onProgram: (id: string) => void; onChanged: (t: string, err?: boolean) => void; onGone: () => void }) {
   const [shut, setShut] = useState<Set<string>>(new Set())
   const [struct, setStruct] = useState(false)          // đang sửa cấu trúc (trên bản đang soạn)
@@ -176,7 +193,6 @@ function PkgDetail({ f, color, admin, units, lib, onEdit, onLesson, onProgram, o
   const [libMods, setLibMods] = useState<KUnit[]>([])
   const [pick, setPick] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const shownP = f.draft ?? f.head                     // KDI thấy bản đang soạn (nếu có)
   const base = f.pub
   const ms = units.filter(u => u.program_id === shownP.id && u.kind === 'subject').sort((a, b) => a.seq - b.seq)
   const ls = units.filter(u => u.program_id === shownP.id && u.kind === 'content')
@@ -253,6 +269,7 @@ function PkgDetail({ f, color, admin, units, lib, onEdit, onLesson, onProgram, o
     { key: 'n', label: 'Mô-đun › Bài học', fixed: true, cell: r => r.k === 'm'
       ? <span className="pgm"><span className="pgcar" aria-hidden>{shut.has(r.u.id) ? '▸' : '▾'}</span><b title={r.u.mod_code ?? undefined}>{r.u.title}</b> <small className="sub">· {r.n} bài</small>
           {r.u.objective && <small className="pgobj">{r.u.objective}</small>}</span>
+      : ro && !r.u.les_version ? <span className="pgl"><span className="pgoff">Bài {r.no} · {r.u.title}</span> <span className="pill warn">KDI đang soạn</span></span>
       : <span className="pgl"><span className="sub">Bài {r.no}</span> · {r.u.title}</span> },
     { key: 'mode', label: 'Hình thức', w: '14%', cell: r => r.k === 'l' ? (MODE[r.u.mode ?? ''] ?? '—') : '' },
     ...(admin ? [{ key: 'st', label: 'Trạng thái', w: '20%', cell: (r: Row) => { if (r.k === 'm') return ''; const [t, c] = lstate(r.u); return <span className={'pill ' + c}>{t}</span> } }] : []),
@@ -267,7 +284,7 @@ function PkgDetail({ f, color, admin, units, lib, onEdit, onLesson, onProgram, o
   const cond = [`chuyên cần ≥ ${p.pass_attendance}%`, p.pass_score != null && `bài test ≥ ${num(p.pass_score)}`, p.need_product && 'nộp sản phẩm cuối khoá'].filter(Boolean).join(' · ')
   return <section className="pkgdet" style={{ '--c': color } as React.CSSProperties} aria-label={'Chi tiết ' + p.title}>
     <div className="pkgdet-h">
-      <h3>{p.title}</h3>{base && <small className="pdver">v{base.version_no}</small>}
+      <h3>{p.title}</h3>{base && !ro && <small className="pdver">v{base.version_no}</small>}
       <small className="sub pkgdet-sum">{ms.length} mô-đun · {ls.length} bài · {num(hours)} giờ</small>
       <span style={{ flex: 1 }} />
       <span className="pgtools">
@@ -297,7 +314,7 @@ function PkgDetail({ f, color, admin, units, lib, onEdit, onLesson, onProgram, o
         options={libMods.filter(m => !ms.some(x => x.source_id === m.id)).map(m => [m.id, `${m.mod_code ? m.mod_code + ' · ' : ''}${m.title}`] as [string, string])} />
       <button type="button" className="primary" disabled={!pick.length || busy} onClick={addMods}>+ Thêm vào gói</button></div>}
     <DataTable<Row> id="pkg-struct" simple report fitCols className="ttwrap" rows={rows} rowKey={r => r.k + r.u.id} cols={cols} noun="dòng" noTools
-      rowProps={r => ({ className: r.k === 'm' ? 'pgmrow' : undefined })} empty="Gói chưa có mô-đun."
+      rowProps={r => ({ className: r.k === 'm' ? 'pgmrow clickrow' : ro && !r.u.les_version ? 'pgoffrow' : 'clickrow' })} empty="Gói chưa có mô-đun."
       onRow={r => r.k === 'm' ? setShut(s => { const n = new Set(s); n.has(r.u.id) ? n.delete(r.u.id) : n.add(r.u.id); return n }) : r.u.les_version || admin ? onLesson(r.u) : undefined}
       foot={<tfoot><tr className="tttot"><td>Tổng · {ls.length} bài</td><td />{admin && <td />}<td className="num">{num(hours)}</td>{struct && <td />}</tr></tfoot>} />
   </section>

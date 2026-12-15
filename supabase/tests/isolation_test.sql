@@ -4500,6 +4500,54 @@ select pg_temp.probe('kdi@iso-test.local', $q$select training_program_new_versio
 select pg_temp.chk('kdi', 'GD 221: phiên bản mới chép màu, thẻ', $q$select color || ':' || card_highlights[1] || ':' || card_footer from training_programs where family_id = (select f from iso221) and version_no = 2$q$, '#13428a:A:Liên hệ');
 delete from training_programs where family_id = (select f from iso221);
 
+-- ===== G4 mục 4: trường, Sở xem gói đào tạo (chỉ xem; không có migration, kiểm tra chính sách đọc 131, 220) =====
+select pg_temp.probe('kdi@iso-test.local', $q$with s as (insert into training_program_units (program_id, kind, seq, title, hours) values (training_library_id(), 'subject', 98, 'ISOG4 mô-đun', 0) returning id)
+  insert into training_program_units (program_id, parent_id, kind, seq, title, hours, detail) select training_library_id(), s.id, 'content', x.n, x.t, 1, jsonb_build_object('body', jsonb_build_object('goal', x.t)) from s, (values (1, 'ISOG4 bài A'), (2, 'ISOG4 bài B')) x(n, t) returning 1$q$, true);
+select pg_temp.probe('kdi@iso-test.local', $q$select training_unit_publish(id) from training_program_units where title = 'ISOG4 bài A' and program_id = training_library_id()$q$, true);
+select pg_temp.probe('kdi@iso-test.local', $q$insert into training_programs (title, code, is_package) values ('ISOG4 gói', 'ISOG4', true) returning 1$q$, true);
+create temp table isog4 as select p.id g, p.family_id f, (select id from training_program_units where title = 'ISOG4 mô-đun' and program_id = training_library_id()) m, null::uuid as plan from training_programs p where p.title = 'ISOG4 gói';
+grant select on isog4 to public;
+select pg_temp.probe('kdi@iso-test.local', $q$select training_package_add_module(g, m) from isog4$q$, true);
+select pg_temp.chk('admin_kb', 'G4.4: trường không thấy gói Đang tạo', $q$select count(*) from training_programs where family_id = (select f from isog4)$q$, '0');
+select pg_temp.chk('so_bn', 'G4.4: Sở không thấy gói Đang tạo', $q$select count(*) from training_programs where family_id = (select f from isog4)$q$, '0');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(g, 'published') from isog4$q$, true);
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_new_version(g) from isog4$q$, true);
+select pg_temp.chk('admin_kb', 'G4.4: trường thấy gói Đang dùng, không thấy bản đang soạn v2', $q$select string_agg(version_no || status, ',') from training_programs where family_id = (select f from isog4)$q$, '1published');
+select pg_temp.chk('so_bn', 'G4.4: Sở thấy gói Đang dùng, không thấy bản đang soạn v2', $q$select string_agg(version_no || status, ',') from training_programs where family_id = (select f from isog4)$q$, '1published');
+select pg_temp.chk('admin_kb', 'G4.4: trường đọc bài trong gói (bản sao); bài v0 chỉ có tên, không có nội dung', $q$select string_agg(title || ':' || coalesce(detail->'body'->>'goal', '-'), ',' order by seq) from training_program_units where program_id = (select g from isog4) and kind = 'content'$q$, 'ISOG4 bài A:ISOG4 bài A,ISOG4 bài B:-');
+select pg_temp.chk('admin_kb', 'G4.4: trường không đọc kho mô-đun', $q$select (select count(*) from training_programs where is_library) || ':' || (select count(*) from training_program_units where program_id = training_library_id())$q$, '0:0');
+select pg_temp.chk('so_bn', 'G4.4: Sở không đọc kho mô-đun', $q$select (select count(*) from training_programs where is_library) || ':' || (select count(*) from training_program_units where program_id = training_library_id())$q$, '0:0');
+select pg_temp.chk('so_bn', 'G4.4: Sở không xem lịch sử phiên bản bài', $q$select count(*) from training_lesson_versions$q$, '0');
+select pg_temp.chk('so_bn', 'G4.4: Sở không sửa gói của KDI', $q$update training_programs set title = 'x' where id = (select g from isog4) returning 1$q$, 'rows:0');
+-- Sở: số trường đã đào tạo chỉ tính trường thuộc Sở (đợt của KDI có trường của hai tỉnh)
+do $$ declare v uuid; begin
+  insert into training_plans (org_id, name, pub_status) values (pg_temp.oid_('@platform'), 'ISO G4 đợt', 'draft') returning id into v;
+  insert into training_plan_items (plan_id, program_id) select v, g from isog4;
+  perform set_config('session_replication_role', 'replica', true);
+  update training_plans set pub_status = 'published' where id = v;
+  insert into training_plan_orgs (plan_id, org_id) values (v, pg_temp.oid_('THCS-KB')), (v, pg_temp.oid_('THCS-PH'));
+  perform set_config('session_replication_role', 'origin', true);
+  update isog4 set plan = v;
+end $$;
+select pg_temp.chk('kdi', 'G4.4: KDI đếm đủ 2 trường đã đào tạo', $q$select count(*) from training_plan_items i join training_plans p on p.id = i.plan_id join training_plan_orgs o on o.plan_id = p.id where i.program_id = (select g from isog4)$q$, '2');
+select pg_temp.chk('so_bn', 'G4.4: Sở chỉ đếm trường thuộc Sở', $q$select count(*) || ':' || string_agg(o.org_id::text, '') from training_plan_items i join training_plans p on p.id = i.plan_id join training_plan_orgs o on o.plan_id = p.id where i.program_id = (select g from isog4)$q$,
+  (select '1:' || pg_temp.oid_('THCS-KB')::text));
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(id, 'published') from training_programs where family_id = (select f from isog4) and version_no = 2$q$, true);
+select pg_temp.chk('admin_kb', 'G4.4: ban hành v2, trường vẫn đọc được v1 (bản có thể đang giữ)', $q$select string_agg(version_no || status, ',' order by version_no) from training_programs where family_id = (select f from isog4)$q$, '1superseded,2published');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_program_set_status(id, 'archived') from training_programs where family_id = (select f from isog4) and version_no = 2$q$, true);
+select pg_temp.chk('iso_admin', 'G4.4: gói Ngừng dùng: trường không thấy bản đã ngừng', $q$select count(*) from training_programs where family_id = (select f from isog4) and status = 'archived'$q$, '0');
+set session_replication_role = 'replica';
+delete from training_plan_orgs where plan_id = (select plan from isog4);
+delete from training_plan_items where plan_id = (select plan from isog4);
+delete from training_plans where id = (select plan from isog4);
+set session_replication_role = 'origin';
+delete from training_programs where family_id = (select f from isog4);
+delete from training_lesson_versions where lesson_id in (select id from training_program_units where parent_id = (select m from isog4));
+set app.mod_sync = 'on';
+delete from training_program_units where parent_id = (select m from isog4);
+delete from training_program_units where id = (select m from isog4);
+reset app.mod_sync;
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

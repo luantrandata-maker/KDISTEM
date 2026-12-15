@@ -21,6 +21,7 @@ import { Icon } from '../../components/Icon'
 import { Tabs } from '../teacher/common'
 import { orgWeek1 } from '../ppct/org'
 import { myTeacherId } from '../../lib/persona'
+import { loadMyClassTracks } from '../../lib/myTracks'
 
 // Học liệu theo chương trình (khung mới, thay tab cũ theo Chương trình giáo dục): Loại CT › Khối › Học phần → chủ đề,
 // mỗi chủ đề có 6 nội dung (164–165). Cột cho biết chủ đề đã có kế hoạch giảng dạy, bài giảng chưa và số phiếu, bài kiểm tra, vật tư, học liệu.
@@ -137,13 +138,17 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   // Chờ biết vai trò (loaded) rồi mới chạy: trước đây KDI lúc mới mở còn admin = false nên bị bật nhầm Tuần này → dạng thẻ trống, không có nút tắt
   // prep: đã biết khối mặc định (giáo viên) → mới vẽ thẻ, tránh chớp khối 1 rồi mới nhảy sang khối mình dạy
   const [prep, setPrep] = useState(false)
+  // Giáo viên được phân công theo loại chương trình ở mọi lớp (chốt 15/12): chỉ thấy chủ đề của các loại đó. null = không giới hạn
+  const [myTracks, setMyTracks] = useState<Set<string> | null>(null)
   useEffect(() => {
     if (!loaded) return
     if (admin || !orgId) { setPrep(true); return }
     myTeacherId(teacherId).then(async tid => {
       if (!tid) { setPrep(true); return }
-      const [a, b] = await Promise.all([supabase.from('timetable_entries').select('classes(grade)').eq('teacher_id', tid).eq('kind', 'stem'),
-        supabase.from('teaching_assignments').select('classes(grade)').eq('teacher_id', tid)])
+      const [a, b, ct] = await Promise.all([supabase.from('timetable_entries').select('classes(grade)').eq('teacher_id', tid).eq('kind', 'stem'),
+        supabase.from('teaching_assignments').select('classes(grade)').eq('teacher_id', tid), loadMyClassTracks(tid)])
+      const sets = [...ct.values()]
+      if (sets.length && sets.every(x => x)) setMyTracks(new Set(sets.flatMap(x => [...x!])))
       const gs = [...(a.data ?? []), ...(b.data ?? [])].map(x => (x as unknown as { classes: { grade: number } | null }).classes?.grade).filter((g): g is number => g != null)
       if (gs.length) setCg(Math.min(...gs))
       setThisWeek(true); setPrep(true)
@@ -217,7 +222,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
     const [k, a, b] = sel.split(':')
     return k === 't' ? m.track_code === a : k === 'k' ? m.track_code === a && t.grade === Number(b) : m.id === a && t.grade === Number(b)
   }
-  const sorted = [...usable].sort((a, b) => {
+  const sorted = [...usable].filter(t => !myTracks || myTracks.has(modOf.get(t.module_id)?.track_code ?? '')).sort((a, b) => {
     const ma = modOf.get(a.module_id)!, mb = modOf.get(b.module_id)!
     const ta = tracks.findIndex(x => x.code === ma.track_code), tb = tracks.findIndex(x => x.code === mb.track_code)
     return ta - tb || a.grade - b.grade || ma.sort - mb.sort || ma.name.localeCompare(mb.name) || a.seq - b.seq

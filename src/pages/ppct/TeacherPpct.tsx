@@ -16,6 +16,7 @@ import { PubPill, pubText } from '../../lib/topicParts'
 import { TopicContents } from '../topicContents'
 import '../../styles/ppct.css'
 import { myTeacherId } from '../../lib/persona'
+import { loadMyClassTracks, teachesTrack, type ClassTracks } from '../../lib/myTracks'
 
 // Màn giáo viên (v251, bản đơn giản): lịch dạy STEM theo tuần lấy từ bản phân phối của trường, cho các lớp của giáo viên.
 // Giáo viên chỉ xem và bấm "✓ Đã dạy" (bấm lại để bỏ). Số liệu dùng cho màn Tiến độ; ghi nhận gắn với chủ đề nên giữ khi trường dời tuần.
@@ -28,7 +29,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const [list, setList] = useState<LivePlan[]>([])
   const [taught, setTaught] = useState<OrgTaught[]>([])
   const [classes, setClasses] = useState<Cls[]>([])
-  const [mine, setMine] = useState<Set<string>>(new Set())
+  const [mine, setMine] = useState<ClassTracks>(new Map())   // lớp của tôi → loại chương trình được giao (null = cả lớp)
   const [onlyMine, setOnlyMine] = useState(true)
   const [topics, setTopics] = useState<Map<string, ProgramTopic>>(new Map())
   const [now, setNow] = useState(1)
@@ -51,12 +52,8 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
     myTeacherId(teacherId).then(async tid => {
       if (!tid) { setOnlyMine(false); return }
       setMe(tid)
-      const [a, b] = await Promise.all([
-        supabase.from('timetable_entries').select('class_id').eq('teacher_id', tid).eq('kind', 'stem'),
-        supabase.from('teaching_assignments').select('class_id').eq('teacher_id', tid),
-      ])
-      const ids = new Set([...(a.data ?? []), ...(b.data ?? [])].map((x: { class_id: string }) => x.class_id))
-      setMine(ids); if (!ids.size) setOnlyMine(false)
+      const m = await loadMyClassTracks(tid)
+      setMine(m); if (!m.size) setOnlyMine(false)
     })
   }, [orgId, teacherId])
 
@@ -68,9 +65,11 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const rows: { w: number; it: PlanItem; c: Cls; b: LivePlan }[] = []
   for (const c of shownCls) {
     const b = sched.get(c.grade)!
-    for (const it of b.items) if (it.week_to >= week - 2 && it.week_from <= week) rows.push({ w: it.week_from, it, c, b })
+    for (const it of b.items) if (it.week_to >= week - 2 && it.week_from <= week && (!onlyMine || teachesTrack(mine, c.id, it.track_code))) rows.push({ w: it.week_from, it, c, b })
   }
   rows.sort((a, b) => a.w - b.w || a.it.seq - b.it.seq || a.c.name.localeCompare(b.c.name, 'vi'))
+  // Giáo viên chỉ ghi nhận Đã dạy cho chủ đề thuộc loại chương trình mình được giao (KDI / quản trị xem như thì không giới hạn)
+  const mayMark = (r: typeof rows[number]) => !me || !mine.size || teachesTrack(mine, r.c.id, r.it.track_code)
   const isDone = (r: typeof rows[number]) => taught.find(t => t.plan_id === r.b.plan.id && t.class_id === r.c.id && itemKey(t) === itemKey(r.it))
 
   async function toggle(r: typeof rows[number]) {
@@ -112,8 +111,8 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
         { key: 'h', label: 'Học liệu', w: '11%', text: r => pubText(topics.get(r.it.topic_id)), cell: r => <PubPill t={topics.get(r.it.topic_id)} /> },
         { key: 's', label: 'Trạng thái', w: '11%', text: r => stateOf(r)[0], cell: r => <span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span> },
         { key: 'g', label: 'Ghi nhận', w: '17%', text: r => isDone(r) ? 'Đã dạy' : '', cell: r => { const d = isDone(r)
-          return d ? <span className="sub">{fmt(d.taught_at)} · {d.periods} tiết <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); toggle(r) }}>Bỏ</button></span>
-            : <button type="button" className="primary pp-sm" onClick={e => { e.stopPropagation(); toggle(r) }}>✓ Đã dạy</button> } },
+          return d ? <span className="sub">{fmt(d.taught_at)} · {d.periods} tiết {mayMark(r) && <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); toggle(r) }}>Bỏ</button>}</span>
+            : mayMark(r) ? <button type="button" className="primary pp-sm" onClick={e => { e.stopPropagation(); toggle(r) }}>✓ Đã dạy</button> : <span className="sub">—</span> } },
       ]} />
     {open && <Drawer closeOnOutside title={open.title} onClose={() => setOpen(null)}><TopicContents topic={open} admin={false} /></Drawer>}
   </>
@@ -131,9 +130,7 @@ export function useStemWeek(orgId: string | null, teacherId?: string | null) {
       const [f, cl, w1, lp, tid] = await Promise.all([loadFrame(), supabase.from('classes').select('id, name, grade').eq('org_id', orgId),
         orgWeek1(orgId, year), loadLivePlans(year, orgId), myTeacherId(teacherId)])
       const t = tid
-      const [a, b] = t ? await Promise.all([supabase.from('timetable_entries').select('class_id').eq('teacher_id', t).eq('kind', 'stem'),
-        supabase.from('teaching_assignments').select('class_id').eq('teacher_id', t)]) : [{ data: [] }, { data: [] }]
-      const mine = new Set([...(a.data ?? []), ...(b.data ?? [])].map((x: { class_id: string }) => x.class_id))
+      const mine: ClassTracks = t ? await loadMyClassTracks(t) : new Map()
       const st0 = w1 ?? new Date(`${year.slice(0, 4)}-09-05T00:00:00`)
       const now = Math.floor((Date.now() - st0.getTime()) / (7 * 86400000)) + 1
       const taught = await loadOrgTaught(lp.list.map(x => x.plan.id))
@@ -142,7 +139,7 @@ export function useStemWeek(orgId: string | null, teacherId?: string | null) {
       const rows: { topic: string; topic_id: string; released: boolean; cls: string; week_from: number; week_to: number; done: boolean }[] = []
       for (const c of ((cl.data ?? []) as Cls[]).filter(c => liveHas(sched.get(c.grade), c) && (!mine.size || mine.has(c.id)))) {
         const pl = sched.get(c.grade)!
-        for (const it of pl.items) if (it.week_to >= now - 2 && it.week_from <= now)
+        for (const it of pl.items) if (it.week_to >= now - 2 && it.week_from <= now && (!mine.size || teachesTrack(mine, c.id, it.track_code)))
           rows.push({ topic: names.get(it.topic_id) ?? '(chủ đề)', topic_id: it.topic_id, released: rel.has(it.topic_id), cls: c.name, week_from: it.week_from, week_to: it.week_to,
             done: taught.some(x => x.plan_id === pl.plan.id && x.class_id === c.id && itemKey(x) === itemKey(it)) })
       }

@@ -4,6 +4,7 @@ import { myOrgId } from '../lib/org'
 import { type Year, sameSchoolYear } from '../lib/year'
 import { SubjectStrict, useSubjectGroups } from '../components/Pickers'
 import { MultiSelect } from '../components/MultiSelect'
+import { ONLY_PH1 } from '../lib/nav'
 
 type Teacher = { id: string; full_name: string; subject: string | null }
 type Cls = { id: string; name: string; year_id: string | null }
@@ -22,7 +23,9 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
 
   // Môn dạy chọn trong Danh mục môn học (không gõ tay) để tên môn thống nhất; môn cũ gõ tay vẫn hiện, ghi "ngoài danh mục".
   const { names: catalog } = useSubjectGroups()
-  const inCat = (s?: string | null) => (s && catalog.includes(s) ? s : '')
+  // Site xem thử chỉ phân hệ 1 (15/12): phân phối chương trình không có môn, giáo viên thấy phân phối theo lớp được phân công,
+  // nên form chỉ chọn giáo viên và lớp; cột subject (bắt buộc trong CSDL) tự ghi 'STEM'
+  const inCat = (s?: string | null) => (ONLY_PH1 ? 'STEM' : s && catalog.includes(s) ? s : '')
 
   const [onlyMissing, setOnlyMissing] = useState(false)
   async function load() {
@@ -61,7 +64,7 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
   return (
     <>
       <div className="bar">
-        <div className="tools"><MultiSelect value={fSubject} onChange={setFSubject} options={subjects.map(x => [x, x])} placeholder="Môn" ariaLabel="Môn" /><select value={fClass} onChange={e => setFClass(e.target.value)} aria-label="Lớp"><option value="">Tất cả lớp</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+        <div className="tools">{!ONLY_PH1 && <MultiSelect value={fSubject} onChange={setFSubject} options={subjects.map(x => [x, x])} placeholder="Môn" ariaLabel="Môn" />}<select value={fClass} onChange={e => setFClass(e.target.value)} aria-label="Lớp"><option value="">Tất cả lớp</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         <button className="primary" onClick={() => setForm({ teacher_id: teachers[0]?.id ?? '', class_id: classes[0]?.id ?? '', subject: inCat(teachers[0]?.subject) })}>Thêm phân công</button>
       </div>
       {missing.length > 0 && (
@@ -75,7 +78,7 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
           <select value={form.class_id} onChange={e => setForm({ ...form, class_id: e.target.value })}>
             {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <SubjectStrict required ariaLabel="Môn dạy" emptyLabel="— Môn dạy —" value={form.subject} onChange={v => setForm({ ...form, subject: v })} />
+          {!ONLY_PH1 && <SubjectStrict required ariaLabel="Môn dạy" emptyLabel="— Môn dạy —" value={form.subject} onChange={v => setForm({ ...form, subject: v })} />}
           <div><button className="primary" type="submit">Lưu</button> <button type="button" onClick={() => setForm(null)}>Huỷ</button></div>
           {err && <p className="msg">{err}</p>}
         </form>
@@ -88,7 +91,7 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
               <td><b>{t.full_name}</b><br /><small>{byTeacher(t.id).length} phân công</small></td>
               <td>
                 {byTeacher(t.id).map(a => (
-                  <span className="chip" key={a.id} style={{ background: colorOf(a.subject)[0], color: colorOf(a.subject)[1] }}>{a.subject} · {a.classes?.name}{catalog.length > 0 && !catalog.includes(a.subject) && <small title="Môn gõ tay trước đây, không có trong Danh mục môn học"> · ngoài danh mục</small>}
+                  <span className="chip" key={a.id} style={{ background: colorOf(a.subject)[0], color: colorOf(a.subject)[1] }}>{ONLY_PH1 ? a.classes?.name : <>{a.subject} · {a.classes?.name}</>}{!ONLY_PH1 && catalog.length > 0 && !catalog.includes(a.subject) && <small title="Môn gõ tay trước đây, không có trong Danh mục môn học"> · ngoài danh mục</small>}
                     <button className="x" onClick={() => remove(a.id)} aria-label={`Xoá phân công ${a.classes?.name}`}>×</button></span>
                 ))}
                 {byTeacher(t.id).length === 0 && <small>Chưa phân công</small>}
@@ -97,7 +100,7 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
           ))}
         </tbody>
       </table>
-      <p className="sub" style={{ marginTop: 10 }}>{visible.length} giáo viên · {fRows.length} phân công {subjects.map(x => ` · ${x} ${fRows.filter(r => r.subject === x).length}`).join('')}</p>
+      <p className="sub" style={{ marginTop: 10 }}>{visible.length} giáo viên · {fRows.length} phân công {!ONLY_PH1 && subjects.map(x => ` · ${x} ${fRows.filter(r => r.subject === x).length}`).join('')}</p>
     </>
   )
 }

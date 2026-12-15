@@ -3804,6 +3804,7 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 /* So sánh theo học phần: kẻ cột, cột gói rộng bằng nhau như bảng theo khối */
 .main .cmplined td,.main .cmplined th{border-right:1px solid var(--line)}
 .main .cmplined td:last-child,.main .cmplined th:last-child,.main .cmplined tr.cmpgrp td{border-right:0}
+.main .cmplined tr.cmpsub>th:last-child{border-right:1px solid var(--line)}
 .main .cmpmodt{table-layout:fixed}
 .main .cmpmodt th:first-child{width:236px}
 /* In bảng so sánh gói (nút "In / Xuất PDF") */

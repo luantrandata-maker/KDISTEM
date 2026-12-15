@@ -5294,3 +5294,25 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .elc-exam .elc-lockwhy{margin:8px 0}
 .elc-video .video{position:relative}
 .elc-vwarn{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#1f2937;padding:6px 12px;border-radius:6px;font-weight:600;font-size:calc(13px * var(--fz,1));box-shadow:0 2px 8px rgba(0,0,0,.2);pointer-events:none}
+
+/* ===== Khung xem tệp trong app (FileViewer, chốt 15/12): PDF / ảnh / video; thanh công cụ trắng, nền xám đậm như trình đọc PDF ===== */
+.fv{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#525659;display:flex;flex-direction:column;margin:0 0 8px}
+.fv:fullscreen{border-radius:0;height:100vh}
+.fv-bar{display:flex;align-items:center;gap:10px;background:var(--surface);border-bottom:1px solid var(--line);padding:4px 8px;min-height:calc(36px * var(--fz,1));font-size:calc(13px * var(--fz,1))}
+.fv-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;display:flex;align-items:center;gap:6px}
+.fv-nav{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.main .fv-bar .iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:5px;width:28px;height:28px;padding:0;display:inline-grid;place-items:center}
+.main .fv-bar>button:not(.iconbtn){display:inline-flex;align-items:center;gap:6px;padding:4px 10px}
+.fv-prog{height:3px;background:#e5e7eb}.fv-prog i{display:block;height:100%;background:#16a34a}
+.fv-pages{height:min(70vh,760px);overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px}
+.fv:fullscreen .fv-pages{height:auto;flex:1}
+.fv-page{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);flex:none}
+.fv-page canvas{width:100%;height:100%;display:block}
+.fv-msg{color:#e5e7eb;padding:24px;text-align:center;margin:0}
+.fv-msg.msg{color:#fecaca}
+.fv-img{display:flex;justify-content:center;align-items:center;padding:12px;max-height:70vh}
+.fv-img img,.fv-img video{max-width:100%;max-height:calc(70vh - 24px);background:#000}
+.fv:fullscreen .fv-img{max-height:none;flex:1}.fv:fullscreen .fv-img img,.fv:fullscreen .fv-img video{max-height:calc(100vh - 60px)}
+.fv.fv-none{flex-direction:row;align-items:center;gap:12px;padding:14px;background:var(--surface);color:var(--text)}
+.fv.fv-none>div{flex:1;display:grid;gap:2px}.fv.fv-none small{color:var(--muted)}
+@media(max-width:760px){.fv-pages{height:70vh;padding:6px}.fv-bar{gap:6px}.fv-nav:last-of-type{display:none}}

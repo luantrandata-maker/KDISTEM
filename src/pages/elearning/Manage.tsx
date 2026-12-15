@@ -698,7 +698,8 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
       if (f.kind === 'library' && !f.library_item_id) throw new Error('Chọn học liệu trong kho.')
       const body = { course_id: course.id, title: f.title, kind: f.kind, url: f.kind === 'video' || f.kind === 'link' ? f.url?.trim() || null : null, body: f.body?.trim() || null,
         exam_id: f.kind === 'exam' ? f.exam_id : null, path, library_item_id: f.kind === 'library' ? f.library_item_id : null,
-        duration_min: f.duration_min || null, position: f.position ?? (lessons.length ? Math.max(...lessons.map(l => l.position)) + 1 : 1), topic_id: f.topic_id || null }
+        duration_min: f.duration_min || null, position: f.position ?? (lessons.length ? Math.max(...lessons.map(l => l.position)) + 1 : 1), topic_id: f.topic_id || null,
+        allow_download: f.kind === 'file' || f.kind === 'library' ? f.allow_download !== false : true }
       const { error } = f.id ? await supabase.from('course_lessons').update(body).eq('id', f.id) : await supabase.from('course_lessons').insert(body)
       if (error) throw new Error(errText(error.message, '061'))
       await done()
@@ -862,6 +863,10 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
           </select>}
           {lib && !(pick === 'unit' ? unitList : libList).length && <small>{subName && !anySub ? `Kho chưa có ${pick === 'unit' ? 'bài học' : 'học liệu'} đã xuất bản của môn ${subName}. Tick "Tất cả môn" để xem cả các môn khác.` : `Chưa có ${pick === 'unit' ? 'bài học' : 'học liệu'} nào được xuất bản trong Kho học liệu.`}</small>}</div>}
         <label className="field wide"><span>{f.kind === 'reading' ? 'Nội dung bài đọc (Markdown) *' : 'Ghi chú cho người học'}</span><textarea rows={f.kind === 'reading' ? 8 : 2} required={f.kind === 'reading'} value={f.body ?? ''} onChange={e => setF({ ...f, body: e.target.value })} /></label>
+        {(f.kind === 'file' || f.kind === 'library') && <div className="field"><span>Tải về</span>
+          {/* Cho tải về (219, chốt 15/12): tắt thì học sinh chỉ xem trong app (PDF, ảnh, video); Word / PowerPoint chưa xem được trong app nên cần bản PDF */}
+          <label className="elswitch"><input type="checkbox" checked={f.allow_download !== false} onChange={e => setF({ ...f, allow_download: e.target.checked })} /> Cho học sinh tải về</label>
+          {f.allow_download === false && f.kind === 'file' && /\.(docx?|pptx?|xlsx?|od[tps])$/i.test(file?.name ?? f.path ?? '') && <small className="msg">Word / PowerPoint chưa xem được trong app: tắt tải về thì học sinh không mở được. Hãy tải lên bản PDF.</small>}</div>}
         <label className="field"><span>Thời lượng (phút)</span><input type="number" min={1} max={600} value={f.duration_min ?? ''} onChange={e => setF({ ...f, duration_min: e.target.value ? Number(e.target.value) : null })} /></label>
         {err && <p className="msg">{err}</p>}
       </form></Drawer>

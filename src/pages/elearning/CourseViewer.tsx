@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { supabase } from '../../lib/supabase'
 import { md } from '../ai'
-import { openFile } from '../../lib/files'
+import { FileViewer, fileKind } from '../../components/FileViewer'
 import { courseMeta, dueBadge, embedUrl, errText, LKIND, pathName, groupLessons, type Course, type Lesson, type Material, type Topic } from './common'
 
 // Màn học một khoá của học sinh, kiểu Coursera (chốt 15/12, ảnh mẫu /mnt/project-files/el-coursera/):
@@ -125,6 +125,7 @@ export function CourseViewer({ course: c, lessons, topics, done, onMark, examAct
         {cur.kind === 'video' && (isYt(cur) ? <YtVideo key={cur.id} lesson={cur} done={isDone(cur)} onDone={() => onMark(cur, true)} noSeek={!!c.no_seek} maxRate={c.max_rate ?? null} />
           : embedUrl(cur.url) ? <div className="video"><iframe src={embedUrl(cur.url)!} title={cur.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>
             : <p><a href={cur.url!} target="_blank" rel="noreferrer">Mở video ↗</a></p>)}
+        {cur.kind === 'file' && cur.path && <FileViewer key={cur.id} path={cur.path} name={pathName(cur.path)} allowDownload={cur.allow_download !== false} onDone={() => { if (!isDone(cur)) onMark(cur, true) }} />}
         <div className="elc-titlebar">
           <div><h3>{cur.title}</h3><small><Icon n={KICON[cur.kind]} size={12} /> {LKIND[cur.kind]}{cur.duration_min ? ` · ${cur.duration_min} phút` : ''}</small></div>
           <span className="tools">{prev && <button type="button" onClick={() => onLesson(prev)}>‹ Bài trước</button>}
@@ -135,8 +136,7 @@ export function CourseViewer({ course: c, lessons, topics, done, onMark, examAct
         <div className="panel elc-body">
           {cur.kind === 'link' && <p><a className="primary btnlink" href={cur.url!} target="_blank" rel="noreferrer">Mở tài liệu ↗</a></p>}
           {cur.kind === 'exam' && cur.exam_id && <ExamCard x={ex} action={examAction(cur, ex)} />}
-          {cur.kind === 'file' && cur.path && <p><button className="primary" onClick={() => openFile(cur.path!)}>Mở tệp: {pathName(cur.path)}</button></p>}
-          {cur.kind === 'library' && <LibraryLesson lesson={cur} />}
+          {cur.kind === 'library' && <LibraryLesson lesson={cur} onDone={() => { if (!isDone(cur)) onMark(cur, true) }} />}
           {cur.body ? <div className="mdbody" dangerouslySetInnerHTML={{ __html: md(cur.body) }} /> : cur.kind === 'video' && <p className="sub">Bài chỉ có video.</p>}
         </div>
       </article>
@@ -148,11 +148,15 @@ function Chk({ done, cur, lock }: { done: boolean; cur?: boolean; lock?: boolean
   return <span className={'elc-chk' + (done ? ' yes' : cur ? ' cur' : '')} aria-label={lock ? 'Chưa mở' : done ? 'Đã học' : 'Chưa học'}>{lock ? <Icon n="lock" size={11} /> : done ? '✓' : ''}</span>
 }
 
+/** Bài loại Tệp tự xong khi xem hết trong app (PDF tới trang cuối, ảnh khi mở, video tới cuối) */
+const autoFile = (l: Lesson) => l.kind === 'file' && !!l.path && ['pdf', 'image', 'video'].includes(fileKind(pathName(l.path)))
+
 /** Lý do bài tiếp còn khoá, theo bài đang mở */
 function lockWhy(l: Lesson, done: boolean, ex: ExamInfo | undefined) {
   if (done) return 'Học xong các bài trước để mở bài tiếp'
   if (l.kind === 'exam') return ex?.pass_pct ? `Cần đạt ${ex.pass_pct}% đề luyện để học tiếp` : 'Nộp đề luyện để học tiếp'
   if (isYt(l)) return 'Xem đủ 90% video để mở bài tiếp'
+  if (autoFile(l)) return 'Xem hết tệp để mở bài tiếp'
   return 'Đánh dấu đã học để mở bài tiếp'
 }
 
@@ -180,6 +184,7 @@ function TopicBlock({ gi, title, lessons, isDone, locked, lockedL, next, exams, 
 /** Dòng trạng thái xong bài dưới tiêu đề: tự tính (video YouTube, đề luyện) hoặc nút Đánh dấu đã học */
 function DoneLine({ l, done, ex, onMark, noSeek }: { l: Lesson; done: boolean; ex: ExamInfo | undefined; onMark: (l: Lesson, on: boolean) => void; noSeek?: boolean }) {
   if (l.kind === 'exam') return <p className="elc-done">{done ? <><span className="elc-chk yes">✓</span> Đã đạt đề luyện</> : <>Xong bài khi {ex?.pass_pct ? `đạt từ ${ex.pass_pct}% số câu đúng` : 'nộp bài'}</>}</p>
+  if (autoFile(l)) return <p className="elc-done">{done ? <><span className="elc-chk yes">✓</span> Đã học</> : 'Tự đánh dấu đã học khi em xem hết tệp (PDF: tới trang cuối)'}</p>
   if (isYt(l)) return <p className="elc-done">{done ? <><span className="elc-chk yes">✓</span> Đã học</> : 'Tự đánh dấu đã học khi em xem đủ 90% video' + (noSeek ? ' · không tua vượt phần đã xem' : '')}</p>
   return <p className="elc-done"><label className="elc-mark"><input type="checkbox" checked={done} onChange={e => onMark(l, e.target.checked)} /> Đánh dấu đã học</label></p>
 }
@@ -244,7 +249,7 @@ export function Due({ c, finished }: { c: Course; finished: boolean }) {
 }
 
 // Bài học dạng "Học liệu": lấy đường dẫn / tệp từ Kho học liệu qua course_lesson_material
-function LibraryLesson({ lesson }: { lesson: Lesson }) {
+function LibraryLesson({ lesson, onDone }: { lesson: Lesson; onDone: () => void }) {
   const [m, setM] = useState<Material | null | undefined>(undefined)
   const [err, setErr] = useState('')
   useEffect(() => {
@@ -256,9 +261,9 @@ function LibraryLesson({ lesson }: { lesson: Lesson }) {
   const emb = embedUrl(m.url)
   return <div className="libless">
     {(m.title !== lesson.title || m.summary) && <p>{m.title !== lesson.title && <b>{m.title}</b>}{m.summary && <><br /><small>{m.summary}</small></>}</p>}
+    {m.path && <FileViewer path={m.path} name={m.file_name || pathName(m.path)} allowDownload={lesson.allow_download !== false} onDone={onDone} />}
     {emb && <div className="video"><iframe src={emb} title={m.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen /></div>}
     <p className="tools">
-      {m.path && <button className="primary" onClick={() => openFile(m.path!)}>Mở tệp{m.file_name ? ': ' + m.file_name : ''}</button>}
       {m.url && !emb && <a className="primary btnlink" href={m.url} target="_blank" rel="noreferrer">Mở học liệu ↗</a>}
     </p>
     {!m.path && !m.url && <p className="sub">Học liệu chưa có tệp hay đường dẫn để mở.</p>}

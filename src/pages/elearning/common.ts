@@ -28,7 +28,9 @@ export type Course = { id: string; org_id: string; created_by: string | null; ti
   /** Bản nháp mới thay cho khoá nào (ban hành bản này thì khoá cũ tự lưu trữ) */
   replaces_id?: string | null }
 export type Lesson = { id: string; course_id: string; position: number; title: string; kind: 'video' | 'reading' | 'link' | 'exam' | 'file' | 'library'; url: string | null; body: string | null
-  exam_id: string | null; duration_min: number | null; path: string | null; library_item_id: string | null; topic_id?: string | null }
+  exam_id: string | null; duration_min: number | null; path: string | null; library_item_id: string | null; topic_id?: string | null
+  /** Học sinh được tải tệp về (219); tắt thì chỉ xem trong app */
+  allow_download?: boolean }
 // Chủ đề trong khoá học (course_topics, migration 127): khoá → chủ đề → bài học
 export type Topic = { id: string; course_id: string; position: number; title: string }
 // Nhóm bài theo chủ đề (theo thứ tự chủ đề, rồi thứ tự bài). Bài chưa xếp chủ đề nằm cuối; khoá chưa có chủ đề trả về 1 nhóm không tên.

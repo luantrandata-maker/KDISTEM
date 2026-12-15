@@ -145,7 +145,7 @@ export function CertTemplatesPage() {
   const [msg, setMsg] = useState('')
   const load = () => {
     supabase.from('certificate_templates').select('*').order('is_default', { ascending: false }).order('name').then(({ data, error }) => { if (error) setMsg(errText(error.message)); else setRows((data as Tpl[]) ?? []) })
-    supabase.from('training_programs').select('id, code, title, cert_template_id').neq('status', 'archived').order('code').then(({ data }) => setProgs((data as typeof progs) ?? []))
+    supabase.from('training_programs').select('id, code, title, cert_template_id').eq('is_library', false).neq('status', 'archived').order('code').then(({ data }) => setProgs((data as typeof progs) ?? []))
   }
   useEffect(() => { load(); supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data)) }, [])
   if (edit) return <TplForm t={edit} progs={progs} onBack={() => setEdit(null)} onDone={m => { setEdit(null); setMsg(m); load() }} />

@@ -4442,6 +4442,32 @@ delete from training_plans where name = 'ISO210 đợt';
 delete from training_programs where title = 'ISO210 gói Cơ bản';
 delete from training_competency_codes where name = 'ISO210 tiêu chí';
 
+-- ===== MD 218: kho mô-đun dùng chung =====
+select pg_temp.chk('admin_kb', 'MD 218: trường không tạo kho mô-đun', $q$select training_library_ensure()$q$, 'ERR');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_library_ensure()$q$, true);
+select pg_temp.chk('kdi', 'MD 218: có kho mô-đun', $q$select (training_library_id() is not null)::text$q$, 'true');
+select pg_temp.probe('kdi@iso-test.local', $q$with s as (insert into training_program_units (program_id, kind, seq, title, hours) values (training_library_id(), 'subject', 99, 'ISO218 mô-đun', 0) returning id)
+  insert into training_program_units (program_id, parent_id, kind, seq, title, hours) select training_library_id(), id, 'content', 1, 'ISO218 nội dung', 2 from s returning 1$q$, true);
+select pg_temp.probe('kdi@iso-test.local', $q$insert into training_programs (title, code, is_package) values ('ISO218 gói', 'ISO218', true) returning 1$q$, true);
+create temp table iso218 as select (select id from training_program_units where title = 'ISO218 mô-đun') m, (select id from training_programs where title = 'ISO218 gói') g;
+grant select on iso218 to public;
+select pg_temp.chk('kdi', 'MD 218: mô-đun mới Đang soạn, có mã MD-', $q$select mod_status || ':' || (mod_code ~ '^MD-\d+$')::text from training_program_units where id = (select m from iso218)$q$, 'draft:true');
+select pg_temp.chk('kdi', 'MD 218: mô-đun chưa ban hành thì không thêm vào gói', $q$select training_package_add_module(g, m) from iso218$q$, 'ERR*');
+select pg_temp.chk('admin_kb', 'MD 218: trường không ban hành mô-đun', $q$select training_module_publish(m) from iso218$q$, 'ERR');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_module_publish(m) from iso218$q$, true);
+select pg_temp.chk('kdi', 'MD 218: ban hành → v1', $q$select mod_status || ':' || mod_version from training_program_units where id = (select m from iso218)$q$, 'published:1');
+select pg_temp.chk('kdi', 'MD 218: không có thay đổi thì không ban hành lại', $q$select training_module_publish(m) from iso218$q$, 'ERR*');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_package_add_module(g, m) from iso218$q$, true);
+select pg_temp.chk('kdi', 'MD 218: gói có bản sao mô-đun + nội dung nối với kho', $q$select count(*) filter (where kind = 'subject' and source_id = (select m from iso218)) || ':' || count(*) filter (where kind = 'content' and source_id is not null) from training_program_units where program_id = (select g from iso218)$q$, '1:1');
+select pg_temp.chk('kdi', 'MD 218: không thêm trùng mô-đun', $q$select training_package_add_module(g, m) from iso218$q$, 'ERR*');
+select pg_temp.probe('kdi@iso-test.local', $q$update training_program_units set title = 'ISO218 nội dung sửa' where parent_id = (select m from iso218) returning 1$q$, true);
+select pg_temp.chk('kdi', 'MD 218: sửa nội dung sau ban hành = có thay đổi chưa ban hành', $q$select mod_dirty::text from training_program_units where id = (select m from iso218)$q$, 'true');
+select pg_temp.probe('kdi@iso-test.local', $q$select training_module_publish(m) from iso218$q$, true);
+select pg_temp.chk('kdi', 'MD 218: ban hành v2 cập nhật bản sao trong gói', $q$select (select mod_version || ':' || mod_dirty from training_program_units where id = (select m from iso218)) || ':' || (select title from training_program_units where program_id = (select g from iso218) and kind = 'content')$q$, '2:false:ISO218 nội dung sửa');
+delete from training_programs where id = (select g from iso218);
+delete from training_program_units where parent_id = (select m from iso218);
+delete from training_program_units where id = (select m from iso218);
+
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();
 select case when bool_and(ok) then 'PASS' else 'FAIL' end || ' ' || count(*) filter (where ok) || '/' || count(*) as "Tổng"

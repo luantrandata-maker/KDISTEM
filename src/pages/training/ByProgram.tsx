@@ -40,7 +40,7 @@ export function TrainingByProgram({ orgId, tools }: { orgId: string; tools?: Rea
   // Ba lượt tải chạy song song; nội dung và bài giảng tải theo trang (không bị cắt ở 1.000 dòng)
   useEffect(() => {
     Promise.all([
-      supabase.from('training_programs').select('id, code, title, ct_code, status, version_no').neq('status', 'archived').order('code'),
+      supabase.from('training_programs').select('id, code, title, ct_code, status, version_no').eq('is_library', false).neq('status', 'archived').order('code'),
       fetchAll(() => supabase.from('training_program_units').select('id, program_id, parent_id, kind, seq, title, hours').order('id')),
     ]).then(([p, u]) => { setProgs((p.data as TProg[]) ?? []); setUnits(((u.data ?? []) as TUnit[]).sort((a, b) => a.seq - b.seq)) })
   }, [])

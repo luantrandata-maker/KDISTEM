@@ -28,7 +28,7 @@ function useTrainingLib() {
   const [d, setD] = useState<Data | null>(null)
   useEffect(() => {
     Promise.all([
-      supabase.from('training_programs').select('id, code, title, status').neq('status', 'archived').order('code'),
+      supabase.from('training_programs').select('id, code, title, status').eq('is_library', false).neq('status', 'archived').order('code'),
       allUnits(),
       supabase.from('training_lessons').select('id, title, program_id, unit_id, status, content'),
     ]).then(([p, u, l]) => setD({ progs: (p.data as Prog[]) ?? [], units: ((u.data ?? []) as unknown as Unit[]).filter(x => x.kind === 'content'), lessons: (l.data as Lesson[]) ?? [] }))

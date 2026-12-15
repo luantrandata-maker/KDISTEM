@@ -1,5 +1,7 @@
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { TrackChip } from '../components/TrackName'
+import { TrackChip, TrackSelect } from '../components/TrackName'
+import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
+import { InfoTip } from '../components/InfoTip'
 import { supabase } from '../lib/supabase'
 import { useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
 import { trackName } from '../lib/stemTracks'
@@ -522,6 +524,7 @@ function ModuleForm({ m, onCancel, onSaved, onDelete, saveRef }: { m: ProgramMod
 }
 
 // ===== Danh mục học phần: KDI thêm, sửa, ẩn / hiện, xoá học phần; nhóm theo loại chương trình (chỉ loại có chia học phần) =====
+// Theo CLAUDE.md (15/12): bấm dòng → chi tiết chỉ xem (Ẩn ⇄ Hiện lại · ✎ · 🗑 trên đầu), ✎ mới thành form; lọc loại chương trình bằng Lọc theo cột
 type ModRow = ProgramModule & { nT: number; nP: number; pkgs: string[] }
 export function ModulesCatalog() {
   const { tracks } = useStemTracks()
@@ -531,8 +534,8 @@ export function ModulesCatalog() {
   const [topics, setTopics] = useState<ProgramTopic[]>([])
   const [pk, setPk] = useState<{ packages: ProgramPackage[]; items: PackageItem[] }>({ packages: [], items: [] })
   const [edit, setEdit] = useState<ProgramModule | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
-  const [tr, setTr] = useState('')
   const load = async () => {
     const [f, p] = await Promise.all([loadFrame(), loadPackages()])
     setMods(f.modules); setTopics(f.topics); setPk({ packages: p.packages, items: p.items }); setMsg(f.error || p.error)
@@ -540,17 +543,17 @@ export function ModulesCatalog() {
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data)); load() }, [])
   const split = tracks.filter(t => t.use_modules !== false)
   const order = new Map(split.map((t, i) => [t.code, i]))
-  const rows: ModRow[] = mods.filter(m => order.has(m.track_code) && (!tr || m.track_code === tr))
+  const rows: ModRow[] = mods.filter(m => order.has(m.track_code))
     .sort((a, b) => order.get(a.track_code)! - order.get(b.track_code)! || a.sort - b.sort || a.name.localeCompare(b.name, 'vi'))
     .map(m => {
       const ts = topics.filter(t => t.module_id === m.id)
       const used = new Set(pk.items.filter(i => i.module_id === m.id).map(i => i.package_id))
       return { ...m, nT: ts.length, nP: sum(ts), pkgs: pk.packages.filter(p => used.has(p.id)).map(p => p.name) }
     })
-  async function save(m: ProgramModule, patch: Partial<ProgramModule>) {
+  async function save(m: ProgramModule, patch: Partial<ProgramModule>): Promise<string | void> {
     const { data, error } = await supabase.from('program_modules').update(patch).eq('id', m.id).select('id')
-    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? '')))
-    if (!data?.length) return setMsg(frameErr('row-level'))
+    if (error) return frameErr(error.message + ' ' + (error.code ?? ''))
+    if (!data?.length) return frameErr('row-level')
     setMsg(''); load()
   }
   async function remove(m: ModRow | ProgramModule) {
@@ -560,46 +563,60 @@ export function ModulesCatalog() {
     const { data, error } = await supabase.from('program_modules').delete().eq('id', m.id).select('id')
     if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? '')))
     if (!data?.length) return setMsg(frameErr('row-level'))
-    setEdit(null); setMsg(''); load()
+    setEdit(null); setOpenId(null); setMsg(''); load()
   }
-  if (edit) return <ElView back="Học phần" onBack={() => setEdit(null)} title={<><TrackChip code={edit.track_code} /> {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}
+  const note = msg && <p className="msg" role="status">{msg}</p>
+  if (edit) return <ElView back={edit.id ? edit.name : 'Học phần'} onBack={() => setEdit(null)} title={<><TrackChip code={edit.track_code} /> {edit.id ? 'Sửa học phần' : 'Thêm học phần'}</>}
     actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => modSave.current?.()} />}>
-    {!edit.id && <label className="field" style={{ maxWidth: 360, marginBottom: 12 }}><span>Loại chương trình *</span>
-      <select value={edit.track_code} onChange={e => setEdit({ ...edit, track_code: e.target.value, sort: mods.filter(m => m.track_code === e.target.value).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })}>
-        {split.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select></label>}
+    {!edit.id && <section className="panel formgrid g3"><div className="field"><span>Loại chương trình *</span>
+      <TrackSelect value={edit.track_code} empty="— Chọn loại —" onChange={code => setEdit({ ...edit, track_code: code, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1 })} /></div></section>}
     <ModuleForm key={edit.track_code} m={edit} saveRef={modSave} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />
   </ElView>
+  const cur = openId ? rows.find(m => m.id === openId) : undefined
+  if (cur) return <ElView back="Học phần" onBack={() => setOpenId(null)} title={cur.name} sub={<TrackName code={cur.track_code} />}
+    actions={admin ? <><StatusSwitch {...onOffSteps(cur.active, `học phần "${cur.name}"`, v => save(cur, { active: v }), { on: 'Đang dùng', off: 'Ẩn', stop: 'Ẩn', back: 'Hiện lại' })} onError={setMsg} />
+      <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEdit(cur) }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>
+      : <Chip tone={cur.active ? 'good' : ''}>{cur.active ? 'Đang dùng' : 'Ẩn'}</Chip>}>
+    {note}
+    <div className="panel pdcard"><dl className="pddl">
+      <dt>Loại chương trình</dt><dd><TrackName code={cur.track_code} /></dd>
+      <dt>Mô tả</dt><dd>{cur.description || '—'}</dd>
+      <dt>Chủ đề/ Dự án</dt><dd>{cur.nT}</dd>
+      <dt>Số tiết</dt><dd>{cur.nP}</dd>
+      <dt>Gói đang dùng</dt><dd>{cur.pkgs.length ? cur.pkgs.join(', ') : 'Chưa gói nào'}</dd>
+      <dt>Thứ tự</dt><dd>{cur.sort}</dd>
+    </dl></div>
+  </ElView>
   const cols: Col<ModRow>[] = [
-    { key: 'name', label: 'Học phần', fixed: true, thClass: 'c-ttl', text: m => m.name,
-      cell: m => admin ? <button type="button" className="namelink" onClick={() => setEdit(m)}>{m.name}</button> : <b>{m.name}</b> },
-    { key: 'desc', label: 'Mô tả', text: m => m.description, cell: m => m.description ? <OneLine text={m.description} /> : <small className="sub">—</small> },
-    { key: 'nt', label: 'Chủ đề/ Dự án', text: m => String(m.nT), cell: m => m.nT },
-    { key: 'np', label: 'Số tiết', text: m => String(m.nP), cell: m => m.nP },
-    { key: 'pkg', label: 'Gói đang dùng', text: m => m.pkgs.join(', '), cell: m => m.pkgs.length ? m.pkgs.join(', ') : <small className="sub">Chưa gói nào</small> },
+    { key: 'name', label: 'Học phần', fixed: true, thClass: 'c-ttl', text: m => m.name, cell: m => <b>{m.name}</b> },
+    { key: 'ct', label: 'Loại chương trình', text: m => trackName(m.track_code), cell: m => <TrackName code={m.track_code} /> },
+    { key: 'desc', label: 'Mô tả', text: m => m.description, cell: m => m.description ? <OneLine text={m.description} /> : '—' },
+    { key: 'nt', label: 'Chủ đề/ Dự án', num: true, text: m => String(m.nT), cell: m => m.nT },
+    { key: 'np', label: 'Số tiết', num: true, text: m => String(m.nP), cell: m => m.nP },
+    { key: 'pkg', label: 'Gói đang dùng', values: m => m.pkgs, text: m => m.pkgs.join(', '), cell: m => m.pkgs.length ? m.pkgs.join(', ') : '—' },
     { key: 'st', label: 'Trạng thái', text: m => m.active ? 'Đang dùng' : 'Ẩn', cell: m => <Chip tone={m.active ? 'good' : ''}>{m.active ? 'Đang dùng' : 'Ẩn'}</Chip> },
   ]
-  const nHidden = rows.filter(m => !m.active).length
   const groupRows = (r: ModRow, prev: ModRow | undefined, span: number) => prev?.track_code === r.track_code ? null
     : <tr className="grprow"><td colSpan={span}>{chip(r.track_code)} <b>{tracks.find(t => t.code === r.track_code)?.name}</b> <small className="sub">· {rows.filter(x => x.track_code === r.track_code).length} học phần</small></td></tr>
   return <>
     {admin && <HeadAction><button type="button" className="primary ttadd" disabled={!split.length}
-      onClick={() => { const code = tr || split[0].code; setEdit({ id: '', track_code: code, name: '', description: '', periods: null, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true }) }}>+ Thêm học phần</button></HeadAction>}
-    {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable fit id="program-modules" rows={rows} rowKey={m => m.id} cols={cols} noun="học phần" groupRows={groupRows}
-      left={<select value={tr} onChange={e => setTr(e.target.value)} aria-label="Loại chương trình"><option value="">Loại CT: Tất cả</option>{split.map(t => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}</select>}
-      right={nHidden ? <small className="sub">{nHidden} học phần đang ẩn</small> : undefined}
-      rowMenu={admin ? m => [{ label: 'Sửa', onClick: () => setEdit(m) }, { label: m.active ? 'Ẩn' : 'Hiện lại', onClick: () => save(m, { active: !m.active }) }, { label: 'Xoá', danger: true, onClick: () => remove(m) }] : undefined}
+      onClick={() => { const code = split[0].code; setEdit({ id: '', track_code: code, name: '', description: '', periods: null, sort: mods.filter(m => m.track_code === code).reduce((x, m) => Math.max(x, m.sort), 0) + 1, active: true }) }}>+ Thêm học phần</button></HeadAction>}
+    {note}
+    <DataTable fit id="program-modules-v2" rows={rows} rowKey={m => m.id} cols={cols} noun="học phần" groupRows={groupRows} onRow={m => setOpenId(m.id)}
+      left={<InfoTip>Học phần ẩn không hiện khi thêm chủ đề hay ghép gói, chủ đề cũ vẫn giữ. Chỉ xoá được học phần chưa có chủ đề và chưa gói nào dùng.{admin ? '' : ' Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</InfoTip>}
       empty="Chưa có học phần." />
-    <p className="tablenote sub">Học phần ẩn không hiện khi thêm chủ đề hay ghép gói, chủ đề cũ vẫn giữ. Chỉ xoá được học phần chưa có chủ đề và chưa gói nào dùng.{admin ? '' : ' Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</p>
   </>
 }
 
 // ===== Danh mục nhóm vật tư (147): KDI thêm, sửa, xếp thứ tự; vật tư của chủ đề sẽ gắn vào các nhóm này =====
+// Theo CLAUDE.md (15/12): bấm dòng → chi tiết (Ngừng dùng ⇄ Dùng lại · ✎ · 🗑), form Huỷ · Lưu trên đầu, không chọn trạng thái trong form
 export function MaterialGroupsCatalog() {
   const [admin, setAdmin] = useState(false)
   const [rows, setRows] = useState<MaterialGroup[]>([])
   const [edit, setEdit] = useState<MaterialGroup | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
+  const grpSave = useRef<(() => void) | null>(null)
   const load = () => supabase.from('material_groups').select('*').order('sort').order('name')
     .then(({ data, error }) => { setRows((data ?? []) as MaterialGroup[]); setMsg(error ? frameErr(error.message + ' ' + (error.code ?? '')) : '') })
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data)); load() }, [])
@@ -608,63 +625,64 @@ export function MaterialGroupsCatalog() {
     const { data, error } = await supabase.from('material_groups').delete().eq('id', g.id).select('id')
     if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? '')))
     if (!data?.length) return setMsg(frameErr('row-level'))
-    setEdit(null); load()
+    setOpenId(null); load()
   }
-  async function setActive(g: MaterialGroup, v: boolean) {
-    if (!v && !confirm(`Ngừng dùng nhóm vật tư "${g.name}"?`)) return
+  async function setActive(g: MaterialGroup, v: boolean): Promise<string | void> {
     const { data, error } = await supabase.from('material_groups').update({ active: v }).eq('id', g.id).select('id')
-    if (error) return setMsg(frameErr(error.message + ' ' + (error.code ?? ''))); if (!data?.length) return setMsg('Chưa đổi được trạng thái: tài khoản không có quyền.'); load()
+    if (error) return frameErr(error.message + ' ' + (error.code ?? '')); if (!data?.length) return 'Chưa đổi được trạng thái: tài khoản không có quyền.'
+    load()
   }
-  if (edit) return <ElView back="Nhóm vật tư" onBack={() => setEdit(null)} title={edit.id ? 'Sửa nhóm vật tư' : 'Thêm nhóm vật tư'}>
-    <GroupForm g={edit} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} onDelete={edit.id ? () => remove(edit) : undefined} />
+  const note = msg && <p className="msg" role="status">{msg}</p>
+  if (edit) return <ElView back={edit.id ? edit.name : 'Nhóm vật tư'} onBack={() => setEdit(null)} title={edit.id ? 'Sửa nhóm vật tư' : 'Thêm nhóm vật tư'}
+    actions={<HeadSave onCancel={() => setEdit(null)} onSave={() => grpSave.current?.()} />}>
+    <GroupForm g={edit} saveRef={grpSave} onSaved={() => { setEdit(null); load() }} />
+  </ElView>
+  const cur = openId ? rows.find(g => g.id === openId) : undefined
+  if (cur) return <ElView back="Nhóm vật tư" onBack={() => setOpenId(null)} title={cur.name}
+    actions={admin ? <><StatusSwitch {...onOffSteps(cur.active, `nhóm vật tư "${cur.name}"`, v => setActive(cur, v))} onError={setMsg} />
+      <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEdit(cur) }, { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(cur) }]} /></>
+      : pill(cur.active)}>
+    {note}
+    <div className="panel pdcard"><dl className="pddl">
+      <dt>Thứ tự</dt><dd>{cur.sort}</dd>
+      <dt>Mô tả</dt><dd>{cur.description || '—'}</dd>
+    </dl></div>
   </ElView>
   const cols: Col<MaterialGroup>[] = [
-    { key: 'sort', label: 'TT', fixed: true, thClass: 'c-no', text: g => String(g.sort), cell: g => g.sort },
-    { key: 'name', label: 'Nhóm vật tư', fixed: true, thClass: 'c-ttl', text: g => g.name,
-      cell: g => admin ? <button type="button" className="namelink" onClick={() => setEdit(g)}>{g.name}</button> : <b>{g.name}</b> },
-    { key: 'desc', label: 'Mô tả', text: g => g.description, cell: g => g.description || <small className="sub">—</small> },
+    { key: 'sort', label: 'TT', fixed: true, num: true, thClass: 'c-no', text: g => String(g.sort), cell: g => g.sort },
+    { key: 'name', label: 'Nhóm vật tư', fixed: true, thClass: 'c-ttl', text: g => g.name, cell: g => <b>{g.name}</b> },
+    { key: 'desc', label: 'Mô tả', text: g => g.description, cell: g => g.description || '—' },
     { key: 'st', label: 'Trạng thái', text: g => g.active ? 'Đang dùng' : 'Ngừng dùng', cell: g => pill(g.active) },
   ]
   return <>
     {admin && <HeadAction><button type="button" className="primary ttadd"
       onClick={() => setEdit({ id: '', name: '', description: '', sort: rows.reduce((x, g) => Math.max(x, g.sort), 0) + 1, active: true })}>+ Thêm nhóm vật tư</button></HeadAction>}
-    {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable fit id="material-groups" rows={rows} rowKey={g => g.id} cols={cols} noun="nhóm"
-      rowMenu={admin ? g => [{ label: 'Sửa', onClick: () => setEdit(g) },
-        // Chuyển trạng thái một lần bấm (chốt 04/12)
-        { label: g.active ? 'Ngừng dùng' : 'Dùng lại', onClick: () => setActive(g, !g.active) }, { label: 'Xoá', danger: true, onClick: () => remove(g) }] : undefined} empty="Chưa có nhóm vật tư." />
-    <p className="tablenote sub">Nhóm vật tư dùng để chia vật tư, thiết bị của mỗi chủ đề (VD: Nhóm 1, Nhóm 2, Nhóm 3 hoặc theo loại). {admin ? 'Bấm tên nhóm để sửa; nút ⋮ cuối dòng để xoá.' : 'Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</p>
+    {note}
+    <DataTable fit id="material-groups-v2" rows={rows} rowKey={g => g.id} cols={cols} noun="nhóm" onRow={g => setOpenId(g.id)}
+      left={<InfoTip>Nhóm vật tư dùng để chia vật tư, thiết bị của mỗi chủ đề (VD: Nhóm 1, Nhóm 2, Nhóm 3 hoặc theo loại).{admin ? '' : ' Chỉ quản trị nền tảng KDI sửa được danh mục này.'}</InfoTip>}
+      empty="Chưa có nhóm vật tư." />
   </>
 }
 
-function GroupForm({ g, onCancel, onSaved, onDelete }: { g: MaterialGroup; onCancel: () => void; onSaved: () => void; onDelete?: () => void }) {
+function GroupForm({ g, saveRef, onSaved }: { g: MaterialGroup; saveRef: { current: (() => void) | null }; onSaved: () => void }) {
   const [f, setF] = useState(g)
-  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  async function save() {
+  saveRef.current = async () => {
     if (!f.name.trim()) return setErr('Nhập tên nhóm.')
-    setBusy(true); setErr('')
+    setErr('')
     const row = { name: f.name, description: f.description, sort: Number(f.sort) || 0, active: f.active }
     const { data, error } = f.id ? await supabase.from('material_groups').update(row).eq('id', f.id).select('id')
       : await supabase.from('material_groups').insert(row).select('id')
-    setBusy(false)
     if (error) return setErr(frameErr(error.message + ' ' + (error.code ?? '')))
     if (!data?.length) return setErr(frameErr('row-level'))
     onSaved()
   }
   return <section className="panel">
-    <div className="formgrid">
-      <label className="field"><span>Tên nhóm *</span><input value={f.name} maxLength={80} onChange={e => setF({ ...f, name: e.target.value })} /></label>
+    <div className="formgrid g3">
+      <label className="field s2"><span>Tên nhóm *</span><input value={f.name} maxLength={80} onChange={e => setF({ ...f, name: e.target.value })} /></label>
       <label className="field"><span>Thứ tự</span><input type="number" min={0} value={f.sort} onChange={e => setF({ ...f, sort: Number(e.target.value) })} /></label>
-      <label className="field"><span>Trạng thái</span><select value={f.active ? 'on' : 'off'} onChange={e => setF({ ...f, active: e.target.value === 'on' })}>
-        <option value="on">Đang dùng</option><option value="off">Ngừng dùng</option></select></label>
       <label className="field wide"><span>Mô tả</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
     </div>
     {err && <p className="warnline">{err}</p>}
-    <div className="actions" style={{ marginTop: 12 }}>
-      <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-      <button onClick={onCancel} disabled={busy}>Huỷ</button>
-      {onDelete && <button aria-label="Xoá" title="Xoá" className="abtn abdanger iconbtn" onClick={onDelete} disabled={busy}><Icon n="trash" size={17} /></button>}
-    </div>
   </section>
 }

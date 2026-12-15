@@ -1,23 +1,30 @@
 // Đầu trang chi tiết dùng chung (theo mẫu Chương trình giáo dục): nút ← nhỏ cạnh tiêu đề lớn (kèm phiên bản,
 // trạng thái…), nút thao tác cùng hàng, tóm tắt ngay dưới; Esc hoặc bấm tên trang trên đường dẫn để quay lại.
 // Nút quay lại mang class .pdclose: khi có nó, trang ẩn tab mục và khung danh sách (xem index.css).
-import { useContext, useEffect, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, type ReactNode } from 'react'
 import { ProDefault } from './ProTools'
 import { PageCrumb } from './PageCorner'
 
-/** Esc: quay lại (trừ khi đang gõ, đang mở hộp thoại / ngăn kéo / menu). */
+/** Esc: quay lại (trừ khi đang gõ, đang mở hộp thoại / ngăn kéo / menu).
+ *  Trang chi tiết lồng nhau (vd Danh mục › Môn học › Tink, 15/12): chỉ trang mở sau cùng quay lại, không lùi hai cấp một lần. */
+const escStack: { current: () => void }[] = []
+let escBound = false
+function onEsc(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented || !escStack.length) return
+  const t = e.target as HTMLElement | null
+  if (t?.closest('input, textarea, select, [contenteditable], dialog, [role=dialog], .drawerwrap, .menu, details[open]')) return
+  if (document.querySelector('dialog[open], [role=dialog], .drawerwrap')) return
+  escStack[escStack.length - 1].current()
+}
 export function useEscBack(onBack: () => void, enabled = true) {
+  const ref = useRef(onBack)
+  ref.current = onBack
   useEffect(() => {
     if (!enabled) return
-    const h = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      const t = e.target as HTMLElement | null
-      if (t?.closest('input, textarea, select, [contenteditable], dialog, [role=dialog], .drawerwrap, .menu, details[open]')) return
-      if (document.querySelector('dialog[open], [role=dialog], .drawerwrap')) return
-      onBack()
-    }
-    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
-  }, [onBack, enabled])
+    if (!escBound) { window.addEventListener('keydown', onEsc); escBound = true }
+    escStack.push(ref)
+    return () => { const i = escStack.lastIndexOf(ref); if (i >= 0) escStack.splice(i, 1) }
+  }, [enabled])
 }
 
 export function DetailHead({ back, onBack, title, extra, actions, sub }: {

@@ -224,9 +224,11 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved }: { mods: KUnit[]
 
 // ----- Trang bài học (kiểu chi tiết chủ đề PH1) -----
 type Draft = { title: string; hours: number; mode: Mode; has_test: boolean; detail: Detail }
-export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnly, back = 'Mô-đun & bài học' }: { l: KUnit; mod?: KUnit; uses: Use[]; onBack: () => void; onChanged: () => void; onDeleted: () => void
+export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnly, plain, back = 'Mô-đun & bài học' }: { l: KUnit; mod?: KUnit; uses: Use[]; onBack: () => void; onChanged: () => void; onDeleted: () => void
   /** Xem bài trong gói (bản đã ban hành gói đang giữ): không nút, không phiên bản */
-  readOnly?: boolean; back?: string }) {
+  readOnly?: boolean
+  /** Trường / Sở (G4 mục 4): không hiện số phiên bản bài, chỉ các phần đang có (không có nhãn thiếu) */
+  plain?: boolean; back?: string }) {
   const [vers, setVers] = useState<Ver[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
   const [snap, setSnap] = useState<Ver | null>(null)
@@ -247,6 +249,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
   const view: Draft = ed ?? (snap ? { title: snap.title, hours: snap.hours, mode: snap.mode, has_test: snap.has_test, detail: snap.detail ?? {} }
     : { title: l.title, hours: l.hours, mode: l.mode, has_test: l.has_test, detail: l.detail ?? {} })
   const d = view.detail, body = d.body ?? {}
+  const parts = plain ? PARTS.filter(p => partN(d, p.key) > 0) : PARTS
   const [stTxt, stCls] = lessonState(l)
   const canPub = !l.les_version || l.les_dirty
   const goto = (k: string) => { setCur(k); refs.current[k]?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
@@ -286,7 +289,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
   return <>
     <DetailHead back={back} onBack={() => { if (!ed || confirm('Bỏ các thay đổi chưa lưu?')) onBack() }}
       title={ed ? `Sửa ${l.title}` : l.title} sub={mod ? `${mod.title}${mod.mod_code ? ' · ' + mod.mod_code : ''}` : undefined}
-      extra={readOnly ? (l.les_version ? <small className="pdver">v{l.les_version}</small> : <span className="pill warn">KDI đang soạn</span>) : !ed && <span className={'pill ' + stCls}>{stTxt}</span>}
+      extra={plain && l.les_version ? undefined : readOnly ? (l.les_version ? <small className="pdver">v{l.les_version}</small> : <span className="pill warn">KDI đang soạn</span>) : !ed && <span className={'pill ' + stCls}>{stTxt}</span>}
       actions={ed ? <HeadSave onCancel={() => setEd(null)} onSave={busy ? undefined : save} /> : <ActionBar items={acts} />} />
     <div className="tconewrap">
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
@@ -300,7 +303,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
         <nav className="tctoc" aria-label="Mục lục bài"><div className="tctocin">
           <p className="tctoch">Mục lục</p>
           <button type="button" className={cur === 'ov' ? 'on' : ''} onClick={() => goto('ov')}><span className="tcst ov" aria-hidden>i</span>Thông tin chung</button>
-          {PARTS.map(p => { const n = partN(d, p.key); return <button key={p.key} type="button" className={cur === p.key ? 'on' : ''} onClick={() => goto(p.key)}>
+          {parts.map(p => { const n = partN(d, p.key); return <button key={p.key} type="button" className={cur === p.key ? 'on' : ''} onClick={() => goto(p.key)}>
             <span className={'tcst ' + (n ? 'y' : 'n')} aria-hidden>{n ? '✓' : '!'}</span>{p.label}<i>{p.key === 'test' ? (n ? '✓' : '–') : n || '–'}</i></button> })}
           {vers.length > 0 && <button type="button" className={cur === 'ver' ? 'on' : ''} onClick={() => goto('ver')}><span className="tcst ov" aria-hidden>v</span>Phiên bản<i>{vers.length}</i></button>}
         </div></nav>
@@ -329,7 +332,8 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
           </section>
           <div className="tcbox tcsix">
             <p className="tcsixh">Nội dung đào tạo</p>
-            {PARTS.map((p, i) => <section key={p.key} className="tcsec" ref={el => { refs.current[p.key] = el }}>
+            {!parts.length && <p className="tcempty">Bài chưa có học liệu.</p>}
+            {parts.map((p, i) => <section key={p.key} className="tcsec" ref={el => { refs.current[p.key] = el }}>
               <div className="tcsech"><span className="tcno">{i + 1}</span><h3>{p.label}</h3>
                 <small className={partN(d, p.key) ? 'sub' : 'tcnone'}>{p.key === 'test' ? (view.has_test ? (partN(d, 'test') ? (d.test?.kind === 'link' ? 'Làm qua link' : `${d.test?.qids?.length ?? 0} câu`) : 'Chưa có đề') : 'Bài không có test')
                   : partN(d, p.key) ? `${partN(d, p.key)} mục` : 'Chưa có'}</small></div>

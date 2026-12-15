@@ -110,7 +110,6 @@ const SurveyManager = lazy(() => import('./pages/surveys').then(m => ({ default:
 const MySurveys = lazy(() => import('./pages/surveys').then(m => ({ default: m.MySurveys })))
 const StudentMyCompetencies = lazy(() => import('./pages/competency').then(m => ({ default: m.StudentMyCompetencies })))
 const TeacherCompetencyProfile = lazy(() => import('./pages/competency').then(m => ({ default: m.TeacherCompetencyProfile })))
-const TrainingProgramsPage = lazy(() => import('./pages/training/Programs').then(m => ({ default: m.TrainingProgramsPage })))
 const TrainingPkgPage = lazy(() => import('./pages/training/Goi').then(m => ({ default: m.TrainingPkgPage })))
 const TrainingKhoPage = lazy(() => import('./pages/training/Kho').then(m => ({ default: m.TrainingLibraryPage })))
 const TrainingPlansPage = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.TrainingPlansPage })))
@@ -394,7 +393,8 @@ const SCHOOL: PageMap = {
   // Mô hình mới (chốt 04/12): gói của trường (chỉ xem) · chủ đề theo khối · danh mục gói KDI; gộp mục Gói STEM cũ
   'Chương trình giáo dục': SchoolEduProgram,
   'Hồ sơ Trường học': SchoolProfile,
-  'Chương trình đào tạo': TrainingProgramsPage,
+  // PH2 · G4 mục 4: gói đào tạo của KDI, chỉ xem (thay màn chương trình cũ)
+  'Chương trình đào tạo': (p: any) => <PageFrame><TrainingPkgPage go={p.go} view="school" /></PageFrame>,
   // PH2 · PR D (13/12): Đợt đào tạo (kế hoạch + lịch), Kết quả & chứng chỉ; trang cũ giữ cho liên kết cũ
   'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage], ['Lớp học ảo', SchoolVirtualClass]]} />,
   'Kết quả & chứng chỉ': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', TrainingCertificatesPage]]} />,
@@ -507,7 +507,7 @@ const DEPARTMENT: PageMap = {
   'Giám sát Đào tạo GV': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage], ['Đáp ứng chương trình giáo dục', EduReadinessPage]]} />,
   'Báo cáo đào tạo': framed(TrainingReportPage),
   'Đánh giá năng lực nhà giáo': AuthorityCompetencyTabs,
-  'Chương trình đào tạo': TrainingProgramsPage,
+  'Chương trình đào tạo': (p: any) => <PageFrame><TrainingPkgPage go={p.go} view="dept" /></PageFrame>,   // G4 mục 4: như trường; số trường chỉ tính trường thuộc Sở
   'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', TrainingPlansPage], ['Lịch đào tạo', TrainingCalendarPage], ['Giảng viên', TrainersPage]]} />,
   'Kết quả & chứng chỉ': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', TrainingCertificatesPage]]} />,
   'Lịch đào tạo': TrainingCalendarPage,

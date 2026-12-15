@@ -5326,6 +5326,8 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .pgcar{display:inline-block;width:calc(12px * var(--fz,1));color:var(--muted);font-size:calc(10px * var(--fz,1))}
 .pgobj{display:block;flex-basis:100%;margin-left:calc(16px * var(--fz,1));color:var(--muted);font-size:calc(12px * var(--fz,1));white-space:normal}
 .pgl{padding-left:calc(18px * var(--fz,1))}
+/* Trường / Sở: bài chưa ban hành lần nào, không mở được (G4 mục 4) */
+.pgoff{opacity:.55}.main .pgoffrow,.main .pgoffrow td{cursor:default}
 .pgact{display:inline-flex;gap:4px}.main .pgact button{min-height:0;height:calc(24px * var(--fz,1));padding:0 7px}
 .pgtop{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;margin:4px 0 8px}
 .pgout{background:#f3f6fa;border-radius:8px;padding:8px 12px}.pgout h4{margin:0 0 6px;font-size:calc(13px * var(--fz,1));color:var(--primary)}

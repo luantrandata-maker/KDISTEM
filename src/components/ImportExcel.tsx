@@ -1,14 +1,17 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Icon } from './Icon'
 import { type Column, readRows, mapRows, downloadXlsx } from '../lib/sheet'
 
 type Rec = Record<string, string> & { _line: number }
 
 // Nút "Nhập Excel" + "Tải file mẫu". Cột được nhận theo tiêu đề (không cần đúng thứ tự), chấp nhận .xlsx và .csv.
-export default function ImportExcel({ label = 'Nhập Excel', templateLabel = 'Tải file mẫu', columns, template, sample = [], onRecords, onMessage }: {
-  label?: string; templateLabel?: string; columns: Column[]; template: string; sample?: string[][]
+// menu: gộp thành một nút "Nhập từ file ▾" (Chọn file Excel… · Tải file mẫu), chốt 15/12
+export default function ImportExcel({ label = 'Nhập Excel', templateLabel = 'Tải file mẫu', columns, template, sample = [], onRecords, onMessage, menu }: {
+  label?: string; templateLabel?: string; columns: Column[]; template: string; sample?: string[][]; menu?: boolean
   onRecords: (rows: Rec[]) => Promise<string>; onMessage: (msg: string, isError?: boolean) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const box = useRef<HTMLDetailsElement>(null)
   async function pick(file: File) {
     setBusy(true)
     try {
@@ -21,6 +24,12 @@ export default function ImportExcel({ label = 'Nhập Excel', templateLabel = 'T
       onMessage('Không đọc được file: ' + (e instanceof Error ? e.message : String(e)), true)
     } finally { setBusy(false) }
   }
+  const input = <input type="file" hidden accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" disabled={busy}
+    onChange={e => { const f = e.target.files?.[0]; box.current?.removeAttribute('open'); if (f) pick(f); e.target.value = '' }} />
+  if (menu) return <details ref={box} className="distmore impmenu">
+    <summary aria-label={label}><Icon n="upload" size={15} /> {busy ? 'Đang nhập…' : label} ▾</summary>
+    <div className="distmenu"><label className="impitem">Chọn file Excel…{input}</label>
+      <button type="button" onClick={() => { box.current?.removeAttribute('open'); downloadXlsx(template, columns, sample) }}>{templateLabel}</button></div></details>
   return (
     <>
       <label className={'filebtn' + (busy ? ' busy' : '')}>{busy ? 'Đang nhập…' : label}

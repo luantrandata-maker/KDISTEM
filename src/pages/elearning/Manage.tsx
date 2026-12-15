@@ -1,10 +1,8 @@
 import { ViewToggle, useViewMode } from '../../components/ViewToggle'
-import { HeadAction, HeadTabs } from '../../components/PageFrame'
+import { HeadAction, HeadTabs, SubActSlot } from '../../components/PageFrame'
 import { TryButton, type TrySpec } from '../../components/ExamTryout'
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import { DataTable, SideSplit, type Col } from '../../components/DataTable'
-import { gridKey, gridPaste, gridMouseDown } from '../../components/sheetGrid'
-import { LongCell } from '../../components/LongCell'
 import { InfoTip } from '../../components/InfoTip'
 import { ExamQuestionsPanel } from '../../components/ExamQuestionsPanel'
 import { Icon } from '../../components/Icon'
@@ -436,7 +434,6 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const [open, setOpen] = useState<string | null>(null)
   const [hist, setHist] = useState<string | null>(null)
   // Khoá vừa tạo: mở thẳng trang chi tiết với ô thêm bài học sẵn sàng
-  const [fresh, setFresh] = useState<string | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const subjList = useSubjects().subjects
   // Quản trị hệ thống: thấy khoá học của tất cả đơn vị, sửa thẳng; lớp/nhóm theo đơn vị của khoá đang soạn
@@ -466,7 +463,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
     if (error) return setMsg([errText(error.message), true])
     if (id && !data?.length) return setMsg([NOT_OWNER, true])
     await load(); setForm(null)
-    if (newId) { setOpen(newId); setFresh(newId); setMsg(['Đã tạo khoá học. Thêm bài học ngay bên dưới.', false]) }
+    if (newId) { setOpen(newId); setMsg(['Đã tạo khoá học.', false]) }
     else setMsg(['Đã lưu khoá học.', false])
   }
   async function setStatus(c: Course, status: Course['status']): Promise<string | void> {
@@ -505,6 +502,8 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const [ctab, setCtab] = useState<'content' | 'prog'>('content'), [more, setMore] = useState(false)
   const [pc, setPc] = useState<{ n: number; late: number } | null>(null)
   const [preview, setPreview] = useState(false)
+  // Chỗ đặt nút "+ Thêm chủ đề" (HeadAction của dàn bài) ở góc phải hàng tab Nội dung · Tiến độ
+  const [slot, setSlot] = useState<HTMLSpanElement | null>(null)
   useEffect(() => { setCtab('content'); setMore(false); setPc(null); setPreview(false) }, [open])
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
   const [view, setView] = useViewMode('el-courses')
@@ -546,7 +545,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   // Chi tiết khoá học (bài học, tiến độ): trang riêng
   const cur = rows.find(c => c.id === open)
   if (cur) { const ls = lessons.filter(l => l.course_id === cur.id); const mine = cur.org_id === orgId || !!every
-    const back = () => { setOpen(null); setFresh(null); setMsg(null) }
+    const back = () => { setOpen(null); setMsg(null) }
     const tps = topics.filter(t => t.course_id === cur.id)
     const mins = ls.reduce((t, l) => t + (l.duration_min || 0), 0)
     const n = verNo(rows, cur), dr = draftChild(rows, cur), nw = newerOf(rows, cur), child = cur.status === 'draft' && !!cur.replaces_id && rows.some(r => r.id === cur.replaces_id)
@@ -574,9 +573,9 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
         <dl className="elcfacts">
           <div><dt>Môn</dt><dd>{courseSubjects(cur).join(', ') || '—'}</dd></div>
           <div><dt>Khối</dt><dd>{courseGrades(cur).join(', ') || '—'}</dd></div>
-          <div><dt>Giao cho</dt><dd>{(isSchool ? audienceText(cur, classes, groups).replace(/^Giao: /, '') : cur.shared ? 'Học sinh tất cả trường trực thuộc' : 'Chỉ đơn vị mình') || '—'}</dd></div>
+          <div><dt>Giao cho</dt><dd>{(isSchool ? audienceText(cur, classes, groups).replace(/^Giao: /, '') : cur.shared ? 'Học sinh · các trường trực thuộc' : 'Chỉ đơn vị mình') || '—'}</dd></div>
           <div><dt>Cách học</dt><dd>{cur.sequential ? 'Theo thứ tự' : 'Tự do'}</dd></div>
-          <div><dt>Hạn</dt><dd className={cur.due_at && +new Date(cur.due_at) < Date.now() ? 'late' : undefined}>{cur.due_at ? dt(cur.due_at) + (+new Date(cur.due_at) < Date.now() ? ' · đã qua' : '') : 'Không đặt'}</dd></div>
+          <div><dt>Hạn</dt><dd>{cur.due_at ? <>{dt(cur.due_at)}{+new Date(cur.due_at) < Date.now() && <> <span className="pill warn" title={cur.status === 'draft' ? 'Hạn đã qua: đổi hạn trước khi ban hành' : 'Hạn hoàn thành đã qua'}>Hạn đã qua</span></>}</> : 'Không đặt'}</dd></div>
           <div><dt>Đơn vị</dt><dd>{orgName(cur.org_id) || '—'}</dd></div>
           <div><dt>Ngày tạo</dt><dd>{new Date(cur.created_at).toLocaleDateString('vi-VN')}</dd></div>
         </dl>
@@ -585,8 +584,9 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
       <div className="panel elcbody">
         <div className="elctabs"><Tabs value={ctab} onChange={setCtab} items={[['content', `Nội dung · ${ls.length} bài${mins ? ` · ${mins} phút` : ''}`],
           ...(mine && cur.status !== 'draft' ? [['prog', `Tiến độ học sinh${pc ? ` · ${pc.n}` : ''}${pc?.late ? ` (${pc.late} quá hạn)` : ''}`] as ['prog', string]] : [])]} />
-          {ctab === 'content' && mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã ban hành nên không sửa trực tiếp. Bấm ✎ ở đầu trang để sửa trên bản đang soạn v{n + 1}; học sinh vẫn học v{n} tới khi ban hành.</InfoTip>}</div>
-        <div hidden={ctab !== 'content'}><LessonEditor key={cur.id} autoAdd={mine && fresh === cur.id && !ls.length} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></div>
+          {ctab === 'content' && mine && cur.status !== 'draft' && <InfoTip left label="Chỉ xem">Khoá đã ban hành nên không sửa trực tiếp. Bấm ✎ ở đầu trang để sửa trên bản đang soạn v{n + 1}; học sinh vẫn học v{n} tới khi ban hành.</InfoTip>}
+          <span className="elctabact" ref={setSlot} hidden={ctab !== 'content'} /></div>
+        <div hidden={ctab !== 'content'}><SubActSlot.Provider value={slot}><LessonEditor key={cur.id} course={cur} lessons={ls} topics={tps} exams={exams} progress={progress} editable={mine && cur.status === 'draft'} onChange={load} /></SubActSlot.Provider></div>
         {mine && cur.status !== 'draft' && <div hidden={ctab !== 'prog'}><CourseProgress key={cur.id + ls.length} course={cur} lessons={ls} topics={tps} onSummary={setPc} /></div>}
       </div>
     </> }
@@ -640,11 +640,11 @@ const EL_IMPORT: Column[] = [
 const normSub = (x: string | null | undefined) => (x ?? '').trim().toLowerCase()
 const MAT: Record<string, string> = { lesson_plan: 'Giáo án', worksheet: 'Phiếu học tập', image: 'Hình ảnh', video: 'Video', guide: 'Tài liệu hướng dẫn', document: 'Tài liệu', link: 'Đường dẫn' }
 
-function LessonEditor({ course, lessons, topics, exams, progress, editable, onChange, autoAdd }: { course: Course; lessons: Lesson[]; topics: Topic[]; exams: Exam[]; progress: Map<string, number>; editable: boolean; onChange: () => unknown; autoAdd?: boolean }) {
+function LessonEditor({ course, lessons, topics, exams, progress, editable, onChange }: { course: Course; lessons: Lesson[]; topics: Topic[]; exams: Exam[]; progress: Map<string, number>; editable: boolean; onChange: () => unknown }) {
   const [f, setF] = useState<Partial<Lesson> | null>(null)
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null)
-  // "Lưu & thêm bài tiếp": lưu xong mở ngay ô thêm bài mới cùng loại
-  const [more, setMore] = useState(false)
+  // Bài mới lưu xong: form mở sẵn trống để thêm bài tiếp, báo tên bài vừa thêm
+  const [added, setAdded] = useState('')
   const [round, setRound] = useState(0)
   const [file, setFile] = useState<File | null>(null)
   const [lib, setLib] = useState<LibOpt[] | null>(null)
@@ -661,16 +661,15 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
   const [loc, setLoc] = useState(lessons), [tloc, setTloc] = useState(topics)
   useEffect(() => setLoc(lessons), [lessons]); useEffect(() => setTloc(topics), [topics])
   const [drag, setDrag] = useState<string | null>(null), [over, setOver] = useState<string | null>(null)
-  const [cur, setCur] = useState(''), [q, setQ] = useState('')
+  const [q, setQ] = useState('')
   const groups = groupLessons(loc, tloc)
-  const lastTopic = groups.filter(g => g.topic).slice(-1)[0]?.topic?.id ?? null
   // Học liệu đã xuất bản trong Kho học liệu mà đơn vị thấy (chỉ loại "Học liệu": tệp / đường dẫn)
   useEffect(() => {
     if ((f?.kind === 'library' || lessons.some(l => l.kind === 'library')) && !lib)
       supabase.from('library_items').select('id, kind, title, subject, grades, owner_name, content').eq('status', 'published').in('kind', ['material', 'unit']).order('title').limit(3000)
         .then(({ data }) => setLib((data as LibOpt[]) ?? []))
   }, [f?.kind, lessons.length])
-  function edit(l: Partial<Lesson> | null) { setTf(null); setF(l); setRound(n => n + 1); setFile(null); setErr(''); setLibQ(''); setPick('material'); setUnitId('') }
+  function edit(l: Partial<Lesson> | null) { setTf(null); setF(l); setAdded(''); setRound(n => n + 1); setFile(null); setErr(''); setLibQ(''); setPick('material'); setUnitId('') }
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!f) return
     setBusy(true); setErr('')
@@ -699,7 +698,7 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
       await done()
     } catch (x: any) { setErr(x.message) } finally { setBusy(false) }
   }
-  async function done() { const k = f?.kind, t = f?.topic_id ?? null; await onChange(); edit(more && k ? { kind: k, title: '', topic_id: t } : null) }
+  async function done() { const k = f?.kind, t = f?.topic_id ?? null, isNew = !f?.id, nm = f?.title ?? ''; await onChange(); edit(isNew && k ? { kind: k, title: '', topic_id: t } : null); setAdded(isNew ? nm : '') }
   // Đặt bài vào chủ đề topicId, trước bài beforeId (null = cuối chủ đề); đánh lại thứ tự các bài trong chủ đề đó
   async function place(id: string, topicId: string | null, beforeId: string | null) {
     const l = loc.find(x => x.id === id); if (!l || id === beforeId) return
@@ -725,42 +724,20 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
   const unitList = (lib ?? []).filter(x => x.kind === 'unit' && subOk(x) && (!ln || x.title.toLowerCase().includes(ln)))
   const unitMats = (u?: LibOpt) => (u?.content.material_ids ?? []).filter(id => lib?.some(x => x.id === id && x.kind === 'material')).length
   const subName = courseSubjects(course).join(', ')
-  // ---- Dạng bảng như "Môn & bài học" của chương trình: chủ đề ở cột trái, bảng bài học phẳng bên phải ----
-  // cur: '' = tất cả, 'none' = chưa xếp chủ đề, còn lại là id chủ đề
+  // ---- Dàn bài kiểu Coursera (chốt 15/12): mỗi chủ đề một khối mở / gập, bài nằm trong, "+ Thêm bài" ở cuối từng chủ đề; phút theo chủ đề + dòng Tổng khoá ----
   const topicNo = new Map(groups.filter(g => g.topic).map((g, i) => [g.topic!.id, i + 1]))
-  const topicOf = (l: Lesson) => (l.topic_id && topicNo.has(l.topic_id) ? l.topic_id : null)
   const flat = groups.flatMap(g => g.lessons)
-  const selKey = cur && cur !== 'none' && !topicNo.has(cur) ? '' : cur
-  const inSel = selKey === '' ? flat : flat.filter(l => (topicOf(l) ?? 'none') === selKey)
-  const qq = q.trim().toLowerCase()
-  const shown = qq ? inSel.filter(l => l.title.toLowerCase().includes(qq)) : inSel
   const mins = (ls: Lesson[]) => ls.reduce((t, l) => t + (l.duration_min || 0), 0)
-  const cnt = (ls: Lesson[]) => `${ls.length} bài${mins(ls) ? ` · ${mins(ls)} phút` : ''}`
   const topicLabel = (id: string | null) => (id ? `Chủ đề ${topicNo.get(id)}: ${tloc.find(t => t.id === id)?.title ?? ''}` : 'Chưa xếp chủ đề')
-  const newIn = () => (selKey === 'none' ? null : selKey || lastTopic)
   async function removeLesson(l: Lesson) {
     if (!confirm(`Xoá bài "${l.title}"?`)) return
     await supabase.from('course_lessons').delete().eq('id', l.id); if (f?.id === l.id) edit(null); onChange()
   }
   const say = (text: string, bad = false) => setMsg({ text, bad })
   const nextPos = () => (loc.length ? Math.max(...loc.map(l => l.position)) + 1 : 1)
-  // Sửa thẳng một ô của bài (tên, loại, đường dẫn, thời lượng, ghi chú)
-  async function patch(l: Lesson, p: Partial<Lesson>) {
-    setLoc(ls => ls.map(x => (x.id === l.id ? { ...x, ...p } : x)))
-    const { error } = await supabase.from('course_lessons').update(p).eq('id', l.id)
-    if (error) { say(errText(error.message, '061'), true); setLoc(lessons); return false }
-    onChange(); return true
-  }
   const fixUrl = (v: string) => { const t = v.trim(); return !t ? '' : /^https?:\/\//i.test(t) ? t : 'https://' + t }
   const guessKind = (url: string): Lesson['kind'] => (/youtu\.?be|vimeo|drive\.google|\.mp4(\?|$)/i.test(url) ? 'video' : 'link')
   const minOf = (v: string) => { const n = Math.round(Number(String(v).replace(',', '.').replace(/[^\d.]/g, ''))); return Number.isFinite(n) && n >= 1 ? Math.min(600, n) : null }
-  // Đổi loại ngay trong bảng: Video ↔ Liên kết đổi luôn; loại cần chọn tệp / đề / học liệu thì mở chi tiết để chọn
-  function setKind(l: Lesson, kind: Lesson['kind']) {
-    if (kind === l.kind) return
-    if ((kind === 'video' || kind === 'link') && l.url) return patch(l, { kind })
-    if (kind === 'reading') return patch(l, { kind })
-    edit({ ...l, kind })
-  }
   // Thêm nhiều bài một lúc (dòng thêm mới, dán nhiều dòng, nhập Excel). Bài không có đường dẫn thành "Bài đọc" để soạn sau.
   type NewL = { title: string; kind?: Lesson['kind']; url?: string; dur?: number | null; body?: string | null; topic_id: string | null }
   async function insertMany(list: NewL[]) {
@@ -772,21 +749,9 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
     if (error) { say(errText(error.message, '061'), true); return 0 }
     await onChange(); return rows.length
   }
-  // ---- Dòng thêm bài cuối bảng ----
-  const [nd, setNd] = useState<{ kind: Lesson['kind']; title: string; url: string; dur: string; topic: string }>({ kind: 'video', title: '', url: '', dur: '', topic: '' })
-  const [paste, setPaste] = useState<string | null>(null)
-  const ndTopic = () => (nd.topic ? (nd.topic === 'none' ? null : nd.topic) : newIn())
+  // ---- Dán nhiều dòng vào ô Tên bài của form bài mới: mỗi dòng một bài ----
+  const [paste, setPaste] = useState<string | null>(null), [pasteTopic, setPasteTopic] = useState<string | null>(null)
   const needsPick = (k: Lesson['kind']) => k === 'file' || k === 'exam' || k === 'library'
-  async function addDraft() {
-    const t = nd.title.trim(); if (!t || busy) return
-    if (/\n/.test(t)) { setPaste(t); return }
-    if (needsPick(nd.kind)) { edit({ kind: nd.kind, title: t, topic_id: ndTopic(), duration_min: minOf(nd.dur) }); setNd(d => ({ ...d, title: '', url: '', dur: '' })); return }
-    if ((nd.kind === 'video' || nd.kind === 'link') && !nd.url.trim()) { say(`Bài ${LKIND[nd.kind]} cần đường dẫn. Dán đường dẫn vào ô "Nội dung".`, true); document.getElementById('el-new-url')?.focus(); return }
-    setBusy(true)
-    const n = await insertMany([{ title: t, kind: nd.kind, url: nd.url, dur: minOf(nd.dur), topic_id: ndTopic() }])
-    setBusy(false)
-    if (n) { setMsg(null); setNd(d => ({ ...d, title: '', url: '', dur: '' })); document.getElementById('el-new-title')?.focus() }
-  }
   const parseLines = (text: string) => text.split(/\r?\n/).map(l => l.split('\t')).map(c => {
     const title = (c[0] ?? '').replace(/^\s*(bài|bai)?\s*\d+\s*[.:)\-–]\s*/i, '').trim()
     const url = (c.slice(1).find(x => /^\s*(https?:\/\/|www\.)/i.test(x)) ?? '').trim()
@@ -794,26 +759,6 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
     return { title, url, dur }
   }).filter(r => r.title)
   const pasted = paste ? parseLines(paste) : []
-  // ---- Lưới kiểu Excel ----
-  const GC = ['title', 'url', 'dur', 'note'] as const
-  const onGridKey = gridKey(GC)
-  const byId = new Map(loc.map(l => [l.id, l]))
-  const onGridPaste = async (e: React.ClipboardEvent) => {
-    const lines = gridPaste(e, GC, ['note']); if (!lines) return
-    const extra: NewL[] = []
-    for (const { id, vals, fromFirst } of lines) {
-      const l = id ? byId.get(id) : undefined
-      if (!l) { if (fromFirst && vals.title) extra.push({ title: vals.title, url: vals.url, dur: minOf(vals.dur ?? ''), body: vals.note, topic_id: newIn() }); continue }
-      const p: Partial<Lesson> = {}
-      if (vals.title) p.title = vals.title.slice(0, 200)
-      if ('url' in vals && (l.kind === 'video' || l.kind === 'link') && vals.url) p.url = fixUrl(vals.url)
-      if ('dur' in vals) p.duration_min = minOf(vals.dur ?? '')
-      if ('note' in vals && l.kind !== 'reading') p.body = vals.note?.trim() || null
-      if (Object.keys(p).length) await patch(l, p)
-    }
-    if (extra.length) await insertMany(extra)
-    say(`Đã dán ${lines.length} dòng${extra.length ? `, thêm mới ${extra.length} bài` : ''}.`)
-  }
   // ---- Nhập Excel ----
   const KIND_OF = (s: string): Lesson['kind'] | undefined => { const t = s.trim().toLowerCase(); return (Object.entries(LKIND) as [Lesson['kind'], string][]).find(([k, v]) => v.toLowerCase() === t || k === t)?.[0] }
   async function importLessons(recs: (Record<string, string> & { _line: number })[]) {
@@ -879,133 +824,15 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
     if (l.kind === 'reading') return <span className="sub">{l.body ? 'Bài đọc' : 'Chưa soạn nội dung'}</span>
     return <span className="sub">—</span>
   }
-  const srcText = (l: Lesson) => l.kind === 'file' ? pathName(l.path ?? '') : l.kind === 'exam' ? examName(l.exam_id) ?? '' : l.kind === 'library' ? libName(l.library_item_id) ?? '' : l.url ?? ''
-  const srcEdit = (l: Lesson) => (l.kind === 'video' || l.kind === 'link')
-    ? <input key={l.id + (l.url ?? '')} className="slcell" data-gc="url" data-gr={l.id} defaultValue={l.url ?? ''} placeholder="https://…" aria-label={`Đường dẫn bài ${l.title}`}
-        onBlur={e => { const v = fixUrl(e.target.value); if (!v) { e.target.value = l.url ?? ''; return } if (v !== l.url) patch(l, { url: v }) }} />
-    : <button type="button" className="slopen" onClick={() => edit(l)} title="Mở chi tiết để chọn">{srcView(l, true)}<span className="slmore">{l.kind === 'reading' ? 'Soạn ›' : 'Chọn ›'}</span></button>
-  const kindSel = (l: Lesson) => <select className="slcell elkindsel" value={l.kind} aria-label={`Loại bài ${l.title}`} onChange={e => setKind(l, e.target.value as Lesson['kind'])}>
-    {Object.entries(LKIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-  const cols: Col<Lesson>[] = [
-    { key: 'no', label: '#', thClass: 'c-no', fixed: true, cell: l => <span className="sub">{(groups.find(g => g.lessons.includes(l))?.lessons.indexOf(l) ?? 0) + 1}</span> },
-    ...(selKey === '' && tloc.length ? [{ key: 'topic', label: 'Chủ đề', thClass: 'c-eltopic', text: (l: Lesson) => topicLabel(topicOf(l)),
-      cell: (l: Lesson) => editable
-        ? <select className="slcell eltopicsel" value={topicOf(l) ?? ''} title={topicLabel(topicOf(l))} aria-label={`Chủ đề của bài ${l.title}`} onChange={e => place(l.id, e.target.value || null, null)}>
-            {tGroups.map((g, i) => <option key={g.topic!.id} value={g.topic!.id}>Chủ đề {i + 1}</option>)}<option value="">Chưa xếp</option></select>
-        : <button type="button" className="slsubjlink" onClick={() => setCur(topicOf(l) ?? 'none')} title={topicLabel(topicOf(l))}>{topicOf(l) ? `Chủ đề ${topicNo.get(topicOf(l)!)}` : 'Chưa xếp'}</button> }] : []),
-    { key: 'kind', label: 'Loại', thClass: 'c-elkind', text: l => LKIND[l.kind] ?? l.kind, cell: l => editable ? kindSel(l) : <span className="pill">{LKIND[l.kind] ?? l.kind}</span> },
-    { key: 'title', label: 'Tên bài', thClass: 'c-title', fixed: true, text: l => l.title,
-      cell: l => editable ? <input key={l.id + l.title} className="slcell" data-gc="title" data-gr={l.id} defaultValue={l.title} aria-label={`Tên bài ${l.title}`} maxLength={200}
-        onBlur={e => { const v = e.target.value.trim(); if (!v) { e.target.value = l.title; return } if (v !== l.title) patch(l, { title: v }) }} /> : <b className="eltitle">{l.title}</b> },
-    { key: 'src', label: 'Nội dung', thClass: 'c-mat', text: srcText, cell: l => editable ? srcEdit(l) : srcView(l) },
-    { key: 'dur', label: 'Phút', thClass: 'c-elmin', text: l => l.duration_min ? String(l.duration_min) : '',
-      cell: l => editable ? <input key={l.id + (l.duration_min ?? '')} className="slcell" data-gc="dur" data-gr={l.id} inputMode="numeric" defaultValue={l.duration_min ?? ''} aria-label={`Thời lượng bài ${l.title} (phút)`}
-        onBlur={e => { const v = minOf(e.target.value); if (v !== (l.duration_min ?? null)) patch(l, { duration_min: v }) }} /> : l.duration_min ? `${l.duration_min}` : <span className="sub">—</span> },
-    { key: 'note', label: 'Ghi chú cho người học', thClass: 'c-outs', off: true, text: l => l.kind === 'reading' ? '' : l.body ?? '',
-      cell: l => l.kind === 'reading' ? <span className="sub">—</span> : editable
-        ? <LongCell key={l.id + (l.body ?? '')} value={l.body ?? ''} gc="note" gr={l.id} placeholder="Ghi chú cho người học" label={`Ghi chú bài ${l.title}`} onSave={v => { if (v !== (l.body ?? '')) patch(l, { body: v.trim() || null }) }} />
-        : l.body ? <small className="sub">{l.body}</small> : <span className="sub">—</span> },
-    { key: 'done', label: 'Đã học', thClass: 'c-eldur', off: true, text: l => String(progress.get(l.id) ?? 0), cell: l => <span className={progress.get(l.id) ? undefined : 'sub'}>{progress.get(l.id) ?? 0}</span> },
-    ...(editable ? [{ key: 'act', label: '', thClass: 'c-act', fixed: true, cell: (l: Lesson) =>
-      <span className="slact"><span className="sldrag" draggable title="Kéo để đổi vị trí hoặc thả vào chủ đề ở cột trái" aria-label={`Kéo ${l.title} để đổi vị trí`}
-        onDragStart={e => { setDrag(l.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.id); const tr = (e.target as HTMLElement).closest('tr'); if (tr) e.dataTransfer.setDragImage(tr, 20, 20) }}
-        onDragEnd={() => { setDrag(null); setOver(null) }}>⠿</span>
-        <button type="button" className="slgo" title="Mở chi tiết: loại bài, tệp, đề, học liệu, nội dung bài đọc" aria-label={`Mở chi tiết ${l.title}`} onClick={() => edit(l)}>›</button>
-        <button type="button" disabled={busy} aria-label={`Nhân bản bài ${l.title}`} title="Nhân bản: tạo ngay một bài giống hệt bên dưới" onClick={() => duplicate(l)}>⧉</button>
-        <button type="button" className="danger iconbtn" title="Xoá bài" aria-label={`Xoá ${l.title}`} onClick={() => removeLesson(l)}><Icon n="trash" size={15} /></button></span> }] : []),
-  ]
-  const navDrop = (topicId: string | null, t?: Topic) => editable ? {
-    onDragOver: (e: React.DragEvent) => { if (!drag) return; e.preventDefault(); setOver('nav:' + (topicId ?? 'none')) },
-    onDragLeave: () => setOver(o => (o === 'nav:' + (topicId ?? 'none') ? null : o)),
-    onDrop: (e: React.DragEvent) => { e.preventDefault(); const id = drag; setDrag(null); setOver(null); if (!id) return
-      if (id.startsWith('t:')) { if (t) dropTopic(id.slice(2), t) } else place(id, topicId, null) },
-  } : {}
-  const tGroups = groups.filter(g => g.topic), rest = groups.find(g => !g.topic)?.lessons ?? []
-  const navItem = (key: string, label: string, ls: Lesson[], t?: Topic) => <div key={key || '*'}
-    className={'slnavrow' + (selKey === key ? ' on' : '') + (over === 'nav:' + key ? ' eldrop' : '') + (drag === 't:' + key ? ' sldragging' : '')} {...(key ? navDrop(key === 'none' ? null : key, t) : {})}
-    draggable={editable && !!t && tf?.id !== t.id} onDragStart={t ? e => { setDrag('t:' + t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id) } : undefined}
-    onDragEnd={t ? () => { setDrag(null); setOver(null) } : undefined}>
-    {t && tf?.id === t.id
-      ? <input className="elnavin" autoFocus value={tf.title} maxLength={200} aria-label="Tên chủ đề" onChange={e => setTf({ ...tf, title: e.target.value })}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveTopicInline() } if (e.key === 'Escape') setTf(null) }} onBlur={saveTopicInline} />
-      : <button type="button" className={'slnavi' + (selKey === key ? ' on' : '')} onClick={() => setCur(key)}
-          onDoubleClick={editable && t ? () => setTf({ id: t.id, title: t.title }) : undefined} title={editable && t ? 'Bấm đúp để đổi tên · kéo để đổi thứ tự' : undefined}>
-          <span className="slnm">{label}</span><span className="slcnt">{key === '' && tloc.length ? `${tloc.length} chủ đề · ` : ''}{cnt(ls)}</span></button>}
-    {editable && t && tf?.id !== t.id && <button type="button" className="slnavx" title={`Xoá chủ đề ${t.title}`} aria-label={`Xoá chủ đề ${t.title}`} onClick={() => removeTopic(t, ls.length)}><Icon n="trash" size={14} /></button>}
-  </div>
-  // Chỉ xem (khoá đã ban hành / của cấp trên, chốt 15/12): bài nhóm theo chủ đề, mỗi chủ đề một dòng tiêu đề; không có cây chủ đề bên trái
-  const KIND_ICON: Record<Lesson['kind'], string> = { video: 'film', reading: 'book', link: 'link', exam: 'checkCircle', file: 'file', library: 'layers' }
-  if (!editable) return <div className="elread">
-    {!flat.length && <p className="sub">Khoá chưa có bài học.</p>}
-    {flat.length > 0 && <table className="slt elreadt"><thead><tr><th className="c-ic" /><th>Tên bài</th><th>Loại</th><th>Nội dung</th><th className="num">Phút</th><th className="num">Đã học</th></tr></thead>
-      <tbody>{groups.flatMap((g, gi) => [
-        ...(g.topic || groups.length > 1 ? [<tr key={'t' + gi} className="elgrp"><td colSpan={6}><b>{g.topic ? `Chủ đề ${gi + 1}: ${g.topic.title}` : 'Chưa xếp chủ đề'}</b> <span className="sub">· {cnt(g.lessons)}</span></td></tr>] : []),
-        ...g.lessons.map(l => <tr key={l.id}><td className="c-ic"><Icon n={KIND_ICON[l.kind] ?? 'file'} size={15} /></td><td><b className="eltitle">{l.title}</b></td>
-          <td className="sub">{LKIND[l.kind] ?? l.kind}</td><td className="elsrccell">{srcView(l)}</td><td className="num">{l.duration_min ?? '—'}</td>
-          <td className="num">{progress.get(l.id) ? `${progress.get(l.id)} HS` : '—'}</td></tr>)])}</tbody></table>}
-  </div>
-  const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addDraft() } }
-  return (<>
-    <div className="slwrap ellessons">
-      <nav className="slnav" aria-label="Chủ đề trong khoá học">
-        {navItem('', 'Tất cả', flat)}
-        {tGroups.map((g, i) => navItem(g.topic!.id, `${i + 1}. ${g.topic!.title}`, g.lessons, g.topic!))}
-        {tGroups.length > 0 && rest.length > 0 && navItem('none', 'Chưa xếp chủ đề', rest)}
-        {editable && (tf && !tf.id ? <div className="sladdbox">
-            <input className="elnavin" autoFocus value={tf.title} maxLength={200} placeholder={`Tên chủ đề ${tloc.length + 1}`} aria-label="Tên chủ đề mới"
-              onChange={e => setTf({ ...tf, title: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveTopicInline() } if (e.key === 'Escape') setTf(null) }} />
-            <small className="sub">Enter để thêm, thêm tiếp được ngay</small>
-            <button type="button" className="linkbtn" onClick={() => setTf(null)}>Xong</button></div>
-          : <button type="button" className="sladdsubj" onClick={() => setTf({ title: '' })}>+ Thêm chủ đề</button>)}
-      </nav>
-      <div className="slmain" onKeyDown={editable ? onGridKey : undefined} onPaste={editable ? onGridPaste : undefined} onMouseDown={editable ? gridMouseDown : undefined}>
-        <DataTable id="el-lessons-v3" simple rows={shown} rowKey={l => l.id} className={editable ? 'slt slgrid' : 'slt'} cols={cols}
-          rowProps={editable ? l => ({ className: drag === l.id ? 'sldragging' : over === l.id && drag ? 'slover' : undefined,
-            onDragOver: e => { if (!drag || drag.startsWith('t:')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== l.id) setOver(l.id) },
-            onDrop: e => { e.preventDefault(); const id = drag; setDrag(null); setOver(null); if (id && !id.startsWith('t:') && id !== l.id) place(id, topicOf(l), l.id) } }) : undefined}
-          empty={<small className="sub">{inSel.length ? 'Không có bài nào khớp ô tìm.' : !lessons.length && !topics.length
-            ? `Khoá chưa có bài học.${editable ? ' Gõ tên bài ở dòng dưới (dán nhiều dòng để thêm nhiều bài) hoặc Nhập Excel. Có thể tạo chủ đề trước ở cột trái.' : ''}`
-            : selKey && selKey !== 'none' ? `Chủ đề chưa có bài.${editable ? ' Gõ tên bài ở dòng dưới hoặc kéo bài từ chủ đề khác thả vào chủ đề này ở cột trái.' : ''}` : 'Chưa có bài.'}</small>}
-          left={<input placeholder={selKey && selKey !== 'none' ? `Tìm bài trong chủ đề ${topicNo.get(selKey)}…` : 'Tìm bài…'} value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm bài" />}
-          right={editable ? <ImportExcel label="⇪ Nhập Excel" columns={EL_IMPORT} template="Mau-bai-hoc-e-learning" onRecords={importLessons} onMessage={(m, bad) => say(m, bad)}
-            sample={[['Làm quen với lập trình', 'Video', 'Mở đầu', 'https://www.youtube.com/watch?v=…', '5', ''], ['Làm quen với lập trình', 'Liên kết', 'Tài liệu bài 1', 'https://…', '', 'Đọc trước khi lên lớp'], ['Cảm biến', 'Bài đọc', 'Cảm biến là gì', '', '10', '']]} /> : undefined}
-          foot={editable ? (keys: string[]) => {
-            const topicSel = <select value={nd.topic || (newIn() ?? 'none')} onChange={e => setNd({ ...nd, topic: e.target.value })} aria-label="Chủ đề của bài mới">
-              {tGroups.map((g, i) => <option key={g.topic!.id} value={g.topic!.id}>Chủ đề {i + 1}</option>)}<option value="none">Chưa xếp</option></select>
-            const linky = nd.kind === 'video' || nd.kind === 'link'
-            const cellOf = (k: string) => k === 'topic' ? topicSel
-              : k === 'kind' ? <select value={nd.kind} disabled={busy} onChange={e => setNd({ ...nd, kind: e.target.value as Lesson['kind'] })} aria-label="Loại bài mới">{Object.entries(LKIND).map(([kk, v]) => <option key={kk} value={kk}>{v}</option>)}</select>
-              : k === 'title' ? <div className="slnewrow">{!keys.includes('topic') && selKey === '' && tGroups.length > 0 ? topicSel : null}<input id="el-new-title" className="slnt" data-gc="title" value={nd.title} disabled={busy} autoFocus={autoAdd}
-                  placeholder="+ Tên bài mới (dán nhiều dòng để thêm nhiều bài)" aria-label="Tên bài mới" maxLength={2000}
-                  onChange={e => setNd({ ...nd, title: e.target.value })} onKeyDown={enter}
-                  onPaste={e => { const t = e.clipboardData.getData('text'); if (/\n/.test(t.trim())) { e.preventDefault(); setPaste(t) } }} /></div>
-              : k === 'src' ? (linky ? <input id="el-new-url" data-gc="url" value={nd.url} disabled={busy} placeholder="Đường dẫn https://…" aria-label="Đường dẫn bài mới" onChange={e => setNd({ ...nd, url: e.target.value })} onKeyDown={enter} />
-                : <small className="sub">{nd.kind === 'reading' ? 'Soạn nội dung sau khi thêm (›)' : 'Thêm xong chọn trong chi tiết'}</small>)
-              : k === 'dur' ? <input className="slnp" data-gc="dur" value={nd.dur} disabled={busy} placeholder="Phút" inputMode="numeric" aria-label="Thời lượng bài mới (phút)" onChange={e => setNd({ ...nd, dur: e.target.value })} onKeyDown={enter} />
-              : k === 'act' ? <button type="button" className="primary" disabled={busy || !nd.title.trim()} onClick={addDraft}>+ Thêm</button>
-              : null
-            return <tfoot><tr className="slnew">{keys.map(k => <td key={k}>{cellOf(k)}</td>)}</tr></tfoot>
-          } : undefined} />
-        {msg && <small className={msg.bad ? 'msg' : 'sub'} role="status">{msg.text}</small>}
-        {editable && <div className="infotiprow"><InfoTip up label="Cách nhập nhanh">Gõ thẳng vào ô như Excel: Enter hoặc ↑↓ để sang dòng, ←→ ở đầu/cuối ô để sang cột, Esc để huỷ sửa. Chép một vùng ô trong Excel (Tên bài · Đường dẫn · Phút) rồi dán vào ô bất kỳ để điền nhiều dòng, dòng thừa thành bài mới. Bài có đường dẫn YouTube / Google Drive tự là Video, đường dẫn khác là Liên kết, không có đường dẫn là Bài đọc. Kéo ⠿ để đổi thứ tự hoặc thả vào chủ đề ở cột trái; bấm đúp tên chủ đề để đổi tên, kéo chủ đề để đổi thứ tự.</InfoTip></div>}
-      </div>
-    </div>
-    {paste !== null && <Drawer title="Dán danh sách bài" onClose={() => setPaste(null)} closeOnOutside={false}
-      actions={<><button type="button" className="primary" disabled={!pasted.length || busy} onClick={async () => { setBusy(true); const n = await insertMany(pasted.map(r => ({ ...r, topic_id: ndTopic() }))); setBusy(false); if (n) { setPaste(null); setNd(d => ({ ...d, title: '' })); say(`Đã thêm ${n} bài.`) } }}>Thêm {pasted.length} bài</button>
-        <button type="button" onClick={() => setPaste(null)}>Huỷ</button></>}>
-      <p className="sub" style={{ marginTop: 0 }}>Mỗi dòng một bài, vào <b>{topicLabel(ndTopic())}</b>. Dán thẳng từ Excel / Word được, các cột: <b>Tên bài · Đường dẫn · Phút</b> (chỉ tên là bắt buộc). Có đường dẫn YouTube / Drive là Video, đường dẫn khác là Liên kết, không có là Bài đọc.</p>
-      <textarea autoFocus rows={8} value={paste} onChange={e => setPaste(e.target.value)} placeholder={'Mở đầu\thttps://www.youtube.com/watch?v=…\t5\nTài liệu bài 1\thttps://…'} style={{ width: '100%', fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 'calc(13px * var(--fz,1))' }} aria-label="Danh sách bài" />
-      {pasted.length > 0 && <div className="wrap" style={{ marginTop: 10 }}><table>
-        <thead><tr><th>Tên bài</th><th>Loại</th><th>Đường dẫn</th><th>Phút</th></tr></thead>
-        <tbody>{pasted.map((r, i) => <tr key={i}><td>{r.title}</td><td>{LKIND[r.url ? guessKind(fixUrl(r.url)) : 'reading']}</td><td><small>{r.url || '—'}</small></td><td>{r.dur ?? '—'}</td></tr>)}</tbody>
-      </table></div>}
-    </Drawer>}
-    {f && <Drawer closeOnOutside={false} onClose={() => edit(null)} title={f.id ? 'Sửa bài: ' + (lessons.find(x => x.id === f.id)?.title ?? '') : (() => { const gi = groups.findIndex(g => (g.topic?.id ?? null) === (f.topic_id ?? null)), g = groups[gi]
-        return `Bài mới${g?.topic ? ` · Chủ đề ${gi + 1}` : ''} (bài ${(g?.lessons.length ?? 0) + 1})` })()}><form key={round} className="formgrid" onSubmit={save}>
+  // Form bài (chốt 15/12): mở ngăn bên phải, Huỷ · Lưu trên đầu; bài mới lưu xong mở sẵn form trống cùng loại, cùng chủ đề để thêm tiếp
+  const lessonForm = f && <Drawer closeOnOutside={false} onClose={() => edit(null)} actions={<><button type="button" onClick={() => edit(null)}>Huỷ</button><button className="primary" form="elform" disabled={busy}>{busy ? (file ? 'Đang tải tệp lên…' : 'Đang lưu…') : 'Lưu'}</button></>} title={f.id ? 'Sửa bài: ' + (lessons.find(x => x.id === f.id)?.title ?? '') : (() => { const gi = groups.findIndex(g => (g.topic?.id ?? null) === (f.topic_id ?? null)), g = groups[gi]
+        return `Bài mới${g?.topic ? ` · Chủ đề ${gi + 1}` : ''} (bài ${(g?.lessons.length ?? 0) + 1})` })()}><form id="elform" key={round} className="formgrid" onSubmit={save}>
+        {added && !f.id && <p className="sub wide" role="status">Đã thêm bài “{added}”. Điền tiếp bài sau hoặc bấm Huỷ để đóng.</p>}
         <label className="field"><span>Loại bài</span><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value as Lesson['kind'] })}>{Object.entries(LKIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         {topics.length > 0 && <label className="field"><span>Chủ đề</span><select value={f.topic_id ?? ''} onChange={e => setF({ ...f, topic_id: e.target.value || null })}>
           {groups.filter(g => g.topic).map((g, i) => <option key={g.topic!.id} value={g.topic!.id}>Chủ đề {i + 1}: {g.topic!.title}</option>)}<option value="">Chưa xếp chủ đề</option></select></label>}
-        {!(f.kind === 'library' && pick === 'unit' && !f.id) && <label className="field wide"><span>Tên bài *</span><input required autoFocus={!f.id} value={f.title ?? ''} onChange={e => setF({ ...f, title: e.target.value })} /></label>}
+        {!(f.kind === 'library' && pick === 'unit' && !f.id) && <label className="field wide"><span>Tên bài *</span><input required autoFocus={!f.id} value={f.title ?? ''} onChange={e => setF({ ...f, title: e.target.value })}
+          onPaste={f.id ? undefined : e => { const t = e.clipboardData.getData('text'); if (/\n/.test(t.trim())) { e.preventDefault(); setPasteTopic(f.topic_id ?? null); setPaste(t); edit(null) } }} /></label>}
         {(f.kind === 'video' || f.kind === 'link') && <label className="field wide"><span>Đường dẫn *</span><input required type="url" value={f.url ?? ''} onChange={e => setF({ ...f, url: e.target.value })} placeholder={f.kind === 'video' ? 'https://www.youtube.com/watch?v=… hoặc Google Drive' : 'https://…'} /></label>}
         {f.kind === 'exam' && <label className="field wide"><span>Đề luyện *</span><select required value={f.exam_id ?? ''} onChange={e => setF({ ...f, exam_id: e.target.value })}><option value="">Chọn đề đã ban hành…</option>{exams.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
         {f.kind === 'file' && <label className="field wide"><span>Tệp (PDF, Word, PowerPoint, hình ảnh… tối đa {MAX_FILE_MB} MB) *</span>
@@ -1031,9 +858,105 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
         <label className="field wide"><span>{f.kind === 'reading' ? 'Nội dung bài đọc (Markdown) *' : 'Ghi chú cho người học'}</span><textarea rows={f.kind === 'reading' ? 8 : 2} required={f.kind === 'reading'} value={f.body ?? ''} onChange={e => setF({ ...f, body: e.target.value })} /></label>
         <label className="field"><span>Thời lượng (phút)</span><input type="number" min={1} max={600} value={f.duration_min ?? ''} onChange={e => setF({ ...f, duration_min: e.target.value ? Number(e.target.value) : null })} /></label>
         {err && <p className="msg">{err}</p>}
-        <div className="actions wide"><button className="primary" disabled={busy} onClick={() => setMore(false)}>{busy ? (file ? 'Đang tải tệp lên…' : 'Đang lưu…') : 'Lưu bài học'}</button>
-          {!f.id && <button disabled={busy} onClick={() => setMore(true)}>Lưu & thêm bài tiếp</button>}<button type="button" onClick={() => edit(null)}>Huỷ</button></div>
-      </form></Drawer>}
+      </form></Drawer>
+  // Tóm tắt nội dung trên dòng bài (dàn bài soạn): bấm dòng mở form nên không có link bên trong
+  const empty = (l: Lesson) => ((l.kind === 'video' || l.kind === 'link') && !l.url) || (l.kind === 'file' && !l.path) || (l.kind === 'exam' && !l.exam_id) || (l.kind === 'library' && !l.library_item_id) || (l.kind === 'reading' && !l.body?.trim())
+  const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]
+  const srcSum = (l: Lesson) => empty(l) ? <span className="pill warn">Chưa có nội dung</span>
+    : <span className="sub">{LKIND[l.kind] ?? l.kind}{l.kind === 'video' || l.kind === 'link' ? ' · ' + host(l.url!) : l.kind === 'file' ? ' · ' + pathName(l.path!) : l.kind === 'exam' ? ' · ' + (examName(l.exam_id) ?? '') : l.kind === 'library' ? ' · ' + (libName(l.library_item_id) ?? '') : ''}</span>
+  const KIND_ICON: Record<Lesson['kind'], string> = { video: 'film', reading: 'book', link: 'link', exam: 'checkCircle', file: 'file', library: 'layers' }
+  const tGroups = groups.filter(g => g.topic)
+  const [closed, setClosed] = useState<Set<string>>(new Set())
+  const toggle = (k: string) => setClosed(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  const keys = groups.map(g => g.topic?.id ?? 'none'), allShut = keys.length > 0 && keys.every(k => closed.has(k))
+  const qq = q.trim().toLowerCase(), match = (l: Lesson) => !qq || l.title.toLowerCase().includes(qq)
+  const addLesson = (topic_id: string | null) => edit({ kind: 'video', title: '', topic_id })
+  const dropTo = (topicId: string | null, beforeId: string | null) => ({
+    onDragOver: (e: React.DragEvent) => { if (!drag) return; e.preventDefault(); e.stopPropagation(); const k = beforeId ?? 'sec:' + (topicId ?? 'none'); if (over !== k) setOver(k) },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); const id = drag; setDrag(null); setOver(null); if (!id) return
+      if (id.startsWith('t:')) { const t = tloc.find(x => x.id === topicId); if (t) dropTopic(id.slice(2), t) } else if (id !== beforeId) place(id, topicId, beforeId) },
+  })
+  const row = (l: Lesson, i: number, topicId: string | null) => <div key={l.id} className={'elolr' + (editable ? ' clickrow' : '') + (drag === l.id ? ' sldragging' : '') + (over === l.id && drag ? ' slover' : '')}
+    {...(editable ? { role: 'button', tabIndex: 0, onClick: () => edit(l), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' && e.target === e.currentTarget) edit(l) },
+      draggable: true, onDragStart: (e: React.DragEvent) => { setDrag(l.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', l.id) },
+      onDragEnd: () => { setDrag(null); setOver(null) }, ...dropTo(topicId, l.id) } : {})}>
+    {editable && <span className="sldrag" title="Kéo để đổi thứ tự hoặc chuyển sang chủ đề khác" aria-hidden>⠿</span>}
+    <span className="elolno">{i + 1}</span>
+    <span className="elolic"><Icon n={KIND_ICON[l.kind] ?? 'file'} size={15} /></span>
+    <span className="elolt" title={l.title}>{l.title}</span>
+    <span className="elolsrc">{editable ? srcSum(l) : srcView(l)}</span>
+    <span className="elolmin">{l.duration_min ? `${l.duration_min} phút` : '—'}</span>
+    {!editable && <span className="elolhs">{progress.get(l.id) ? `${progress.get(l.id)} HS đã học` : '—'}</span>}
+    {editable && <span className="elolact" onClick={e => e.stopPropagation()}>
+      <button type="button" className="iconbtn" disabled={busy} aria-label={`Nhân bản bài ${l.title}`} title="Nhân bản: tạo bài giống hệt ngay bên dưới" onClick={() => duplicate(l)}><Icon n="copy" size={15} /></button>
+      <button type="button" className="danger iconbtn" title="Xoá bài" aria-label={`Xoá ${l.title}`} onClick={() => removeLesson(l)}><Icon n="trash" size={15} /></button></span>}
+  </div>
+  const topicInput = (id?: string) => <input className="elnavin" autoFocus value={tf?.title ?? ''} maxLength={200} placeholder={id ? 'Tên chủ đề' : `Tên chủ đề ${tloc.length + 1}, Enter để thêm`} aria-label="Tên chủ đề"
+    onClick={e => e.stopPropagation()} onChange={e => setTf({ id, title: e.target.value })}
+    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveTopicInline() } if (e.key === 'Escape') setTf(null) }} onBlur={saveTopicInline} />
+  const section = (g: { topic: Topic | null; lessons: Lesson[] }) => {
+    const t = g.topic, k = t?.id ?? 'none', ls = g.lessons.filter(match)
+    if (!t && !g.lessons.length && tGroups.length) return null
+    if (qq && !ls.length) return null
+    const shut = closed.has(k) && !qq, m = mins(g.lessons)
+    return <section key={k} className={'elols' + (over === 'sec:' + k && drag ? ' eldrop' : '')} {...(editable ? dropTo(t?.id ?? null, null) : {})}>
+      {(t || tGroups.length > 0) && <header className="elolh" draggable={editable && !!t && tf?.id !== t.id}
+        onDragStart={t ? e => { setDrag('t:' + t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id) } : undefined}
+        onDragEnd={() => { setDrag(null); setOver(null) }}>
+        <button type="button" className="elolx" aria-expanded={!shut} aria-label={shut ? 'Mở chủ đề' : 'Gập chủ đề'} onClick={() => toggle(k)}><Icon n={shut ? 'chevRight' : 'chevDown'} size={14} /></button>
+        {t && tf?.id === t.id ? topicInput(t.id)
+          : <b className="elolht" title={t ? `Chủ đề ${topicNo.get(t.id)}. ${t.title}` : undefined} onClick={() => toggle(k)}>{t ? `Chủ đề ${topicNo.get(t.id)}. ${t.title}` : 'Chưa xếp chủ đề'}</b>}
+        <span className="sub nw">{g.lessons.length} bài</span>
+        <b className="elolmin">{m ? `${m} phút` : '—'}</b>
+        {editable && (t ? <span className="elolact">
+          <button type="button" className="iconbtn" title="Đổi tên chủ đề" aria-label={`Đổi tên chủ đề ${t.title}`} onClick={() => setTf({ id: t.id, title: t.title })}><Icon n="pencil" size={15} /></button>
+          <button type="button" className="danger iconbtn" title="Xoá chủ đề" aria-label={`Xoá chủ đề ${t.title}`} onClick={() => removeTopic(t, g.lessons.length)}><Icon n="trash" size={15} /></button></span> : <span className="elolact" />)}
+      </header>}
+      {!shut && <>
+        {ls.map((l, i) => row(l, i, t?.id ?? null))}
+        {!g.lessons.length && !editable && <p className="sub elolnone">Chủ đề chưa có bài.</p>}
+        {editable && !qq && <button type="button" className="eloladd" onClick={() => addLesson(t?.id ?? null)}>+ Thêm bài</button>}
+      </>}
+    </section>
+  }
+  const importBtn = (menu: boolean) => <ImportExcel menu={menu} label={menu ? 'Nhập từ file' : 'Chọn file Excel'} columns={EL_IMPORT} template="Mau-bai-hoc-e-learning" onRecords={importLessons} onMessage={(m, bad) => say(m, bad)}
+    sample={[['Làm quen với lập trình', 'Video', 'Mở đầu', 'https://www.youtube.com/watch?v=…', '5', ''], ['Làm quen với lập trình', 'Liên kết', 'Tài liệu bài 1', 'https://…', '', 'Đọc trước khi lên lớp'], ['Cảm biến', 'Bài đọc', 'Cảm biến là gì', '', '10', '']]} />
+  const blank = !flat.length && !tloc.length
+  // Khoá chưa có nội dung: ba lựa chọn, không có bảng rỗng
+  if (blank && !(tf && !tf.id)) return <>
+    {editable ? <div className="elblank"><b>Khoá học chưa có nội dung. Bắt đầu bằng cách:</b><div className="elblankc">
+      <button type="button" onClick={() => setTf({ title: '' })}><b>+ Thêm chủ đề</b><span>Chia khoá thành các chủ đề, rồi thêm bài vào từng chủ đề</span></button>
+      <button type="button" onClick={() => addLesson(null)}><b>+ Thêm bài</b><span>Thêm bài ngay, chưa cần chủ đề</span></button>
+      <div className="elblankf"><b><Icon n="upload" size={15} /> Nhập từ file</b><span>Nhập nhiều chủ đề và bài một lần từ Excel</span><div className="tools">{importBtn(false)}</div></div>
+    </div>{msg && <small className={msg.bad ? 'msg' : 'sub'} role="status">{msg.text}</small>}</div>
+      : <p className="sub">Khoá chưa có bài học.</p>}
+    {lessonForm}
+  </>
+  return (<>
+    {editable && <HeadAction><button type="button" className="primary ttadd" onClick={() => setTf({ title: '' })}>+ Thêm chủ đề</button></HeadAction>}
+    <div className={'elol' + (editable ? '' : ' ro')}>
+      <div className="elolbar">
+        <input type="search" placeholder="Tìm bài…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm bài" />
+        <span className="sp" />
+        {tGroups.length > 0 && <button type="button" onClick={() => setClosed(allShut ? new Set() : new Set(keys))}>{allShut ? 'Mở hết' : 'Gập hết'}</button>}
+        {editable && importBtn(true)}
+      </div>
+      {groups.map(section)}
+      {qq && !flat.some(match) && <p className="sub elolnone">Không có bài nào khớp ô tìm.</p>}
+      {tf && !tf.id && <section className="elols"><header className="elolh"><span className="elolx" />{topicInput()}<button type="button" className="linkbtn" onMouseDown={e => e.preventDefault()} onClick={() => setTf(null)}>Xong</button></header></section>}
+      <div className="elolfoot"><b>Tổng khoá</b><span>{tloc.length ? `${tloc.length} chủ đề · ` : ''}{flat.length} bài</span><b className="elolmin">{mins(flat) ? `${mins(flat)} phút` : '—'}</b>{editable ? <span className="elolact" /> : <span className="elolhs" />}</div>
+      {msg && <small className={msg.bad ? 'msg' : 'sub'} role="status">{msg.text}</small>}
+    </div>
+    {paste !== null && <Drawer title="Dán danh sách bài" onClose={() => setPaste(null)} closeOnOutside={false}
+      actions={<><button type="button" onClick={() => setPaste(null)}>Huỷ</button><button type="button" className="primary" disabled={!pasted.length || busy} onClick={async () => { setBusy(true); const n = await insertMany(pasted.map(r => ({ ...r, topic_id: pasteTopic }))); setBusy(false); if (n) { setPaste(null); say(`Đã thêm ${n} bài.`) } }}>Thêm {pasted.length} bài</button></>}>
+      <p className="sub" style={{ marginTop: 0 }}>Mỗi dòng một bài, vào <b>{topicLabel(pasteTopic)}</b>. Các cột: <b>Tên bài · Đường dẫn · Phút</b> (chỉ tên là bắt buộc).</p>
+      <textarea autoFocus rows={8} value={paste} onChange={e => setPaste(e.target.value)} style={{ width: '100%', fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 'calc(13px * var(--fz,1))' }} aria-label="Danh sách bài" />
+      {pasted.length > 0 && <div className="wrap" style={{ marginTop: 10 }}><table>
+        <thead><tr><th>Tên bài</th><th>Loại</th><th>Đường dẫn</th><th>Phút</th></tr></thead>
+        <tbody>{pasted.map((r, i) => <tr key={i}><td>{r.title}</td><td>{LKIND[r.url ? guessKind(fixUrl(r.url)) : 'reading']}</td><td><small>{r.url || '—'}</small></td><td>{r.dur ?? '—'}</td></tr>)}</tbody>
+      </table></div>}
+    </Drawer>}
+    {lessonForm}
   </>)
 }
 

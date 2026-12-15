@@ -420,7 +420,7 @@ function VerHistory({ rows, cur, onOpen, onClose }: { rows: { id: string; n: num
 
 // ================= Khoá học =================
 type CForm = Omit<Course, 'id' | 'org_id' | 'created_by' | 'created_at'> & { id?: string; org?: string }
-const CEMPTY: CForm = { title: '', description: '', subject: '', grade: null, subjects: [], grades: [], cover_url: null, class_ids: null, group_ids: null, student_ids: null, due_at: null, shared: false, status: 'draft', sequential: false }
+const CEMPTY: CForm = { title: '', description: '', subject: '', grade: null, subjects: [], grades: [], cover_url: null, class_ids: null, group_ids: null, student_ids: null, due_at: null, shared: false, status: 'draft', sequential: false, no_seek: false, max_rate: null }
 
 function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const { classes, groups, isSchool } = useOrgCtx(orgId)
@@ -513,7 +513,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const whom = (c: Course) => { const mine = c.org_id === orgId || !!every
     return !mine ? 'của cấp trên' : every ? orgName(c.org_id) : isSchool ? audienceText(c, classes, groups) : c.shared ? 'dùng chung' : null }
   const editCourse = (c: Course) => { const { id, title, description, subject, grade, cover_url, class_ids, group_ids, student_ids, due_at, shared, status } = c
-    setMsg(null); setForm({ id, org: c.org_id, title, description, subject, grade, subjects: courseSubjects(c), grades: courseGrades(c), cover_url, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, due_at: due_at ?? null, shared, status, sequential: !!c.sequential }) }
+    setMsg(null); setForm({ id, org: c.org_id, title, description, subject, grade, subjects: courseSubjects(c), grades: courseGrades(c), cover_url, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, due_at: due_at ?? null, shared, status, sequential: !!c.sequential, no_seek: !!c.no_seek, max_rate: c.max_rate ?? null }) }
   // Thêm / sửa khoá học: trang riêng
   if (form) {
     const fs = form.subjects ?? [], fg = form.grades ?? []
@@ -532,10 +532,16 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           <div className="field"><span>Khối *</span>
             <GradeChecks org={fOrg} value={fg} onChange={v => setForm({ ...form, grades: v, grade: [...v].sort((a, b) => a - b)[0] ?? null })} ariaLabel="Khối của khoá học" /></div>
           <label className="field"><span>Ảnh bìa (https://…)</span><input value={form.cover_url ?? ''} onChange={e => setForm({ ...form, cover_url: e.target.value })} placeholder="Không bắt buộc" /></label>
-          {/* Cách học (217, chốt 15/12): giáo viên bật / tắt học theo thứ tự cho từng khoá */}
-          <div className="field"><span>Cách học</span>
-            <span className="elswitch"><label><input type="checkbox" checked={!!form.sequential} onChange={e => setForm({ ...form, sequential: e.target.checked })} /> Học theo thứ tự</label>
-              <InfoTip label="">Bật: chủ đề sau chỉ mở khi học sinh học xong mọi bài (và đạt đề luyện) của các chủ đề trước. Tắt: học sinh chọn bài tự do.</InfoTip></span></div>
+          {/* Cách học (217–218, chốt 15/12): học theo thứ tự (khoá từng bài), không cho tua video YouTube, tốc độ phát tối đa; một hàng 3 ô */}
+          <div className="field"><span>Học theo thứ tự</span>
+            <span className="elswitch"><label><input type="checkbox" checked={!!form.sequential} onChange={e => setForm({ ...form, sequential: e.target.checked })} /> Bài sau mở khi xong bài trước</label>
+              <InfoTip label="">Bật: mỗi bài chỉ mở khi học sinh xong mọi bài trước đó (video YouTube xem đủ 90%, đề luyện đạt Điểm cần đạt, bài khác bấm Đã học). Tắt: học sinh chọn bài tự do.</InfoTip></span></div>
+          <div className="field"><span>Video</span>
+            <span className="elswitch"><label><input type="checkbox" checked={!!form.no_seek} onChange={e => setForm({ ...form, no_seek: e.target.checked })} /> Không cho tua video</label>
+              <InfoTip label="">Học sinh không tua vượt phần đã xem (tua lùi được) cho tới khi xong bài. Chỉ áp dụng video YouTube; video Google Drive / liên kết khác không chặn được.</InfoTip></span></div>
+          <label className="field"><span>Tốc độ phát tối đa</span>
+            <select value={form.max_rate ?? ''} onChange={e => setForm({ ...form, max_rate: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Không giới hạn</option><option value="1">1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option></select></label>
           <div className="field wide"><span>Đối tượng</span>{fSchool ? <AudiencePicker key={(form.id ?? 'new') + fOrg} orgId={fOrg} classes={fClasses} groups={fGroups} value={form} onChange={v => setForm(f => f && { ...f, ...v })} grades={fg} />
                 : <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={form.shared} onChange={e => setForm({ ...form, shared: e.target.checked })} /> Dành cho học sinh tất cả trường trực thuộc</label>}</div>
           <label className="field wide"><span>Giới thiệu khoá học</span><textarea rows={4} value={form.description ?? ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Học sinh thấy phần này khi mở khoá học" /></label>
@@ -574,7 +580,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           <div><dt>Môn</dt><dd>{courseSubjects(cur).join(', ') || '—'}</dd></div>
           <div><dt>Khối</dt><dd>{courseGrades(cur).join(', ') || '—'}</dd></div>
           <div><dt>Giao cho</dt><dd>{(isSchool ? audienceText(cur, classes, groups).replace(/^Giao: /, '') : cur.shared ? 'Học sinh · các trường trực thuộc' : 'Chỉ đơn vị mình') || '—'}</dd></div>
-          <div><dt>Cách học</dt><dd>{cur.sequential ? 'Theo thứ tự' : 'Tự do'}</dd></div>
+          <div><dt>Cách học</dt><dd>{[cur.sequential ? 'Theo thứ tự' : 'Tự do', cur.no_seek && 'không cho tua', cur.max_rate && `tối đa ${String(cur.max_rate).replace('.', ',')}x`].filter(Boolean).join(' · ')}</dd></div>
           <div><dt>Hạn</dt><dd>{cur.due_at ? <>{dt(cur.due_at)}{+new Date(cur.due_at) < Date.now() && <> <span className="pill warn" title={cur.status === 'draft' ? 'Hạn đã qua: đổi hạn trước khi ban hành' : 'Hạn hoàn thành đã qua'}>Hạn đã qua</span></>}</> : 'Không đặt'}</dd></div>
           <div><dt>Đơn vị</dt><dd>{orgName(cur.org_id) || '—'}</dd></div>
           <div><dt>Ngày tạo</dt><dd>{new Date(cur.created_at).toLocaleDateString('vi-VN')}</dd></div>
@@ -833,7 +839,7 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
           {groups.filter(g => g.topic).map((g, i) => <option key={g.topic!.id} value={g.topic!.id}>Chủ đề {i + 1}: {g.topic!.title}</option>)}<option value="">Chưa xếp chủ đề</option></select></label>}
         {!(f.kind === 'library' && pick === 'unit' && !f.id) && <label className="field wide"><span>Tên bài *</span><input required autoFocus={!f.id} value={f.title ?? ''} onChange={e => setF({ ...f, title: e.target.value })}
           onPaste={f.id ? undefined : e => { const t = e.clipboardData.getData('text'); if (/\n/.test(t.trim())) { e.preventDefault(); setPasteTopic(f.topic_id ?? null); setPaste(t); edit(null) } }} /></label>}
-        {(f.kind === 'video' || f.kind === 'link') && <label className="field wide"><span>Đường dẫn *</span><input required type="url" value={f.url ?? ''} onChange={e => setF({ ...f, url: e.target.value })} placeholder={f.kind === 'video' ? 'https://www.youtube.com/watch?v=… hoặc Google Drive' : 'https://…'} /></label>}
+        {(f.kind === 'video' || f.kind === 'link') && <label className="field wide"><span>Đường dẫn *</span><input required type="url" value={f.url ?? ''} onChange={e => setF({ ...f, url: e.target.value })} placeholder={f.kind === 'video' ? 'https://www.youtube.com/watch?v=… hoặc Google Drive' : 'https://…'} />{f.kind === 'video' && course.no_seek && f.url?.trim() && !/youtu\.?be/i.test(f.url) && <small className="msg">Khoá đang bật Không cho tua: chỉ chặn được video YouTube.</small>}</label>}
         {f.kind === 'exam' && <label className="field wide"><span>Đề luyện *</span><select required value={f.exam_id ?? ''} onChange={e => setF({ ...f, exam_id: e.target.value })}><option value="">Chọn đề đã ban hành…</option>{exams.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
         {f.kind === 'file' && <label className="field wide"><span>Tệp (PDF, Word, PowerPoint, hình ảnh… tối đa {MAX_FILE_MB} MB) *</span>
           <input type="file" required={!f.path} onChange={e => { const x = e.target.files?.[0] ?? null; setFile(x); if (x && !f.title?.trim()) setF({ ...f, title: x.name.replace(/\.[^.]+$/, '') }) }} />

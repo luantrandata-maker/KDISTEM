@@ -923,6 +923,10 @@ function AssignSchools({ plan, taken, onBack, onDone }: { plan: TPlan; taken: Se
   const shown = match.filter(s => !out.has(s.id)), outShown = match.filter(s => out.has(s.id))
   async function save() {
     setBusy(true); setErr('')
+    // 222: trường chưa có gói đào tạo của đợt vẫn gán được, chỉ cảnh báo
+    const { data: no } = await supabase.rpc('training_plan_no_package', { p_plan: plan.id, p_orgs: [...sel] })
+    const miss = ((no as string[] | null) ?? []).map(id => schools?.find(s => s.id === id)?.name ?? id)
+    if (miss.length && !confirm(`${miss.length} trường chưa có gói đào tạo của đợt này: ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? '…' : ''}.\n\nGiáo viên của trường vẫn học được nội dung của đợt. Vẫn gán?`)) return setBusy(false)
     const { error } = await supabase.rpc('training_plan_assign', { p_plan: plan.id, p_orgs: [...sel], p_quota: quota === '' ? null : Math.max(0, Math.round(Number(quota))) })
     setBusy(false)
     if (error) return setErr(errText(error.message))

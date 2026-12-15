@@ -38,8 +38,9 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (12/12, PR4) Gói đào tạo theo thẻ (tab Gói đào tạo của Chương trình đào tạo, KDI), mô-đun (mã năng lực, yêu cầu tối thiểu, bộ kit PH3, bài PH1), Danh mục năng lực ở ⋮. Chưa có: ảnh nền riêng cho gói đào tạo (dùng màu xoay vòng).
 - [x] (12/12, PR5) Báo cáo đào tạo theo `Dash.tsx`, gộp danh sách và số lượng (213). Chưa có: gom theo Phường / xã; trường ghi số lượng tính Đạt = số chứng nhận; giờ bồi dưỡng = giờ của đợt × số GV (chưa theo giờ thực tế từng mô-đun).
 - [x] (15/12, G4 mục 4) Trường và Sở xem gói đào tạo chỉ xem, thay màn chương trình cũ; phép thử quyền đọc `G4.4`.
-- [ ] G4 mục 1–3: bảng trường ↔ gói đào tạo (đi kèm gói STEM + gán riêng, giữ bản / chuyển lên), tab Trường áp dụng ("v1 · Có v2 ›"). Xong thì truyền `held` (họ gói → bản trường đang giữ) vào `TrainingPkgPage` ở `App.tsx` để bật nhãn "Gói của trường", gói khác mờ, nút Đề xuất mua gói, đúng bản đang giữ; đổi số trường của Sở từ "đã đào tạo" (theo đợt) sang số trường dùng gói.
-- [ ] (chốt 15/12, làm cùng G4 mục 1–3) Trường chưa có gói đào tạo chỉ xem tên mô-đun và bài, không đọc được nội dung bài; khoá ở CSDL như học liệu chủ đề (201). Trường, Sở không còn chỗ tự soạn chương trình đào tạo, chỉ dùng gói KDI.
+- [x] (15/12, G4 mục 1–3, 222) Gói đào tạo của trường: đi kèm gói STEM (chọn ở form gói STEM) + gán riêng, giữ bản / chuyển lên, tab Trường áp dụng, nhãn "Gói của trường", Sở đếm trường đang dùng gói.
+- [ ] Thời hạn gán riêng gói đào tạo nhập tay như gói STEM; khi nối hợp đồng thì lấy theo hợp đồng.
+- [x] (15/12, 222) Trường chưa có gói đào tạo chỉ xem tên mô-đun và bài; nội dung bài, tệp của bài khoá ở CSDL. Trường, Sở không còn chỗ tự soạn chương trình đào tạo, chỉ dùng gói KDI.
 - [ ] Đề xuất mua gói (`PackageOrders`) hiện chỉ lập cho gói STEM, chưa chọn được gói đào tạo.
 - [ ] Menu 3 mục chính (Chương trình · Tổ chức · Báo cáo đào tạo), cổng giáo viên "Đào tạo của tôi".
 

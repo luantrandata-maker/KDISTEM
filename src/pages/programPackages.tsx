@@ -784,6 +784,19 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
   const [err, setErr] = useState('')
   // Nội dung gói: lấy từ gói đang sửa, hoặc gói gốc khi sao chép
   const srcId = p.id || p.copyFrom || ''
+  // 222: gói đào tạo đi kèm (trường có gói STEM này thì tự có). null = chưa tải được, không ghi đè khi Lưu
+  const [trOpts, setTrOpts] = useState<[string, string][]>([])
+  const [tr0, setTr0] = useState<string[] | null>(null)
+  const [trSel, setTrSel] = useState<string[]>([])
+  useEffect(() => {
+    Promise.all([supabase.from('training_programs').select('family_id, title, status').eq('is_package', true).eq('is_library', false).order('title'),
+      srcId ? supabase.from('package_training').select('family_id').eq('package_id', srcId) : Promise.resolve({ data: [], error: null })]).then(([t, m]) => {
+      if (t.error || m.error) return
+      const on = ((m.data ?? []) as { family_id: string }[]).map(x => x.family_id)
+      const live = new Map<string, string>(); ((t.data ?? []) as { family_id: string; title: string; status: string }[]).forEach(x => { if (x.status === 'published' || on.includes(x.family_id)) live.set(x.family_id, x.title) })
+      setTrOpts([...live]); setTrSel(on); setTr0(p.id ? on : [])
+    })
+  }, [srcId, p.id])
   const start = (): Draft => Object.fromEntries(items.filter(i => i.package_id === srcId).map(i => [dk(i.track_code, i.grade, i.slot), i.module_id]))
   const [draft, setDraft] = useState<Draft>(start)
   // Chủ đề bỏ khỏi gói (loại CT chỉ có chủ đề), mặc định chọn hết
@@ -862,6 +875,13 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     const sks = [...skip].filter(x => { const t = topics.find(y => y.id === x); return !!t && its.some(i => i.module_id === t.module_id && i.grade === t.grade) })
     const r = await supabase.rpc('package_content_save', { p_package: id, p_items: its, p_skips: sks })
     if (r.error) { setBusy(false); return setErr(pkgSaveErr(r.error.message, r.error.code)) }
+    if (tr0) {
+      const add = trSel.filter(x => !tr0.includes(x)), del = tr0.filter(x => !trSel.includes(x))
+      const a = add.length ? await supabase.from('package_training').insert(add.map(family_id => ({ package_id: id, family_id }))) : { error: null }
+      const b = del.length && !a.error ? await supabase.from('package_training').delete().eq('package_id', id).in('family_id', del) : { error: null }
+      const e = a.error ?? b.error
+      if (e) { setBusy(false); return setErr('Đã lưu gói, chưa lưu được gói đào tạo đi kèm: ' + e.message) }
+    }
     setBusy(false)
     onSaved(id)
   }
@@ -879,6 +899,7 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
           {/* 202: gói mới mặc định Đang tạo; gói đã đưa vào dùng không chuyển về Đang tạo */}
           {(!p.id || p.draft) && <option value="draft">Đang tạo</option>}<option value="on">Đang dùng</option><option value="off">Ngừng dùng</option></select></label>
         <label className="field"><span>Thứ tự</span><input type="number" min={0} value={f.sort} onChange={e => setF({ ...f, sort: Number(e.target.value) })} /></label>
+        <div className="field"><span>Gói đào tạo đi kèm</span><MultiSelect value={trSel} onChange={setTrSel} options={trOpts} disabled={!tr0} ariaLabel="Gói đào tạo đi kèm" placeholder="Không kèm" empty="Chưa có gói đào tạo đang dùng." /></div>
         <label className="field wide"><span>Mô tả (gói khác các gói khác ở đâu)</span><textarea rows={2} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
       </div>
     </section>

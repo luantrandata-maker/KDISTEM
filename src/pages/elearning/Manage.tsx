@@ -931,7 +931,7 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
       {(t || tGroups.length > 0) && <header className="elolh" draggable={editable && !!t && tf?.id !== t.id}
         onDragStart={t ? e => { setDrag('t:' + t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id) } : undefined}
         onDragEnd={() => { setDrag(null); setOver(null) }}>
-        <button type="button" className="elolx" aria-expanded={!shut} aria-label={shut ? 'Mở chủ đề' : 'Gập chủ đề'} onClick={() => toggle(k)}><Icon n={shut ? 'chevRight' : 'chevDown'} size={14} /></button>
+        <button type="button" className="elolx" aria-expanded={!shut} aria-label={shut ? 'Mở chủ đề' : 'Thu gọn chủ đề'} onClick={() => toggle(k)}><Icon n={shut ? 'chevRight' : 'chevDown'} size={14} /></button>
         {t && tf?.id === t.id ? topicInput(t.id)
           : <b className="elolht" title={t ? `Chủ đề ${topicNo.get(t.id)}. ${t.title}` : undefined} onClick={() => toggle(k)}>{t ? `Chủ đề ${topicNo.get(t.id)}. ${t.title}` : 'Chưa xếp chủ đề'}</b>}
         <span className="sub nw">{g.lessons.length} bài</span>
@@ -966,7 +966,7 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
       <div className="elolbar">
         <input type="search" placeholder="Tìm bài…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm bài" />
         <span className="sp" />
-        {tGroups.length > 0 && <button type="button" onClick={() => setClosed(allShut ? new Set() : new Set(keys))}>{allShut ? 'Mở hết' : 'Gập hết'}</button>}
+        {tGroups.length > 0 && <button type="button" onClick={() => setClosed(allShut ? new Set() : new Set(keys))}>{allShut ? 'Mở hết' : 'Thu gọn'}</button>}
         {editable && importBtn(true)}
       </div>
       {groups.map(section)}

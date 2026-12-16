@@ -130,7 +130,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
         {t.ok ? <Chip tone="good">Đạt chuẩn</Chip> : <Chip tone="warn">Chưa đạt</Chip>} <b>{t.name}</b>{' '}
         <small className="sub">{t.cert ? `Chứng chỉ ${t.cert}` : t.comp ? `Đạt năng lực của ${t.program}` : t.program ? `Thiếu năng lực: ${(t.missing ?? []).join(', ')}` : 'Chưa có chứng chỉ; chưa có chương trình đào tạo cùng loại để đối chiếu năng lực'}</small></li>)}</ul>
         : <p className="sub">Chưa phân công nhà giáo dạy chương trình này.</p>}
-      <p><b>Chương trình đào tạo gợi ý:</b> {r.suggest.length ? r.suggest.map(s => [s.code, s.title].filter(Boolean).join(' ')).join('; ') : 'chưa có chương trình đào tạo cùng loại đã phát hành'}</p>
+      <p><b>Chương trình đào tạo gợi ý:</b> {r.suggest.length ? r.suggest.map(s => [s.code, s.title].filter(Boolean).join(' ')).join('; ') : 'chưa có chương trình đào tạo cùng loại đã ban hành'}</p>
     </Drawer> })()}
     {plan && <PlanFromGaps orgId={orgId} rows={picked} per={per} year={year || schoolYear()} onClose={() => setPlan(false)} onDone={m => { setPlan(false); setSel(new Set()); setMsg(m) }} />}
   </>
@@ -167,7 +167,7 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
     const r = ids.length ? await supabase.from('training_plan_items').insert(ids.map((id, i) => ({ plan_id: p.id, program_id: id, seq: i + 1 }))) : { error: null }
     setBusy(false)
     onDone(r.error ? [`Đã tạo kế hoạch nháp ${p.plan_code ?? ''} nhưng chưa thêm được chương trình: ${r.error.message}`, true]
-      : [`Đã tạo kế hoạch nháp ${p.plan_code ?? ''} "${name.trim()}". Mở Kế hoạch đào tạo để xếp lịch, phát hành rồi gán ${quota.size} trường (chỉ tiêu ghi ở phần ghi chú).`, false])
+      : [`Đã tạo kế hoạch nháp ${p.plan_code ?? ''} "${name.trim()}". Mở Kế hoạch đào tạo để xếp lịch, ban hành rồi gán ${quota.size} trường (chỉ tiêu ghi ở phần ghi chú).`, false])
   }
   async function assign() {
     setBusy(true); setErr('')
@@ -191,11 +191,11 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
         <label className="field"><span>Tên kế hoạch *</span><input maxLength={200} value={name} onChange={e => setName(e.target.value)} /></label>
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}><legend className="sub">Chương trình đào tạo (gợi ý cùng loại chương trình)</legend>
           {sugs.length ? sugs.map(s => <label key={s.id} className="field inline"><input type="checkbox" checked={progs.has(s.id)} onChange={() => setProgs(x => { const y = new Set(x); if (y.has(s.id)) y.delete(s.id); else y.add(s.id); return y })} /> {[s.code, s.title].filter(Boolean).join(' · ')}</label>)
-            : <small className="sub">Chưa có chương trình đào tạo cùng loại đã phát hành; tạo kế hoạch rồi chọn chương trình sau.</small>}</fieldset>
+            : <small className="sub">Chưa có chương trình đào tạo cùng loại đã ban hành; tạo kế hoạch rồi chọn chương trình sau.</small>}</fieldset>
         {err && <p className="msg">{err}</p>}
         <div className="formactions"><button type="button" className="primary" disabled={busy || !name.trim()} onClick={create}>{busy ? 'Đang tạo…' : 'Tạo kế hoạch nháp'}</button></div>
       </> : <>
-        {opens.length ? <label className="field"><span>Kế hoạch đã phát hành có chương trình cùng loại</span><select value={target} onChange={e => setTarget(e.target.value)}>
+        {opens.length ? <label className="field"><span>Kế hoạch đã ban hành có chương trình cùng loại</span><select value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">— Chọn kế hoạch —</option>{opens.map(p => <option key={p.id} value={p.id}>{[p.plan_code, p.name].filter(Boolean).join(' · ')}</option>)}</select></label>
           : <small className="sub">Không có kế hoạch đang mở có chương trình cùng loại.</small>}
         {err && <p className="msg">{err}</p>}

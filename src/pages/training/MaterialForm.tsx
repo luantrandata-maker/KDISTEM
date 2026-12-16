@@ -123,7 +123,7 @@ export function TrainingItemForm({ orgId, part, progs, units: allUnits, initialP
       <button type="button" disabled={busy || uploading} onClick={() => save(true)}>Lưu & thêm tiếp</button></> : undefined}>
     <form className="panel libform" onSubmit={e => { e.preventDefault(); save(false) }}>
       {msg && <p className="msg">{msg}</p>}
-      {!progs.length ? <p className="warnline" style={{ margin: 0 }}>Chưa có chương trình nào đang nháp hoặc bị trả lại. Chỉ thêm được vào chương trình chưa phát hành:
+      {!progs.length ? <p className="warnline" style={{ margin: 0 }}>Chưa có chương trình nào đang nháp hoặc bị trả lại. Chỉ thêm được vào chương trình chưa ban hành:
         tạo chương trình mới hoặc phiên bản mới ở mục Chương trình đào tạo.</p> : <>
       <h4 className="libparthead">Gắn với</h4>
       <div className="formgrid libgrid4">

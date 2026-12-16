@@ -1,7 +1,7 @@
 // Bài giảng đào tạo soạn như bài học (102): mỗi bài là bộ 5 thẻ — Thông tin · Nội dung · Link tài liệu · Định mức vật tư · Kho hoạt động.
-// Kho hoạt động tuỳ chọn (105): chốt đủ 4 thẻ còn lại là phát hành được.
-// Thêm bài theo 4 cách như thêm bài học (tải giáo án Word/PowerPoint, tự tạo, sao chép, file mẫu Excel); mở bài để sửa, chốt từng thẻ, phát hành.
-// Bài gắn với chương trình đào tạo và một nội dung trong chương trình; nhà giáo thấy bài đã phát hành của kế hoạch mình tham gia.
+// Kho hoạt động tuỳ chọn (105): chốt đủ 4 thẻ còn lại là ban hành được.
+// Thêm bài theo 4 cách như thêm bài học (tải giáo án Word/PowerPoint, tự tạo, sao chép, file mẫu Excel); mở bài để sửa, chốt từng thẻ, ban hành.
+// Bài gắn với chương trình đào tạo và một nội dung trong chương trình; nhà giáo thấy bài đã ban hành của kế hoạch mình tham gia.
 import { useOrgFilter } from '../../components/OrgFilters'
 import { HeadAction } from '../../components/PageFrame'
 import { useEffect, useMemo, useState } from 'react'
@@ -17,7 +17,7 @@ import { DataTable, MoreFilters, type Col } from '../../components/DataTable'
 type TProg = ProgRef & { status: string }
 type TUnit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string }
 type TLesson = KitRow & { org_id: string; author: string | null; created_on: string | null; training_plans: { name: string } | null }
-const STATUS: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã phát hành', 'good'], inactive: ['Ngừng dùng', 'off'] }
+const STATUS: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã ban hành', 'good'], inactive: ['Ngừng dùng', 'off'] }
 const SEL = 'id, org_id, owner_org_id:org_id, title, subject, grades, program_id, unit_id, status, version, updated_at, content, author, created_on, training_plans(name)'
 const Chip = ({ tone, children }: { tone?: string; children: React.ReactNode }) => <span className={'distchip2 ' + (tone ?? '')}>{children}</span>
 

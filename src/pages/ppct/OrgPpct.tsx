@@ -14,8 +14,7 @@ import { teachIdx, teachWeeks, totalWeeks, type PlanItem } from './lib'
 import { arrange, byOrder, capOf, defAt, itemKey, laneBase, LaneList, laneOf, laneTotal, readGaps, readLayout, weekLoad, YearStrip, type Layout, type PickCtx } from './OrgPick'
 import {
   clsText, fmtAt, fmtDay, loadOrgClasses, loadOrgPlans, type GradeCls, loadSlots, slotBlock, LOG_NAME, orgCalendar, orgOffDays, orgWeek1, type OffDays, orgErr, orgRpc, orgTopics, ORG_STATUS, saveOrgPlan, slotKey,
-  type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip,
-} from './org'
+  type OrgLog, type OrgPlan, type OrgRest, type OrgSlot, type OrgStatus, type OrgVersion, type Skip, planNew, planSt } from './org'
 import { VersionCompare, VersionView, verOf, type VerSrc } from './OrgVersions'
 import { SchoolCalendar } from '../settings/General'
 import { Icon } from '../../components/Icon'
@@ -35,9 +34,9 @@ import '../../styles/ppct.css'
 // 200: cần duyệt hay không, ai duyệt (BGH · KDI · trường rồi KDI) theo thiết lập ở Quy trình phê duyệt; không cần duyệt thì nút là Ban hành.
 
 type Frame = { topics: ProgramTopic[]; items: PackageItem[]; packages: ProgramPackage[]; modules: ProgramModule[] }
-type Data = { slots: OrgSlot[]; skips: Skip[]; plans: OrgPlan[]; names: Map<string, string> }
+type Data = { slots: OrgSlot[]; skips: Skip[]; plans: OrgPlan[]; names: Map<string, string>; wait?: boolean }   // wait: chưa tải xong lần đầu
 /** Các bước của bản phân phối một khối (bị trả lại tính ở bước Đang soạn) */
-const stOf = (p?: OrgPlan): OrgStatus | 'none' => p?.status ?? 'none'
+const stOf = planSt
 const Pill = ({ s, children }: { s: OrgStatus | 'none'; children?: React.ReactNode }) =>
   <span className={'pp-pill ' + ORG_STATUS[s][1]} style={{ marginLeft: 0 }}>{children ?? ORG_STATUS[s][0]}</span>
 const BackIco = () => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
@@ -70,7 +69,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   const [year, setYear] = useState(pre?.year ?? schoolYear())   // năm của trường đang mở
   const [all, setAll] = useState<Record<string, Data>>({})
   const [provOf, setProvOf] = useState<Map<string, string>>(new Map())
-  const d: Data = all[year] ?? { slots: [], skips: [], plans: [], names: new Map() }
+  const d: Data = all[year] ?? { slots: [], skips: [], plans: [], names: new Map(), wait: true }
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [org, setOrg] = useState<string | null>(pre?.org ?? null)
   const [open, setOpen] = useState<string | null>(null)
@@ -105,11 +104,12 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
       const slots = dy.slots.filter(s => s.org_id === o)
       const plans = slots.map(s => dy.plans.find(p => slotKey(p) === slotKey(s)))
       const n = (k: OrgStatus | 'none') => plans.filter(p => stOf(p) === k).length
-      const status: OrgStatus | 'none' = n('pending') ? 'pending' : n('rejected') ? 'rejected' : n('approved') === slots.length ? 'approved' : plans.some(Boolean) ? 'draft' : 'none'
+      const wait = plans.filter(p => p?.status === 'pending').length   // chờ duyệt, gồm cả phiên bản mới của khối đã ban hành
+      const status: OrgStatus | 'none' = wait ? 'pending' : n('rejected') ? 'rejected' : n('approved') === slots.length ? 'approved' : plans.some(Boolean) ? 'draft' : 'none'
       const last = plans.filter(Boolean).map(p => p!.updated_at).sort().pop() ?? null
-      return { o, y, prov: provOf.get(o) ?? NOPROV, name: dy.names.get(o) ?? '(trường)', slots, plans, n, status, last }
+      return { o, y, prov: provOf.get(o) ?? NOPROV, name: dy.names.get(o) ?? '(trường)', slots, plans, n, wait, status, last }
     }) })
-  const orgs = [...orgsAll].sort((a, b) => b.y.localeCompare(a.y) || (b.n('pending') - a.n('pending')) || a.name.localeCompare(b.name, 'vi'))
+  const orgs = [...orgsAll].sort((a, b) => b.y.localeCompare(a.y) || (b.wait - a.wait) || a.name.localeCompare(b.name, 'vi'))
   const multiYear = new Set(orgs.filter(r => inGroup(tsel, r.y, r.prov)).map(r => r.y)).size > 1
 
   const summary = (r: typeof orgs[number]) => {
@@ -119,6 +119,9 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   }
   type R = typeof orgs[number]
   const REST: [OrgStatus | 'none'][] = [['pending'], ['rejected'], ['draft'], ['none']]
+  // Khối đã ban hành đang có phiên bản mới (soạn / chờ duyệt / bị trả lại): ghi kèm, không tính là chưa ban hành
+  const newer = (r: R) => REST.flatMap(([st]) => { const gs = r.slots.filter((_, k) => planNew(r.plans[k]) === st).map(x => 'K' + x.grade); return gs.length ? [[st, gs.join(', ')] as const] : [] })
+  const newPills = (r: R) => newer(r).map(([st, gs]) => <span key={'n' + st} className={'pp-pill ' + ORG_STATUS[st][1]} title="Bản đã ban hành vẫn đang dùng">{ORG_STATUS[st][0]} bản mới: {gs}</span>)
   const stOrg = (r: R) => r.y === schoolYear() ? cur.byOrg.get(r.o) : undefined
   const missText = (r: R) => { const x = stOrg(r); return !x || x.week == null ? '' : !x.gs.some(g => g.status === 'approved') ? 'Chưa ban hành' : x.missing ? `${x.missing} chủ đề` : 'Đã ban hành đủ' }
   const ns = need ? cur.byOrg.get(need.org) : undefined
@@ -127,7 +130,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     <DataTable<R> key={String(kdi)} id={kdi ? 'ppct-org-kdi' : 'ppct-org-so'} className="ppw" rows={orgs} rowKey={r => r.o + '|' + r.y} noun="trường" onRow={r => { setYear(r.y); setOrg(r.o) }}
       tree={groupTable<R>(r => [r.y, r.prov], { sel: tsel, onSel: setTsel, label: 'Năm học › Tỉnh, thành phố', unit: 'trường', defOpen: schoolYear() }, { desc: true, label1: y => y.replace('-', '–'), sort2: k => k === NOPROV ? '~' : k })}
-      empty={orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
+      empty={years.some(y => !all[y]) ? 'Đang tải…' : orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
       cols={[
         { key: 'name', label: 'Trường', fixed: true, w: '20%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
@@ -137,11 +140,11 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
         { key: 'ban', label: 'Ban hành', w: '12%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
         // Chưa ban hành (chốt 04/12, thay cột các bước): chỉ hiện khối còn lại theo trạng thái; đủ thì "✓ Đủ"
         { key: 'rest', label: 'Chưa ban hành', w: kdi ? '18%' : '25%', text: r => summary(r),
-          values: r => REST.filter(([st]) => r.n(st)).map(([st]) => ORG_STATUS[st][0]).concat(r.n('approved') === r.slots.length ? ['Đủ'] : []),
-          cell: r => r.n('approved') === r.slots.length ? <span className="pp-ok">✓ Đủ</span>
+          values: r => REST.filter(([st]) => r.n(st)).map(([st]) => ORG_STATUS[st][0]).concat(r.n('approved') === r.slots.length ? ['Đủ'] : [], newer(r).map(([st]) => `${ORG_STATUS[st][0]} bản mới`)),
+          cell: r => r.n('approved') === r.slots.length ? <span className="dash-issues"><span className="pp-ok">✓ Đủ</span>{newPills(r)}</span>
             : !kdi ? r.slots.filter((_, k) => stOf(r.plans[k]) !== 'approved').map(x => 'K' + x.grade).join(', ')   // Sở / Phòng không đọc được bản nháp nên chỉ ghi khối
             : <span className="dash-issues">{REST.map(([st]) => { const gs = r.slots.filter((_, k) => stOf(r.plans[k]) === st)
-              return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}</span> },
+              return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}{newPills(r)}</span> },
         ...(!kdi ? [] : [{ key: 'pend', label: 'Chờ duyệt', num: true, w: '7%', text: (r: R) => String(stOrg(r)?.pendingDays ?? ''),
           cell: (r: R) => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
         // Việc của KDI: bấm số xem chủ đề sắp dạy nào chưa ban hành học liệu (theo trạng thái, không theo số phần). Trường chưa ban hành khối nào thì chưa biết sắp dạy gì
@@ -162,7 +165,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
 export function OrgPpctSchool({ orgId, author }: { orgId: string | null; author?: boolean }) {
   const fr = useFrame()
   const [year, setYear] = useState(schoolYear())
-  const [d, setD] = useState<Data>({ slots: [], skips: [], plans: [], names: new Map() })
+  const [d, setD] = useState<Data>({ slots: [], skips: [], plans: [], names: new Map(), wait: true })
   const [open, setOpen] = useState<string | null>(null)
   const [canEdit, setCanEdit] = useState(false)
   const [approver, setApprover] = useState(false)
@@ -184,6 +187,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState<OrgPlan | null>(null)
   const [cal, setCal] = useState(false)
+  const ready = !d.wait
   const slots = d.slots.filter(s => s.org_id === org)
   const rows = slots.map(s => {
     const plan = d.plans.find(p => slotKey(p) === slotKey(s))
@@ -191,6 +195,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
     return { s, plan, topics, pkg: fr.packages.find(p => p.id === s.package_id) }
   })
   const n = (k: OrgStatus | 'none') => rows.filter(r => stOf(r.plan) === k).length
+  const nNew = rows.filter(r => planNew(r.plan)).length
   const [counts, setCounts] = useState<Map<string, number>>(new Map())
   useEffect(() => {
     Promise.all(rows.filter(r => r.plan).map(r => supabase.rpc('ppct_org_teachers', { p_org: org, p_grade: r.s.grade }).then(({ data }) => [r.plan!.id, (data as number) ?? 0] as const)))
@@ -229,9 +234,9 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const pkgNames = [...new Set(rows.map(r => r.pkg?.name).filter(Boolean))].join(', ')
 
   type R = typeof rows[number]
-  const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{n('none') ? <> · <b>{n('none')}</b> {ORG_STATUS.none[0].toLowerCase()}</> : ''}</> : null
+  const stat = slots.length ? <> · <b>{n('approved')}/{slots.length}</b> khối đã ban hành{n('pending') ? <> · <b>{n('pending')}</b> chờ duyệt</> : ''}{n('draft') + n('rejected') ? <> · <b>{n('draft') + n('rejected')}</b> đang soạn</> : ''}{nNew ? <> · <b>{nNew}</b> đang có phiên bản mới</> : ''}{n('none') ? <> · <b>{n('none')}</b> {ORG_STATUS.none[0].toLowerCase()}</> : ''}</> : null
   // Dòng Tổng cuối bảng khối (chốt 14/12): số khối, tổng tiết của gói, tổng tiết đã xếp, số khối đã ban hành
-  const table = !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
+  const table = !ready ? <p className="sub">Đang tải…</p> : !slots.length ? <p className="sub pp-empty">Trường chưa được gán gói STEM trong năm học {year}. Khi KDI gán gói, các khối sẽ hiện ở đây để tạo phân phối.</p>
     : <DataTable<R> id="ppct-org-school" className="ppw" report rows={rows} rowKey={r => slotKey(r.s)} noun="khối" simple noFoot
       onRow={r => { if (r.plan) onOpen(r.plan.id); else if (canEdit && r.topics.length && !slotBlock(r.s)) onOpen(NEW + slotKey(r.s)) }}
       left={setYear && <YearSelect value={year} onChange={setYear} />}
@@ -262,8 +267,11 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
           const u = used.get(plan.id) ?? 0
           return u >= all ? <b className="ppok">{u} · đủ</b> : <b className="ppwarn">{u} · còn {all - u}</b> } },
         { key: 'by', label: 'Người soạn', w: '15%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
-        { key: 'st', label: 'Trạng thái', w: '15%', text: r => !r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0], cell: ({ plan, s: sl }) => { const st = stOf(plan)
+        { key: 'st', label: 'Trạng thái', w: '15%', text: r => !r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0] + (planNew(r.plan) ? ` · ${ORG_STATUS[planNew(r.plan)!][0]} bản mới` : ''), cell: ({ plan, s: sl }) => { const st = stOf(plan)
           if (!plan && slotBlock(sl)) return <span className="pp-pill muted pp-none" title="Chưa tạo được phân phối">{slotBlock(sl)}</span>
+          // Đã ban hành mà đang có phiên bản mới: bản đang dùng trước, bản đang làm sau
+          const nw = planNew(plan)
+          if (nw) return <><Pill s="approved">Đã ban hành v{plan!.live_version}</Pill> <Pill s={nw}>{nw === 'pending' && plan!.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[nw][0]} v{plan!.live_version! + 1}</Pill></>
           return <><Pill s={st}>{st === 'pending' && plan?.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
             {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
         { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = r.plan && prog.get(r.plan.id); return x && x.total ? String(pct(x.taught, x.total)) : '' },

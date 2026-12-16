@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import type { PackageItem, ProgramPackage, ProgramTopic } from '../../lib/programFrame'
 import { contentIds, contentItems, loadContents } from '../../lib/packageContent'
 import type { StemTrack } from '../../lib/stemTracks'
@@ -128,6 +128,11 @@ export async function loadOrgPlans(year: string, org: string | null) {
   return { plans, error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
 
+/** Trạng thái để đếm và hiện chính: khối đã có bản ban hành thì vẫn là Đã ban hành khi trường đang soạn phiên bản mới (16/12) */
+export const planSt = (p?: OrgPlan | null): OrgStatus | 'none' => !p ? 'none' : p.live_version != null ? 'approved' : p.status
+/** Phiên bản mới đang làm trên khối đã ban hành: Đang soạn / Chờ duyệt / Bị trả lại; null = không có */
+export const planNew = (p?: OrgPlan | null): OrgStatus | null => p && p.live_version != null && p.status !== 'approved' ? p.status : null
+
 export const slotKey = (x: { org_id: string; package_id: string; grade: number }) => `${x.org_id}|${x.package_id}|${x.grade}`
 
 export const defaultPpw = (periods: number, teach: number) => Math.max(1, Math.ceil(periods / Math.max(1, teach)))
@@ -187,7 +192,7 @@ export function clsText(sel: string[] | null | undefined, all: GradeCls[]): { sh
 export type OrgTaught = { plan_id: string; class_id: string; slot: number; topic_id: string; periods: number; taught_at: string }
 export async function loadOrgTaught(planIds: string[]): Promise<OrgTaught[]> {
   if (!planIds.length) return []
-  const { data } = await supabase.from('ppct_org_taught').select('plan_id, class_id, slot, topic_id, periods, taught_at').in('plan_id', planIds)
+  const { data } = await fetchAll(() => supabase.from('ppct_org_taught').select('plan_id, class_id, slot, topic_id, periods, taught_at').in('plan_id', planIds).order('plan_id').order('class_id').order('slot').order('topic_id'))
   return (data ?? []) as OrgTaught[]
 }
 

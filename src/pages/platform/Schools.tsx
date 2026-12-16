@@ -262,7 +262,7 @@ function Profile({ r, staff, onBack, onSaved, go }: { r: Reg; staff: Staff[]; on
       .then(({ data }) => setTickets((data as Ticket[]) ?? []))
     supabase.from('audit_log').select('id, at, summary').eq('org_id', r.org_id).order('at', { ascending: false }).limit(30)
       .then(({ data }) => setAudit((data as Audit[]) ?? []))
-    supabase.from('memberships').select('user_id, roles(name), profiles(full_name, email)').eq('org_id', r.org_id).limit(500)
+    supabase.from('memberships').select('user_id, roles(name), profiles!memberships_user_id_fkey(full_name, email)').eq('org_id', r.org_id).limit(500)
       .then(({ data }) => setMembers((data as unknown as Member[]) ?? []))
     loadChecks()
   }, [r.org_id])

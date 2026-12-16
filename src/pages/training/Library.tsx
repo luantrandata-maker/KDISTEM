@@ -72,7 +72,7 @@ export function TrainingLibraryPage({ parts, ...p }: { parts: [string, Component
   return <>
     <StatCards nav onPick={k => k && setTab(k as Tab)} items={[
       { k: 'catalog', icon: 'folders', value: n(s ? s.docs + s.mats + s.acts : undefined), label: 'Học liệu', sub: s ? `${s.docs} tài liệu · ${s.mats} vật tư · ${s.acts} hoạt động` : '' },
-      { k: 'catalog', icon: 'checkCircle', tone: 'good', value: n(s?.lessons), label: 'Bài giảng đào tạo', sub: s ? `${s.published} đã phát hành` : '' },
+      { k: 'catalog', icon: 'checkCircle', tone: 'good', value: n(s?.lessons), label: 'Bài giảng đào tạo', sub: s ? `${s.published} đã ban hành` : '' },
       { k: 'prog', icon: 'book', tone: 'good', value: n(s?.progs), label: 'Chương trình đào tạo', sub: s ? `${s.progs - s.withKit} chưa có học liệu` : '' },
       { k: 'needs', icon: 'package', tone: 'warn', value: n(s?.needs), label: 'Thiết bị, vật tư cần chuẩn bị' },
     ]} />
@@ -154,7 +154,7 @@ function Needs({ d }: { d: Data | null }) {
           <button type="button" className={by === 'prog' ? 'on' : ''} aria-pressed={by === 'prog'} onClick={() => setBy('prog')}>Theo chương trình</button>
           <button type="button" className={by === 'plan' ? 'on' : ''} aria-pressed={by === 'plan'} onClick={() => setBy('plan')}>Theo đợt đào tạo</button></span>
         {by === 'prog' ? <select value={pid} onChange={e => setPid(e.target.value)} aria-label="Chương trình đào tạo">
-          {progs.map(x => <option key={x.id} value={x.id}>{x.code} · {x.title}{x.status !== 'published' ? ' · nháp' : ''}</option>)}</select>
+          {progs.map(x => <option key={x.id} value={x.id}>{x.code} · {x.title}{x.status === 'superseded' ? ' · bản cũ' : x.status !== 'published' ? ' · nháp' : ''}</option>)}</select>
         : !pl ? <small className="sub">Đang tải kế hoạch…</small>
         : !pl.plans.length ? <small className="sub">Chưa có đợt đào tạo nào có chương trình.</small>
         : <select value={planId} onChange={e => pickPlan(e.target.value)} aria-label="Đợt đào tạo">

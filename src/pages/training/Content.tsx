@@ -101,7 +101,7 @@ export function ContentDetail({ title, crumb, hours, detail, editable, hasTest, 
     sub={`${crumb} · ${String(hours).replace('.', ',')} giờ`}
     actions={editable ? <button type="button" className="primary" disabled={!dirty || busy} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu'}</button> : extra}>
     {msg && <p className="sub" role="status"><b>{msg}</b></p>}
-    {!editable && <p className="sub">{notice ?? 'Chương trình đã phát hành nên chỉ xem. Muốn sửa thì tạo phiên bản mới của chương trình.'}</p>}
+    {!editable && <p className="sub">{notice ?? 'Chương trình đã ban hành nên chỉ xem. Muốn sửa thì tạo phiên bản mới của chương trình.'}</p>}
     <div className="distpills" role="tablist">{tabs.map(([k, l, n]) =>
       <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n ? ` (${n})` : ''}</button>)}</div>
     <section className="panel" style={{ display: 'grid', gap: 12 }}>

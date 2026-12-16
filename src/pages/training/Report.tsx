@@ -123,7 +123,7 @@ export function TrainingReportPage() {
       {filtered && <button type="button" className="linkbtn" onClick={() => { setFPkg([]); setFProv([]); setFLv([]); setFOrg([]); setFPlan([]); setFSt([]) }}>Bỏ lọc</button>}
       <span style={{ marginLeft: 'auto' }}><button type="button" onClick={exportX} disabled={!shown.length}>Xuất Excel</button></span>
     </div>
-    {!all.length ? <div className="panel"><p className="sub" style={{ margin: 0 }}>Chưa có đợt đào tạo nào đã phát hành và gán trường trong phạm vi của bạn.</p></div> : <>
+    {!all.length ? <div className="panel"><p className="sub" style={{ margin: 0 }}>Chưa có đợt đào tạo nào đã ban hành và gán trường trong phạm vi của bạn.</p></div> : <>
       <StatTiles items={[
         { label: 'Đợt đào tạo', value: tot?.plans.size ?? 0, unit: 'đợt', sub: `${tot?.closed ?? 0} đã kết thúc` },
         { label: 'Trường tham gia', value: tot?.schools.size ?? 0, unit: 'trường' },

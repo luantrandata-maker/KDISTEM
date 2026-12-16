@@ -5,7 +5,7 @@ import { RowMenu } from '../../components/ProTools'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DetailHead } from '../../components/DetailHead'
 import { supabase, fetchAll } from '../../lib/supabase'
-import { loadOutline } from '../../lib/trainingOutline'
+import { currentVersions, heldVersions, loadOutline } from '../../lib/trainingOutline'
 import { LessonPage } from '../library/lesson/LessonPage'
 import { CreateLesson, type ProgRef } from '../library/lesson/Create'
 import { errMsg, type KitRow } from '../library/lesson/save'
@@ -13,11 +13,11 @@ import { ViewToggle, useViewMode } from '../../components/ViewToggle'
 import { NameLink } from '../../components/TableSel'
 import { DataTable } from '../../components/DataTable'
 
-type TProg = ProgRef & { status: string; version_no: number | null }
+type TProg = ProgRef & { status: string; version_no: number | null; family_id?: string | null }
 type TUnit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string; hours?: number | null }
 type TLesson = KitRow & { org_id: string }
-const PST: Record<string, string> = { draft: 'Nháp', pending: 'Chờ duyệt', approved: 'Đã duyệt', published: 'Đã phát hành', rejected: 'Bị trả lại' }
-const LST: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã phát hành', 'good'], inactive: ['Ngừng dùng', 'off'], archived: ['Đã thu hồi', 'off'] }
+const PST: Record<string, string> = { draft: 'Nháp', pending: 'Chờ duyệt', approved: 'Đã duyệt', published: 'Đã ban hành', rejected: 'Bị trả lại', superseded: 'Bản cũ' }
+const LST: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã ban hành', 'good'], inactive: ['Ngừng dùng', 'off'], archived: ['Đã thu hồi', 'off'] }
 const pName = (p: TProg) => (p.code ? p.code + ' · ' : '') + p.title
 const SEL = 'id, org_id, owner_org_id:org_id, title, subject, grades, program_id, unit_id, status, version, updated_at, content'
 // Bài giảng đào tạo: 4 thẻ bắt buộc (Kho hoạt động tuỳ chọn)
@@ -41,9 +41,10 @@ export function TrainingByProgram({ orgId, tools }: { orgId: string; tools?: Rea
   // Ba lượt tải chạy song song; nội dung và bài giảng tải theo trang (không bị cắt ở 1.000 dòng)
   useEffect(() => {
     Promise.all([
-      supabase.from('training_programs').select('id, code, title, ct_code, status, version_no').eq('is_library', false).neq('status', 'archived').order('code'),
+      supabase.from('training_programs').select('id, code, title, ct_code, status, version_no, family_id').eq('is_library', false).neq('status', 'archived').order('code'),
       loadOutline(),   // 222: tên bài của cả gói đơn vị chưa có
-    ]).then(([p, u]) => { setProgs((p.data as TProg[]) ?? []); setUnits(u.data) })
+      heldVersions(orgId),
+    ]).then(([p, u, held]) => { setProgs(currentVersions((p.data as TProg[]) ?? [], held)); setUnits(u.data) })
   }, [])
   useEffect(() => {
     fetchAll(() => supabase.from('training_lessons').select(SEL).order('id'))
@@ -121,7 +122,7 @@ export function TrainingByProgram({ orgId, tools }: { orgId: string; tools?: Rea
         <div className="ughead" role="button" tabIndex={0} aria-expanded={isOpen} onClick={() => toggle(k, isOpen)} onKeyDown={e => { if (e.key === 'Enter') toggle(k, isOpen) }}>
           <span className={'ugchev' + (isOpen ? ' on' : '')} aria-hidden="true">›</span><small>MÔN</small> <b>{name}</b>
           <small className="sub">{units} nội dung · {ls.length} bài giảng · {ls.filter(full).length} chốt đủ thẻ bắt buộc</small>
-          <span className="ugbadge">Đã phát hành {ls.filter(l => l.status === 'published').length}/{units}</span>
+          <span className="ugbadge">Đã ban hành {ls.filter(l => l.status === 'published').length}/{units}</span>
           <span className="ugmenu" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
             <RowMenu label={`môn ${name}`} items={[{ label: 'Tạo bài giảng mới', onClick: () => { setMsg(''); setCreate({ subject: sj }) } }]} /></span>
         </div>
@@ -166,7 +167,7 @@ export function TrainingByProgram({ orgId, tools }: { orgId: string; tools?: Rea
       { key: 'contents', label: 'Nội dung', cell: p => statP(p.id).contents },
       { key: 'covered', label: 'Có bài giảng', cell: p => `${statP(p.id).covered}/${statP(p.id).contents}` },
       { key: 'lessons', label: 'Bài giảng', cell: p => statP(p.id).lessons },
-      { key: 'pub', label: 'Đã phát hành', cell: p => statP(p.id).published },
+      { key: 'pub', label: 'Đã ban hành', cell: p => statP(p.id).published },
     ]} />
   return <>
     <div className="bar">

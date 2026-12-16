@@ -17,6 +17,9 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const planId = useRef<string | null>(null)
+  // "Xem như học sinh": tài khoản đang đăng nhập không phải em này → chỉ xem thử, không ghi có mặt và câu trả lời
+  const [peek, setPeek] = useState(false)
+  useEffect(() => { if (studentId) supabase.rpc('my_student_id').then(({ data, error }) => setPeek(!error && data !== studentId)) }, [studentId])
 
   useEffect(() => {
     if (!me?.class_id || sid) return
@@ -47,9 +50,12 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
   async function join(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true); setErr('')
-    const { data, error } = await supabase.rpc('join_class_session', { p_pin: pin.replace(/\D/g, '') })
+    const { data, error } = peek
+      ? await supabase.from('class_sessions').select('id').eq('pin', pin).eq('class_id', me?.class_id ?? '').eq('status', 'live').maybeSingle().then(r => ({ data: r.data?.id ?? null, error: r.error }))
+      : await supabase.rpc('join_class_session', { p_pin: pin.replace(/\D/g, '') })
     setBusy(false)
     if (error) return setErr(error.message)
+    if (!data) return setErr('Mã PIN không đúng, dành cho lớp khác hoặc tiết học đã kết thúc')
     try { sessionStorage.setItem('stem.session', data as string) } catch { /* bỏ qua */ }
     setSid(data as string); setPin('')
   }
@@ -60,6 +66,7 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
   async function vote(slideId: string, answer: number) {
     if (!me || !sid) return
     const prev = mine[slideId]; setMine({ ...mine, [slideId]: answer })
+    if (peek) return
     const { error } = await supabase.from('session_responses').upsert({ org_id: orgId, session_id: sid, slide_id: slideId, student_id: me.id, answer, answered_at: new Date().toISOString() })
     if (error) { setErr('Chưa gửi được câu trả lời: ' + error.message); setMine({ ...mine, [slideId]: prev }) }
   }
@@ -71,7 +78,7 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
         <div className="panel">
           <h2>Phòng học STEM</h2>
           <p className="sub">Nhập mã PIN 6 số thầy cô hiển thị trên màn chiếu để vào lớp.</p>
-          {liveTitle && <p className="livehint">🔴 Lớp {me?.class_name} đang có tiết: <b>{liveTitle}</b></p>}
+          {liveTitle && <p className="livehint">Lớp {me?.class_name} đang có tiết: <b>{liveTitle}</b></p>}
           <form onSubmit={join} className="pinform">
             <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code"
               placeholder="••••••" aria-label="Mã PIN 6 số" autoFocus />
@@ -89,7 +96,7 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
     <div className="studentlive">
       <div className="bar">
         <span><b>{s.title}</b> <small>· {s.teachers?.full_name}</small></span>
-        <span className="tools">{ended ? <span className="pill inactive">Tiết học đã kết thúc</span> : <span className="pill active">● Đang học</span>}
+        <span className="tools">{peek && <span className="pill warn">Xem thử: không ghi có mặt và câu trả lời</span>}{ended ? <span className="pill inactive">Tiết học đã kết thúc</span> : <span className="pill active">● Đang học</span>}
           <button onClick={leave}>Rời lớp</button></span>
       </div>
       {ended ? (

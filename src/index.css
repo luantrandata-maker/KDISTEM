@@ -5477,3 +5477,8 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .main .stitem{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:7px;height:auto;width:100%;white-space:normal}.main .stitem.on{background:#e8f0fe}
 .stitem>svg{flex:none}.stitem>span{display:grid;min-width:0}.stitem b{font-weight:600}.stdetail{white-space:pre-wrap;margin:8px 0 0}.main .stback{display:none}
 @media (max-width:760px){.stview{grid-template-columns:minmax(0,1fr)}.stview:not(.picked) .stbody,.stview.picked .stlist{display:none}.main .stview.picked .stback{display:inline-flex;margin-bottom:8px}.main .stitem,.main .stitem.on{background:var(--surface);border:1px solid var(--line)}.sttools input{width:100%}}
+/* BarRows có nút › mở chi tiết (16/12): thêm một cột cuối */
+.dash-bars.more{grid-template-columns:max-content minmax(60px,1fr) max-content max-content max-content}
+.dash-bars.more>.dash-br{grid-column:1/-2}
+.main .dash-more{height:calc(22px * var(--fz,1));min-height:0;width:calc(22px * var(--fz,1));padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--primary);font-size:calc(15px * var(--fz,1));line-height:1;cursor:pointer}
+.main .dash-more:hover{background:#eef4ff}

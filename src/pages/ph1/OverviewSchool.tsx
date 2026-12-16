@@ -16,6 +16,7 @@ import { TRACK_COLOR, trackLabel, useStemTracks } from '../../lib/stemTracks'
 import { trackName } from '../../lib/stemTracks'
 import { TrackName } from '../../components/TrackName'
 
+import { ClassDrawerLoader } from '../ppct/ClassProgress'
 import { GradeTopics, byWeek, missRows, weekText, type TopicRow } from './GradeTopics'
 
 type Cls = { plan_id: string; grade: number; class_id: string; class_name: string; week_now: number | null; total: number; planned: number; taught: number; last_at: string | null; last_by: string | null }
@@ -32,6 +33,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
   // Lọc như Tổng quan KDI (chốt 04/12): bấm khối, lớp, ô số, việc cần làm để lọc cả màn; bấm lại để bỏ
   const [fGrade, setFGrade] = useState<string[]>([])
   const [fClass, setFClass] = useState<string[]>([])
+  const [clsOpen, setClsOpen] = useState<string | null>(null)   // ngăn lớp đang dạy tới đâu (nút ›, chốt 16/12)
   const tog = (set: (f: (v: string[]) => string[]) => void, k: string) => set(v => v.includes(k) ? v.filter(x => x !== k) : [...v, k])
   const setOnly = (set: (v: string[]) => void, cur: string[], ks: string[]) => set(cur.length === ks.length && ks.every(k => cur.includes(k)) ? [] : ks)
 
@@ -173,11 +175,12 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
         {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} total={totalWeeks} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}
       </DashCard>
       <DashCard title="Tiến độ theo lớp" right={clGrade.length ? `${clGrade.length} lớp` : undefined}
-        info="Mỗi lớp: xanh là tiết đã ghi nhận đã dạy, cam là tiết theo kế hoạch tới tuần này mà chưa dạy, xám là phần còn lại của năm. Lớp chậm nhất lên đầu. Bấm một lớp để lọc cả màn, bấm lại để bỏ.">
+        info="Mỗi lớp: xanh là tiết đã ghi nhận đã dạy, cam là tiết theo kế hoạch tới tuần này mà chưa dạy, xám là phần còn lại của năm. Lớp chậm nhất lên đầu. Bấm một lớp để lọc cả màn, bấm lại để bỏ; nút › xem lớp đang dạy tới chủ đề nào.">
         {clGrade.length ? <BarRows max={Math.max(1, ...clGrade.map(c => c.total))}
           legend={[{ label: 'Đã dạy', color: C_DONE }, { label: 'Chậm so với kế hoạch', color: C_DUE }, { label: 'Còn lại', color: C_LEFT }]}
           rows={[...clGrade].sort((a, b) => (b.planned - b.taught) / (b.total || 1) - (a.planned - a.taught) / (a.total || 1) || a.class_name.localeCompare(b.class_name, 'vi')).map(c => ({
             key: c.class_id, label: c.class_name, onClick: () => tog(setFClass, c.class_id), on: fClass.includes(c.class_id),
+            more: s ? { label: `Xem lớp ${c.class_name} đang dạy tới đâu`, onClick: () => setClsOpen(c.class_id) } : undefined,
             right: <span className={c.total && pct(c.planned - c.taught, c.total) > BEHIND ? 'dash-bad' : ''}>{pct(c.taught, c.total)}%</span>,
             note: c.last_by ? `${c.last_by} · ${fmtDay(c.last_at)}` : 'chưa ghi nhận',
             parts: [{ v: Math.min(c.taught, c.total), color: C_DONE, title: 'Đã dạy' }, { v: Math.max(0, c.planned - c.taught), color: C_DUE, title: 'Chậm so với kế hoạch' },
@@ -196,6 +199,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
       ]} />
     </DashCard>
     {drawer}
+    {clsOpen && s && <ClassDrawerLoader orgId={s.org_id} classId={clsOpen} onClose={() => setClsOpen(null)} />}
     </>}
   </div>
 }

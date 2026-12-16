@@ -683,6 +683,12 @@
 .pp-tname{min-width:0;font-size:calc(14px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp-tfoot{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pp-tfoot .pp-pill{margin-left:0}.pp-tact{margin-left:auto;white-space:nowrap}
+/* 227: giáo viên dạy khối, trạng thái đào tạo (thẻ trong chi tiết khối và ngăn mở từ bảng khối) */
+.pp-trr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:6px 0;border-top:1px solid #eef2f7;font-size:calc(13px * var(--fz,1))}
+.pp-trr:first-child{border-top:0;padding-top:0}.pp-trr .pp-pill{margin-left:0}.pp-trr .sub{flex-basis:100%;margin:0;order:3;font-size:calc(12px * var(--fz,1))}.pp-trr .linkbtn{margin-left:auto}
+.pp-tr>button{margin-top:8px}
+.main button.pp-pill.linkpill{border-radius:999px;padding:1px 9px;font-weight:600}.thinfo{font-weight:400;cursor:help;opacity:.85}
+.pp-chk-h .infotip{margin-left:auto}
 /* Thẻ gộp lớp (16/12): mỗi lớp một dòng (tên lớp · trạng thái · ghi nhận) */
 .pp-tcls{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:6px}
 .pp-tcl{display:flex;align-items:center;gap:8px;min-height:calc(26px * var(--fz,1))}

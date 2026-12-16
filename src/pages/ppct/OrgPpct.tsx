@@ -28,6 +28,7 @@ import { useEscBack } from '../../components/DetailHead'
 import { mayLeave, useLeaveGuard } from '../../lib/leaveGuard'
 import { useBackClose } from '../../lib/history'
 import { dayKey, useHolidays } from '../../lib/holidays'
+import { gradeReady, needTrain, READY_HOW, ReadyTip, TeacherReady, useTeacherReady, type GradeReady } from './TeacherReady'
 import { PpctBar, ppctText, type GradeSt } from './PpctBar'
 import '../../styles/ppct.css'
 
@@ -100,8 +101,8 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
   // Mở từ thẻ gói (Chương trình giáo dục › Trường áp dụng): quay lại thì về đúng màn trường đó
   const fromPkg = !!go && !!pre && pre.org === org && pre.year === year
   backOrg.current = fromPkg ? () => { try { sessionStorage.setItem(CTGD_OPEN, JSON.stringify({ org, year })) } catch { /* bỏ qua */ } go!('Chương trình giáo dục') } : () => { setOrg(null); setMsg(null) }
-  if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin approver={kdi} canEdit={kdi} onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
-  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} admin approver={kdi} canEdit={kdi} backLabel={fromPkg ? 'Chương trình giáo dục' : undefined}
+  if (org && open) return <GradeDetail id={open} year={year} fr={fr} d={d} go={go} admin approver={kdi} canEdit={kdi} onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
+  if (org) return <SchoolView org={org} year={year} fr={fr} d={d} go={go} admin approver={kdi} canEdit={kdi} backLabel={fromPkg ? 'Chương trình giáo dục' : undefined}
     onBack={() => backOrg.current()}
     onOpen={setOpen} reload={reload} />
 
@@ -169,7 +170,8 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
 
 /** Trường: thẳng vào danh sách khối của trường mình */
 /** author (207): Tổ trưởng chuyên môn, hoặc quản trị đang Xem như: soạn, Gửi duyệt; không duyệt */
-export function OrgPpctSchool({ orgId, author }: { orgId: string | null; author?: boolean }) {
+export function OrgPpctSchool({ orgId, author, go: goPage }: { orgId: string | null; author?: boolean; go?: (page: string) => void }) {
+  const go = author ? undefined : goPage   // cổng Giáo viên không có màn Phân công, Đợt đào tạo
   const fr = useFrame()
   const [year, setYear] = useState(schoolYear())
   const [d, setD] = useState<Data>({ slots: [], skips: [], plans: [], names: new Map(), wait: true })
@@ -182,13 +184,13 @@ export function OrgPpctSchool({ orgId, author }: { orgId: string | null; author?
   useEffect(() => { setOpen(null); reload() }, [year, orgId])
   useEffect(() => { if (orgId) { supabase.rpc('ppct_org_can', { p_org: orgId }).then(({ data }) => setCanEdit(!!data)); supabase.rpc('ppct_org_can_approve', { p_org: orgId }).then(({ data }) => setApprover(!!data && !author)) } }, [orgId, author])
   if (!orgId) return <p className="sub">Chọn trường để xem phân phối chương trình.</p>
-  if (open) return <GradeDetail id={open} year={year} fr={fr} d={d} admin={false} approver={approver} canEdit={canEdit} onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
+  if (open) return <GradeDetail id={open} year={year} fr={fr} d={d} go={go} admin={false} approver={approver} canEdit={canEdit} onBack={() => { setOpen(null); reload() }} onCreated={nid => reload().then(() => setOpen(nid))} />
   return <>{err && <p className="msg err">{err}</p>}
-    <SchoolView org={orgId} year={year} setYear={setYear} fr={fr} d={d} admin={false} approver={approver} canEdit={canEdit} onOpen={setOpen} reload={reload} /></>
+    <SchoolView org={orgId} year={year} setYear={setYear} fr={fr} d={d} go={go} admin={false} approver={approver} canEdit={canEdit} onOpen={setOpen} reload={reload} /></>
 }
 
-function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBack, backLabel, onOpen, reload }: {
-  org: string; year: string; setYear?: (y: string) => void; fr: ReturnType<typeof useFrame>; d: Data; admin: boolean; approver: boolean; canEdit: boolean
+function SchoolView({ org, year, setYear, fr, d, go, admin, approver, canEdit, onBack, backLabel, onOpen, reload }: {
+  org: string; year: string; setYear?: (y: string) => void; fr: ReturnType<typeof useFrame>; d: Data; go?: (page: string) => void; admin: boolean; approver: boolean; canEdit: boolean
   onBack?: () => void; backLabel?: string; onOpen: (id: string) => void; reload: () => Promise<unknown>
 }) {
   const [busy, setBusy] = useState(false)
@@ -218,20 +220,29 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
   const [prog, setProg] = useState<Map<string, Prog>>(new Map())
   useEffect(() => { supabase.rpc('ph1_progress', { p_year: year }).then(({ data }) => setProg(new Map(((data ?? []) as Prog[]).map(x => [x.plan_id, x])))) }, [year, d.plans])
   const [used, setUsed] = useState<Map<string, number>>(new Map())
+  const [usedTr, setUsedTr] = useState<Map<string, string[]>>(new Map())   // loại chương trình đã xếp trong từng bản
   // 215: lớp của trường trong năm học, cột Lớp áp dụng
   const [gc, setGc] = useState<GradeCls[]>([])
   useEffect(() => { loadOrgClasses(org, year).then(setGc) }, [org, year])
   const clsOf = (r: { s: OrgSlot; plan?: OrgPlan }) => { const all = gc.filter(c => c.grade === r.s.grade)
     const sel = r.plan?.class_ids ? all.filter(c => r.plan!.class_ids!.includes(c.id)) : all
     return { all, sel, t: clsText(r.plan?.class_ids ? sel.map(c => c.id) : null, all) } }
+  // 227: giáo viên dạy khối này đã đạt chuẩn chưa; bấm nhãn mở danh sách giáo viên
+  const ready227 = useTeacherReady(org, year)
+  const [who, setWho] = useState<string | null>(null)
+  const readyOf = (r: { s: OrgSlot; plan?: OrgPlan; topics: { track_code: string }[]; past: string }): GradeReady | null => {
+    if (!ready227 || r.past) return null
+    const classes = clsOf(r).sel, tr = (r.plan && usedTr.get(r.plan.id)) || [...new Set(r.topics.map(t => t.track_code))]
+    return classes.length && tr.length ? gradeReady(ready227, classes, tr) : null }
   const allOf = (ts: { topic: { periods?: number | null } }[]) => ts.reduce((a, t) => a + Math.max(1, t.topic.periods || 1), 0)
   useEffect(() => {
     const ids = [...rows, ...pastRows].filter(r => r.plan).map(r => r.plan!.id)
     if (!ids.length) return setUsed(new Map())
-    supabase.from('ppct_org_plan_items').select('plan_id, periods').in('plan_id', ids).then(({ data }) => {
-      const m = new Map<string, number>()
-      for (const x of (data ?? []) as { plan_id: string; periods: number }[]) m.set(x.plan_id, (m.get(x.plan_id) ?? 0) + (x.periods || 0))
-      setUsed(m)
+    supabase.from('ppct_org_plan_items').select('plan_id, periods, track_code').in('plan_id', ids).then(({ data }) => {
+      const m = new Map<string, number>(), tr = new Map<string, string[]>()
+      for (const x of (data ?? []) as { plan_id: string; periods: number; track_code: string }[]) { m.set(x.plan_id, (m.get(x.plan_id) ?? 0) + (x.periods || 0))
+        if (!tr.get(x.plan_id)?.includes(x.track_code)) tr.set(x.plan_id, [...(tr.get(x.plan_id) ?? []), x.track_code]) }
+      setUsed(m); setUsedTr(tr)
     })
   }, [d.plans, org])
 
@@ -264,7 +275,7 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
       } : undefined}
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '10%', text: r => 'Khối ' + r.s.grade, cell: r => r.past ? <span style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</span> : <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
-        { key: 'pkg', label: 'Gói · chương trình trong gói', w: '28%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics, past }) => {
+        { key: 'pkg', label: 'Gói · chương trình trong gói', w: '24%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics, past }) => {
           if (past) return <>{pkg?.name ?? '—'} <span className="sub">· gói trước khi nâng cấp</span></>
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
           return <span className="pp-cutc" title={tr || undefined}>{pkg?.name ?? '—'} <span className="sub">· {tr || 'Gói không có chủ đề ở khối này'}</span></span> } },
@@ -280,15 +291,17 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
           const all = allOf(topics); if (!plan || !all) return <span className="sub">—</span>
           const u = used.get(plan.id) ?? 0
           return u >= all ? <b className="ppok">{u} · đủ</b> : <b className="ppwarn">{u} · còn {all - u}</b> } },
-        { key: 'by', label: 'Người soạn', w: '15%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
+        { key: 'gv', label: 'Giáo viên đạt chuẩn', w: '17%', info: READY_HOW, text: r => readyOf(r)?.text ?? '', cell: r => { const g = readyOf(r); if (!g) return <span className="sub">—</span>
+          return <button type="button" className={'pp-pill linkpill ' + g.tone} style={{ marginLeft: 0 }} title="Xem giáo viên dạy khối này" onClick={e => { e.stopPropagation(); setWho(slotKey(r.s)) }}>{g.text} ›</button> } },
+        { key: 'by', label: 'Người soạn', off: true, w: '9%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
         { key: 'st', label: 'Trạng thái', w: '15%', text: r => r.past || (!r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0] + (planNew(r.plan) ? ` · ${ORG_STATUS[planNew(r.plan)!][0]} bản mới` : '')), cell: ({ plan, s: sl, past }) => { const st = stOf(plan)
           if (past) return <span className={'pp-pill ' + (past === 'Đang dạy' ? 'info' : 'muted')} style={{ marginLeft: 0 }} title={past === 'Đang dạy' ? 'Giáo viên dạy theo bản này tới khi bản theo gói mới được ban hành' : undefined}>{past}</span>
           if (!plan && slotBlock(sl)) return <span className="pp-pill muted pp-none" title="Chưa tạo được phân phối">{slotBlock(sl)}</span>
           // Đã ban hành mà đang có phiên bản mới: bản đang dùng trước, bản đang làm sau
           const nw = planNew(plan)
           if (nw) return <><Pill s="approved">Đã ban hành v{plan!.live_version}</Pill> <Pill s={nw}>{nw === 'pending' && plan!.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[nw][0]} v{plan!.live_version! + 1}</Pill></>
-          return <><Pill s={st}>{st === 'pending' && plan?.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill>
-            {plan && counts.has(plan.id) && st === 'approved' && <span className="sub"> · {counts.get(plan.id)} GV đã nhận</span>}</> } },
+          // Số giáo viên đã nhận thông báo: xem khi rê chuột, nhường chỗ cho cột Giáo viên đạt chuẩn (227)
+          return <><span title={plan && counts.has(plan.id) && st === 'approved' ? `${counts.get(plan.id)} giáo viên đã nhận` : undefined}><Pill s={st}>{st === 'pending' && plan?.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill></span></> } },
         { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = r.plan && prog.get(r.plan.id); return x && x.total ? String(pct(x.taught, x.total)) : '' },
           cell: r => { const x = r.plan && prog.get(r.plan.id); return <Progress pct={x && x.total ? pct(x.taught, x.total) : null} plan={x && x.total ? pct(x.planned, x.total) : null} /> } },
       ]} />
@@ -302,6 +315,8 @@ function SchoolView({ org, year, setYear, fr, d, admin, approver, canEdit, onBac
     {msg?.[1] && <p className="msg err">{msg[0]}</p>}
     {onBack ? <ElView back={backLabel ?? "Danh sách trường"} onBack={onBack} title={d.names.get(org) ?? '(trường)'} sub={sub} actions={calBtn}>{table}</ElView>
       : <><div className="pp-schoolbar"><p className="sub">{sub}</p>{calBtn}</div>{table}</>}
+    {who && (() => { const r = rows.find(x => slotKey(x.s) === who), g = r && readyOf(r)
+      return g && <Drawer closeOnOutside title={`Giáo viên dạy khối ${r!.s.grade}`} onClose={() => setWho(null)}><TeacherReady g={g} org={org} year={year} kdi={admin} go={go} /></Drawer> })()}
     {rej && <RejectForm plan={rej} busy={busy} onCancel={() => setRej(null)} onOk={note => review(rej, false, note)} />}
   </div>
 }
@@ -355,8 +370,8 @@ function RedoCard({ r, weekOf, goWeek }: { r: Redo; weekOf: (id: string) => numb
 }
 
 /** Chi tiết khối: bố cục như màn gói, Lịch sử duyệt ở cột phải */
-function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCreated }: {
-  id: string; year: string; fr: ReturnType<typeof useFrame>; d: Data; admin: boolean; approver: boolean; canEdit: boolean; onBack: () => void; onCreated: (id: string) => void
+function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, onCreated }: {
+  id: string; year: string; fr: ReturnType<typeof useFrame>; d: Data; go?: (page: string) => void; admin: boolean; approver: boolean; canEdit: boolean; onBack: () => void; onCreated: (id: string) => void
 }) {
   const isNew = id.startsWith(NEW)
   const [plan, setPlan] = useState<OrgPlan | null>(null)
@@ -377,6 +392,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
   }, [vers])
   const [sub, setSub] = useState<null | { k: 'view'; v: number } | { k: 'cmp'; a: number; b: number }>(null)
   const [teachers, setTeachers] = useState(0)
+  const tRows = useTeacherReady(id.startsWith(NEW) ? id.slice(NEW.length).split('|')[0] : d.plans.find(p => p.id === id)?.org_id, year)
   const [gcls, setGcls] = useState<GradeCls[]>([])   // 215: lớp của khối trong năm học
   const [dirty, setDirty] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -554,6 +570,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     if (twice.length) out.push({ lv: 'wn', label: 'Chủ đề xếp 2 lần', val: `${twice.length} chủ đề`, note: `${nm(twice)} có ở nhiều học phần nên dạy lặp lại. Bỏ tick một lần nếu không cần.`, week: twice[0].week_from })
     return out
   }
+  // 227: giáo viên của các lớp áp dụng, theo loại chương trình đã xếp
+  const tReady = !past && tRows && gcls.length && items.length ? gradeReady(tRows, gcls.filter(c => !selCls || selCls.includes(c.id)), usedCodes(items)) : null
   const checks: Chk[] = items.length === 0 ? [{ lv: 'er', label: 'Chưa chọn chủ đề nào', val: '0' }, clsChk] : [
     clsChk,
     extra ? { lv: 'er', label: `${extra} chủ đề không còn trong gói`, val: `${items.length - extra}/${items.length}`, note: nm(items.filter(i => !topics.some(t => t.slot === i.slot && t.topic.id === i.topic_id))) + (edit ? '. Bỏ tick các chủ đề này.' : '. Bấm ✎ để bỏ.') }
@@ -572,6 +590,7 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
     ...planChecks(),
     ...ruleChecks(),
     ...readyChecks(),
+    ...(tReady?.lack ? [{ lv: 'wn', label: 'Giáo viên chưa đạt chuẩn', val: `${tReady.lack} GV`, note: tReady.teachers.filter(t => needTrain(t.state)).map(t => t.name).join(', ') + '. Vẫn ban hành được.' } as Chk] : []),
     ...(hk1.periods && hk2.periods && Math.max(hk1.periods, hk2.periods) >= 2 * Math.min(hk1.periods, hk2.periods)
       ? [{ lv: 'wn', label: 'Lệch học kỳ', val: `HK1 ${hk1.periods} · HK2 ${hk2.periods}`, note: `${hk1.periods > hk2.periods ? 'HK1' : 'HK2'} nhiều gấp đôi ${hk1.periods > hk2.periods ? 'HK2' : 'HK1'} trở lên.` } as Chk] : []),
   ]
@@ -911,6 +930,8 @@ function GradeDetail({ id, year, fr, d, admin, approver, canEdit, onBack, onCrea
         </section>
         </div>
         <div className="pp-col">
+        {tReady && !edit && <section className="panel"><div className="pp-chk-h"><h4>Giáo viên dạy khối này</h4><span className={'pp-pill ' + tReady.tone}>{tReady.text}</span><ReadyTip /></div>
+          <TeacherReady g={tReady} org={plan.org_id} year={plan.school_year} kdi={admin} go={go} /></section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
         {!isNew && <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
           {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>

@@ -1,6 +1,7 @@
 // Tổng quan chương trình của trường (BGH / quản trị trường), chốt 04/12.
 // Một trường: gói đang dùng, từng khối (chủ đề, phân phối, tiến độ), việc cần làm, tiến độ theo tuần, theo lớp, chủ đề sắp dạy.
 // Dữ liệu dùng chung với Tổng quan KDI (useSchoolStatus, RLS chỉ trả trường của mình) + ph1_progress_classes (188).
+import { byTeacher, needTrain, useTeacherReady } from '../ppct/TeacherReady'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable } from '../../components/DataTable'
@@ -68,6 +69,10 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
   const slow = cl.filter(c => c.total && pct(c.planned - c.taught, c.total) > BEHIND)
   const quiet = cl.filter(c => c.total && c.planned > 0 && (!c.last_at || Date.now() - new Date(c.last_at).getTime() > 14 * DAY))
 
+  // 227: giáo viên dạy các khối, lớp đang xem mà chưa đạt chuẩn
+  const tRows = useTeacherReady(s?.org_id, year)
+  const lackT = byTeacher((tRows ?? []).filter(r => gradeOn(r.grade) && (!clsOn.length || clsOn.some(c => c.class_id === r.class_id)) && needTrain(r.state)))
+
   // Việc cần làm: mỗi việc một dòng, có nút đi tới màn làm việc đó
   const todo = useMemo(() => {
     const t: { tone: 'bad' | 'warn'; text: string; act?: [string, () => void]; grades?: number[]; classes?: string[] }[] = []
@@ -82,10 +87,11 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
     if (by('pending').length) t.push({ tone: 'warn', text: `Chờ KDI duyệt: ${by('pending').join(', ')}`, grades: gOf('pending') })
     if (slow.length) t.push({ tone: 'bad', text: `${slow.length} lớp dạy chậm: ${slow.slice(0, 4).map(c => c.class_name).join(', ')}${slow.length > 4 ? '…' : ''}`, classes: slow.map(c => c.class_id) })
     if (quiet.length) t.push({ tone: 'warn', text: `${quiet.length} lớp chưa ghi nhận đã dạy 2 tuần: ${quiet.slice(0, 4).map(c => c.class_name).join(', ')}${quiet.length > 4 ? '…' : ''}`, classes: quiet.map(c => c.class_id) })
+    if (lackT.length) t.push({ tone: 'warn', text: `${lackT.length} giáo viên chưa đạt chuẩn: ${lackT.slice(0, 3).map(x => x.name).join(', ')}${lackT.length > 3 ? '…' : ''}`, act: ['Xem', openPpct], grades: [...new Set(lackT.flatMap(x => x.rows.map(r => r.grade)))] })
     const miss = gs.reduce((a, g) => a + g.missing, 0)
     if (miss) t.push({ tone: 'warn', text: `${miss} chủ đề ${SOON_WEEKS} tuần tới chưa ban hành học liệu (KDI đang soạn)`, act: ['Xem chủ đề', () => setView('missing')] })
     return t
-  }, [gs.map(g => g.grade + g.status + g.topics + ':' + g.missing).join(), s, slow.length, quiet.length])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gs.map(g => g.grade + g.status + g.topics + ':' + g.missing).join(), s, slow.length, quiet.length, lackT.length])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const dim = (g: number) => !filtered ? '' : gradeOn(g) ? 'dash-on' : 'dash-dim'
   const nowWeek = Math.max(1, s?.week ?? 1)

@@ -5457,6 +5457,8 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .main .elcards .elcdesc2{margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .main .elcards .elcfoot{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
 .main .elcards .elcfoot>small{display:inline;margin:0}.main .elcards .coursecard>small{display:block}
+/* Ô đứng cạnh ô có dòng gợi ý bên dưới: không giãn theo chiều cao hàng */
+.formgrid>.field.fstart{align-self:start}
 /* DataTable merge (16/12): ô gộp nhiều dòng canh giữa, vạch đậm hơn giữa các nhóm */
 .ttpro tbody td[rowspan]{vertical-align:middle}
 .ttpro tbody tr.ttmg>td{border-top:1px solid #cbd5e1}

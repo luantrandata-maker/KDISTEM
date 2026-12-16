@@ -26,6 +26,8 @@ export type Col<T> = {
   /** Ẩn mặc định */
   off?: boolean
   thClass?: string
+  /** Cách tính của cột: hiện ⓘ cạnh tiêu đề, rê chuột để đọc (chữ thuần: ô nổi sẽ bị khung cuộn của bảng cắt) */
+  info?: string
   /** Cột số (chốt 14/12): tiêu đề và ô canh phải */
   num?: boolean
   /** Độ rộng mặc định (vd '24%'): bảng chia cột theo tỉ lệ thay vì dồn phần dư cho một cột; kéo mép vẫn đổi được */
@@ -407,7 +409,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
       <thead>
         <tr>{sideHead && <th className="c-sel">{head.th}</th>}{shownCols.map(c => <th key={c.key} className={[c.thClass, c.num ? 'num' : '', c === lead ? 'c-lead' : '', stick(c) ? 'c-stick' : ''].filter(Boolean).join(' ') || undefined}
           style={!fitW && view.widths[c.key] ? { width: view.widths[c.key], minWidth: fixedW ? undefined : view.widths[c.key] } : !fitW && c.w ? { width: c.w, minWidth: 0 } : undefined}>{bulk && c === lead && <span className="tselbox"><input type="checkbox" aria-label="Chọn tất cả" checked={shown.length > 0 && selRows.length === shown.length}
-          onChange={e => setPicked(e.target.checked ? new Set(shown.map(rowKey)) : new Set())} onClick={e => e.stopPropagation()} /></span>}{inSel && c === lead && <span className="tselbox" onClick={e => e.stopPropagation()}>{head!.th}</span>}{c.label}
+          onChange={e => setPicked(e.target.checked ? new Set(shown.map(rowKey)) : new Set())} onClick={e => e.stopPropagation()} /></span>}{inSel && c === lead && <span className="tselbox" onClick={e => e.stopPropagation()}>{head!.th}</span>}{c.label}{c.info && <span className="thinfo" title={c.info} role="img" aria-label={c.info}> ⓘ</span>}
           <span className="ttresize" role="separator" aria-label={`Đổi độ rộng cột ${c.label}`} onMouseDown={e => resize(c.key, e)} onClick={e => e.stopPropagation()}
             onDoubleClick={e => { e.stopPropagation(); setView(v => { const w = { ...v.widths }; delete w[c.key]; return { ...v, widths: w } }) }} /></th>)}{rowMenu && <th className="c-menu"><span className="sronly">Thao tác</span></th>}</tr>
         {filterOn && <tr className="ttfilter">{sideHead && <th />}{shownCols.map(c => <th key={c.key} className={stick(c) ? 'c-stick' : undefined}>{c.text

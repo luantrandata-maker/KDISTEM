@@ -3792,15 +3792,66 @@ insert into teachers (org_id, full_name) values (pg_temp.oid_('THCS-KB'), 'GV th
 insert into stem_teacher_programs (org_id, teacher_id, program) select org_id, id, 'CT3' from teachers where full_name in ('GV thử B', 'GV thử RD', 'GV thử RD2') on conflict do nothing;
 insert into classes (org_id, name, grade) values (pg_temp.oid_('THCS-KB'), 'ISO 6RD', 6);
 insert into class_programs (org_id, class_id, program) select org_id, id, 'CT3' from classes where name = 'ISO 6RD';
+-- 227: lớp, phân công đọc từ gói STEM của trường và Phân công giảng dạy
+do $$ declare k uuid; begin
+  insert into program_packages (code, name) values ('ISO227', 'ISO gói 227') returning id into k;
+  insert into package_contents (hash, items) values ('iso-227', jsonb_build_array(jsonb_build_object('track_code', 'CT3', 'grade', 6, 'slot', 1, 'topics', jsonb_build_array(gen_random_uuid()))));
+  insert into school_packages (org_id, package_id, school_year, to_year, grades, full_package, note, content_id)
+    select pg_temp.oid_('THCS-KB'), k, school_year_of(current_date), school_year_of(current_date), '{6}', true, 'ISO-227', c.id from package_contents c where c.hash = 'iso-227';
+  alter table school_packages disable trigger user;
+  update school_packages set content_id = (select id from package_contents where hash = 'iso-227') where note = 'ISO-227';
+  alter table school_packages enable trigger user;
+end $$;
+insert into teaching_assignments (org_id, teacher_id, class_id, subject) select t.org_id, t.id, c.id, 'CT3' from teachers t, classes c where c.name = 'ISO 6RD' and t.full_name in ('GV thử B', 'GV thử RD', 'GV thử RD2');
 insert into training_plans (org_id, name, pub_status, mode) values (platform_org_id(), 'ISO KH RD', 'draft', 'hybrid');
 insert into training_plan_items (plan_id, program_id) select k.id, p.id from training_plans k, training_programs p where k.name = 'ISO KH RD' and p.title = 'ISO CTTH RD';
 insert into certificates (org_id, teacher_id, plan_id, code, issued_on, status) select t.org_id, t.id, k.id, 'ISO-RD-1', current_date, 'issued' from teachers t, training_plans k where t.full_name = 'GV thử RD' and k.name = 'ISO KH RD';
-select pg_temp.chk('admin_kb', 'SL 115: trường thấy số lớp, GV phân công, GV đạt chuẩn theo chương trình', format($q$select classes || ':' || assigned || ':' || qualified from program_readiness() where org_id = %L and ct_code = 'CT3'$q$, pg_temp.oid_('THCS-KB')), '1:3:2');
-select pg_temp.chk('admin_kb', 'SL 115: đạt chuẩn nhờ chứng chỉ cùng loại hoặc năng lực đạt mức đích', format($q$select string_agg((x ->> 'name') || ':' || (x ->> 'ok') || ':' || coalesce(x ->> 'cert', '-') || ':' || jsonb_array_length(coalesce(x -> 'missing', '[]')), ',' order by x ->> 'name') from program_readiness() r, jsonb_array_elements(r.teachers) x where r.org_id = %L and r.ct_code = 'CT3'$q$, pg_temp.oid_('THCS-KB')), 'GV thử B:true:-:0,GV thử RD:true:ISO-RD-1:0,GV thử RD2:false:-:1');
+select pg_temp.chk('admin_kb', 'SL 115: trường thấy số lớp, GV phân công, GV đạt chuẩn theo chương trình', format($q$select classes || ':' || assigned || ':' || qualified from program_readiness() where org_id = %L and ct_code = 'CT3'$q$, pg_temp.oid_('THCS-KB')), '1:3:1');
+select pg_temp.chk('admin_kb', 'SL 115: đạt chuẩn nhờ chứng nhận còn hạn của gói cùng loại (227)', format($q$select string_agg((x ->> 'name') || ':' || (x ->> 'ok') || ':' || (x ->> 'state') || ':' || coalesce(x ->> 'cert', '-'), ',' order by x ->> 'name') from program_readiness() r, jsonb_array_elements(r.teachers) x where r.org_id = %L and r.ct_code = 'CT3'$q$, pg_temp.oid_('THCS-KB')), 'GV thử B:false:none:-,GV thử RD:true:ok:ISO-RD-1,GV thử RD2:false:none:-');
 select pg_temp.chk('admin_kb', 'SL 115: gợi ý chương trình tập huấn cùng loại', format($q$select (suggest @> '[{"title":"ISO CTTH RD"}]')::text from program_readiness() where org_id = %L and ct_code = 'CT3'$q$, pg_temp.oid_('THCS-KB')), 'true');
 select pg_temp.chk('kdi', 'SL 115: quản trị nền tảng xem mọi trường', format($q$select count(*) from program_readiness() where org_id = %L and ct_code = 'CT3'$q$, pg_temp.oid_('THCS-KB')), '1');
 select pg_temp.chk('admin_ph', 'SL 115: trường khác không xem', format($q$select count(*) from program_readiness() where org_id = %L$q$, pg_temp.oid_('THCS-KB')), '0');
 select pg_temp.chk('gv_ph2', 'SL 115: giáo viên không xem bảng đáp ứng', $q$select count(*) from program_readiness()$q$, '0');
+-- ===== GVĐC 227: giáo viên dạy lớp / loại chương trình đã đạt chuẩn chưa =====
+select pg_temp.chk('admin_kb', 'GVĐC 227: trường xem trạng thái đào tạo theo lớp, loại chương trình', format($q$select string_agg(teacher_name || ':' || state, ',' order by teacher_name) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), 'GV thử B:none,GV thử RD:ok,GV thử RD2:none');
+select pg_temp.chk('kdi', 'GVĐC 227: KDI xem được', format($q$select string_agg(teacher_name || ':' || state, ',' order by teacher_name) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), 'GV thử B:none,GV thử RD:ok,GV thử RD2:none');
+select pg_temp.chk('admin_ph', 'GVĐC 227: trường khác không xem', format($q$select count(*) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), '0');
+select pg_temp.chk('gv_ph2', 'GVĐC 227: giáo viên trường khác không xem', format($q$select count(*) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), '0');
+select pg_temp.chk('gv_both', 'GVĐC 227: giáo viên của trường không xem', format($q$select count(*) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), '0');
+select pg_temp.chk('admin_kb', 'GVĐC 227: không gọi thẳng được hàm lõi', $q$select count(*) from teacher_training_state_do('2026-2027', null)$q$, 'ERR 42501');
+insert into training_enrollments (org_id, plan_id, teacher_id) select t.org_id, k.id, t.id from teachers t, training_plans k where t.full_name = 'GV thử RD2' and k.name = 'ISO KH RD';
+alter table training_plans disable trigger user;
+update training_plans set pub_status = 'published' where name = 'ISO KH RD';
+select pg_temp.chk('admin_kb', 'GVĐC 227: có tên trong đợt đang mở là đang học', format($q$select string_agg(teacher_name || ':' || state, ',' order by teacher_name) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), 'GV thử B:none,GV thử RD:ok,GV thử RD2:learning');
+update certificates set expires_on = current_date - 1 where code = 'ISO-RD-1';
+select pg_temp.chk('admin_kb', 'GVĐC 227: chứng nhận hết hạn thì không còn đạt chuẩn', format($q$select string_agg(teacher_name || ':' || state, ',' order by teacher_name) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), 'GV thử B:none,GV thử RD:expired,GV thử RD2:learning');
+update certificates set expires_on = null where code = 'ISO-RD-1';
+alter table training_programs disable trigger user;
+update training_programs set levels = '{thpt}' where title = 'ISO CTTH RD';
+select pg_temp.chk('admin_kb', 'GVĐC 227: gói của cấp học khác không tính; không có gói phù hợp thì không báo thiếu', format($q$select string_agg(teacher_name || ':' || state, ',' order by teacher_name) from teacher_training_state(school_year_of(current_date), %L)$q$, pg_temp.oid_('THCS-KB')), 'GV thử B:noprog,GV thử RD:noprog,GV thử RD2:noprog');
+update training_programs set levels = '{}' where title = 'ISO CTTH RD';
+alter table training_programs enable trigger user;
+insert into training_programs (org_id, title, is_package, ct_codes, levels) values (platform_org_id(), 'ISO gói 227', true, '{}', '{}');
+alter table training_programs disable trigger training_programs_guard;
+update training_programs set status = 'published' where title = 'ISO gói 227';
+alter table training_programs enable trigger training_programs_guard;
+select pg_temp.chk('kdi', 'GVĐC 227: sửa loại chương trình, cấp học của gói đã ban hành', $q$with x as (update training_programs set ct_codes = '{CT3}', levels = '{thcs}' where title = 'ISO gói 227' returning ct_code, level) select ct_code || ':' || level from x$q$, 'CT3:thcs');
+select pg_temp.chk('kdi', 'GVĐC 227: chương trình kiểu cũ đã ban hành vẫn không sửa thẳng', $q$update training_programs set levels = '{thcs}' where title = 'ISO CTTH RD'$q$, 'ERR 22023');
+delete from training_programs where title = 'ISO gói 227';
+select pg_temp.chk('admin_ph', 'GVĐC 227: không gửi đề nghị thay trường khác', format('select training_need_request(%L, school_year_of(current_date))', pg_temp.oid_('THCS-KB')), 'ERR 42501');
+select pg_temp.chk('gv_ph2', 'GVĐC 227: giáo viên không gửi đề nghị', format('select training_need_request(%L, school_year_of(current_date))', pg_temp.oid_('THCS-PH')), 'ERR 42501');
+select pg_temp.chk('admin_kb', 'GVĐC 227: trường đề nghị KDI mở đợt', format('select training_need_request(%L, school_year_of(current_date))', pg_temp.oid_('THCS-KB')), '1');
+select pg_temp.probe('admin_kb@iso-test.local', format('select training_need_request(%L, school_year_of(current_date))', pg_temp.oid_('THCS-KB')), true);
+select pg_temp.chk('kdi', 'GVĐC 227: KDI nhận thông báo kèm tên giáo viên', $q$select count(*) from notifications where kind = 'training_need' and user_id = auth.uid() and body like '%GV thử B%'$q$, '1');
+select pg_temp.chk('admin_kb', 'GVĐC 227: gửi lại trong 24 giờ bị từ chối', format('select training_need_request(%L, school_year_of(current_date))', pg_temp.oid_('THCS-KB')), 'ERR 22023');
+delete from notifications where kind = 'training_need';
+delete from training_enrollments where plan_id in (select id from training_plans where name = 'ISO KH RD');
+update training_plans set pub_status = 'draft' where name = 'ISO KH RD';
+alter table training_plans enable trigger user;
+delete from teaching_assignments where class_id in (select id from classes where name = 'ISO 6RD');
+delete from school_packages where note = 'ISO-227';
+delete from program_packages where code = 'ISO227';
+delete from package_contents where hash = 'iso-227';
 
 -- ===== SL 116: Kho hoạt động của Đào tạo tập huấn (activities.domain) =====
 select pg_temp.chk('kdi', 'SL 116: hoạt động cũ thuộc kho dạy học', $q$select count(*) filter (where domain <> 'school') from activities$q$, '0');

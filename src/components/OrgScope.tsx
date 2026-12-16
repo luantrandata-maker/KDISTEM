@@ -36,6 +36,12 @@ export function useOrgName() {
   return (id?: string | null) => (id && all?.find(o => o.id === id)?.name) || ''
 }
 
+/** Tên đơn vị soạn, dùng ở mọi cổng: đơn vị KDI (hoặc đơn vị không đọc được tên, chỉ có thể là KDI) ghi "KDI" */
+export function useUnitName() {
+  const all = useAllOrgs()
+  return (id: string) => { if (!all) return ''; const o = all.find(x => x.id === id); return !o || o.is_platform ? 'KDI' : o.name }
+}
+
 /** Tỉnh của một đơn vị: cấp trên gần nhất loại Tỉnh; không có thì Sở / Phòng cao nhất (vd. Sở GD&ĐT không gắn tỉnh) */
 export function useProvinceOf() {
   // Ngoài màn "tất cả đơn vị" vẫn dùng được (danh sách đơn vị đọc được theo quyền)

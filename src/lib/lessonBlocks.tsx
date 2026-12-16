@@ -393,6 +393,7 @@ export function LessonEditor({ value, ct, onChange, readOnly, title, preview = t
   const ph = lesson.phases[Math.min(sel, lesson.phases.length - 1)]
   const st = lessonStats(lesson)
   const flow = CT_FLOW[ct ?? ''] ?? DEFAULT_FLOW
+  const hint = ph?.hint || flow.find(f => f.key === ph?.key)?.hint
   const setPhase = (patch: Partial<LPhase>) => onChange({ ...lesson, phases: lesson.phases.map((p, i) => i === sel ? { ...p, ...patch } : p) })
   const setBlocks = (blocks: Block[]) => setPhase({ blocks })
   const mv = (i: number, d: number) => { const bs = [...ph.blocks]; const j = i + d; if (j < 0 || j >= bs.length) return; [bs[i], bs[j]] = [bs[j], bs[i]]; setBlocks(bs) }
@@ -422,39 +423,41 @@ export function LessonEditor({ value, ct, onChange, readOnly, title, preview = t
     {tools}
     <div className="lessoned">
       <aside className="panel lphases">
-        <small className="sub">TIẾN TRÌNH {ct ?? ''}</small>
+        <div className="lsum"><b>Tiến trình</b><small>{st.minutes} phút · {st.blocks} khối · {st.interactive} tương tác</small></div>
         {lesson.phases.map((p, i) => (
-          <button key={p.key + i} type="button" className={'lphase' + (i === sel ? ' on' : '')} onClick={() => { setSel(i); setEdit(null) }}>
-            <span className={'lnum c' + (i % 5)}>{i + 1}</span><span><b>{p.title}</b><small>khoảng {p.minutes} phút</small></span><em>{p.blocks.length}</em>
+          <Fragment key={p.key + i}><button type="button" className={'lphase' + (i === sel ? ' on' : '')} aria-expanded={i === sel} onClick={() => { setSel(i); setEdit(null) }}>
+            <span className="lnum">{i + 1}</span><span><b>{p.title}</b><small>{p.minutes} phút · {p.blocks.length} khối</small></span>
           </button>
+          {/* Dàn ý của giai đoạn đang mở (chốt 16/12, thay cột Dàn ý bên phải): bấm để cuộn tới khối */}
+          {i === sel && p.blocks.length > 0 && <div className="lsub">{p.blocks.map(b => <button type="button" key={b.id} title={blockSummary(b) || BLOCKS[b.type].label}
+            onClick={() => document.getElementById('blk-' + b.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Icon n={BLOCKS[b.type]?.icon ?? ''} size={13} /><span>{blockSummary(b) || BLOCKS[b.type].label}</span></button>)}</div>}</Fragment>
         ))}
         {!readOnly && <button type="button" className="linkbtn" onClick={() => { onChange({ ...lesson, phases: [...lesson.phases, { key: uidB(), title: 'Giai đoạn mới', minutes: 10, blocks: [] }] }); setSel(lesson.phases.length) }}>+ Thêm giai đoạn</button>}
-        {(ph.hint || flow.find(f => f.key === ph.key)?.hint) && <div className="lhint"><small>GỢI Ý CHO GIAI ĐOẠN NÀY</small><br />{ph.hint || flow.find(f => f.key === ph.key)?.hint}</div>}
-        <div className="ltotals"><span>Tổng số khối <b>{st.blocks}</b></span><span>Khối tương tác <b className="accent">{st.interactive}</b></span><span>Thời lượng <b>{st.minutes} phút</b></span></div>
       </aside>
       <section className="lcenter">
         <div className="panel lphasehead">
-          {readOnly ? <h3 style={{ margin: 0 }}>{ph.title} <span className="pill">{ph.blocks.length} khối</span></h3> : (
+          {readOnly ? <h3 style={{ margin: 0 }}>{sel + 1}. {ph.title}</h3> : (
             <div className="addrow" style={{ alignItems: 'center' }}>
               <input value={ph.title} onChange={e => setPhase({ title: e.target.value })} aria-label="Tên giai đoạn" style={{ flex: 1, fontWeight: 700 }} />
-              <input type="number" min={0} max={300} value={ph.minutes} onChange={e => setPhase({ minutes: Number(e.target.value) || 0 })} aria-label="Số phút" style={{ width: 70 }} /><small>phút</small>
+              <input type="number" min={0} max={300} value={ph.minutes} onChange={e => setPhase({ minutes: Number(e.target.value) || 0 })} aria-label="Số phút" style={{ width: 70, flex: '0 0 70px', minWidth: 0 }} /><small>phút</small>
               <button type="button" disabled={sel === 0} aria-label="Đưa giai đoạn lên" onClick={() => { const a = [...lesson.phases]; [a[sel - 1], a[sel]] = [a[sel], a[sel - 1]]; onChange({ ...lesson, phases: a }); setSel(sel - 1) }}>↑</button>
               <button type="button" className="x" disabled={lesson.phases.length <= 1} aria-label="Xoá giai đoạn"
                 onClick={() => { if (!ph.blocks.length || confirm(`Xoá giai đoạn "${ph.title}" và ${ph.blocks.length} khối?`)) { onChange({ ...lesson, phases: lesson.phases.filter((_, i) => i !== sel) }); setSel(Math.max(0, sel - 1)) } }}>×</button>
             </div>
           )}
+          {!readOnly && hint && <p className="lhint">{hint}</p>}
         </div>
         {ph.blocks.length === 0 && <div className="panel"><p className="sub" style={{ margin: 0 }}>Giai đoạn này chưa có khối nội dung.{!readOnly && ' Bấm "Thêm khối nội dung" bên dưới.'}</p></div>}
         {ph.blocks.map((b, i) => (
           <div className="panel lblock" key={b.id} id={'blk-' + b.id}>
             <div className="lblockhead">
-              <span className="sub">#{i + 1}</span><span className="btag"><Icon n={BLOCKS[b.type]?.icon ?? ''} /> {BLOCKS[b.type]?.label}</span><small className="sub ellipsis">{blockSummary(b)}</small>
+              <span className="btag"><Icon n={BLOCKS[b.type]?.icon ?? ''} /> {BLOCKS[b.type]?.label}</span>
               {!readOnly && <span className="tools">
-                <button type="button" className={edit === b.id ? 'primary' : ''} onClick={() => setEdit(edit === b.id ? null : b.id)}>{edit === b.id ? 'Xong' : 'Sửa'}</button>
-                <button type="button" aria-label="Lên" disabled={i === 0} onClick={() => mv(i, -1)}>↑</button>
+                <button type="button" aria-label="Lên" title="Đưa lên" disabled={i === 0} onClick={() => mv(i, -1)}>↑</button>
                 <button type="button" aria-label="Xuống" disabled={i === ph.blocks.length - 1} onClick={() => mv(i, 1)}>↓</button>
-                <button type="button" aria-label="Nhân bản khối" onClick={() => { const bs = [...ph.blocks]; bs.splice(i + 1, 0, { ...JSON.parse(JSON.stringify(b)), id: uidB() }); setBlocks(bs) }}>⧉</button>
-                <button type="button" className="x" aria-label="Xoá khối" onClick={() => setBlocks(ph.blocks.filter(x => x.id !== b.id))}>×</button></span>}
+                <button type="button" aria-label="Nhân bản khối" title="Nhân bản" onClick={() => { const bs = [...ph.blocks]; bs.splice(i + 1, 0, { ...JSON.parse(JSON.stringify(b)), id: uidB() }); setBlocks(bs) }}><Icon n="copy" /></button>
+                {edit === b.id ? <button type="button" className="primary" onClick={() => setEdit(null)}>Xong</button> : <button type="button" aria-label="Sửa khối" title="Sửa" onClick={() => setEdit(b.id)}><Icon n="pencil" /></button>}
+                <button type="button" aria-label="Xoá khối" title="Xoá" onClick={() => { if (confirm('Xoá khối này?')) setBlocks(ph.blocks.filter(x => x.id !== b.id)) }}><Icon n="trash" /></button></span>}
             </div>
             {edit === b.id && !readOnly && (b.ref ? <div className="lblockform"><div className="khoref">
                 <span>🧪 Lấy từ Kho hoạt động{b.ref_label ? ' · ' + b.ref_label : ''}. Nội dung sửa ở Kho, rồi bấm “↻ Cập nhật theo Kho”.</span>
@@ -475,16 +478,6 @@ export function LessonEditor({ value, ct, onChange, readOnly, title, preview = t
             <div className="blockpick">{BLOCK_TYPES.map(t => <button type="button" key={t} onClick={() => add(t)}><span><Icon n={BLOCKS[t].icon} /></span>{BLOCKS[t].label}</button>)}</div></div>
         ) : <button type="button" className="addblock" onClick={() => setAdding(true)}>＋ Thêm khối nội dung <small>{BLOCK_TYPES.length} loại khối dùng cho {ct ?? 'bài giảng'}</small></button>)}
       </section>
-      <aside className="panel loutline">
-        <small className="sub">DÀN Ý</small>
-        {lesson.phases.map((p, i) => (
-          <div key={p.key + i}>
-            <button type="button" className={'olphase c' + (i % 5)} onClick={() => { setSel(i); setEdit(null) }}>{p.title}<em>{p.blocks.length}</em></button>
-            {p.blocks.map(b => <button type="button" key={b.id} className="olblock" onClick={() => { setSel(i); setTimeout(() => document.getElementById('blk-' + b.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }}>
-              {['sim', 'tool', 'order', 'quiz', 'game', 'activity'].includes(b.type) ? '● ' : ''}{blockSummary(b) || BLOCKS[b.type].label}</button>)}
-          </div>
-        ))}
-      </aside>
     </div>
     {overlay}
     {picker && <Suspense fallback={null}><ActivityPicker lesson={[title]} current={picker.swap ? ph.blocks.find(x => x.id === picker.swap)?.ref : undefined}

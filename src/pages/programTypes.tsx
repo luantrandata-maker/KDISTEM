@@ -41,7 +41,7 @@ export function ProgramTypes({ catalogs = [], go, orgId }: { catalogs?: [string,
   const [edit, setEdit] = useState<string | null>(null)   // '' = thêm loại mới
   const [msg, setMsg] = useState('')
   const trackSave = useRef<(() => void) | null>(null)
-  // Kiểu xem Thẻ | Danh sách (chốt 10/12): mặc định Thẻ, nhớ theo máy
+  // Kiểu xem Thẻ | Bảng (chốt 10/12): mặc định Thẻ, nhớ theo máy
   const [mode, setModeS] = useState<ViewMode>(() => { try { return localStorage.getItem('kdi-view-loai-ct') === 'list' ? 'list' : 'cards' } catch { return 'cards' } })
   const setMode = (v: ViewMode) => { setModeS(v); try { localStorage.setItem('kdi-view-loai-ct', v) } catch { /* bỏ qua */ } }
   const topicAdd = useRef<(() => void) | null>(null)   // nút "+ Thêm chủ đề/ dự án" ở đầu trang Tất cả chủ đề
@@ -149,7 +149,7 @@ export function ProgramTypes({ catalogs = [], go, orgId }: { catalogs?: [string,
       <span className="headmore"><RowMenu items={menu} label="Loại chương trình" /></span>
     </HeadAction>
     {msg && <p className="msg" role="status">{msg}</p>}
-    {/* Thẻ | Danh sách dùng chung một bảng (chốt 11/12): cùng ô tìm, Tìm theo, Lọc theo cột, Sắp xếp; dạng Thẻ chỉ đổi cách vẽ */}
+    {/* Thẻ | Bảng dùng chung một bảng (chốt 11/12): cùng ô tìm, Tìm theo, Lọc theo cột, Sắp xếp; dạng Thẻ chỉ đổi cách vẽ */}
     <DataTable fit fitCols className="ttwrap" pro colFilter id="program-types-v2" rows={rows} rowKey={r => r.t.code} cols={cols} noun="loại chương trình"
       right={toggle} onRow={open} empty="Chưa có loại chương trình nào."
       cardFilters={[]}

@@ -14,7 +14,7 @@ import { MultiSelect } from '../../components/MultiSelect'
 import { GradeChecks, GradeMulti, SubjectMulti } from '../../components/Pickers'
 import { fetchAll, supabase } from '../../lib/supabase'
 import { downloadXlsx, importSummary, type Column } from '../../lib/sheet'
-import { OrgPick, useAllMode, useOrgName } from '../../components/OrgScope'
+import { OrgPick, useAllMode, useOrgName, useUnitName } from '../../components/OrgScope'
 import { uploadLearningFile, openFile, MAX_FILE_MB } from '../../lib/files'
 import { Tabs } from '../teacher/common'
 import { CourseViewer } from './CourseViewer'
@@ -24,7 +24,8 @@ import { ElView, HeadSave } from '../../components/ElView'
 import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { StatusSwitch, type StatusStep } from '../../components/StatusSwitch'
-import { useOrgFilter } from '../../components/OrgFilters'
+import { CourseCard } from '../../components/ContentCard'
+import { useSource } from '../../components/SourceSwitch'
 import { StatCards } from '../../components/StatCards'
 import { useSubjects } from '../subjects'
 import { ExamMatrix, matrixTotal, type MRow } from '../../components/ExamMatrix'
@@ -42,7 +43,6 @@ const dt = (s: string | null) => (s ? new Date(s).toLocaleString('vi-VN', { date
 const NOT_OWNER = 'Chỉ người tạo hoặc quản trị đơn vị được sửa nội dung này.'
 const toLocal = (s: string | null) => (s ? new Date(new Date(s).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '')
 
-type OrgF = ReturnType<typeof useOrgFilter>
 export default function ElearningManage({ orgId }: { orgId: string | null }) {
   const [tab, setTab] = useState<'exam' | 'course' | 'hard' | 'review' | 'bank'>('course')
   // Quản trị hệ thống (PH2, tất cả đơn vị): giữ tab trong trang. Các vai trò khác dùng ELEARNING_TABS ở hàng tab của khung (192)
@@ -184,7 +184,7 @@ function toMatrix(c: Exam['criteria']): MRow[] {
 /** Đề kiểm tra của một môn học (109): danh sách đề của môn, tạo đề có sẵn môn */
 export function SubjectExams({ orgId, subject }: { orgId: string | null; subject: string }) { return <Exams orgId={orgId} subject={subject} /> }
 
-function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?: string; ofl?: OrgF }) {
+function Exams({ orgId, subject }: { orgId: string | null; subject?: string }) {
   const { classes, groups, isSchool, isPlatform } = useOrgCtx(orgId)
   const topicName = useTopicNames()
   // Quản trị hệ thống: thấy đề của tất cả đơn vị, sửa thẳng; thêm mới thì chọn đơn vị ra đề
@@ -193,7 +193,6 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
   const [rows, setRows] = useState<Exam[]>([])
   const [loaded, setLoaded] = useState(false)   // chưa tải xong: "Đang tải…", không hiện "Chưa có…" (16/12)
   const [counts, setCounts] = useState<Map<string, { n: number; students: Set<string>; sum: number }>>(new Map())
-  const own = useOrgFilter(), ofl = shared ?? own
   const [form, setForm] = useState<EForm | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [hist, setHist] = useState<string | null>(null)
@@ -229,6 +228,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
     setMsg(null); load()
   }
   const editable = (x: Exam) => x.org_id === orgId || !!every
+  const unitName = useUnitName()
   /** Sửa (✎) đề đã ban hành (chốt 15/12, như chủ đề): mở bản đang soạn vn+1 (bản sao ở nền, replaces_id); học sinh vẫn làm vn tới khi Ban hành.
    *  Kết quả làm bài giữ ở từng bản. Đang có bản soạn thì mở luôn bản đó. */
   async function startEdit(x: Exam) {
@@ -248,7 +248,8 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
   const editForm = (x: Exam) => { const { program_topic_id, id, title, description, subject, grade, mode, question_ids, criteria, duration_min, max_attempts, show_answers, class_ids, group_ids, student_ids, shared, opens_at, closes_at, status, shuffle, pass_pct } = x
     setMsg(null); setForm({ program_topic_id: program_topic_id ?? null, id, org: x.org_id, title, description, subject, grade, subjects: courseSubjects(x), grades: courseGrades(x), mode, question_ids, criteria: { levels: {}, topics: [], ...criteria, matrix: toMatrix(criteria) }, duration_min, max_attempts, show_answers, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, shared, opens_at, closes_at, status, shuffle: !!shuffle, pass_pct: pass_pct ?? 0 }) }
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
-  const fitRows = latestOnly(rows).filter(x => ofl.fit(x.org_id))
+  const fitRows = latestOnly(rows)
+  const { tree } = useElSource<Exam>(orgId, isSchool, isPlatform || !!every)
   const gt = useGradeTree('elearning-exams', fitRows, courseGrades, 'bài thi')
   const openE = rows.find(x => x.id === open)
   const rvE = useElReview('exam', openE?.id ?? null, `${openE?.status}|${openE?.review}|${openE?.review_step}`, load)
@@ -281,9 +282,8 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
   return (
     <>
       {note}
-      <DataTable id="elearning-exams" rows={fitRows} rowKey={x => x.id} tree={fitRows.length ? gt.table : undefined} onRow={x => { setMsg(null); setOpen(x.id) }}
+      <DataTable id="elearning-exams" rows={fitRows} rowKey={x => x.id} noun="đề luyện" tree={(a, b) => tree(a, b, gt.table)} onRow={x => { setMsg(null); setOpen(x.id) }}
         empty={!loaded ? <small className="sub">Đang tải…</small> : <small className="sub">{subject ? `Môn ${subject} chưa có đề. ` : ''}Chưa có đề luyện. Bấm “+ Tạo đề luyện”: chọn câu từ ngân hàng, thêm câu mới hoặc đặt ma trận rút ngẫu nhiên.</small>}
-        left={isSchool && !every ? undefined : ofl.node(rows.map(x => x.org_id))}
         right={canNew && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...EEMPTY, subject: subject ?? '', subjects: subject ? [subject] : [], title: subject ? `Đề kiểm tra ${subject}` : '', shared: !isSchool && !every }) }}>+ {subject ? 'Tạo đề kiểm tra' : 'Tạo đề luyện'}</button></HeadAction>}
         cols={[
           // Một dòng mỗi ô (192): đối tượng giao tách cột riêng; chủ đề theo chương trình
@@ -291,8 +291,9 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
           { key: 'topic', label: 'Chủ đề', text: x => x.program_topic_id ? topicName(x.program_topic_id) : '', cell: x => x.program_topic_id ? <span className="nw">{topicName(x.program_topic_id)}</span> : '—' },
           { key: 'grade', label: 'Khối', thClass: 'c-fit', values: x => courseGrades(x).map(g => 'Khối ' + g), text: x => courseGrades(x).join(', '), cell: x => courseGrades(x).join(', ') || '—' },
           { key: 'subj', label: 'Môn', off: true, values: x => courseSubjects(x), text: x => courseSubjects(x).join(', '), cell: x => courseSubjects(x).join(', ') || '—' },
-          { key: 'who', label: 'Đối tượng', text: x => String(!editable(x) ? 'của cấp trên' : every ? orgName(x.org_id) : isSchool ? audienceText(x, classes, groups) : x.shared ? 'dùng chung' : ''),
-            cell: x => <span className="nw">{!editable(x) ? 'Của cấp trên' : every ? orgName(x.org_id) : isSchool ? audienceText(x, classes, groups) || '—' : x.shared ? 'Dùng chung' : '—'}</span> },
+          { key: 'unit', label: 'Đơn vị soạn', text: x => unitName(x.org_id), cell: x => <span className="elunit" title={unitName(x.org_id)}>{unitName(x.org_id)}</span> },
+          { key: 'who', label: 'Đối tượng', off: !!every, text: x => String(!editable(x) ? '' : every ? orgName(x.org_id) : isSchool ? audienceText(x, classes, groups) : x.shared ? 'dùng chung' : ''),
+            cell: x => <span className="nw">{!editable(x) ? '—' : every ? orgName(x.org_id) : isSchool ? audienceText(x, classes, groups) || '—' : x.shared ? 'Dùng chung' : '—'}</span> },
           { key: 'how', label: 'Câu hỏi', text: x => howText(x), cell: x => <span className="nw">{howText(x)}{x.shuffle ? ' · trộn câu' : ''}</span> },
           { key: 'time', label: 'Thời gian', thClass: 'c-fit', text: x => x.duration_min ? `${x.duration_min} phút` : 'Không giới hạn', cell: x => x.duration_min ? `${x.duration_min} phút` : 'Không giới hạn' },
           { key: 'open', label: 'Mở', off: true, cell: x => <span className="nw">{dt(x.opens_at)}{x.closes_at ? ` → ${dt(x.closes_at)}` : ''}</span> },
@@ -428,10 +429,17 @@ function VerHistory({ rows, cur, onOpen, onClose }: { rows: { id: string; n: num
 }
 
 // ================= Khoá học =================
+/** Tên đơn vị soạn đề / khoá. Đơn vị không đọc được tên (ngoài cây Sở › Trường) = KDI */
+/** Công tắc nguồn của Khoá học, Đề luyện (16/12): đơn vị mình | nơi khác | tất cả; mặc định Tất cả vì phần lớn nội dung là của KDI */
+function useElSource<T extends { org_id: string }>(orgId: string | null, isSchool: boolean, kdi: boolean) {
+  const unitName = useUnitName()
+  return useSource<T>(x => kdi ? unitName(x.org_id) === 'KDI' : x.org_id === orgId, { init: 'all', mine: kdi ? 'Của KDI' : isSchool ? 'Của trường' : 'Của đơn vị', shared: isSchool && !kdi ? 'Kho chung' : 'Đơn vị khác' })
+}
+
 type CForm = Omit<Course, 'id' | 'org_id' | 'created_by' | 'created_at'> & { id?: string; org?: string }
 const CEMPTY: CForm = { title: '', description: '', subject: '', grade: null, subjects: [], grades: [], cover_url: null, class_ids: null, group_ids: null, student_ids: null, due_at: null, shared: false, status: 'draft', sequential: false, no_seek: false, max_rate: null }
 
-function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
+function Courses({ orgId }: { orgId: string | null }) {
   const { classes, groups, isSchool, isPlatform } = useOrgCtx(orgId)
   const [rows, setRows] = useState<Course[]>([])
   const [loaded, setLoaded] = useState(false)   // chưa tải xong: "Đang tải…", không hiện "Chưa có…" (16/12)
@@ -439,7 +447,6 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const [topics, setTopics] = useState<Topic[]>([])
   const [progress, setProgress] = useState<Map<string, number>>(new Map())
   const [exams, setExams] = useState<Exam[]>([])
-  const own = useOrgFilter(), ofl = shared ?? own
   const [form, setForm] = useState<CForm | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [hist, setHist] = useState<string | null>(null)
@@ -516,14 +523,17 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null)
   useEffect(() => { setCtab('content'); setMore(false); setPc(null); setPreview(false) }, [open])
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
-  const [view, setView] = useViewMode('el-courses')
-  const fitC = latestOnly(rows).filter(c => ofl.fit(c.org_id))
+  const [view, setView] = useViewMode('el-courses', 'cards', true)
+  // Khoá của đơn vị mình lên trước, rồi tới khoá dùng chung của cấp trên
+  const fitC = latestOnly(rows).sort((a, b) => Number(b.org_id === orgId) - Number(a.org_id === orgId))
+  const { src, tree } = useElSource<Course>(orgId, isSchool, isPlatform || !!every)
   const gtc = useGradeTree('elearning-courses', fitC, courseGrades, 'khoá học')
   const openC = rows.find(c => c.id === open)
   const rvC = useElReview('course', openC?.id ?? null, `${openC?.status}|${openC?.review}|${openC?.review_step}|${lessons.length}`, load)
   const canNew = useElCreate(orgId)
+  const unitName = useUnitName()
   const whom = (c: Course) => { const mine = c.org_id === orgId || !!every
-    return !mine ? 'của cấp trên' : every ? orgName(c.org_id) : isSchool ? audienceText(c, classes, groups) : c.shared ? 'dùng chung' : null }
+    return !mine ? 'Chỉ xem' : every ? null : isSchool ? audienceText(c, classes, groups) : c.shared ? 'dùng chung' : null }
   const editCourse = (c: Course) => { const { id, title, description, subject, grade, cover_url, class_ids, group_ids, student_ids, due_at, shared, status } = c
     setMsg(null); setForm({ id, org: c.org_id, title, description, subject, grade, subjects: courseSubjects(c), grades: courseGrades(c), cover_url, class_ids, group_ids: group_ids ?? null, student_ids: student_ids ?? null, due_at: due_at ?? null, shared, status, sequential: !!c.sequential, no_seek: !!c.no_seek, max_rate: c.max_rate ?? null }) }
   // Thêm / sửa khoá học: trang riêng
@@ -594,7 +604,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           <div><dt>Giao cho</dt><dd>{(isSchool ? audienceText(cur, classes, groups).replace(/^Giao: /, '') : cur.shared ? (isPlatform && !every ? 'Học sinh · tất cả trường trong hệ thống' : 'Học sinh · các trường trực thuộc') : 'Chỉ đơn vị mình') || '—'}</dd></div>
           <div><dt>Cách học</dt><dd>{[cur.sequential ? 'Theo thứ tự' : 'Tự do', cur.no_seek && 'không cho tua', cur.max_rate && `tối đa ${String(cur.max_rate).replace('.', ',')}x`].filter(Boolean).join(' · ')}</dd></div>
           <div><dt>Hạn</dt><dd>{cur.due_at ? <>{dt(cur.due_at)}{+new Date(cur.due_at) < Date.now() && <> <span className="pill warn" title={cur.status === 'draft' ? 'Hạn đã qua: đổi hạn trước khi ban hành' : 'Hạn hoàn thành đã qua'}>Hạn đã qua</span></>}</> : 'Không đặt'}</dd></div>
-          <div><dt>Đơn vị</dt><dd>{orgName(cur.org_id) || '—'}</dd></div>
+          <div><dt>Đơn vị soạn</dt><dd>{unitName(cur.org_id) || '—'}</dd></div>
           <div><dt>Ngày tạo</dt><dd>{new Date(cur.created_at).toLocaleDateString('vi-VN')}</dd></div>
         </dl>
         {cur.description && <p className={'elcdesc' + (more ? ' open' : '')}>{cur.description}{cur.description.length > 140 && <button type="button" className="linkbtn" onClick={() => setMore(!more)}>{more ? 'Thu gọn' : 'Xem thêm'}</button>}</p>}
@@ -612,27 +622,24 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
     <>
       {note}
       {(() => {
-        const left = isSchool && !every ? undefined : ofl.node(rows.map(c => c.org_id)), right = <><ViewToggle value={view} onChange={setView} />{canNew && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...CEMPTY, shared: !isSchool && !every }) }}>+ Tạo khoá học</button></HeadAction>}</>
-        // Thẻ | Danh sách dùng chung một DataTable (chốt 16/12): bộ lọc đơn vị, ô tìm, lọc Khối / Môn / Trạng thái cùng một hàng; dạng Thẻ không có cây Khối
-        return <DataTable id="elearning-courses" rows={fitC} rowKey={c => c.id} onRow={c => { setMsg(null); setOpen(c.id) }} left={left} right={right} tree={view === 'list' && fitC.length ? gtc.table : undefined}
-          cards={view === 'cards' ? (shown: Course[]) => <div className="coursegrid elcards">{shown.map(c => { const ls = lessons.filter(l => l.course_id === c.id), dr = draftChild(rows, c)
-            return <section key={c.id} className="panel coursecard clickrow" role="button" tabIndex={0} onClick={() => { setMsg(null); setOpen(c.id) }}
-              onKeyDown={e => { if (e.key === 'Enter') { setMsg(null); setOpen(c.id) } }}>
-              <b className="elcname">{c.title}</b>
-              <small className="sub">{[...courseMeta(c), `${ls.length} bài`].filter(Boolean).join(' · ')}</small>
-              {c.description && <p className="sub elcdesc2">{c.description}</p>}
-              <div className="elcfoot"><span className={'pill ' + elState(c)[1]}>{elState(c)[0]}</span>{dr && <span className="pill warn">Đang soạn v{verNo(rows, c) + 1}</span>}
-                <small className="sub">{['v' + verNo(rows, c), whom(c), c.due_at && 'Hạn ' + dt(c.due_at)].filter(Boolean).join(' · ')}</small></div>
-            </section> })}</div> : undefined}
-          cardFilters={['cgrade', 'csubj', 'st']}
+        const right = <><ViewToggle value={view} onChange={setView} />{canNew && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...CEMPTY, shared: !isSchool && !every }) }}>+ Tạo khoá học</button></HeadAction>}</>
+        // Thẻ | Bảng dùng chung một DataTable (chốt 16/12): công tắc nguồn, ô tìm, lọc Khối / Môn / Đơn vị soạn / Trạng thái cùng một hàng; dạng Danh sách có cây Khối
+        return <DataTable id="elearning-courses" rows={fitC} rowKey={c => c.id} onRow={c => { setMsg(null); setOpen(c.id) }} right={right} tree={(a, b) => tree(a, b, view === 'list' ? gtc.table : undefined)} noun="khoá học"
+          cards={view === 'cards' ? shown => <div className="egrid">{shown.map(c => { const dr = draftChild(rows, c)
+            return <CourseCard key={c.id} title={c.title} cover={c.cover_url} subjects={courseSubjects(c)} grades={courseGrades(c)} lessons={lessons.filter(l => l.course_id === c.id).length}
+              unit={unitName(c.org_id)} mine={c.org_id === orgId} onOpen={() => { setMsg(null); setOpen(c.id) }}
+              foot={<><span className={'pill ' + elState(c)[1]}>{elState(c)[0]}</span>{dr && <span className="pill warn">Đang soạn v{verNo(rows, c) + 1}</span>}
+                <small>{['v' + verNo(rows, c), whom(c), c.due_at && 'Hạn ' + dt(c.due_at)].filter(Boolean).join(' · ')}</small></>} /> })}</div> : undefined}
+          cardFilters={['cgrade', 'csubj', ...(src === 'mine' ? [] : ['unit']), 'st']}
           empty={!loaded ? <small className="sub">Đang tải…</small> : rows.length ? <small className="sub">Không có khoá học nào khớp bộ lọc.</small> : null}
           cols={[
             { key: 'title', label: 'Tên khoá học', fixed: true, text: c => c.title, cell: c => <><b>{c.title}</b></> },
             { key: 'csubj', label: 'Môn', values: c => courseSubjects(c), text: c => courseSubjects(c).join(', '), cell: c => courseSubjects(c).join(', ') || '—' },
             { key: 'cgrade', label: 'Khối', values: c => courseGrades(c).map(g => 'Khối ' + g), text: c => courseGrades(c).join(', '), cell: c => courseGrades(c).join(', ') || '—' },
             { key: 'n', label: 'Số bài', text: c => String(lessons.filter(l => l.course_id === c.id).length), cell: c => lessons.filter(l => l.course_id === c.id).length },
-            { key: 'who', label: 'Đối tượng', text: c => String(whom(c) || ''), cell: c => whom(c) || '—' },
-            { key: 'due', label: 'Hạn hoàn thành', cell: c => c.due_at ? dt(c.due_at) : '—' },
+            ...([{ key: 'unit', label: 'Đơn vị soạn', text: (c: Course) => unitName(c.org_id), cell: (c: Course) => <span className="elunit" title={unitName(c.org_id)}>{unitName(c.org_id)}</span> }]),
+            { key: 'who', label: 'Đối tượng', off: !!every, text: c => c.org_id === orgId || every ? String(whom(c) || '') : '', cell: c => (c.org_id === orgId || every) && whom(c) || '—' },
+            { key: 'due', label: 'Hạn', cell: c => c.due_at ? dt(c.due_at) : '—' },
             { key: 'ver', label: 'Phiên bản', text: c => 'v' + verNo(rows, c), cell: c => <VerCell n={verNo(rows, c)} draft={!!draftChild(rows, c)} /> },
             { key: 'st', label: 'Trạng thái', text: c => elState(c)[0], cell: c => <span className={'pill ' + elState(c)[1]}>{elState(c)[0]}</span> },
           ] as Col<Course>[]} />

@@ -37,7 +37,7 @@ import QuestionBank from './pages/elearning/Bank'
 import StudentElearning from './pages/elearning/Student'
 import { saveQuizToBank } from './pages/elearning/common'
 import { AllOrgs } from './components/OrgScope'
-import { SysWarranty, SysBuildings, SysTeachers, SysTeaching, SysStudents, SysGuardians, SysEduPlan, SysRegistrations, SysHomework, SysCurriculum, SysActivities, SysTrainingActivities, SysLessonTemplates, SysLessons } from './pages/platform/SystemViews'
+import { SysWarranty, SysBuildings, SysTeachers, SysTeaching, SysStudents, SysGuardians, SysEduPlan, SysRegistrations, SysHomework, SysCurriculum, SysTrainingActivities, SysLessonTemplates, SysLessons } from './pages/platform/SystemViews'
 import Classes from './pages/Classes'
 import Rooms from './pages/Rooms'
 import Equipment from './pages/Equipment'
@@ -231,13 +231,12 @@ const TeacherLessonStudio = lazy(() => import('./pages/lessons/Studio').then(m =
 const SchoolLessons = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolLessons })))
 const DeptLessons = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.DeptLessons })))
 const DeptActivities = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.DeptActivities })))
+const PlatformActivities = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.PlatformActivities })))
 const SchoolLessonList = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolLessonList })))
 const SchoolActsTab = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolActsTab })))
-const TeacherLessonShelf = lazy(() => import('./pages/lessons/Studio').then(m => ({ default: m.TeacherLessonShelf })))
-// Bài giảng theo chủ đề (191): trường 2 tab, giáo viên gộp Soạn bài giảng + Kho hoạt động & Bài giảng thành 4 tab
+// Bài giảng theo chủ đề (191): trường 2 tab, giáo viên 2 tab Bài giảng · Hoạt động, của mình và kho chung cùng một danh sách
 const SchoolLessonsPage = (p: any) => <FramedTabs {...p} tabs={[['Bài giảng của giáo viên', SchoolLessonList], ['Kho hoạt động', SchoolActsTab]]} />
-const TeacherLessonsPage = (p: any) => <FramedTabs {...p} tabs={[['Bài giảng của tôi', TeacherLessonStudio], ['Kho bài giảng', TeacherLessonShelf],
-  ['Hoạt động của tôi', (q: any) => <TeacherActivities {...q} only="mine" />], ['Kho hoạt động', (q: any) => <TeacherActivities {...q} only="school" />]]} />
+const TeacherLessonsPage = (p: any) => <FramedTabs {...p} tabs={[['Bài giảng', TeacherLessonStudio], ['Hoạt động', (q: any) => <TeacherActivities {...q} only="mine" />]]} />
 const PlatformLessonTemplates = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.PlatformLessonTemplates })))
 // Theo video demo Phân hệ 2 (23/10): Phân phối chương trình là một trang riêng (hướng dẫn 3 bước, số liệu, 3 tab).
 // Theo dõi thực hiện và các màn PPCT cũ chuyển sang menu "Theo dõi Chương trình/Môn học".
@@ -314,7 +313,7 @@ function PlatformEduProgramsPage(p: any) {
 }
 const PLATFORM_LESSON_TABS: [string, ComponentType<any>][] = [
   // Bài giảng KDI soạn và bài giảng giáo viên các trường soạn chung một danh sách, như Kho hoạt động (lọc Sở / tỉnh, đơn vị)
-  ['Bài giảng', SysLessons], ['Kho hoạt động', SysActivities],
+  ['Bài giảng', SysLessons], ['Kho hoạt động', PlatformActivities],
   // Giáo án tạm ẩn (PLAN_MODE): chỉ còn bài giảng, kho hoạt động và mẫu bài giảng
   ...(PLAN_MODE ? [['Giáo án các trường', PH2_TABS.lessons], ['Mẫu giáo án', allOrgs(PlatformLessonTemplates)]] as [string, ComponentType<any>][]
     : [['Mẫu bài giảng', SysLessonTemplates]] as [string, ComponentType<any>][])]

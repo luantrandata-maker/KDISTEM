@@ -1,7 +1,7 @@
 // Thành phần chung cho các màn Tổng quan (phân hệ 1: KDI, Sở, Ban Giám hiệu, Giáo viên).
 // Ô số (StatTiles), thanh phân bố / các bước (BarRows), thanh tiến độ có vạch kế hoạch (Progress), biểu đồ tuần (WeekChart),
 // thẻ có tiêu đề + nút ⓘ (DashCard). CSS: index.css › "Tổng quan" (.dash-…), cỡ chữ theo --fz.
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { InfoTip } from './InfoTip'
 
 export type Tone = 'good' | 'warn' | 'bad' | undefined
@@ -27,11 +27,14 @@ export function DashCard({ id, title, info, right, children, className }: { id?:
 }
 
 /** Hàng thanh ngang: mỗi hàng nhiều đoạn màu (phân bố) hoặc một đoạn (các bước); max = giá trị ứng với cả thanh */
-export type BarRow = { key: string; label: string; parts: { v: number; color: string; title?: string }[]; right?: ReactNode; note?: ReactNode; onClick?: () => void; on?: boolean }
+export type BarRow = { key: string; label: string; parts: { v: number; color: string; title?: string }[]; right?: ReactNode; note?: ReactNode; onClick?: () => void; on?: boolean
+  /** Nút › cuối dòng mở chi tiết (16/12, vd lớp ở Tiến độ theo lớp); bấm thanh vẫn là lọc */
+  more?: { label: string; onClick: () => void } }
 /** legend: chú thích màu; có onClick thì thành nút lọc (count = số đếm, on = đang chọn, mục khác mờ) */
 export type LegendItem = { label: string; color: string; count?: number; on?: boolean; onClick?: () => void }
 export function BarRows({ rows, max, legend }: { rows: BarRow[]; max: number; legend?: LegendItem[] }) {
-  return <div className={'dash-bars' + (rows.some(r => r.on) ? ' sel' : '')}>
+  const more = rows.some(r => r.more)
+  return <div className={'dash-bars' + (rows.some(r => r.on) ? ' sel' : '') + (more ? ' more' : '')}>
     {legend && <div className={'dash-legend' + (legend.some(l => l.onClick) ? ' pick' : '') + (legend.some(l => l.on) ? ' sel' : '')}>{legend.map(l => { const x = <><i style={{ background: l.color }} />{l.label}{l.count != null && <b>{l.count}</b>}</>
       return l.onClick ? <button key={l.label} type="button" className={l.on ? 'on' : ''} aria-pressed={!!l.on} onClick={l.onClick}>{x}</button> : <span key={l.label}>{x}</span> })}</div>}
     {rows.map(r => {
@@ -41,7 +44,8 @@ export function BarRows({ rows, max, legend }: { rows: BarRow[]; max: number; le
         <span className="dash-bv">{r.right}</span>
         <span className="dash-bn">{r.note}</span>
       </>
-      return r.onClick ? <button type="button" key={r.key} className={'dash-br' + (r.on ? ' on' : '')} aria-pressed={!!r.on} onClick={r.onClick}>{inner}</button> : <div key={r.key} className="dash-br">{inner}</div>
+      const row = r.onClick ? <button type="button" key={r.key} className={'dash-br' + (r.on ? ' on' : '')} aria-pressed={!!r.on} onClick={r.onClick}>{inner}</button> : <div key={r.key} className="dash-br">{inner}</div>
+      return more ? <Fragment key={r.key}>{row}{r.more ? <button type="button" className="dash-more" title={r.more.label} aria-label={r.more.label} onClick={r.more.onClick}>›</button> : <span />}</Fragment> : row
     })}
   </div>
 }

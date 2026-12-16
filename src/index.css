@@ -5460,3 +5460,8 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 /* DataTable merge (16/12): ô gộp nhiều dòng canh giữa, vạch đậm hơn giữa các nhóm */
 .ttpro tbody td[rowspan]{vertical-align:middle}
 .ttpro tbody tr.ttmg>td{border-top:1px solid #cbd5e1}
+/* BarRows có nút › mở chi tiết (16/12): thêm một cột cuối */
+.dash-bars.more{grid-template-columns:max-content minmax(60px,1fr) max-content max-content max-content}
+.dash-bars.more>.dash-br{grid-column:1/-2}
+.main .dash-more{height:calc(22px * var(--fz,1));min-height:0;width:calc(22px * var(--fz,1));padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--primary);font-size:calc(15px * var(--fz,1));line-height:1;cursor:pointer}
+.main .dash-more:hover{background:#eef4ff}

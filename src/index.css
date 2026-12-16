@@ -275,8 +275,8 @@ td.nowrap{white-space:nowrap}
 .bellitem.pend{align-items:center}.bellitem .n{background:var(--orange);color:#fff;border-radius:999px;min-width:22px;padding:0 6px;text-align:center;font-weight:700;font-size:calc(12px * var(--fz,1))}
 
 /* Cổng học sinh */
-.kidhero{background:linear-gradient(120deg,#dff1ff,#fef3e2 60%,#efe8fd);border-radius:8px;padding:22px 26px;margin-bottom:14px}
-.kidhero h2{margin:0 0 4px;font-size:calc(26px * var(--fz,1));color:var(--navy)}
+.kidhero{background:var(--navy);color:#fff;border-radius:8px;padding:14px 18px;margin-bottom:14px}.kidhero small{color:#dbe6f7}
+.kidhero h2{margin:0 0 2px;font-size:calc(20px * var(--fz,1));color:#fff}
 .herotopic{display:flex;justify-content:space-between;align-items:center;gap:16px;border-left:5px solid var(--ok)}
 .herotopic h3{margin:4px 0}.herotopic .track{width:min(420px,60vw);margin:8px 0 4px}
 .livebanner{border-left-color:var(--bad)}
@@ -5462,3 +5462,18 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 /* DataTable merge (16/12): ô gộp nhiều dòng canh giữa, vạch đậm hơn giữa các nhóm */
 .ttpro tbody td[rowspan]{vertical-align:middle}
 .ttpro tbody tr.ttmg>td{border-top:1px solid #cbd5e1}
+/* Nhãn đang diễn ra (Đang học, Chờ cấp chứng nhận…), cùng màu .pp-pill.info */
+.pill.info{background:#e8f0fe;color:#1f4fa8}
+/* Chủ đề của học sinh (228): thẻ chủ đề theo tuần, trang xem bài giảng / phiếu; điện thoại xếp một cột, chọn mục mới mở khung xem */
+.sttools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sttools input{width:220px}.sttools .segmented{margin:0}.stcard .sub,.stitem .sub{margin:0}.stweek{display:inline-flex;align-items:center;gap:8px}
+.sthead{margin:14px 0 8px;font-size:calc(14px * var(--fz,1))}
+.stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px}
+.stcard{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:6px;min-width:0;font-size:calc(13px * var(--fz,1))}
+.stcard.clickrow{cursor:pointer}.stcard.now{border-color:var(--primary);box-shadow:inset 3px 0 0 var(--primary)}.stcard.wait{background:var(--soft)}.stcard.wait .sttitle{color:var(--muted)}
+.strow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.strow>.nw{min-width:0;overflow:hidden;text-overflow:ellipsis}.strow>.pill{flex:none}
+.sttitle{font-size:calc(14.5px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.stfoot{margin-top:auto;border-top:1px solid var(--line);padding-top:8px;display:flex;gap:4px 14px;flex-wrap:wrap;min-height:calc(32px * var(--fz,1));align-items:center}
+.stview{display:grid;grid-template-columns:260px minmax(0,1fr);gap:12px;margin-top:10px}.stlist{display:flex;flex-direction:column;gap:4px}
+.main .stitem{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:7px;height:auto;width:100%;white-space:normal}.main .stitem.on{background:#e8f0fe}
+.stitem>svg{flex:none}.stitem>span{display:grid;min-width:0}.stitem b{font-weight:600}.stdetail{white-space:pre-wrap;margin:8px 0 0}.main .stback{display:none}
+@media (max-width:760px){.stview{grid-template-columns:minmax(0,1fr)}.stview:not(.picked) .stbody,.stview.picked .stlist{display:none}.main .stview.picked .stback{display:inline-flex;margin-bottom:8px}.main .stitem,.main .stitem.on{background:var(--surface);border:1px solid var(--line)}.sttools input{width:100%}}

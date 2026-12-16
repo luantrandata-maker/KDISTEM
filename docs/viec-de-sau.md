@@ -91,7 +91,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 ## Phân hệ 1 sau đợt rà soát full mạch (ghi 16/12/2026)
 
 - [x] (16/12, 225) Học sinh chỉ đọc Phiếu học tập, Bài giảng của chủ đề lớp mình.
-- [ ] Màn học sinh hiện Phiếu học tập, Bài giảng của chủ đề đang học (quyền đã mở ở 225, chưa có màn).
+- [x] (16/12, 228) Màn học sinh hiện Phiếu học tập, Bài giảng của chủ đề đang học, mở từ tuần bắt đầu.
+- [ ] Học sinh nộp phiếu học tập ngay ở chủ đề; bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) chưa hiện ở màn Chủ đề của học sinh.
 - [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
 - [ ] Học liệu chủ đề nối sang E-learning (giao phiếu, đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
 - [ ] Gói của trường, Tổng quan trường: màn 1024 và điện thoại còn tràn ngang.

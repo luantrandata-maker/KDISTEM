@@ -10,7 +10,7 @@ export const LEGACY_PAGES = new Set<string>([
   "Bài giảng đào tạo", "Bài tập", "Bài tập & chấm bài", "Bài tập & điểm", "Báo cáo Bộ GD&ĐT", "Báo cáo cấp trên (Bộ GD&ĐT)", "Báo cáo vận hành",
   "Bảo hành & bảo trì thiết bị", "Bảo hành thiết bị", "Bảo mật tài khoản", "Bộ chỉ số", "Buổi dạy & điểm danh", "Cài đặt & đồng ý", "Cảnh báo & trường cần chú ý",
   "Cấp phát & bàn giao", "Cấu hình chung (kỳ học...)", "Cấu hình chung (năm học)", "Cấu hình tiết học", "Cây tổ chức", "Chấm bài", "Chấm thi", "Chỉ số STEM",
-  "Chỉ số STEM (STEM Index)", "Chủ đề", "Chuyên cần", "Chuyên cần của con", "Chứng chỉ", "Chứng chỉ đào tạo", "Chương trình giáo dục",
+  "Chỉ số STEM (STEM Index)", "Chuyên cần", "Chuyên cần của con", "Chứng chỉ", "Chứng chỉ đào tạo", "Chương trình giáo dục",
   "Công cụ người học & phụ huynh", "Cơ sở giáo dục", "Cơ sở triển khai", "Cuộc thi", "Cuộc thi STEM", "Danh sách Trường", "Dashboard điểm danh",
   "Dashboard toàn Sở", "Dashboard tổng hợp", "Dashboard Trường", "Duyệt đăng ký dạy STEM", "Dự án STEM", "Đánh giá kết quả đào tạo",
   "Đánh giá năng lực người học", "Đăng ký đào tạo", "Đặt phòng STEM", "Đề xuất mua vật tư", "Điểm danh", "Điều hành & Cấu hình",

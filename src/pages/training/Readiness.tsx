@@ -146,7 +146,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     </section>}
     {(() => { const r = all.find(x => key(x) === open); return r && <Drawer title={`${r.org_name} · ${trackName(r.ct_code)}`} onClose={() => setOpen(null)}>
       {r.teachers.length ? <ul className="rdteachers">{r.teachers.map(t => <li key={t.id}>
-        <span className={'pill ' + ({ ok: 'good', warn: 'warn', info: 'blue', muted: 'inactive' } as Record<string, string>)[READY[t.state][1]]}>{READY[t.state][0]}</span> <b>{t.name}</b>{' '}
+        <span className={'pill ' + ({ ok: 'good', warn: 'warn', info: 'info', muted: '' } as Record<string, string>)[READY[t.state][1]]}>{READY[t.state][0]}</span> <b>{t.name}</b>{' '}
         <small className="sub">{[t.program, t.plan, t.cert && `Chứng nhận ${t.cert}`].filter(Boolean).join(' · ')}</small></li>)}</ul>
         : <p className="sub">Chưa phân công nhà giáo dạy chương trình này.</p>}
       <p><b>Chương trình đào tạo gợi ý:</b> {r.suggest.length ? r.suggest.map(s => [s.code, s.title].filter(Boolean).join(' ')).join('; ') : 'chưa có chương trình đào tạo cùng loại đã ban hành'}</p>

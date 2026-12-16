@@ -15,6 +15,7 @@ import { StatusSwitch, type StatusStep } from '../components/StatusSwitch'
 import { TopicForm, TopicOverview } from './topicInfo'
 import { embedUrl } from './elearning/common'
 import { RowMenu } from '../components/ProTools'
+import { LessonShow, asLesson } from '../lib/lessonBlocks'
 
 // 6 nội dung của chủ đề (164, 165): mỗi tab là danh sách mục. Bấm vào mục để xem ngay trên trang (Word, PowerPoint, PDF, ảnh,
 // link Google Drive / Docs / YouTube). Kế hoạch giảng dạy, bài giảng tách tự động từ file Word / PowerPoint (lấy luôn vật tư,
@@ -260,9 +261,11 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     .then(({ data, error }) => { setItems((data ?? []) as TopicItem[]); setMsg(error ? errText(error.message) : '') })
   useEffect(() => { setEdit(null); setAsk(false); setImporting(false); setOpenId(null); reload() }, [topicId, tbl])
   // Bài giảng tương tác KDI gắn chủ đề này (191): hiện chung mục Bài giảng, cạnh file PowerPoint
-  const [ilessons, setIlessons] = useState<{ id: string; title: string; status: string }[]>([])
-  useEffect(() => { supabase.from('library_items').select('id, title, status').eq('kind', 'lesson').eq('topic_id', topicId)
-    .then(({ data }) => setIlessons(((data ?? []) as { id: string; title: string; status: string }[]).filter(x => admin || x.status === 'published'))) }, [topicId, admin])
+  type TLesson = { id: string; title: string; status: string; program: string | null; content: any }
+  const [ilessons, setIlessons] = useState<TLesson[]>([])
+  const [showIl, setShowIl] = useState<TLesson | null>(null)   // 16/12: bấm bài giảng tương tác thì mở trình chiếu (trước đây chỉ là chữ, không mở được)
+  useEffect(() => { supabase.from('library_items').select('id, title, status, program, content').eq('kind', 'lesson').eq('topic_id', topicId)
+    .then(({ data }) => setIlessons(((data ?? []) as TLesson[]).filter(x => admin || x.status === 'published'))) }, [topicId, admin])
   useEffect(() => { supabase.from('material_groups').select('*').eq('active', true).order('sort').then(({ data }) => setGroups((data ?? []) as MaterialGroup[])) }, [])
 
   const gName = (id: string | null) => groups.find(g => g.id === id)?.name ?? ''
@@ -332,6 +335,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     const icon = i.exam_id ? '📝' : i.file_path ? ({ docx: '📄', doc: '📄', pptx: '📊', ppt: '📊', pdf: '📕' } as Record<string, string>)[ext(i.file_name)] ?? '📎' : i.url ? '🔗' : '📋'
     const tag = i.file_path ? FTAG[ext(i.file_name ?? i.file_path)] ?? ext(i.file_name ?? i.file_path).toUpperCase() : i.url ? 'LINK' : ''
     const meta = [i.exam_id ? 'Đề có sẵn' : '', i.file_name, !i.file_name && i.url ? i.url.replace(/^https?:\/\//, '') : '', i.content?.slides?.length ? `${i.content.slides.length} slide` : '', i.content?.parts?.length ? `${i.content.parts.length} phần` : ''].filter(Boolean).join(' · ')
+      || (!file && !i.detail && !i.content?.steps?.length && i.kind !== 'material' ? 'Chưa gắn tệp hoặc link' : '')   // 16/12: mục chỉ có tên thì báo rõ, không để người xem tưởng bấm được
     const menu = !ed ? [] : [...(i.file_path ? [{ label: 'Tải về', onClick: () => openFile(i.file_path!) }] : []),
       ...(ed ? [{ label: 'Sửa', onClick: () => { setKind(i.kind); editItem(i) } }, { label: 'Xoá', danger: true, onClick: () => del(i) }] : [])]
     const plan = i.kind === 'plan' && !!i.content?.steps?.length
@@ -501,9 +505,14 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                 {l.length > 1 && <div className="tcaskpick">{l.map(i => <button key={i.id} type="button" onClick={() => editItem(i, 'manual')}>✎ Sửa “{i.title}”</button>)}</div>}
               </div>}
               {here && edit ? <ItemForm d={edit} tbl={tbl} startMode={editMode} groups={groups} topic={tv} onCancel={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); reloadTopicParts() }} />
-                : k.key === 'lecture' && ilessons.length ? <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}{ilessons.map(x => <div key={x.id} className="tcitem">
-                    <div className="tccard"><span className="tcic" aria-hidden><Icon n="monitor" /></span>
-                      <span className="tcmain"><b>{x.title}<i className="tcft">TƯƠNG TÁC</i></b><small className="sub">Bài giảng tương tác KDI{x.status !== 'published' ? ' · chưa phát hành' : ''}</small></span></div></div>)}</div>
+                : k.key === 'lecture' && ilessons.length ? <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}{ilessons.map(x => { const il = x.content?.mode === 'interactive' ? asLesson(x.content.lesson) : null
+                    return <div key={x.id} className="tcitem">
+                    <div className={'tccard' + (il ? ' go' : '')} role={il ? 'button' : undefined} tabIndex={il ? 0 : undefined} title={il ? 'Mở trình chiếu' : undefined}
+                      onClick={() => il && setShowIl(x)} onKeyDown={e => { if (il && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setShowIl(x) } }}>
+                      <span className="tcic" aria-hidden><Icon n="monitor" /></span>
+                      <span className="tcmain"><b>{x.title}<i className="tcft">TƯƠNG TÁC</i></b><small className="sub">Bài giảng tương tác KDI{x.status !== 'published' ? ' · chưa ban hành' : ''}</small></span>
+                      {il && <span className="tcgo" aria-hidden>▶</span>}</div></div> })}
+                  {showIl && <LessonShow title={showIl.title} ct={showIl.program} lesson={asLesson(showIl.content?.lesson)!} onClose={() => setShowIl(null)} />}</div>
                 : !l.length ? <p className="tcempty">Chưa có {k.label.toLowerCase()}.{ed ? ' Bấm ＋ để thêm.' : ''}{k.key === 'plan' && ed ? ' Có sẵn giáo án Word thì bấm ⋮ → Tách từ giáo án Word để tự lấy hoạt động, vật tư, link học liệu.' : ''}{k.key === 'material' && ed && !planFile ? ' Hoặc tách giáo án Word ở mục Kế hoạch giảng dạy để lấy vật tư tự động.' : ''}</p>
                 : k.key === 'material' ? materialTable(l)
                 : <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}</div>}

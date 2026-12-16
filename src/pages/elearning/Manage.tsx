@@ -191,6 +191,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
   const every = useAllMode(), orgName = useOrgName()
   const schoolOf = (id?: string | null) => every ? every.find(o => o.id === id)?.type === 'school' : isSchool
   const [rows, setRows] = useState<Exam[]>([])
+  const [loaded, setLoaded] = useState(false)   // chưa tải xong: "Đang tải…", không hiện "Chưa có…" (16/12)
   const [counts, setCounts] = useState<Map<string, { n: number; students: Set<string>; sum: number }>>(new Map())
   const own = useOrgFilter(), ofl = shared ?? own
   const [form, setForm] = useState<EForm | null>(null)
@@ -204,7 +205,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
     setRows(((e.data as Exam[]) ?? []).filter(x => !subject || x.subject === subject))
     const m = new Map<string, { n: number; students: Set<string>; sum: number }>()
     ;((a.data as any[]) ?? []).forEach(x => { const v = m.get(x.exam_id) ?? { n: 0, students: new Set(), sum: 0 }; v.n++; v.students.add(x.student_id); v.sum += Number(x.score ?? 0); m.set(x.exam_id, v) })
-    setCounts(m)
+    setCounts(m); setLoaded(true)
   }
   useEffect(() => { load() }, [orgId, subject])
   async function save(e: React.FormEvent) {
@@ -281,7 +282,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
     <>
       {note}
       <DataTable id="elearning-exams" rows={fitRows} rowKey={x => x.id} tree={fitRows.length ? gt.table : undefined} onRow={x => { setMsg(null); setOpen(x.id) }}
-        empty={<small className="sub">{subject ? `Môn ${subject} chưa có đề. ` : ''}Chưa có đề luyện. Bấm “+ Tạo đề luyện”: chọn câu từ ngân hàng, thêm câu mới hoặc đặt ma trận rút ngẫu nhiên.</small>}
+        empty={!loaded ? <small className="sub">Đang tải…</small> : <small className="sub">{subject ? `Môn ${subject} chưa có đề. ` : ''}Chưa có đề luyện. Bấm “+ Tạo đề luyện”: chọn câu từ ngân hàng, thêm câu mới hoặc đặt ma trận rút ngẫu nhiên.</small>}
         left={isSchool && !every ? undefined : ofl.node(rows.map(x => x.org_id))}
         right={canNew && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...EEMPTY, subject: subject ?? '', subjects: subject ? [subject] : [], title: subject ? `Đề kiểm tra ${subject}` : '', shared: !isSchool && !every }) }}>+ {subject ? 'Tạo đề kiểm tra' : 'Tạo đề luyện'}</button></HeadAction>}
         cols={[
@@ -433,6 +434,7 @@ const CEMPTY: CForm = { title: '', description: '', subject: '', grade: null, su
 function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const { classes, groups, isSchool, isPlatform } = useOrgCtx(orgId)
   const [rows, setRows] = useState<Course[]>([])
+  const [loaded, setLoaded] = useState(false)   // chưa tải xong: "Đang tải…", không hiện "Chưa có…" (16/12)
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
   const [progress, setProgress] = useState<Map<string, number>>(new Map())
@@ -455,7 +457,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
     setTopics((t.data as Topic[]) ?? [])
     if (c.error) setMsg([errText(c.error.message), true])
     setRows((c.data as Course[]) ?? []); setLessons((l.data as Lesson[]) ?? []); setExams((e.data as Exam[]) ?? [])
-    const m = new Map<string, number>(); ((p.data as any[]) ?? []).forEach(x => m.set(x.lesson_id, (m.get(x.lesson_id) ?? 0) + 1)); setProgress(m)
+    const m = new Map<string, number>(); ((p.data as any[]) ?? []).forEach(x => m.set(x.lesson_id, (m.get(x.lesson_id) ?? 0) + 1)); setProgress(m); setLoaded(true)
   }
   useEffect(() => { load() }, [orgId])
   async function save(e: React.FormEvent) {
@@ -613,7 +615,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
       {(() => {
         const left = isSchool && !every ? undefined : ofl.node(rows.map(c => c.org_id)), right = <><ViewToggle value={view} onChange={setView} />{canNew && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...CEMPTY, shared: !isSchool && !every }) }}>+ Tạo khoá học</button></HeadAction>}</>
         return view === 'list' ? <DataTable id="elearning-courses" rows={fitC} rowKey={c => c.id} onRow={c => { setMsg(null); setOpen(c.id) }} left={left} right={right} tree={fitC.length ? gtc.table : undefined}
-          empty={rows.length ? <small className="sub">Không có khoá học nào khớp bộ lọc.</small> : null}
+          empty={!loaded ? <small className="sub">Đang tải…</small> : rows.length ? <small className="sub">Không có khoá học nào khớp bộ lọc.</small> : null}
           cols={[
             { key: 'title', label: 'Tên khoá học', fixed: true, text: c => c.title, cell: c => <><b>{c.title}</b></> },
             { key: 'csubj', label: 'Môn', values: c => courseSubjects(c), text: c => courseSubjects(c).join(', '), cell: c => courseSubjects(c).join(', ') || '—' },
@@ -639,7 +641,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
           </section> })}
       </div></div></SideSplit>}
       <div className="coursegrid">
-        {!rows.length && <p className="sub">Chưa có khoá học. Một khoá gồm nhiều bài: video (YouTube, Google Drive…), bài đọc, liên kết, tệp, học liệu từ Kho học liệu và đề luyện.</p>}
+        {!rows.length && loaded && <p className="sub">Chưa có khoá học. Một khoá gồm nhiều bài: video (YouTube, Google Drive…), bài đọc, liên kết, tệp, học liệu từ Kho học liệu và đề luyện.</p>}
       </div>
     </>
   )

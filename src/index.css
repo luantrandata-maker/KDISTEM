@@ -5437,3 +5437,6 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .main .ttprotools:has(>.ttheadact>*)>.tsrch{flex:0 1 300px;min-width:220px}
 .main .ttprotools>.ttheadact{margin-left:auto}
 .pcgrid .pchead{align-items:baseline}
+/* Học liệu (16/12): hàng tab loại học liệu luôn một dòng; thiếu chỗ (Sở, màn hẹp, có nút Tuần này + Thẻ | Bảng) thì cuộn ngang, không rớt "Kho học liệu" xuống dòng 2 */
+.main .pfbody .libtabs>.segmented[role=tablist]{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:0 18px;scrollbar-width:thin}
+.main .pfbody .libtabs>.segmented[role=tablist]>button{white-space:nowrap;flex:none}

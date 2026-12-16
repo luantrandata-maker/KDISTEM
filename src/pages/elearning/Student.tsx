@@ -32,7 +32,8 @@ export default function StudentElearning({ studentId }: { studentId: string | nu
     const [{ data, error }, e, t] = await Promise.all([supabase.rpc('exam_start', { p_exam: examId }),
       supabase.from('practice_exams').select('pass_pct, max_attempts').eq('id', examId).maybeSingle(),
       supabase.from('exam_attempts').select('id', { count: 'exact', head: true }).eq('exam_id', examId).eq('student_id', studentId ?? '').eq('status', 'submitted')])
-    if (error) return setErr(errText(error.message))
+    // KDI / quản trị "Xem như học sinh" không phải học sinh thật: máy chủ từ chối làm bài (061), báo rõ thay vì lỗi thô (16/12)
+    if (error) return setErr(/Chỉ học sinh/.test(error.message) ? 'Đây là chế độ xem thử: chỉ tài khoản học sinh mới làm được đề luyện.' : errText(error.message))
     setMeta({ examId, pass_pct: Number((e.data as any)?.pass_pct ?? 0), max_attempts: Number((e.data as any)?.max_attempts ?? 0), tries: t.count ?? 0, lesson: from })
     setPaper(data as Paper); window.scrollTo(0, 0)
   }

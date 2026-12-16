@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import type { StatusStep } from '../../components/StatusSwitch'
 import { errText } from './common'
 
-// Duyệt khoá học / đề luyện trước khi ban hành (225). Thiết lập ở Quy trình phê duyệt (approvals/ElearningReview.tsx).
+// Duyệt khoá học / đề luyện trước khi ban hành (226). Thiết lập ở Quy trình phê duyệt (approvals/ElearningReview.tsx).
 export type ElRv = {
   need: boolean; approver: string | null; can_publish: boolean; review: 'pending' | 'returned' | null; step: 'school' | 'dept' | 'kdi' | null
   can_decide: boolean; forward: boolean; can_withdraw: boolean; sent_by: string | null; sent_at: string | null
@@ -11,7 +11,7 @@ export type ElRv = {
 }
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString('vi-VN') : '')
 
-/** Quyền của tài khoản ở đơn vị: được tạo nội dung mới không. Chưa chạy 225 thì coi như được. */
+/** Quyền của tài khoản ở đơn vị: được tạo nội dung mới không. Chưa chạy 226 thì coi như được. */
 export function useElCreate(orgId: string | null) {
   const [can, setCan] = useState(true)
   useEffect(() => {
@@ -33,7 +33,7 @@ export function useElReview(kind: 'exam' | 'course', id: string | null, key: str
   useEffect(() => { setRet(null); setErr(''); load() }, [id, key])
   const rpc = async (fn: string, args: Record<string, unknown> = {}) => {
     const { error } = await supabase.rpc(fn, { p_kind: kind, p_id: id, ...args })
-    if (error) return errText(error.message, '225')
+    if (error) return errText(error.message, '226')
     setRet(null); setErr(''); await after(); load()
   }
   /** null: bản không qua duyệt (dùng nút Ban hành như cũ). now trống: giữ nhãn Nháp / Đang soạn thay đổi */

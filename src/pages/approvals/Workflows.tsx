@@ -19,7 +19,7 @@ const ABOVE: Record<string, string[]> = {
   department: ['province', 'ministry'], province: ['ministry'], ministry: [],
 }
 const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'subject_lead', 'office_staff']
-// Nhóm thẻ theo phân hệ (chốt 11/12). '_topic' / '_ppct' / '_elkdi' / '_el': thẻ riêng Học liệu, Phân phối chương trình, Khoá học & đề luyện (225)
+// Nhóm thẻ theo phân hệ (chốt 11/12). '_topic' / '_ppct' / '_elkdi' / '_el': thẻ riêng Học liệu, Phân phối chương trình, Khoá học & đề luyện (226)
 const GROUPS: [string, string[]][] = [
   ['1. Chương trình & học liệu', ['_topic', '_ppct', '_elkdi', '_el', 'lesson_plan', 'package_purchase']],
   ['3. Vật tư, thiết bị dạy & học', ['borrow_request', 'supply_purchase', 'stock_transfer']],

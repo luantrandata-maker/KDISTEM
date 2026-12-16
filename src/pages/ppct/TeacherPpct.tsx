@@ -36,7 +36,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const [start, setStart] = useState<Date | null>(null)
   const [week, setWeek] = useState(1)
   const [msg, setMsg] = useState('')
-  const [me, setMe] = useState('')
+  const [canAll, setCanAll] = useState(false)   // 224: người soạn phân phối của trường (BGH, tổ trưởng), KDI ghi nhận được mọi lớp
   const [open, setOpen] = useState<ProgramTopic | null>(null)
 
   useEffect(() => {
@@ -49,9 +49,9 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
       setNow(w); setWeek(Math.max(1, w)); setStart(st)
     })
     loadLivePlans(year, orgId).then(async r => { setList(r.list); if (r.error) setMsg(r.error); setTaught(await loadOrgTaught(r.list.map(b => b.plan.id))) })
+    supabase.rpc('ppct_org_can', { p_org: orgId }).then(({ data }) => setCanAll(data === true))
     myTeacherId(teacherId).then(async tid => {
       if (!tid) { setOnlyMine(false); return }
-      setMe(tid)
       const m = await loadMyClassTracks(tid)
       setMine(m); if (!m.size) setOnlyMine(false)
     })
@@ -68,8 +68,9 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
     for (const it of b.items) if (it.week_to >= week - 2 && it.week_from <= week && (!onlyMine || teachesTrack(mine, c.id, it.track_code))) rows.push({ w: it.week_from, it, c, b })
   }
   rows.sort((a, b) => a.w - b.w || a.it.seq - b.it.seq || a.c.name.localeCompare(b.c.name, 'vi'))
-  // Giáo viên chỉ ghi nhận Đã dạy cho chủ đề thuộc loại chương trình mình được giao (KDI / quản trị xem như thì không giới hạn)
-  const mayMark = (r: typeof rows[number]) => !me || !mine.size || teachesTrack(mine, r.c.id, r.it.track_code)
+  // Giáo viên chỉ ghi nhận Đã dạy cho lớp và loại chương trình mình được phân công; chưa có phân công thì chỉ người soạn phân phối của trường
+  // hoặc KDI ghi nhận được (224, CSDL chặn theo cùng quy tắc: ppct_org_can_teach)
+  const mayMark = (r: typeof rows[number]) => mine.size ? teachesTrack(mine, r.c.id, r.it.track_code) : canAll
   const isDone = (r: typeof rows[number]) => taught.find(t => t.plan_id === r.b.plan.id && t.class_id === r.c.id && itemKey(t) === itemKey(r.it))
 
   async function toggle(r: typeof rows[number]) {
@@ -79,7 +80,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
     const { error } = done
       ? await supabase.from('ppct_org_taught').delete().match(key)
       : await supabase.from('ppct_org_taught').insert({ ...key, periods: r.it.periods })
-    if (error) return setMsg(/row-level|42501/i.test(error.message) ? 'Bạn không ghi nhận được cho lớp này.' : /ppct_org_taught/.test(error.message) ? 'Hãy chạy migration 183 trên Supabase.' : error.message)
+    if (error) return setMsg(/row-level|42501/i.test(error.message) ? 'Bạn chưa được phân công dạy lớp này nên không ghi nhận được.' : /ppct_org_taught/.test(error.message) ? 'Hãy chạy migration 183 trên Supabase.' : error.message)
     setTaught(await loadOrgTaught(list.map(b => b.plan.id)))
   }
 

@@ -17,12 +17,12 @@ type Topic = { id: string; title: string; grade: number; module_id: string }
 
 const ST: Record<string, [string, string]> = {
   draft: ['Nháp', ''], editing: ['Đang soạn', 'warn'], pending: ['Chờ duyệt', 'warn'], approved: ['Đã duyệt', 'good'],
-  published: ['Đã xuất bản', 'good'], rejected: ['Bị trả lại', 'bad'], archived: ['Đã thu hồi', ''],
+  published: ['Đã ban hành', 'good'], rejected: ['Bị trả lại', 'bad'], archived: ['Đã thu hồi', ''],
 }
 const stText = (s: string) => ST[s]?.[0] ?? s
 const firstGrade = (g: string | null) => { const n = parseInt(String(g ?? '').split(/[,\s-]/)[0], 10); return Number.isFinite(n) ? n : null }
 
-/** Nạp bài giảng theo phạm vi: KDI thấy tất cả; Sở chỉ bài đã xuất bản; trường bài của trường; kho của giáo viên = bài KDI + bài đồng nghiệp đã xuất bản */
+/** Nạp bài giảng theo phạm vi: KDI thấy tất cả; Sở chỉ bài đã ban hành; trường bài của trường; kho của giáo viên = bài KDI + bài đồng nghiệp đã ban hành */
 export function useLessons(scope: LessonScope, orgId: string | null, teacherId?: string | null, reload = 0) {
   const [rows, setRows] = useState<LessonRow[] | null>(null)
   const [orgs, setOrgs] = useState<Map<string, string>>(new Map())

@@ -230,6 +230,7 @@ const MaterialNorms = lazy(() => import('./pages/materialNorms').then(m => ({ de
 const TeacherLessonStudio = lazy(() => import('./pages/lessons/Studio').then(m => ({ default: m.TeacherLessonStudio })))
 const SchoolLessons = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolLessons })))
 const DeptLessons = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.DeptLessons })))
+const DeptActivities = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.DeptActivities })))
 const SchoolLessonList = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolLessonList })))
 const SchoolActsTab = lazy(() => import('./pages/lessons/Admin').then(m => ({ default: m.SchoolActsTab })))
 const TeacherLessonShelf = lazy(() => import('./pages/lessons/Studio').then(m => ({ default: m.TeacherLessonShelf })))
@@ -528,7 +529,7 @@ const DEPARTMENT: PageMap = {
   'Phát hành học liệu': LibraryManage,
   'Kho học liệu dùng chung': LibraryBrowse,
   'Định mức vật tư': MaterialNorms,
-  'Bài giảng': (p: any) => <FramedTabs {...p} tabs={[['Bài giảng', DeptLessons]]} />,
+  'Bài giảng': (p: any) => <FramedTabs {...p} tabs={[['Bài giảng', DeptLessons], ['Kho hoạt động', DeptActivities]]} />,
   'Hỗ trợ từ KDI': CustomerSupport,
 }
 // Cổng Quản trị nền tảng: chỉ nối các trang đọc được dữ liệu toàn hệ thống (trang nền tảng, trang cấp Sở, học liệu, phê duyệt, đào tạo).

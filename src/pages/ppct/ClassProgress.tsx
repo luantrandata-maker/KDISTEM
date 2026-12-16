@@ -142,9 +142,10 @@ export function SchoolProgress({ orgId }: { orgId: string | null }) {
         <button type="button" disabled={at <= 1} onClick={() => setWeek(at - 1)}>←</button>
         <button type="button" className={at === d.now ? 'on' : ''} title={(d.start ? weekDates(d.start, at) : '') + (at === d.now ? '' : ' · bấm để về tuần này')} onClick={() => setWeek(null)}>Tuần {at}</button>
         <button type="button" disabled={at >= d.W} onClick={() => setWeek(at + 1)}>→</button></div>}
-      band={T > 0 && <span className="cp-band"><span>Toàn trường: đã dạy <b>{pctOf(D, T)}%</b> tiết · kế hoạch <b>{pctOf(P, T)}%</b></span>
-        <span>Đúng tiến độ <b>{all.length - lateN}/{all.length}</b> lớp</span>
-        {lateN > 0 && <span className="cp-bad">Trễ <b>{lateN}</b> lớp · {all.reduce((a, r) => a + r.late.length, 0)} chủ đề</span>}</span>}
+      // Dải số liệu dùng chung kiểu .pcstrip (như Phân công): cách mép khung 12px, nền nhạt
+      band={T > 0 && <div className="pcstrip"><span>Đã dạy<b>{pctOf(D, T)}%</b> tiết</span><span>Kế hoạch tới tuần này<b>{pctOf(P, T)}%</b></span>
+        <span>Đúng tiến độ<b>{all.length - lateN}/{all.length}</b> lớp</span>
+        {lateN > 0 && <span>Trễ<b className="warn">{lateN} lớp</b> · {all.reduce((a, r) => a + r.late.length, 0)} chủ đề</span>}</div>}
       empty={!d.ready ? 'Đang tải…' : 'Trường chưa có bản phân phối nào được ban hành trong năm học này.'}
       cols={[
         { key: 'c', label: 'Lớp', fixed: true, w: '8%', text: r => r.c.name, cell: r => <b>{r.c.name}</b> },

@@ -18,6 +18,8 @@ export function StudentSchedule({ studentId, year }: SProps) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [week, setWeek] = useState(() => monday(new Date()))
   const [kind, setKind] = useState<'all' | 'stem' | 'regular'>('all')
+  // Điện thoại: xem từng ngày (CSS .weektkb.day0…day5 chỉ hiện cột đang chọn); mặc định hôm nay, Chủ nhật thì Thứ 2
+  const [day, setDay] = useState(() => { const w = (new Date().getDay() + 6) % 7; return w > 5 ? 0 : w })
 
   useEffect(() => {
     if (!me?.class_id) return
@@ -43,14 +45,16 @@ export function StudentSchedule({ studentId, year }: SProps) {
       <div className="bar">
         <Tabs value={kind} onChange={setKind} items={[['all', 'Tất cả', entries.length], ['stem', 'Tiết STEM', nStem], ['regular', 'Tiết thường', entries.length - nStem]]} />
         <span className="tools">
-          <button onClick={() => setWeek(monday(new Date()))}>Hôm nay</button>
+          <button onClick={() => { const w = (new Date().getDay() + 6) % 7; setWeek(monday(new Date())); setDay(w > 5 ? 0 : w) }}>Hôm nay</button>
           <button onClick={() => shift(-1)} aria-label="Tuần trước">‹</button>
           <b>Tháng {week.getMonth() + 1}, {week.getFullYear()} · {p2(dates[0].getDate())}/{p2(dates[0].getMonth() + 1)} – {p2(dates[5].getDate())}/{p2(dates[5].getMonth() + 1)}</b>
           <button onClick={() => shift(1)} aria-label="Tuần sau">›</button>
         </span>
       </div>
+      <div className="daypick" role="group" aria-label="Chọn ngày">{dates.map((d, i) => <button key={i} type="button" className={(day === i ? 'on' : '') + (iso(d) === todayIso ? ' today' : '')} aria-pressed={day === i} onClick={() => setDay(i)}>
+        <small>T{DAYS[i]}</small><b>{d.getDate()}</b></button>)}</div>
       <div className="wrap">
-        <table className="tkb weektkb">
+        <table className={'tkb weektkb day' + day}>
           <thead><tr><th>Tiết</th>{dates.map((d, i) => (
             <th key={i} className={iso(d) === todayIso ? 'today' : ''}>T{DAYS[i]}<br /><span className="daynum">{d.getDate()}</span></th>
           ))}</tr></thead>

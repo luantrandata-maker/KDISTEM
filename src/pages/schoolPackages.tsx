@@ -374,6 +374,12 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
     </ElView>
   }
 
+  // Màn của trường mà năm học đang chọn không có gói (vd năm sau, gói đã hết hạn): vẫn là màn của trường, không rơi về danh sách trường của KDI
+  if (own) return <div className="elview">
+    <div className="dash-flt"><select value={year} onChange={e => setYear(e.target.value)} aria-label="Năm học">{years.map(y => <option key={y} value={y}>Năm học {yearLabel(y)}</option>)}</select></div>
+    <p className="sub">{loaded ? `Trường chưa có gói STEM trong năm học ${yearLabel(year)}. Gói được gán theo thời hạn; khi KDI gia hạn hoặc gán gói cho năm học này, nội dung sẽ hiện ở đây.` : 'Đang tải…'}</p>
+  </div>
+
   // Cây Tỉnh / Thành phố (một lớp) bên trái bảng: bấm để lọc theo tỉnh, số = số trường
   // Đếm theo các trường khớp bộ lọc của bảng (Lọc theo cột, ô tìm); tỉnh không còn trường nào thì ẩn, trừ tỉnh đang chọn
   const pOf = (r: School) => r.province_name ?? 'Chưa rõ tỉnh'

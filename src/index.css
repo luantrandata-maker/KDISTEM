@@ -359,7 +359,7 @@ td button{white-space:nowrap}
 .side button.grouphead:hover{background:var(--navy-2)}
 .side button.grouphead span{flex:1;text-align:left}
 .side button.grouphead svg{transition:transform .15s;opacity:.85}
-.side button.grouphead.shut svg{transform:rotate(-90deg)}
+.side button.grouphead.shut svg:not(.navicon){transform:rotate(-90deg)}   /* chỉ xoay mũi tên, không xoay biểu tượng nhóm */
 .side .grouphead .dot{width:7px;height:7px;border-radius:50%;background:var(--orange);flex:none}
 .side .navgroup:first-of-type button.grouphead{margin-top:2px}
 /* Đang làm việc tại (019) */
@@ -5391,7 +5391,8 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .pill.warn.pcask{cursor:pointer;border:0;font:inherit;font-size:calc(12px * var(--fz,1))}
 
 /* Phân công giảng dạy dạng ma trận (chốt 15/12, pages/Assignments.tsx) */
-.pctiles{margin:10px 12px 0}.pctiles .dash-tiles{max-width:calc(720px * var(--fz,1))}
+.pcstrip{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;margin:0 12px 8px;padding:6px 12px;background:#f6f8fb;border:1px solid var(--line);border-radius:8px;font-size:calc(13px * var(--fz,1));color:#475569}
+.pcstrip b{margin-left:6px;font-size:calc(15px * var(--fz,1));color:var(--text)}.pcstrip b.warn{color:#9a6200}
 .pcwhos{display:inline-flex;flex-wrap:wrap;gap:4px}
 .pcwho{display:inline-flex;align-items:center;gap:6px;background:#e8effa;border-radius:14px;padding:1px 10px 1px 2px;font-weight:500}
 .pcwho>i,.pcgv>i{width:calc(20px * var(--fz,1));height:calc(20px * var(--fz,1));border-radius:50%;background:var(--primary);color:#fff;font-style:normal;font-size:calc(11px * var(--fz,1));font-weight:700;display:grid;place-items:center;flex:none}
@@ -5401,6 +5402,37 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .pcgv{display:inline-flex;align-items:center;gap:8px;min-width:0}.pcgv>i{width:calc(26px * var(--fz,1));height:calc(26px * var(--fz,1));background:#e8effa;color:var(--primary)}
 .pcgv b{display:inline}.pcgv small{color:var(--muted);margin-left:6px}
 .pcact{display:inline-flex;align-items:center;gap:6px}
-.ttable>tbody>tr:has(.pcact>.pill.warn)>td{background:#fffaf0}
 .ttcards .pcard,.pcard{align-items:stretch;justify-content:flex-start}
 .pcard>.pctags,.pcard>.pcfoot{justify-content:flex-start}
+
+/* Thẻ giáo viên (chốt 16/12): mỗi dòng một loại chương trình + các lớp; chưa có lớp gọn một dòng */
+.pcrows{display:flex;flex-direction:column;gap:3px;font-size:calc(12.5px * var(--fz,1))}
+.pcrow{display:flex;align-items:center;gap:8px;min-width:0}.pcrn{flex:1;min-width:0;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcrow>b{font-weight:600;white-space:nowrap}
+.pcnone{display:flex;align-items:center;gap:6px;font-size:calc(12px * var(--fz,1));color:#94a3b8}
+.main .pcnone button.pcadd,.main .pcset button.pcadd{border:0;padding:0;border-radius:4px}
+.main .pcnone button.pcadd:hover,.main .pcset button.pcadd:hover{background:none;text-decoration:underline}
+.main .ttprotools button.pcquick.on{background:#e8effa;border-color:#b9cbe8;color:var(--primary);font-weight:600}
+
+/* Trang không có tab (chốt 16/12): nút thao tác của trang (HeadAction: Nhập từ file, ⋯, + Thêm …) nằm cuối hàng
+   công cụ của bảng chính, không còn dải riêng phía trên khung. Xem actionSlot (PageFrame.tsx). */
+.ttheadact:empty{display:none}
+.main .ttprotools>.ttheadact{display:flex;align-items:center;gap:6px;margin:0 0 0 2px;padding:0 0 0 8px;border-left:1px solid var(--line)}
+.main .ttprotools>.ttheadact>.pagecorner{display:flex;gap:6px;align-items:center}
+.main .ttprotools>.ttheadact button,.main .ttprotools>.ttheadact>.pagecorner button{height:calc(32px * var(--fz,1));min-height:0;padding:0 12px;display:inline-flex;align-items:center;gap:6px;line-height:1;border-radius:8px;margin:0;font-size:calc(13px * var(--fz,1));box-sizing:border-box}
+.main .ttprotools>.ttheadact .headmore>button.trowmenu{height:calc(32px * var(--fz,1))!important;width:calc(32px * var(--fz,1))!important;padding:0}
+
+/* Lớp học dạng Thẻ (chốt 16/12, kiểu B): lưới đều, tên khối là dòng mảnh có vạch kéo dài */
+.pcsec+.pcsec{margin-top:12px}
+.pcsec>h3{display:flex;align-items:baseline;gap:8px;margin:2px 0 8px;font-size:calc(14px * var(--fz,1))}
+.pcsec>h3>small{font-weight:400;color:var(--muted);font-size:calc(12.5px * var(--fz,1))}
+.pcsec>h3::after{content:'';flex:1;height:1px;background:var(--line);align-self:center}
+.pcgrid{grid-template-columns:repeat(auto-fill,minmax(calc(230px * var(--fz,1)),1fr))}
+.pccn{font-size:calc(12px * var(--fz,1));color:var(--muted)}.pccn>span{color:var(--text);margin-left:4px}
+.pcgrid .pcard>.pcrows{border-top:1px solid var(--line);padding-top:7px}
+.infotipx.bare{width:calc(32px * var(--fz,1));height:calc(32px * var(--fz,1));justify-content:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:calc(15px * var(--fz,1))}
+.main .ttprotools>.ttheadact .impmenu>summary{height:calc(32px * var(--fz,1));box-sizing:border-box;padding:0 12px;font-size:calc(13px * var(--fz,1));border-radius:8px}
+/* hàng công cụ có nút của trang: ô tìm gọn hơn; màn hẹp không đủ chỗ thì nhóm nút xuống dòng, nằm bên phải */
+.main .ttprotools:has(>.ttheadact>*)>.tsrch{flex:0 1 300px;min-width:220px}
+.main .ttprotools>.ttheadact{margin-left:auto}
+.pcgrid .pchead{align-items:baseline}

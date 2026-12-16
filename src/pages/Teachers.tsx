@@ -13,7 +13,7 @@ import { SplitPane, SplitForm, SpInfo, SpSection } from '../components/SplitPane
 import { ActionBar } from '../components/ActionBar'
 import { StatusSwitch, onOffSteps } from '../components/StatusSwitch'
 import { MoreMenu } from '../components/MoreMenu'
-import { usePeople, assignLabel, type PTeacher } from './people/data'
+import { usePeople, assignLabel, weekPeriods, type PTeacher } from './people/data'
 import { ViewToggle, useViewMode } from '../components/ViewToggle'
 import { TrackName } from '../components/TrackName'
 import { AssignForm, AssignTable } from './people/assign'
@@ -37,6 +37,7 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
   const [addFor, setAddFor] = useState<string | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [mode, setMode] = useViewMode('teachers', 'cards', true)   // chốt 15/12: mặc định Thẻ
+  const [freeOnly, setFreeOnly] = useState(false)   // lọc nhanh "Chưa phân công" (chốt 16/12)
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
 
   async function save() {
@@ -99,6 +100,7 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
     : null
 
   const clsOf = (t: PTeacher) => [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => p.classes.find(c => c.id === a.class_id)?.name).filter((x): x is string => !!x))]
+  const nFree = p.teachers.filter(t => !clsOf(t).length).length
   const cols: Col<PTeacher>[] = [
     { key: 'name', w: '26%', label: 'Giáo viên', fixed: true, text: t => t.full_name + ' ' + (t.email ?? ''), cell: t => <b title={t.email ?? undefined}>{t.full_name}</b> },
     { key: 'email', w: '22%', label: 'Email', text: t => t.email ?? '', cell: t => t.email || '—' },
@@ -119,18 +121,29 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
       <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setAddFor(null); setForm({ ...EMPTY }) }}>+ Thêm giáo viên</button>
     </HeadAction>
     {!(form && msg?.[1]) && note}
-    <DataTable fit id="teachers-v2" rows={p.teachers} rowKey={t => t.id} cols={cols} noun="giáo viên" onRow={t => { setMsg(null); setForm(null); setAddFor(null); setOpen(t.id) }}
+    <DataTable fit id="teachers-v2" rows={freeOnly ? p.teachers.filter(t => !clsOf(t).length) : p.teachers} rowKey={t => t.id} cols={cols} noun="giáo viên" onRow={t => { setMsg(null); setForm(null); setAddFor(null); setOpen(t.id) }}
       pane={pane} paneCols={['name', 'sub', 'cls', 'st']} selKey={form && !form.id ? null : open}
+      left={nFree > 0 || freeOnly ? <button type="button" className={'tdd pcquick' + (freeOnly ? ' on' : '')} aria-pressed={freeOnly} onClick={() => setFreeOnly(!freeOnly)}>Chưa phân công · {nFree}</button> : undefined}
       right={<ViewToggle value={mode} onChange={setMode} />} cardFilters={['sub', 'cls', 'st']}
       cards={mode === 'cards' ? shown => <div className="pcards">{shown.map(t => {
-        const cls = clsOf(t), trs = [...new Set(p.assigns.filter(a => a.teacher_id === t.id).map(a => a.subject))]
+        // Thẻ (chốt 16/12): mỗi dòng một loại chương trình giáo viên dạy, bên phải là các lớp dạy loại đó; chân thẻ số lớp · tiết/tuần
+        const mine = p.assigns.filter(a => a.teacher_id === t.id && p.classes.some(c => c.id === a.class_id))
+        const byT = new Map<string, string[]>()
+        for (const a of mine) { const c = p.classes.find(x => x.id === a.class_id)!; byT.set(a.subject, [...(byT.get(a.subject) ?? []), c.name]) }
+        const per = mine.map(a => weekPeriods(p, p.classes.find(c => c.id === a.class_id)!, a.subject))
+        const sum = per.some(x => x != null) ? per.reduce<number>((n, x) => n + (x ?? 0), 0) : null
+        const nCls = new Set(mine.map(a => a.class_id)).size
         const pick = () => { setMsg(null); setForm(null); setAddFor(null); setOpen(t.id) }
         return <div key={t.id} className={'pcard' + (open === t.id ? ' on' : '')} role="button" tabIndex={0} onClick={pick} onKeyDown={e => { if (e.key === 'Enter') pick() }}>
           <div className="pchead"><span className="pcav" aria-hidden="true">{initial(t.full_name)}</span>
             <span className="pcname"><b title={t.full_name}>{t.full_name}</b><small>{t.subject || 'Chưa ghi bộ môn'}</small></span>{pill(t)}</div>
-          <div className="pctags">{cls.length ? cls.map(c => <span key={c} className="pctag">{c}</span>)
-            : <button type="button" className="pill warn pcask" disabled={!p.classes.length} onClick={e => { e.stopPropagation(); setMsg(null); setForm(null); setOpen(t.id); setAddFor(t.id) }}>Chưa phân công ›</button>}</div>
-          <div className="pcfoot">{trs.length ? trs.map(x => <span key={x}>{p.trackCodes.has(x) ? <TrackName code={x} /> : assignLabel(p, x)}</span>) : '—'}</div>
+          {byT.size ? <>
+            <div className="pcrows">{[...byT].map(([x, l]) => <div key={x} className="pcrow">
+              <span className="pcrn">{p.trackCodes.has(x) ? <TrackName code={x} /> : assignLabel(p, x)}</span>
+              <b>{l.sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })).join(' · ')}</b></div>)}</div>
+            <div className="pcfoot">{nCls} lớp{sum != null && ` · ${sum.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tiết/tuần`}</div>
+          </> : <div className="pcnone">Chưa có lớp
+            <button type="button" className="pcadd" disabled={!p.classes.length} onClick={e => { e.stopPropagation(); setMsg(null); setForm(null); setOpen(t.id); setAddFor(t.id) }}>+ Gán lớp</button></div>}
         </div>
       })}</div> : undefined}
       empty={!p.loaded ? 'Đang tải…' : 'Chưa có giáo viên nào.'} />

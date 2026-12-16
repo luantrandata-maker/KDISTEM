@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { MultiSelect } from '../../components/MultiSelect'
 import { WfEdit, WfFacts, WfHead } from './WfFacts'
 
-// Quyền tạo và duyệt khoá học / đề luyện e-learning (225), ở Quy trình phê duyệt, nhóm 1.
+// Quyền tạo và duyệt khoá học / đề luyện e-learning (226), ở Quy trình phê duyệt, nhóm 1.
 type Creators = 'kdi' | 'kdi_dept' | 'all'
 type Approver = 'school' | 'school_dept'
 type Person = { id: string; name: string }
@@ -25,7 +25,7 @@ function useElSettings(org: string | null) {
   return { info, load }
 }
 
-/** Thẻ "Khoá học & đề luyện" (225). org = null: mặc định của KDI cho toàn hệ thống (ai được tạo, duyệt bản của trường, cho đơn vị tự đặt);
+/** Thẻ "Khoá học & đề luyện" (226). org = null: mặc định của KDI cho toàn hệ thống (ai được tạo, duyệt bản của trường, cho đơn vị tự đặt);
  *  trường / Sở (quản trị đơn vị) đặt riêng khi KDI cho phép, hoặc Bỏ để theo mặc định. Sở / Phòng chỉ có quyền tạo (bản của Sở không qua duyệt). */
 export function ElearningReviewCard({ org }: { org: string | null }) {
   const { info, load } = useElSettings(org)
@@ -47,7 +47,7 @@ export function ElearningReviewCard({ org }: { org: string | null }) {
     setBusy(true); setErr('')
     const { error } = await supabase.rpc(fn, args)
     setBusy(false)
-    if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Hãy chạy migration 225 trên Supabase.' : error.message)
+    if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Hãy chạy migration 226 trên Supabase.' : error.message)
     setEdit(null); load()
   }
   const save = () => edit && (sys
@@ -81,7 +81,7 @@ export function ElearningReviewCard({ org }: { org: string | null }) {
   </section>
 }
 
-/** Thẻ "Khoá học & đề luyện của KDI" (225, chỉ KDI thấy): bật / tắt duyệt bản của KDI, chọn chức vụ được duyệt (như Học liệu, 199) */
+/** Thẻ "Khoá học & đề luyện của KDI" (226, chỉ KDI thấy): bật / tắt duyệt bản của KDI, chọn chức vụ được duyệt (như Học liệu, 199) */
 export function ElearningKdiReviewCard() {
   const { info, load } = useElSettings(null)
   const [edit, setEdit] = useState<{ on: boolean; ids: string[] } | null>(null)

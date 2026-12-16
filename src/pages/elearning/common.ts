@@ -17,12 +17,12 @@ export type Exam = { id: string; org_id: string; created_by: string | null; titl
   pass_pct?: number
   /** Bản nháp mới thay cho đề nào (ban hành bản này thì đề cũ tự đóng) */
   replaces_id?: string | null
-  /** Duyệt trước khi ban hành (225): pending = chờ duyệt, returned = bị trả lại */
+  /** Duyệt trước khi ban hành (226): pending = chờ duyệt, returned = bị trả lại */
   review?: 'pending' | 'returned' | null; review_step?: 'school' | 'dept' | 'kdi' | null }
 export type Course = { id: string; org_id: string; created_by: string | null; title: string; description: string | null; subject: string | null; grade: number | null; subjects?: string[]; grades?: number[]
   cover_url: string | null; class_ids: string[] | null; group_ids: string[] | null; student_ids: string[] | null; due_at: string | null; shared: boolean
   status: 'draft' | 'published' | 'archived'; created_at: string
-  /** Duyệt trước khi ban hành (225) */
+  /** Duyệt trước khi ban hành (226) */
   review?: 'pending' | 'returned' | null; review_step?: 'school' | 'dept' | 'kdi' | null
   /** Học theo thứ tự (217): chủ đề sau mở khi xong chủ đề trước */
   sequential?: boolean
@@ -53,7 +53,7 @@ export const QKIND: Record<QKind, string> = { single: 'Một đáp án', multi: 
 export const SHOW: Record<Exam['show_answers'], string> = { after_submit: 'Ngay sau khi nộp', after_close: 'Sau khi đóng đề', never: 'Không hiện' }
 // Trạng thái theo chuẩn phân hệ 1 (chốt 15/12): Nháp → Ban hành → Đã ban hành ⇄ Ngừng dùng (đề: closed, khoá: archived)
 export const ESTATUS: Record<string, [string, string]> = { draft: ['Nháp', ''], published: ['Đã ban hành', 'active'], closed: ['Ngừng dùng', 'inactive'], archived: ['Ngừng dùng', 'inactive'] }
-/** Nhãn trạng thái trong danh sách: bản nháp đang trong lượt duyệt ghi Chờ duyệt / Bị trả lại (225) */
+/** Nhãn trạng thái trong danh sách: bản nháp đang trong lượt duyệt ghi Chờ duyệt / Bị trả lại (226) */
 export const elState = (x: { status: string; review?: string | null }): [string, string] =>
   x.status === 'draft' && x.review === 'pending' ? ['Chờ duyệt', 'pending'] : x.status === 'draft' && x.review === 'returned' ? ['Bị trả lại', 'bad'] : ESTATUS[x.status]
 export const LKIND: Record<Lesson['kind'], string> = { video: 'Video', reading: 'Bài đọc', link: 'Liên kết', exam: 'Đề luyện', file: 'Tệp', library: 'Học liệu' }

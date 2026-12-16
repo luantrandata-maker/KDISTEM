@@ -387,7 +387,7 @@ function ExamResults({ exam, roster }: { exam: Exam; roster: boolean }) {
 /** Trạng thái + một nút bước tiếp theo: Nháp → Ban hành; bản đang soạn → Ban hành vn; Đã ban hành → Ngừng dùng ⇄ Dùng lại. Bản cũ đã có bản mới: chỉ nhãn */
 function VerSwitch({ n, status, child, newer, kind, run, onError, rv }: { n: number; status: string; child: boolean; newer: number | null; kind: 'exam' | 'course'
   run: (st: string) => Promise<string | void>; onError: (m: string) => void
-  /** Bản nháp trong lượt duyệt (225): Gửi duyệt / Chờ duyệt / Trả lại thay cho nút Ban hành */
+  /** Bản nháp trong lượt duyệt (226): Gửi duyệt / Chờ duyệt / Trả lại thay cho nút Ban hành */
   rv?: { now: string; tone: string; steps: StatusStep[] } | null }) {
   const what = kind === 'exam' ? 'đề' : 'khoá học', off = kind === 'exam' ? 'closed' : 'archived'
   const keep = kind === 'exam' ? 'kết quả làm bài' : 'tiến độ học'

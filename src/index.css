@@ -5373,12 +5373,12 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill{margin:0 12px;border:1px solid v
 main.main[data-ui="std"] .pfbody>.ttpro>.ttfoot{padding:6px 12px 8px;border-top:0}
 main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttsplitb>.ttcards){border:0;border-radius:0;overflow:visible}
 .ttsplitb>.ttcards{overflow:auto;min-height:0;padding-right:10px}
-
+/* Thẻ người / lớp (Giáo viên, Lớp học; chốt 15/12). Chỉ trong lưới .pcards: tên .pcard còn dùng cho thẻ vai trò ở menu tài khoản (TopBar) */
 /* Thẻ người / lớp (Giáo viên, Lớp học; chốt 15/12) */
 .pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(250px * var(--fz,1)),1fr));gap:10px}
 .ttsplitb .pcards{grid-template-columns:repeat(auto-fill,minmax(calc(220px * var(--fz,1)),1fr))}
-.pcard{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--surface);box-shadow:0 1px 2px rgba(20,31,50,.05);cursor:pointer;min-width:0;text-align:left;font:inherit;color:inherit}
-.pcard:hover{border-color:var(--primary)}.pcard.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.pcards .pcard{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--surface);box-shadow:0 1px 2px rgba(20,31,50,.05);cursor:pointer;min-width:0;text-align:left;font:inherit;color:inherit}
+.pcards .pcard:hover{border-color:var(--primary)}.pcards .pcard.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
 .pchead{display:flex;gap:10px;align-items:center;min-width:0}
 .pcav{width:calc(36px * var(--fz,1));height:calc(36px * var(--fz,1));border-radius:50%;background:#e8effa;color:var(--primary);display:grid;place-items:center;font-weight:700;flex:none}
 .pcname{min-width:0;flex:1}.pcname b{display:block;font-size:calc(14px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5402,8 +5402,8 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .pcgv{display:inline-flex;align-items:center;gap:8px;min-width:0}.pcgv>i{width:calc(26px * var(--fz,1));height:calc(26px * var(--fz,1));background:#e8effa;color:var(--primary)}
 .pcgv b{display:inline}.pcgv small{color:var(--muted);margin-left:6px}
 .pcact{display:inline-flex;align-items:center;gap:6px}
-.ttcards .pcard,.pcard{align-items:stretch;justify-content:flex-start}
-.pcard>.pctags,.pcard>.pcfoot{justify-content:flex-start}
+.pcards .pcard{align-items:stretch;justify-content:flex-start}
+.pcards .pcard>.pctags,.pcards .pcard>.pcfoot{justify-content:flex-start}
 
 /* Thẻ giáo viên (chốt 16/12): mỗi dòng một loại chương trình + các lớp; chưa có lớp gọn một dòng */
 .pcrows{display:flex;flex-direction:column;gap:3px;font-size:calc(12.5px * var(--fz,1))}

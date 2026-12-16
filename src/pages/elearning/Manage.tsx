@@ -2,7 +2,7 @@ import { ViewToggle, useViewMode } from '../../components/ViewToggle'
 import { HeadAction, HeadTabs, SubActSlot } from '../../components/PageFrame'
 import { TryButton, type TrySpec } from '../../components/ExamTryout'
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
-import { DataTable, SideSplit, type Col } from '../../components/DataTable'
+import { DataTable, type Col } from '../../components/DataTable'
 import { InfoTip } from '../../components/InfoTip'
 import { ExamQuestionsPanel } from '../../components/ExamQuestionsPanel'
 import { Icon } from '../../components/Icon'
@@ -522,7 +522,6 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const openC = rows.find(c => c.id === open)
   const rvC = useElReview('course', openC?.id ?? null, `${openC?.status}|${openC?.review}|${openC?.review_step}|${lessons.length}`, load)
   const canNew = useElCreate(orgId)
-  const shown = gtc.filter(fitC)
   const whom = (c: Course) => { const mine = c.org_id === orgId || !!every
     return !mine ? 'của cấp trên' : every ? orgName(c.org_id) : isSchool ? audienceText(c, classes, groups) : c.shared ? 'dùng chung' : null }
   const editCourse = (c: Course) => { const { id, title, description, subject, grade, cover_url, class_ids, group_ids, student_ids, due_at, shared, status } = c
@@ -614,7 +613,18 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
       {note}
       {(() => {
         const left = isSchool && !every ? undefined : ofl.node(rows.map(c => c.org_id)), right = <><ViewToggle value={view} onChange={setView} />{canNew && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ ...CEMPTY, shared: !isSchool && !every }) }}>+ Tạo khoá học</button></HeadAction>}</>
-        return view === 'list' ? <DataTable id="elearning-courses" rows={fitC} rowKey={c => c.id} onRow={c => { setMsg(null); setOpen(c.id) }} left={left} right={right} tree={fitC.length ? gtc.table : undefined}
+        // Thẻ | Danh sách dùng chung một DataTable (chốt 16/12): bộ lọc đơn vị, ô tìm, lọc Khối / Môn / Trạng thái cùng một hàng; dạng Thẻ không có cây Khối
+        return <DataTable id="elearning-courses" rows={fitC} rowKey={c => c.id} onRow={c => { setMsg(null); setOpen(c.id) }} left={left} right={right} tree={view === 'list' && fitC.length ? gtc.table : undefined}
+          cards={view === 'cards' ? (shown: Course[]) => <div className="coursegrid elcards">{shown.map(c => { const ls = lessons.filter(l => l.course_id === c.id), dr = draftChild(rows, c)
+            return <section key={c.id} className="panel coursecard clickrow" role="button" tabIndex={0} onClick={() => { setMsg(null); setOpen(c.id) }}
+              onKeyDown={e => { if (e.key === 'Enter') { setMsg(null); setOpen(c.id) } }}>
+              <b className="elcname">{c.title}</b>
+              <small className="sub">{[...courseMeta(c), `${ls.length} bài`].filter(Boolean).join(' · ')}</small>
+              {c.description && <p className="sub elcdesc2">{c.description}</p>}
+              <div className="elcfoot"><span className={'pill ' + elState(c)[1]}>{elState(c)[0]}</span>{dr && <span className="pill warn">Đang soạn v{verNo(rows, c) + 1}</span>}
+                <small className="sub">{['v' + verNo(rows, c), whom(c), c.due_at && 'Hạn ' + dt(c.due_at)].filter(Boolean).join(' · ')}</small></div>
+            </section> })}</div> : undefined}
+          cardFilters={['cgrade', 'csubj', 'st']}
           empty={!loaded ? <small className="sub">Đang tải…</small> : rows.length ? <small className="sub">Không có khoá học nào khớp bộ lọc.</small> : null}
           cols={[
             { key: 'title', label: 'Tên khoá học', fixed: true, text: c => c.title, cell: c => <><b>{c.title}</b></> },
@@ -626,20 +636,7 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
             { key: 'ver', label: 'Phiên bản', text: c => 'v' + verNo(rows, c), cell: c => <VerCell n={verNo(rows, c)} draft={!!draftChild(rows, c)} /> },
             { key: 'st', label: 'Trạng thái', text: c => elState(c)[0], cell: c => <span className={'pill ' + elState(c)[1]}>{elState(c)[0]}</span> },
           ] as Col<Course>[]} />
-          : <div className="tttools">{left && <div className="ttleft">{left}</div>}{right}</div>
       })()}
-      {view === 'cards' && fitC.length > 0 && <SideSplit aside={gtc.tree}><div className="gtcards"><div className="coursegrid">
-        {shown.map(c => { const ls = lessons.filter(l => l.course_id === c.id)
-          return <section key={c.id} className="panel coursecard clickrow" role="button" tabIndex={0} onClick={() => { setMsg(null); setOpen(c.id) }}
-            onKeyDown={e => { if (e.key === 'Enter') { setMsg(null); setOpen(c.id) } }}>
-            <header>
-              <div><b>{c.title}</b><small>{[...courseMeta(c), `${ls.length} bài`, whom(c)].filter(Boolean).join(' · ')}</small>
-                {c.due_at && <small className={'due ' + (c.status === 'published' ? dueBadge(c.due_at, false)!.tone : '')}>Hạn hoàn thành: {dt(c.due_at)}</small>}</div>
-              <span className="nw"><b className="elver">v{verNo(rows, c)}</b> <span className={'pill ' + elState(c)[1]}>{elState(c)[0]}</span></span>
-            </header>
-            {c.description && <p className="sub">{c.description}</p>}
-          </section> })}
-      </div></div></SideSplit>}
       <div className="coursegrid">
         {!rows.length && loaded && <p className="sub">Chưa có khoá học. Một khoá gồm nhiều bài: video (YouTube, Google Drive…), bài đọc, liên kết, tệp, học liệu từ Kho học liệu và đề luyện.</p>}
       </div>

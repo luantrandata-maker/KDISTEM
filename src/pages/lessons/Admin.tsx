@@ -3,7 +3,7 @@ import { HeadAction } from '../../components/PageFrame'
 import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { LessonList, type LessonRow } from './LessonList'
-// Giáo án & bài giảng cho Trường (duyệt, theo dõi, mẫu giáo án), Sở / Phòng (giáo án đã xuất bản của trường trực thuộc, mẫu dùng chung)
+// Giáo án & bài giảng cho Trường (duyệt, theo dõi, mẫu giáo án), Sở / Phòng (giáo án đã ban hành của trường trực thuộc, mẫu dùng chung)
 // và KDI (mẫu giáo án dùng chung toàn hệ thống)
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { DataTable, type Col } from '../../components/DataTable'
@@ -131,7 +131,7 @@ function SchoolPlans({ orgId, go }: P) {
     const base = supabase.from('lesson_plans').select(PLAN_COLS)
     const { data, error } = await (every ? base : base.eq('org_id', orgId ?? '')).order('updated_at', { ascending: false })
     if (error) setMsg([errText(error.message), true])
-    // Bản nháp sửa bài đã xuất bản (076): chỉ hiện khi đang gửi duyệt / đã có kết quả duyệt, ghi rõ là bản nháp
+    // Bản nháp sửa bài đã ban hành (076): chỉ hiện khi đang gửi duyệt / đã có kết quả duyệt, ghi rõ là bản nháp
     setRows(((data as LPlan[]) ?? []).filter(p => !p.draft_of || !['draft', 'editing'].includes(p.status))
       .map(p => normPlan(p.draft_of ? { ...p, title: p.title + ' (bản nháp sửa)' } : p)))
   }
@@ -149,7 +149,7 @@ function SchoolPlans({ orgId, go }: P) {
     if (d === 'reject' && !note.trim()) return setMsg(['Nhập góp ý khi trả lại bài giảng.', true])
     const { error } = await supabase.rpc('approval_decide_ref', { p_table: 'lesson_plans', p_ref: p.id, p_decision: d, p_note: note.trim() || null })
     if (error) return setMsg([errText(error.message), true])
-    setMsg([d === 'approve' ? `Đã duyệt “${p.title}”. Giáo viên có thể xuất bản.` : `Đã trả lại “${p.title}” cho giáo viên.`, false]); setOpen(null); load()
+    setMsg([d === 'approve' ? `Đã duyệt “${p.title}”. Giáo viên có thể ban hành.` : `Đã trả lại “${p.title}” cho giáo viên.`, false]); setOpen(null); load()
   }
   function exportX() {
     downloadXlsx(PLAN_MODE ? 'Giao-an' : 'Bai-giang', [
@@ -169,12 +169,12 @@ function SchoolPlans({ orgId, go }: P) {
         { label: PLAN_MODE ? 'Giáo án' : 'Bài giảng', value: plans.length, sub: `${new Set(plans.map(p => p.teacher_id)).size} giáo viên soạn` },
         { label: 'Chờ duyệt', value: n(['pending']), tone: n(['pending']) ? 'warn' : undefined },
         { label: 'Đang soạn', value: n(['draft', 'editing']) },
-        { label: 'Đã xuất bản', value: n(['published']), sub: `${rows.filter(r => r.is_template).length} bài mẫu của trường` },
+        { label: 'Đã ban hành', value: n(['published']), sub: `${rows.filter(r => r.is_template).length} bài mẫu của trường` },
         { label: 'Bị trả lại', value: n(['rejected']) },
       ]} />
       <p className="sub">{reviewRequired === null ? '' : reviewRequired
-        ? `Trường đang bật quy trình duyệt ${NOUN}: giáo viên gửi duyệt, tổ trưởng / BGH duyệt rồi giáo viên mới xuất bản.`
-        : `Trường chưa bật quy trình duyệt ${NOUN}: giáo viên tự xuất bản. Bật trong Quy trình phê duyệt (loại “Giáo án”) nếu cần duyệt.`}
+        ? `Trường đang bật quy trình duyệt ${NOUN}: giáo viên gửi duyệt, tổ trưởng / BGH duyệt rồi giáo viên mới ban hành.`
+        : `Trường chưa bật quy trình duyệt ${NOUN}: giáo viên tự ban hành. Bật trong Quy trình phê duyệt (loại “Giáo án”) nếu cần duyệt.`}
         {go && <> <button className="linkbtn" onClick={() => go('Quy trình phê duyệt')}>Quy trình phê duyệt</button></>}</p>
       {msg && <p className={msg[1] ? 'msg' : 'sub'}><b>{msg[0]}</b></p>}
       <DataTable id={PLAN_MODE ? 'school-plans' : 'school-lessons'} rows={shown} rowKey={p => p.id} empty={<small className="sub">Không có {NOUN} nào.</small>}
@@ -208,11 +208,11 @@ export function DeptLessons({ orgId }: P) {
   const rights = useRights(orgId)
   const [tab, setTab] = useState<'plans' | 'tpl'>('plans')
   const [open, pick, setOpen] = useOpenPlan()
-  // Sở / Phòng (191): chỉ xem bài giảng đã xuất bản của trường trực thuộc, theo chủ đề
+  // Sở / Phòng (191): chỉ xem bài giảng đã ban hành của trường trực thuộc, theo chủ đề
   if (!PLAN_MODE) return open ? <PlanPreview plan={open} orgId={orgId} onClose={() => setOpen(null)} /> : <LessonList scope="dept" orgId={orgId} onOpen={pick} />
   return (
     <>
-      <Tabs value={tab} onChange={setTab} items={[['plans', 'Giáo án đã xuất bản'], ['tpl', 'Mẫu giáo án dùng chung']]} />
+      <Tabs value={tab} onChange={setTab} items={[['plans', 'Giáo án đã ban hành'], ['tpl', 'Mẫu giáo án dùng chung']]} />
       {tab === 'plans' ? <PublishedPlans orgId={orgId} /> : rights.ready && <TemplatesManager orgId={orgId} canWrite={rights.canWrite} isSchool={false} />}
     </>
   )
@@ -238,20 +238,20 @@ function PublishedPlans({ orgId }: P) {
   return (
     <>
       <Tiles items={[
-        { label: PLAN_MODE ? 'Giáo án đã xuất bản' : 'Bài giảng đã xuất bản', value: rows.length },
+        { label: PLAN_MODE ? 'Giáo án đã ban hành' : 'Bài giảng đã ban hành', value: rows.length },
         { label: `Trường có ${NOUN}`, value: schools.length },
         ...(PLAN_MODE ? [{ label: 'Theo mẫu dùng chung', value: rows.filter(r => r.template_id && byTpl(r.template_id)).length },
           { label: 'Có gắn định mức vật tư', value: rows.filter(r => r.norm_id).length }]
           : [{ label: 'Có bài giảng tương tác', value: rows.filter(r => lessonStats(asLesson(r.lesson)).blocks > 0).length }]),
       ]} />
-      <p className="sub">Chỉ xem {NOUN} giáo viên các trường trực thuộc đã xuất bản (bản nháp và bài chờ duyệt thuộc quyền của trường).</p>
+      <p className="sub">Chỉ xem {NOUN} giáo viên các trường trực thuộc đã ban hành (bản nháp và bài chờ duyệt thuộc quyền của trường).</p>
       {err && <p className="msg">{err}</p>}
       <div className="tools" style={{ marginBottom: 12 }}>
         <input className="search" style={{ margin: 0 }} placeholder={`Tìm ${NOUN}…`} value={q} onChange={e => setQ(e.target.value)} aria-label={`Tìm ${NOUN}`} />
         <select value={school} onChange={e => setSchool(e.target.value)} aria-label="Lọc trường"><option value="">Tất cả trường</option>{schools.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
       </div>
       <div className="wrap"><table>
-        <thead><tr><th>{PLAN_MODE ? 'Giáo án' : 'Bài giảng'}</th><th>Trường</th><th>Giáo viên</th>{PLAN_MODE && <th>Mẫu</th>}<th>{PLAN_MODE ? 'Tiến trình' : 'Nội dung'}</th><th>Xuất bản</th></tr></thead>
+        <thead><tr><th>{PLAN_MODE ? 'Giáo án' : 'Bài giảng'}</th><th>Trường</th><th>Giáo viên</th>{PLAN_MODE && <th>Mẫu</th>}<th>{PLAN_MODE ? 'Tiến trình' : 'Nội dung'}</th><th>Ban hành</th></tr></thead>
         <tbody>{shown.map(p => (
           <tr key={p.id}>
             <td><NameLink onClick={() => setOpen(p)}>{p.title}</NameLink><br /><small className="sub">{[p.subject, p.grades && `Khối ${p.grades}`].filter(Boolean).join(' · ')}</small></td>
@@ -262,12 +262,35 @@ function PublishedPlans({ orgId }: P) {
           </tr>
         ))}</tbody>
       </table></div>
-      {shown.length === 0 && <p className="sub">Chưa có {NOUN} nào được xuất bản.</p>}
+      {shown.length === 0 && <p className="sub">Chưa có {NOUN} nào được ban hành.</p>}
     </>
   )
 }
 
 // ===== KDI: mẫu giáo án dùng chung =====
+// Sở / Phòng › Kho hoạt động (chốt 16/12): hoạt động đã ban hành của các trường trực thuộc, chỉ xem; cột Trường để lọc
+type DeptAct = { id: string; org_id: string; kind: ActKind; title: string; subject: string | null; grades: string | null; updated_at: string; teachers: { full_name: string } | null }
+export function DeptActivities({ orgId }: P) {
+  const [rows, setRows] = useState<DeptAct[] | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const orgName = useOrgName()
+  useEffect(() => { fetchAll(() => supabase.from('activities').select('id, org_id, kind, title, subject, grades, updated_at, teachers(full_name)')
+    .eq('status', 'published').eq('domain', 'school').neq('org_id', orgId ?? '').order('updated_at', { ascending: false }).order('id'))
+    .then(({ data }) => setRows((data ?? []) as unknown as DeptAct[])) }, [orgId])
+  if (open) return <Suspense fallback={<p className="sub">Đang tải…</p>}><ActivityDesk orgId={orgId} start={{ mode: 'open', id: open }} onClose={() => setOpen(null)} /></Suspense>
+  const cols: Col<DeptAct>[] = [
+    { key: 't', label: 'Hoạt động', fixed: true, text: a => a.title, cell: a => <b>{a.title}</b> },
+    { key: 'k', label: 'Loại', text: a => ACT[a.kind]?.label ?? a.kind, cell: a => ACT[a.kind]?.label ?? a.kind },
+    { key: 'g', label: 'Khối', values: a => (a.grades ?? '').split(',').filter(Boolean).map(g => 'Khối ' + g.trim()), text: a => a.grades ? 'Khối ' + a.grades : '', cell: a => a.grades ? 'Khối ' + a.grades : '—' },
+    { key: 's', label: 'Môn', text: a => a.subject ?? '', cell: a => a.subject ?? '—' },
+    { key: 'tc', label: 'Giáo viên', text: a => a.teachers?.full_name ?? '', cell: a => a.teachers?.full_name ?? '—' },
+    { key: 'o', label: 'Trường', text: a => orgName(a.org_id) ?? '', cell: a => orgName(a.org_id) || '—' },
+    { key: 'u', label: 'Cập nhật', cell: a => fmtD(a.updated_at) },
+  ]
+  return <DataTable fit id="dept-activities" rows={rows ?? []} rowKey={a => a.id} cols={cols} noun="hoạt động" onRow={a => setOpen(a.id)}
+    empty={<span className="sub">{rows ? 'Các trường chưa ban hành hoạt động nào.' : 'Đang tải…'}</span>} />
+}
+
 export function PlatformLessonTemplates({ orgId }: P) {
   return <TemplatesManager orgId={orgId} canWrite isSchool={false} />
 }
@@ -295,7 +318,7 @@ function SchoolActivities({ orgId, canWrite }: { orgId: string | null; canWrite:
     <>
       <Tiles items={[
         { label: 'Hoạt động', value: rows.length, sub: `${new Set(rows.map(r => r.teacher_id).filter(Boolean)).size} giáo viên soạn` },
-        { label: 'Đã xuất bản', value: rows.filter(r => r.status === 'published').length },
+        { label: 'Đã ban hành', value: rows.filter(r => r.status === 'published').length },
         { label: 'Bài mẫu của trường', value: rows.filter(r => r.is_template).length },
       ]} />
       {err && <p className="msg">{err}</p>}
@@ -312,7 +335,7 @@ function SchoolActivities({ orgId, canWrite }: { orgId: string | null; canWrite:
             <td>{ACT[a.kind]?.label ?? a.kind}</td>
             <td>{a.teachers?.full_name ?? <small>Trường</small>}</td>
             <td><small>{[a.subject, a.grades && `Khối ${a.grades}`].filter(Boolean).join(' · ')}</small></td>
-            <td><span className={'pill ' + (a.status === 'published' ? 'active' : '')}>{a.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span></td>
+            <td><span className={'pill ' + (a.status === 'published' ? 'active' : '')}>{a.status === 'published' ? 'Đã ban hành' : 'Nháp'}</span></td>
             <td><small>{fmtD(a.updated_at)}</small></td>
           </tr>
         ))}</tbody>

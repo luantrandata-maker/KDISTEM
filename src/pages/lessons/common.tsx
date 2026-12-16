@@ -24,7 +24,7 @@ export type LPlan = Omit<Plan, 'status'> & {
   library_ids: string[]; rubric_ids: string[]; norm_id: string | null; norm_adjust: Adjust[]; periods: number | null
   version_no: number; published_at: string | null; review_note: string | null; source_id?: string | null; created_at?: string
   lesson?: any; cover_url?: string | null
-  draft_of?: string | null  // bản nháp để sửa một bài đã xuất bản (076)
+  draft_of?: string | null  // bản nháp để sửa một bài đã ban hành (076)
   topic_id?: string | null  // chủ đề (191)
 }
 export type Version = { id: string; plan_id: string; version_no: number; snapshot: Partial<LPlan>; note: string | null; published_at: string; published_by: string | null }
@@ -37,7 +37,7 @@ export type NormItem = { id: string; name: string; unit: string; qty: number; ki
 
 export const LSTATUS: Record<LStatus, [string, string]> = {
   draft: ['Nháp', ''], editing: ['Đang soạn', 'warn'], pending: ['Chờ duyệt', 'warn'], approved: ['Đã duyệt', 'good'],
-  rejected: ['Bị trả lại', 'bad'], published: ['Đã xuất bản', 'good'], archived: ['Lưu trữ', ''],
+  rejected: ['Bị trả lại', 'bad'], published: ['Đã ban hành', 'good'], archived: ['Lưu trữ', ''],
 }
 export function LStatusPill({ s }: { s: LStatus }) {
   const [label, tone] = LSTATUS[s] ?? [s, '']

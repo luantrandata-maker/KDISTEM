@@ -14,7 +14,7 @@ export const LEGACY_PAGES = new Set<string>([
   "Công cụ người học & phụ huynh", "Cơ sở giáo dục", "Cơ sở triển khai", "Cuộc thi", "Cuộc thi STEM", "Danh sách Trường", "Dashboard điểm danh",
   "Dashboard toàn Sở", "Dashboard tổng hợp", "Dashboard Trường", "Duyệt đăng ký dạy STEM", "Dự án STEM", "Đánh giá kết quả đào tạo",
   "Đánh giá năng lực người học", "Đăng ký đào tạo", "Đặt phòng STEM", "Đề xuất mua vật tư", "Điểm danh", "Điều hành & Cấu hình",
-  "Điều hành & cấu hình (Sở)", "Điều hành toàn tỉnh", "Điều khoản & dữ liệu cá nhân", "Định mức vật tư", "Đơn đặt gói STEM", "E-learning & luyện thi",
+  "Điều hành & cấu hình (Sở)", "Điều hành toàn tỉnh", "Điều khoản & dữ liệu cá nhân", "Định mức vật tư", "Đơn đặt gói STEM",
   "Giao chỉ tiêu", "Giao diện & thương hiệu", "Giáo dục STEM",
   "Gói dịch vụ & hợp đồng", "Hiệu quả Phòng STEM", "Hiệu quả sử dụng phòng STEM", "Học trước & tự học", "Hồ sơ năng lực",
   "Hồ sơ Trường học", "Hỗ trợ từ KDI", "Hộp phê duyệt", "Kế hoạch GD toàn trường", "Kế hoạch giáo dục",

@@ -2,7 +2,8 @@ import { CoverPicker, coverStyle } from '../../components/Cover'
 import { TrackChip } from '../../components/TrackName'
 import { HeadAction } from '../../components/PageFrame'
 import { ElView, HeadSave } from '../../components/ElView'
-import { TrackSelect } from '../../components/TrackName'
+import { TrackSelect, TrackName } from '../../components/TrackName'
+import { SpInfo } from '../../components/SplitPane'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { DetailHead } from '../../components/DetailHead'
 import { useLeaveGuard } from '../../lib/leaveGuard'
@@ -13,6 +14,7 @@ import { Icon } from '../../components/Icon'
 import { RowMenu } from '../../components/ProTools'
 import { useTopicNames, LessonList, TopicPicker, type LessonRow } from './LessonList'
 import { PlanPreview } from './Admin'
+import { TeacherClassroom } from '../teacher/Classroom'
 // Soạn bài giảng (060): giáo án theo mẫu, tiến trình dạy học theo bước, gắn hoạt động / học liệu / rubric / định mức vật tư,
 // xem trước – in, trình chiếu, dạy thử; lưu nháp → gửi duyệt → xuất bản; nhân bản, phiên bản, dạy thử & góp ý
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
@@ -89,7 +91,7 @@ export function TeacherLessonStudio({ teacherId, orgId, go, goTab }: TProps & { 
   // Bản nháp để sửa (076) không hiện thành thẻ riêng: thẻ bài gốc có nút mở bản nháp
   const draftOf = new Map(plans.filter(p => p.draft_of).map(p => [p.draft_of as string, p]))
   const mine = plans.filter(p => p.teacher_id === teacherId && !p.is_template && !p.draft_of)
-  // 094: kèm bài giảng KDI đã xuất bản (bài của đơn vị khác mà giáo viên đọc được)
+  // 094: kèm bài giảng KDI đã ban hành (bài của đơn vị khác mà giáo viên đọc được)
   const shared = plans.filter(p => !p.draft_of && (p.org_id === orgId ? (p.is_template || (p.teacher_id !== teacherId && p.status === 'published')) : p.status === 'published' && p.is_template))
   const src = library ? shared : mine
   const filtered = src.filter(p => (!program || p.program === program) && (!q || p.title.toLowerCase().includes(q.toLowerCase())))
@@ -109,7 +111,7 @@ export function TeacherLessonStudio({ teacherId, orgId, go, goTab }: TProps & { 
 
   if (!teacherId) return <NoTeacher />
   if (view.mode === 'new') return <NewPlan teacherId={teacherId} orgId={orgId} templates={templates} onTemplates={goTab ? () => goTab('Kho bài giảng') : undefined}
-    onCancel={() => setView({ mode: 'list' })} onCreated={id => { load(); setView({ mode: 'edit', id }) }} />
+    onCancel={() => setView({ mode: 'list' })} onCreated={id => { load(); editNext = id; setView({ mode: 'edit', id }) }} />
   if (view.mode === 'edit') return <Editor id={view.id} teacherId={teacherId} orgId={orgId} go={go} templates={templates} reviewRequired={reviewRequired}
     onClose={() => { setView({ mode: 'list' }); load() }} onOpen={id => setView({ mode: 'edit', id })} onPresent={p => setView({ mode: 'present', plan: p, i: 0, back: p.id })} />
   if (view.mode === 'present') return <Presenter plan={view.plan} i={view.i} onMove={i => setView({ ...view, i })}
@@ -121,7 +123,7 @@ export function TeacherLessonStudio({ teacherId, orgId, go, goTab }: TProps & { 
       {/* Bài giảng của tôi (191): ô tìm + lọc trạng thái một hàng; thẻ bấm để mở, thao tác phụ trong ⋮; kho bài giảng ở tab riêng */}
       {!hid('new') && <HeadAction><button className="primary ttadd" onClick={() => setView({ mode: 'new' })}>+ Tạo bài giảng</button></HeadAction>}
       <div className="libbar">
-        <div className="seg" role="tablist" aria-label="Trạng thái">{([['all', 'Tất cả'], ['draft', 'Đang soạn'], ['pending', 'Chờ duyệt'], ['rejected', 'Bị trả lại'], ['published', 'Đã xuất bản']] as [LTab, string][])
+        <div className="seg" role="tablist" aria-label="Trạng thái">{([['all', 'Tất cả'], ['draft', 'Đang soạn'], ['pending', 'Chờ duyệt'], ['rejected', 'Bị trả lại'], ['published', 'Đã ban hành']] as [LTab, string][])
           .map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} <small className="sub">{count(k)}</small></button>)}</div>
         <span className="libend"><input className="libq" placeholder="Tìm bài giảng…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm bài giảng" /></span>
       </div>
@@ -222,16 +224,20 @@ function Presenter({ plan, i, onMove, onClose }: { plan: LPlan; i: number; onMov
 type ETab = 'info' | 'lesson' | 'doc' | 'steps' | 'slides' | 'res' | 'mat' | 'ver'
 type Est = { item_id: string; name: string; unit: string; kind: string; reusable: boolean; per_qty: number; multiplier: number; need: number; stock: number | null; shortage: number; unit_price: number | null; cost: number | null }
 
+// Bài mở xong thì vào chế độ sửa luôn (vừa tạo, vừa mở bản nháp vn+1 bằng ✎); còn lại mặc định chỉ xem (chốt 16/12)
+let editNext: string | null = null
 function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, onOpen, onPresent }: {
   id: string; teacherId: string; orgId: string | null; go?: (page: string) => void; templates: Template[]; reviewRequired: boolean
   onClose: () => void; onOpen: (id: string) => void; onPresent: (p: LPlan) => void
 }) {
   const hid = useHiddenBtn()
   const [p, setP] = useState<LPlan | null>(null)
-  // Bài gốc (khi đang mở bản nháp) hoặc bản nháp đang có (khi mở bài đã xuất bản)
+  // Bài gốc (khi đang mở bản nháp) hoặc bản nháp đang có (khi mở bài đã ban hành)
   const [link, setLink] = useState<{ id: string; title: string } | null>(null)
   const [tab, setTab] = useState<ETab>('info')
   const [preview, setPreview] = useState(false)
+  const [editing, setEditing] = useState(() => { const e = editNext === id; if (e) editNext = null; return e })
+  const [trial, setTrial] = useState(false)   // Dạy thử mở tại chỗ (chốt 16/12), không chuyển sang màn Giáo dục STEM
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [dirty, setDirty] = useState(false)
   useLeaveGuard(dirty)   // rời trang khi chưa lưu thì hỏi
@@ -271,7 +277,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   }, [p?.norm_id])
 
   if (!p) return <>{msg ? <p className="msg">{msg[0]}</p> : <p className="sub">Đang tải…</p>}<button onClick={onClose}>← Danh sách</button></>
-  const ro = !editable(p.status)
+  const ro = !editable(p.status) || !editing   // chỉ xem cho tới khi bấm ✎
   const tpl = templates.find(t => t.id === p.template_id)
   const norm = att.norms.find(n => n.id === p.norm_id) ?? null
   const upd = (patch: Partial<LPlan>) => { if (ro) return; setP({ ...p, ...patch }); setDirty(true) }
@@ -305,7 +311,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   }
   /** Bài chưa có nội dung nào (hoạt động, slide ngoài trang bìa, bước dạy, học liệu đính kèm, mục giáo án): không gửi duyệt, không xuất bản */
   const blank = () => !blocksOf(p!) && !p!.slides.some(s => s.kind !== 'title' || s.body?.trim()) && !p!.steps.length && !p!.library_ids.length && !Object.values(p!.doc ?? {}).some(v => String(v ?? '').replace(/<[^>]*>/g, '').trim())
-  const BLANK = 'Bài giảng chưa có nội dung. Soạn ít nhất một hoạt động hoặc một slide nội dung rồi mới gửi duyệt, xuất bản.'
+  const BLANK = 'Bài giảng chưa có nội dung. Soạn ít nhất một hoạt động hoặc một slide nội dung rồi mới gửi duyệt, ban hành.'
   async function submit() {
     if (blank()) return say(BLANK, true)
     const miss = missingRequired()
@@ -327,24 +333,24 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
     if (blank()) return say(BLANK, true)
     const miss = missingRequired()
     if (miss.length) { setTab('doc'); return say('Còn mục bắt buộc chưa soạn: ' + miss.join(', '), true) }
-    const note = prompt('Ghi chú cho phiên bản xuất bản (không bắt buộc):', p!.version_no ? 'Cập nhật sau dạy thử' : 'Bản đầu tiên')
+    const note = prompt('Ghi chú cho phiên bản ban hành (không bắt buộc):', p!.version_no ? 'Cập nhật sau dạy thử' : 'Bản đầu tiên')
     if (note === null) return
     if (p!.draft_of) {
-      // Xuất bản thay bản cũ: nội dung chép sang bài gốc, bản nháp được bỏ → mở lại bài gốc
+      // Ban hành thay bản cũ: nội dung chép sang bài gốc, bản nháp được bỏ → mở lại bài gốc
       if (dirty && !(await save(true))) return
       setBusy(true); const r = await rpcErr('lesson_plan_publish', { p_plan: p!.id, p_note: note }); setBusy(false)
       if (r.err) return say(r.err, true)
       return onOpen(p!.draft_of)
     }
-    run('lesson_plan_publish', { p_plan: p!.id, p_note: note }, 'Đã xuất bản — đồng nghiệp thấy bài trong Kho bài giảng.')
+    run('lesson_plan_publish', { p_plan: p!.id, p_note: note }, 'Đã ban hành — đồng nghiệp thấy bài trong Kho bài giảng.')
   }
   async function makeDraft() {
     setBusy(true); const r = await rpcErr('lesson_plan_draft', { p_plan: p!.id }); setBusy(false)
     if (r.err) return say(r.err, true)
-    onOpen(r.data as string)
+    editNext = r.data as string; onOpen(r.data as string)
   }
   async function dropDraft() {
-    if (!confirm('Bỏ bản nháp này? Tất cả thay đổi trong bản nháp sẽ mất; bài đã xuất bản giữ nguyên.')) return
+    if (!confirm('Bỏ bản nháp này? Tất cả thay đổi trong bản nháp sẽ mất; bài đã ban hành giữ nguyên.')) return
     const orig = p!.draft_of!
     setBusy(true); const { error } = await supabase.from('lesson_plans').delete().eq('id', p!.id); setBusy(false)
     if (error) return say(errText(error.message), true)
@@ -352,37 +358,42 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   }
   function teachTrial() {
     if (dirty && !confirm('Có thay đổi chưa lưu. Vẫn mở lớp học với bản đã lưu?')) return
-    handoff.set('classroom.plan', p!.id); go?.('Giáo dục STEM')
+    setTrial(true)
   }
 
   const canPublish = ['draft', 'editing', 'rejected', 'approved'].includes(p.status) && (p.status === 'approved' || !reviewRequired || p.is_template)
   const canSubmit = editable(p.status) && !p.is_template
 
+  if (trial) return <TeacherClassroom teacherId={teacherId} orgId={orgId} trial={{ planId: p.id, title: p.title || 'Bài giảng', onBack: () => setTrial(false) }} />
   return (
     <>
-      {/* Đầu trang chuẩn (191, vòng 2): ← tên bài · trạng thái; một nút cho bước tiếp theo (Gửi duyệt / Xuất bản / Rút lại / Tạo bản nháp để sửa),
-          Lưu khi có thay đổi; Bỏ bản nháp là thùng rác. Các dải thông báo cũ gộp vào dòng phụ dưới tên bài. */}
+      {/* Đầu trang (chốt 16/12): ← tên bài · trạng thái; mặc định chỉ xem: Gửi duyệt / Ban hành / Trình chiếu / Dạy thử + ✎ (bản đã ban hành: hỏi rồi mở bản đang soạn vn+1) + 🗑 Huỷ thay đổi; đang sửa chỉ còn Huỷ · Lưu */}
       <DetailHead back="Danh sách" onBack={onClose} title={p.title || 'Bài giảng chưa đặt tên'}
         extra={<><LStatusPill s={p.status} />{p.version_no > 0 && <small className="sub"> v{p.version_no}</small>}{dirty && <small className="sub"> · Chưa lưu</small>}</>}
         sub={[p.topic_id ? topicName(p.topic_id) : 'Chưa gắn chủ đề', p.grades && `Khối ${p.grades}`,
-          p.draft_of ? `Bản nháp sửa${link ? ` của “${link.title}”` : ''}: học sinh vẫn dùng bản đã xuất bản` : '',
+          p.draft_of ? `Bản nháp sửa${link ? ` của “${link.title}”` : ''}: học sinh vẫn dùng bản đã ban hành` : '',
           p.status === 'pending' ? 'Đang chờ duyệt, rút lại để sửa tiếp' : '',
           p.status === 'published' && link ? 'Đang có bản nháp sửa' : ''].filter(Boolean).join(' · ')}
-        actions={<ActionBar items={[
+        actions={editing && editable(p.status) ? <ActionBar items={[
+          { key: 'cancel', label: 'Huỷ', disabled: busy, onClick: () => { if (dirty && !confirm('Bỏ các thay đổi chưa lưu?')) return; setDirty(false); setEditing(false); load() } },
+          { key: 'save', label: 'Lưu', kind: 'primary', disabled: busy, onClick: async () => { if (await save()) setEditing(false) } },
+        ]} /> : <ActionBar items={[
           canSubmit && reviewRequired && { key: 'submit', label: 'Gửi duyệt', kind: 'primary', disabled: busy, onClick: submit },
-          canPublish && !hid('publish') && { key: 'pub', label: p.draft_of ? 'Xuất bản thay bản cũ' : 'Xuất bản', kind: reviewRequired && p.status !== 'approved' ? undefined : 'primary', disabled: busy, onClick: publish },
+          canPublish && !hid('publish') && { key: 'pub', label: p.draft_of ? `Ban hành v${p.version_no + 1}` : 'Ban hành', kind: reviewRequired && p.status !== 'approved' ? undefined : 'primary', disabled: busy, onClick: publish },
           canSubmit && !reviewRequired && { key: 'submit2', label: 'Gửi duyệt', disabled: busy, onClick: submit },
           p.status === 'pending' && { key: 'wd', label: 'Rút lại', kind: 'danger', disabled: busy, onClick: () => run('lesson_plan_withdraw', { p_plan: p.id }, 'Đã rút lại — bài giảng trở về bản nháp.') },
-          p.status === 'published' && (link ? { key: 'od', label: 'Mở bản nháp', kind: 'primary', onClick: () => onOpen(link.id) }
-            : { key: 'md', label: 'Tạo bản nháp để sửa', kind: 'primary', disabled: busy, onClick: makeDraft }),
           ['approved', 'archived'].includes(p.status) && { key: 'nv', label: 'Tạo phiên bản mới', disabled: busy, onClick: () => run('lesson_plan_new_version', { p_plan: p.id }, 'Đã tạo phiên bản mới để soạn.') },
           !!p.draft_of && !!link && { key: 'live', label: 'Xem bản đang dùng', onClick: () => onOpen(link.id) },
+          (p.slides.length > 0 || blocksOf(p) > 0) && { key: 'show', label: 'Trình chiếu', kind: canPublish || canSubmit ? undefined : 'primary', onClick: () => (blocksOf(p) > 0 ? setOverlay({ plan: p, kind: 'show' }) : onPresent(p)) },
+          { key: 'trial', label: 'Dạy thử', title: 'Mở lớp học với bài giảng này', onClick: teachTrial },
           blocksOf(p) > 0 && { key: 'player', label: 'Xem như học sinh', onClick: () => setOverlay({ plan: p, kind: 'player' }) },
-          (p.slides.length > 0 || blocksOf(p) > 0) && { key: 'show', label: 'Trình chiếu', onClick: () => (blocksOf(p) > 0 ? setOverlay({ plan: p, kind: 'show' }) : onPresent(p)) },
-          go && { key: 'trial', label: 'Dạy thử', title: 'Mở lớp học Giáo dục STEM với bài giảng này', onClick: teachTrial },
           PLAN_MODE && { key: 'pv', label: preview ? 'Quay lại soạn' : 'Xem trước giáo án', onClick: () => setPreview(!preview) },
-          !ro && { key: 'save', label: 'Lưu', disabled: busy || !dirty, onClick: () => save() },
-          !!p.draft_of && { key: 'drop', label: 'Bỏ bản nháp', icon: 'trash', disabled: busy, onClick: dropDraft },
+          // ✎: bản đang soạn thì sửa tại chỗ; bản đã ban hành thì hỏi rồi mở bản đang soạn vn+1 (thay nút "Tạo bản nháp để sửa")
+          editable(p.status) && { key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => setEditing(true) },
+          p.status === 'published' && { key: 'edit', label: link ? `Sửa (mở bản đang soạn v${p.version_no + 1})` : 'Sửa', icon: 'pencil', disabled: busy,
+            onClick: () => { if (link) { editNext = link.id; onOpen(link.id); return }
+              if (confirm(`Bài đã ban hành v${p.version_no}. Mở bản đang soạn v${p.version_no + 1} để sửa? Học sinh, giáo viên khác vẫn dùng v${p.version_no} tới khi ban hành bản mới.`)) makeDraft() } },
+          !!p.draft_of && { key: 'drop', label: 'Huỷ thay đổi', icon: 'trash', disabled: busy, onClick: dropDraft },
         ]} />} />
       <PlanOverlay o={overlay} onClose={() => setOverlay(null)} />
       {msg && <p className={msg[1] ? 'msg' : 'sub'}><b>{msg[0]}</b></p>}
@@ -399,9 +410,10 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
           ['info', 'Thông tin'], ['doc', 'Giáo án'], ['steps', 'Tiến trình dạy học', p.steps.length], ['lesson', 'Bài giảng tương tác', blocksOf(p)], ['slides', 'Slide trình chiếu', p.slides.length],
           ['res', 'Học liệu & đánh giá', p.library_ids.length + p.rubric_ids.length], ['mat', 'Vật tư'], ['ver', 'Phiên bản & duyệt', versions.length],
         ] : [
-          ['info', 'Thông tin'], ['lesson', 'Bài giảng tương tác', blocksOf(p)], ['slides', 'Slide trình chiếu', p.slides.length], ['ver', 'Phiên bản & duyệt', versions.length],
+          ['info', 'Thông tin'], ...(!ro || blocksOf(p) ? [['lesson', 'Bài giảng tương tác', blocksOf(p)] as [ETab, string, number]] : []),
+          ...(!ro || p.slides.length ? [['slides', 'Slide trình chiếu', p.slides.length] as [ETab, string, number]] : []), ['ver', 'Phiên bản & duyệt', versions.length],
         ]} />
-        {tab === 'info' && <InfoTab p={p} upd={upd} ro={ro} templates={templates} programs={programs} units={units} />}
+        {tab === 'info' && (ro ? <InfoView p={p} topic={p.topic_id ? topicName(p.topic_id) : ''} /> : <InfoTab p={p} upd={upd} ro={ro} templates={templates} programs={programs} units={units} />)}
         {tab === 'lesson' && <LessonTab p={p} upd={upd} ro={ro} />}
         {PLAN_MODE && tab === 'doc' && <DocTab p={p} upd={upd} ro={ro} tpl={tpl} />}
         {PLAN_MODE && tab === 'steps' && <StepsTab p={p} upd={upd} ro={ro} tpl={tpl} att={att} teacherId={teacherId} go={go} />}
@@ -424,6 +436,16 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
 
 
 type TabP = { p: LPlan; upd: (x: Partial<LPlan>) => void; ro: boolean }
+
+// Thông tin khi chỉ xem (chốt 16/12): nhãn + giá trị xếp lưới, không phải ô nhập; ✎ ở đầu trang mới thành form
+function InfoView({ p, topic }: { p: LPlan; topic: string }) {
+  return <div className="panel"><SpInfo items={[
+    ['Khối', p.grades ? 'Khối ' + p.grades.split(',').join(', ') : ''], ['Loại chương trình', p.program ? <TrackName code={p.program} /> : ''], ['Môn', p.subject ?? ''],
+    ['Chủ đề', topic], ['Nội dung', p.from_package ? 'Gói STEM của trường' : 'Ngoài gói'], ['Người soạn', [p.teachers?.full_name, p.updated_at && new Date(p.updated_at).toLocaleDateString('vi-VN')].filter(Boolean).join(' · ')],
+    ...(PLAN_MODE ? [['Số tiết', p.periods ? String(p.periods) : '']] as [string, string][] : []),
+    ['Tóm tắt', p.summary ?? ''],
+  ]} /></div>
+}
 
 function InfoTab({ p, upd, ro, templates, programs, units }: TabP & { templates: Template[]; programs: ReturnType<typeof useProgramOptions>['programs']; units: ReturnType<typeof useProgramOptions>['units'] }) {
   const { codes: PROGRAMS } = useStemTracks()
@@ -710,7 +732,7 @@ function VerTab({ p, versions, reviews, classes, reviewRequired, busy, onRestore
     const { error } = await supabase.from('lesson_plan_reviews').delete().eq('id', r.id)
     if (error) return say(errText(error.message), true); onReviewed()
   }
-  const flow: [LStatus[], string][] = [[['draft', 'editing', 'rejected'], 'Soạn nháp'], [['pending'], 'Chờ duyệt'], [['approved'], 'Đã duyệt'], [['published'], 'Xuất bản']]
+  const flow: [LStatus[], string][] = [[['draft', 'editing', 'rejected'], 'Soạn nháp'], [['pending'], 'Chờ duyệt'], [['approved'], 'Đã duyệt'], [['published'], 'Ban hành']]
   return (
     <>
       <div className="panel">
@@ -719,23 +741,23 @@ function VerTab({ p, versions, reviews, classes, reviewRequired, busy, onRestore
             <li key={l}>{ss.includes(p.status) ? <b>● {l}</b> : <span className="sub">○ {l}</span>}</li>)}
         </ol>
         <p className="sub" style={{ margin: '4px 0 8px' }}>{reviewRequired
-          ? 'Trường yêu cầu duyệt: gửi duyệt → tổ trưởng / BGH duyệt → bạn xuất bản. Mỗi lần xuất bản lưu một phiên bản.'
-          : 'Trường chưa bật duyệt bài giảng: bạn tự xuất bản (không qua duyệt). Mỗi lần xuất bản lưu một phiên bản.'}</p>
+          ? 'Trường yêu cầu duyệt: gửi duyệt → tổ trưởng / BGH duyệt → bạn ban hành. Mỗi lần ban hành lưu một phiên bản.'
+          : 'Trường chưa bật duyệt bài giảng: bạn tự ban hành (không qua duyệt). Mỗi lần ban hành lưu một phiên bản.'}</p>
         <span className="tools">
           {canSubmit && <button className={reviewRequired ? 'primary' : ''} onClick={onSubmit} disabled={busy}>Gửi duyệt</button>}
           {p.status === 'pending' && <button onClick={onWithdraw} disabled={busy}>Rút lại</button>}
-          {canPublish && !hid('publish') && <button className="primary" onClick={onPublish} disabled={busy}>Xuất bản</button>}
+          {canPublish && !hid('publish') && <button className="primary" onClick={onPublish} disabled={busy}>Ban hành</button>}
           {['approved', 'archived'].includes(p.status) && <button onClick={onNewVersion} disabled={busy}>Tạo phiên bản mới</button>}
         </span>
         {p.review_note && <p style={{ marginBottom: 0 }}><b>Ý kiến người duyệt:</b> <i>{p.review_note}</i></p>}
       </div>
 
       <h3>Lịch sử phiên bản ({versions.length})</h3>
-      {versions.length === 0 ? <p className="sub">Chưa xuất bản lần nào.</p> : (<>
+      {versions.length === 0 ? <p className="sub">Chưa ban hành lần nào.</p> : (<>
         {editable(p.status) && <SelBar picked={vsel.cur ? 'v' + vsel.cur.version_no : null}>
           <button disabled={!vsel.cur || busy} onClick={() => vsel.cur && onRestore(vsel.cur.version_no)}>Khôi phục vào bản soạn</button></SelBar>}
         <div className="wrap"><table>
-          <thead><tr>{editable(p.status) && <SelTh />}<th>Phiên bản</th><th>Xuất bản</th><th>Ghi chú</th><th>Nội dung</th></tr></thead>
+          <thead><tr>{editable(p.status) && <SelTh />}<th>Phiên bản</th><th>Ban hành</th><th>Ghi chú</th><th>Nội dung</th></tr></thead>
           <tbody>{versions.map(v => (
             <tr key={v.id} className={vsel.is(v) ? 'picked' : undefined}>{editable(p.status) && <SelTd on={vsel.is(v)} onToggle={() => vsel.toggle(v)} label={'v' + v.version_no} />}<td><b>v{v.version_no}</b>{v.version_no === p.version_no && p.status === 'published' && <span className="gpill good">đang dùng</span>}</td>
               <td>{fmtD(v.published_at)}</td><td>{v.note ?? ''}</td>
@@ -801,7 +823,7 @@ function PlanDetail({ id, orgId, templates, onClose, onEdit, onPresent }: {
   const att = useAttachables(p?.org_id ?? null)
   useEffect(() => {
     supabase.from('lesson_plans').select(PLAN_COLS).eq('id', id).maybeSingle().then(({ data, error }) => {
-      if (error || !data) return setErr(errText(error?.message ?? 'Không tìm thấy bài giảng (có thể bài chưa xuất bản nên không xem được).'))
+      if (error || !data) return setErr(errText(error?.message ?? 'Không tìm thấy bài giảng (có thể bài chưa ban hành nên không xem được).'))
       const x = normPlan(data as LPlan); setP(x)
       supabase.from('organizations').select('name').eq('id', x.org_id).maybeSingle().then(({ data: o }) => setSchool((o as { name: string } | null)?.name ?? null))
       if (x.norm_id) supabase.from('material_norm_items').select('*').eq('norm_id', x.norm_id).order('seq').order('name').then(({ data: n }) => setItems((n as NormItem[]) ?? []))

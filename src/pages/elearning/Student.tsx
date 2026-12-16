@@ -2,6 +2,7 @@ import { Icon } from '../../components/Icon'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Tabs } from '../teacher/common'
+import { PageFrame } from '../../components/PageFrame'
 import { md } from '../ai'
 import { openFile } from '../../lib/files'
 import { courseMeta, errText, groupLessons, letter, type Course, type Exam, type Lesson, type Topic } from './common'
@@ -48,15 +49,18 @@ export default function StudentElearning({ studentId }: { studentId: string | nu
     const l = meta?.lesson
     if (l && studentId && r.total && pct(r.correct ?? 0, r.total) >= (meta?.pass_pct ?? 0)) await supabase.from('course_progress').upsert({ lesson_id: l.id, student_id: studentId }, { ignoreDuplicates: true })
   }
-  if (!studentId) return <p className="sub">Trang dành cho tài khoản học sinh.</p>
-  if (paper) return <TakeExam paper={paper} meta={meta} onDone={submitted} onExit={() => setPaper(null)} />
-  if (result) return <ResultView r={result} meta={meta} onBack={() => { setResult(null); setMeta(null) }} onRetry={meta && (!meta.max_attempts || meta.tries + 1 < meta.max_attempts) ? () => start(meta.examId, meta.lesson) : undefined} />
-  return <>
-    {!open && <Tabs value={tab} onChange={setTab} items={[['course', 'Khoá học'], ['exam', 'Luyện thi'], ['hist', 'Bài đã làm']]} />}
+  // Khung trang chuẩn (chốt 16/12): bỏ tiêu đề to kiểu cũ; danh sách có tab Khoá học · Luyện thi · Bài đã làm trong khung trắng,
+  // trang khoá học / làm đề nằm trong khung không có tab (nút ← ở đầu trang khoá học)
+  const TABS = ['course', 'exam', 'hist'] as const
+  const frame = (body: React.ReactNode, tabs = false) => <PageFrame tabs={tabs ? ['Khoá học', 'Luyện thi', 'Bài đã làm'] : undefined} value={TABS.indexOf(tab)} onTab={i => setTab(TABS[i])}>{body}</PageFrame>
+  if (!studentId) return frame(<p className="sub">Trang dành cho tài khoản học sinh.</p>)
+  if (paper) return frame(<TakeExam paper={paper} meta={meta} onDone={submitted} onExit={() => setPaper(null)} />)
+  if (result) return frame(<ResultView r={result} meta={meta} onBack={() => { setResult(null); setMeta(null) }} onRetry={meta && (!meta.max_attempts || meta.tries + 1 < meta.max_attempts) ? () => start(meta.examId, meta.lesson) : undefined} />)
+  return frame(<>
     {err && <p className="msg">{err}</p>}
     {tab === 'course' ? <CourseList studentId={studentId} onExam={start} open={open} setOpen={setOpen} lesson={lesson} setLesson={setLesson} examKey={examKey} />
       : tab === 'exam' ? <ExamList studentId={studentId} onStart={id => start(id)} /> : <History onReview={review} />}
-  </>
+  </>, !open)
 }
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0)
 

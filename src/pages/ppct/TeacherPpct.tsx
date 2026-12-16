@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { teachState } from '../../lib/teachState'
 import { trackLabel, TRACK_COLOR } from '../../lib/stemTracks'
@@ -16,6 +16,7 @@ import { PubPill, pubText } from '../../lib/topicParts'
 import { TopicContents } from '../topicContents'
 import '../../styles/ppct.css'
 import { myTeacherId } from '../../lib/persona'
+import { useViewMode, ViewToggle } from '../../components/ViewToggle'
 import { loadMyClassTracks, teachesTrack, type ClassTracks } from '../../lib/myTracks'
 
 // Màn giáo viên (v251, bản đơn giản): lịch dạy STEM theo tuần lấy từ bản phân phối của trường, cho các lớp của giáo viên.
@@ -39,6 +40,10 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const [now, setNow] = useState(1)
   const [start, setStart] = useState<Date | null>(null)
   const [week, setWeek] = useState(1)
+  // Tuần này | Cả năm, Thẻ | Bảng (chốt 16/12): giáo viên xem được cả năm phân phối; ← → ở Cả năm thì cuộn tới tuần đó
+  const [span, setSpan] = useState<'week' | 'year'>(() => { try { return localStorage.getItem('kdi-ppct-span') === 'year' ? 'year' : 'week' } catch { return 'week' } })
+  const pickSpan = (v: 'week' | 'year') => { setSpan(v); try { localStorage.setItem('kdi-ppct-span', v) } catch { /* bỏ qua */ } }
+  const [view, setView] = useViewMode('teacher-ppct', 'list')
   const [msg, setMsg] = useState('')
   const [canAll, setCanAll] = useState(false)   // 224: người soạn phân phối của trường (BGH, tổ trưởng), KDI ghi nhận được mọi lớp
   const [open, setOpen] = useState<ProgramTopic | null>(null)
@@ -83,7 +88,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const mayMark = (r: Row) => mine.size ? teachesTrack(mine, r.c.id, r.it.track_code) : canAll
   const isDone = (r: Row) => taught.find(t => t.plan_id === r.b.plan.id && t.class_id === r.c.id && itemKey(t) === itemKey(r.it))
   const lateRows = all.filter(r => r.it.week_to < now && !isDone(r))
-  const rows = late ? lateRows : all.filter(r => r.it.week_to >= week - 2 && r.it.week_from <= week)
+  const rows = late ? lateRows : span === 'year' ? all : all.filter(r => r.it.week_to >= week - 2 && r.it.week_from <= week)
   const keyOf = (r: Row) => r.c.id + itemKey(r.it)
   const picked = late ? lateRows.filter(r => pick.has(keyOf(r)) && mayMark(r)) : []
   const errOf = (m: string) => /row-level|42501/i.test(m) ? 'Bạn không ghi nhận được cho lớp này: lớp hoặc loại chương trình chưa phân công cho bạn, hoặc chủ đề chưa tới tuần dạy.' : /ppct_org_taught/.test(m) ? 'Hãy chạy migration 183 trên Supabase.' : m
@@ -113,6 +118,29 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   type R = Row
   const wk = (r: R) => r.it.week_from === r.it.week_to ? `Tuần ${r.it.week_from}` : `Tuần ${r.it.week_from}–${r.it.week_to}`
   const stateOf = (r: R): [string, string] => teachState(!!isDone(r), r.it.week_from, r.it.week_to, now)
+  const hk = (r: R) => r.it.week_from <= r.b.plan.weeks_hk1 ? 1 : 2
+  const hkHead = (n: number, shown: R[]) => { const l = shown.filter(x => hk(x) === n); return `Học kỳ ${n === 1 ? 'I' : 'II'} · ${new Set(l.map(x => x.it.topic_id)).size} chủ đề · ${l.reduce((a, x) => a + x.it.periods, 0)} tiết` }
+  const isNow = (r: R) => r.it.week_from <= now && r.it.week_to >= now
+  // Cả năm: ← → nhảy tới tuần trước / sau, cuộn tới dòng / thẻ của tuần đó
+  const goWeek = (w: number) => { setWeek(w); if (span === 'year') requestAnimationFrame(() => {
+    const el = Array.from(document.querySelectorAll<HTMLElement>('[data-ppw]')).find(e => { const [a, b] = (e.dataset.ppw ?? '').split('-').map(Number); return a <= w && b >= w }) ??
+      Array.from(document.querySelectorAll<HTMLElement>('[data-ppw]')).find(e => Number((e.dataset.ppw ?? '').split('-')[0]) >= w)
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }) }
+  useEffect(() => { if (span === 'year' && ready) goWeek(week) }, [span, ready, view])   // vào Cả năm: tự cuộn tới tuần đang dạy
+  const markBtn = (r: R) => { const d = isDone(r)
+    return d ? <span className="sub">{fmt(d.taught_at)} · {d.periods} tiết {mayMark(r) && <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); toggle(r) }}>Bỏ</button>}</span>
+      : r.it.week_from > now ? <span className="sub">Chưa tới tuần dạy</span>
+      : mayMark(r) ? <button type="button" className="pp-sm" title="Ghi nhận lớp đã dạy xong chủ đề này" onClick={e => { e.stopPropagation(); toggle(r) }}>Ghi nhận đã dạy</button> : <span className="sub">—</span> }
+  const card = (r: R) => { const t = topics.get(r.it.topic_id)
+    return <section key={keyOf(r)} data-ppw={`${r.it.week_from}-${r.it.week_to}`} className={'panel pp-tcard clickrow' + (isNow(r) ? ' now' : '')} role="button" tabIndex={0}
+      onClick={() => t && setOpen(t)} onKeyDown={e => { if (e.key === 'Enter' && t) setOpen(t) }}>
+      <small className="sub">{wk(r)} · {r.c.name} · {r.it.periods} tiết{isNow(r) && <b className="pp-now"> · Tuần này</b>}</small>
+      <b className="pp-tname">{t?.title ?? '(chủ đề)'}</b>
+      <span className="sub"><TrackName code={r.it.track_code} /></span>
+      <div className="pp-tfoot"><PubPill t={t} /><span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span><span className="pp-tact">{markBtn(r)}</span></div>
+    </section> }
+  const cards = (shown: R[]) => <div className="pp-tcards">{[1, 2].map(n => { const l = shown.filter(r => hk(r) === n); return l.length > 0 && <Fragment key={n}>
+    {span === 'year' && !late && <div className="pp-hk">{hkHead(n, shown)}</div>}<div className="pp-tgrid">{l.map(card)}</div></Fragment> })}</div>
   return <>
     {msg && <p className="msg err">{msg}</p>}
     <DataTable id="teacher-ppct" fit rows={rows} rowKey={keyOf} noun="chủ đề"
@@ -123,10 +151,17 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
         {picked.length > 0 && <button type="button" className="primary" disabled={busy} onClick={markPicked}>Ghi nhận {picked.length} chủ đề</button>}
         <InfoTip label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường: tuần đang chọn và 2 tuần trước (để ghi nhận bù); nút Trễ kế hoạch hiện mọi chủ đề đã qua mà chưa ghi nhận, tick nhiều dòng để ghi nhận một lần. Bấm một dòng để xem và tải học liệu của chủ đề. Bấm "Ghi nhận" sau khi dạy xong; số liệu dùng cho tiến độ dạy của trường.</InfoTip>
       </>}
-      right={late ? undefined : <div className="seg" role="group" aria-label="Tuần">
-        <button type="button" disabled={week <= 1} onClick={() => setWeek(w => w - 1)}>←</button>
-        <button type="button" className={week === now ? 'on' : ''} onClick={() => setWeek(Math.max(1, now))}>Tuần {week}{start ? ` · ${weekDates(start, week)}` : ''}</button>
-        <button type="button" disabled={week >= W} onClick={() => setWeek(w => w + 1)}>→</button></div>}
+      right={<>{!late && <><span className="segmented viewtoggle" role="group" aria-label="Phạm vi">
+          <button type="button" className={span === 'week' ? 'on' : ''} aria-pressed={span === 'week'} onClick={() => pickSpan('week')}>Tuần</button>
+          <button type="button" className={span === 'year' ? 'on' : ''} aria-pressed={span === 'year'} onClick={() => pickSpan('year')}>Cả năm</button></span>
+        <div className="seg" role="group" aria-label="Tuần">
+        <button type="button" disabled={week <= 1} onClick={() => goWeek(week - 1)}>←</button>
+        <button type="button" className={week === now ? 'on' : ''} title={week === now ? undefined : 'Về tuần này'} onClick={() => goWeek(Math.max(1, now))}>Tuần {week}{start ? ` · ${weekDates(start, week)}` : ''}</button>
+        <button type="button" disabled={week >= W} onClick={() => goWeek(week + 1)}>→</button></div></>}
+        <ViewToggle value={view} onChange={setView} /></>}
+      cards={view === 'cards' ? cards : undefined}
+      rowProps={r => ({ 'data-ppw': `${r.it.week_from}-${r.it.week_to}`, 'data-now': isNow(r) && span === 'year' ? '1' : undefined } as never)}
+      groupRows={span === 'year' && !late ? (r, prev, n, shown) => prev && hk(prev) === hk(r) ? null : <tr className="grprow"><td colSpan={n}><b>{hkHead(hk(r), shown)}</b></td></tr> : undefined}
       empty={!ready ? 'Đang tải…' : late && list.length ? 'Không có chủ đề nào trễ kế hoạch.' : !list.length ? 'Trường chưa có bản phân phối nào được ban hành trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : `Không có chủ đề nào từ tuần ${Math.max(1, week - 2)} đến tuần ${week}.`}
       cols={[
         ...(late ? [{ key: 'x', label: 'Chọn', w: '5%', cell: (r: R) => mayMark(r) && <input type="checkbox" checked={pick.has(keyOf(r))} aria-label={`Chọn ${topics.get(r.it.topic_id)?.title ?? 'chủ đề'} lớp ${r.c.name}`}
@@ -138,10 +173,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
         { key: 'p', label: 'Tiết', w: '5%', text: r => String(r.it.periods), cell: r => r.it.periods },
         { key: 'h', label: 'Học liệu', w: '11%', text: r => pubText(topics.get(r.it.topic_id)), cell: r => <PubPill t={topics.get(r.it.topic_id)} /> },
         { key: 's', label: 'Trạng thái', w: '11%', text: r => stateOf(r)[0], cell: r => <span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span> },
-        { key: 'g', label: 'Ghi nhận', w: '17%', text: r => isDone(r) ? 'Đã dạy' : '', cell: r => { const d = isDone(r)
-          return d ? <span className="sub">{fmt(d.taught_at)} · {d.periods} tiết {mayMark(r) && <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); toggle(r) }}>Bỏ</button>}</span>
-            : r.it.week_from > now ? <span className="sub">Chưa tới tuần dạy</span>
-            : mayMark(r) ? <button type="button" className="pp-sm" title="Ghi nhận lớp đã dạy xong chủ đề này" onClick={e => { e.stopPropagation(); toggle(r) }}>Ghi nhận đã dạy</button> : <span className="sub">—</span> } },
+        { key: 'g', label: 'Ghi nhận', w: '17%', text: r => isDone(r) ? 'Đã dạy' : '', cell: markBtn },
       ]} />
     {open && <Drawer closeOnOutside title={open.title} onClose={() => setOpen(null)}><TopicContents topic={open} admin={false} /></Drawer>}
   </>

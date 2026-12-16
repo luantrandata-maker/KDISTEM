@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { TProps, NoTeacher, useMyClasses, handoff } from './common'
 import { SlideView, type Plan } from './Lessons'
+import { ElView } from '../../components/ElView'
 
 type Session = { id: string; class_id: string; title: string; pin: string; status: string; lesson_plan_id: string | null; current_slide: number; started_at: string }
 type Student = { id: string; full_name: string }
@@ -12,14 +13,15 @@ const todayWeekday = () => { const d = new Date().getDay(); return d === 0 ? 0 :
 const localDate = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) }
 
 // Giáo dục STEM trên lớp: chọn lớp + bài giảng → mở phiên có mã PIN → trình chiếu với công cụ lớp học
-export function TeacherClassroom({ teacherId, orgId }: TProps) {
+// trial: mở từ trang bài giảng (nút Dạy thử, chốt 16/12): hiện ngay tại chỗ, ← / Esc quay lại bài giảng, chọn sẵn bài
+export function TeacherClassroom({ teacherId, orgId, trial }: TProps & { trial?: { planId: string; title: string; onBack: () => void } }) {
   const classes = useMyClasses(teacherId)
   const [plans, setPlans] = useState<Plan[]>([])
   const [today, setToday] = useState<TodayEntry[]>([])
   const [borrows, setBorrows] = useState<Borrow[]>([])
   const [live, setLive] = useState<Session | null>(null)
   // Từ trình soạn giáo án bấm “Dạy thử” → chọn sẵn giáo án
-  const [pick, setPick] = useState(() => ({ class_id: '', plan_id: handoff.peek('classroom.plan') ?? '', title: '' }))
+  const [pick, setPick] = useState(() => ({ class_id: '', plan_id: trial?.planId ?? handoff.peek('classroom.plan') ?? '', title: '' }))
   useEffect(() => { handoff.take('classroom.plan') }, [])
   const [err, setErr] = useState('')
 
@@ -57,6 +59,17 @@ export function TeacherClassroom({ teacherId, orgId }: TProps) {
 
   const myPlans = plans.filter(p => p.teacher_id === teacherId)
   const others = plans.filter(p => p.teacher_id !== teacherId)
+  if (trial) return <ElView back="Bài giảng" onBack={trial.onBack} title={'Dạy thử · ' + trial.title}
+    actions={<button className="primary" type="submit" form="trialform" disabled={!classes.length}>Mở lớp & lấy mã PIN</button>}>
+    <form id="trialform" className="formgrid g3" onSubmit={start}>
+      <label className="field"><span>Lớp *</span>
+        <select required value={pick.class_id} onChange={e => setPick({ ...pick, class_id: e.target.value })}>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className="field s2"><span>Tên tiết học</span>
+        <input value={pick.title} onChange={e => setPick({ ...pick, title: e.target.value })} placeholder={trial.title} /></label>
+      {!classes.length && <p className="sub wide">Chưa được phân công lớp nào nên chưa mở lớp được.</p>}
+      {err && <p className="msg wide">{err}</p>}
+    </form>
+  </ElView>
   return (
     <>
       <div className="twocol">
@@ -67,7 +80,7 @@ export function TeacherClassroom({ teacherId, orgId }: TProps) {
           <label className="field"><span>Bài giảng</span>
             <select value={pick.plan_id} onChange={e => setPick({ ...pick, plan_id: e.target.value })}>
               <option value="">Không dùng bài giảng (chỉ mở lớp)</option>
-              {myPlans.length > 0 && <optgroup label="Bài của tôi">{myPlans.map(p => <option key={p.id} value={p.id}>{p.title}{p.status !== 'published' ? ' (chưa xuất bản)' : ''}</option>)}</optgroup>}
+              {myPlans.length > 0 && <optgroup label="Bài của tôi">{myPlans.map(p => <option key={p.id} value={p.id}>{p.title}{p.status !== 'published' ? ' (chưa ban hành)' : ''}</option>)}</optgroup>}
               {others.length > 0 && <optgroup label="Kho mẫu & đồng nghiệp">{others.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</optgroup>}
             </select></label>
           <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tên tiết học</span>

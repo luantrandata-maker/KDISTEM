@@ -5440,3 +5440,14 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 /* Học liệu (16/12): hàng tab loại học liệu luôn một dòng; thiếu chỗ (Sở, màn hẹp, có nút Tuần này + Thẻ | Bảng) thì cuộn ngang, không rớt "Kho học liệu" xuống dòng 2 */
 .main .pfbody .libtabs>.segmented[role=tablist]{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:0 18px;scrollbar-width:thin}
 .main .pfbody .libtabs>.segmented[role=tablist]>button{white-space:nowrap;flex:none}
+/* Học liệu dạng Thẻ (chốt 16/12): hàng Khối luôn một dòng, số cạnh tên dù menu trái mở hay thu; thiếu chỗ thì cuộn ngang */
+.main .libbar>.seg[aria-label="Khối"]{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;min-width:0;scrollbar-width:thin}
+.main .libbar>.seg[aria-label="Khối"]>button{white-space:nowrap;flex:none}
+.main .libbar>.seg[aria-label="Khối"]>button small{margin-left:4px}
+/* E-learning › Khoá học dạng Thẻ (chốt 16/12): tên một dòng riêng, trạng thái + phiên bản ở chân thẻ */
+.main .elcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(280px * var(--fz,1)),1fr));gap:10px;padding:10px 12px}
+.main .elcards .coursecard{display:flex;flex-direction:column;gap:4px;margin:0;min-height:130px;box-shadow:none;border:1px solid var(--line)}
+.main .elcards .elcname{font-size:calc(14px * var(--fz,1))}
+.main .elcards .elcdesc2{margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.main .elcards .elcfoot{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
+.main .elcards .elcfoot>small{display:inline;margin:0}.main .elcards .coursecard>small{display:block}

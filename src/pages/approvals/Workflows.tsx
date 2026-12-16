@@ -5,8 +5,9 @@ import { PpctReviewCard } from './PpctReview'
 import { WfEdit, WfFacts, WfHead } from './WfFacts'
 import { PageFrame } from '../../components/PageFrame'
 import { TopicReviewCard } from './TopicReview'
+import { ElearningKdiReviewCard, ElearningReviewCard } from './ElearningReview'
 
-type Org = { id: string; name: string; type: string; parent_id: string | null }
+type Org = { id: string; name: string; type: string; parent_id: string | null; is_platform?: boolean }
 type Role = { id: string; key: string; name: string; org_id: string | null }
 type DbStep = { step_no: number; name: string; approver: 'perm' | 'role'; role_id: string | null; org_type: string | null }
 type Wf = { id: string; org_id: string; kind: string; name: string; applies_to_children: boolean; approval_steps: DbStep[]; organizations: { name: string } | null }
@@ -18,9 +19,9 @@ const ABOVE: Record<string, string[]> = {
   department: ['province', 'ministry'], province: ['ministry'], ministry: [],
 }
 const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'subject_lead', 'office_staff']
-// Nhóm thẻ theo phân hệ (chốt 11/12). '_topic' / '_ppct': thẻ riêng Học liệu, Phân phối chương trình
+// Nhóm thẻ theo phân hệ (chốt 11/12). '_topic' / '_ppct' / '_elkdi' / '_el': thẻ riêng Học liệu, Phân phối chương trình, Khoá học & đề luyện (225)
 const GROUPS: [string, string[]][] = [
-  ['1. Chương trình & học liệu', ['_topic', '_ppct', 'lesson_plan', 'package_purchase']],
+  ['1. Chương trình & học liệu', ['_topic', '_ppct', '_elkdi', '_el', 'lesson_plan', 'package_purchase']],
   ['3. Vật tư, thiết bị dạy & học', ['borrow_request', 'supply_purchase', 'stock_transfer']],
   ['4. Vận hành giảng dạy & đánh giá người học', ['stem_registration', 'edu_plan', 'project']],
 ]
@@ -39,7 +40,7 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
   async function load() {
     if (!orgId) return
     const [o, r, w] = await Promise.all([
-      supabase.from('organizations').select('id, name, type, parent_id').eq('id', orgId).single(),
+      supabase.from('organizations').select('id, name, type, parent_id, is_platform').eq('id', orgId).single(),
       supabase.from('roles').select('id, key, name, org_id').order('name'),
       supabase.from('approval_workflows').select('*, approval_steps(*), organizations(name)'),
     ])
@@ -98,6 +99,8 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
   const card = (kind: string) => {
     if (kind === '_topic') return <TopicReviewCard key={kind} />
     if (kind === '_ppct') return <PpctReviewCard key={kind} org={isSchool ? orgId : null} />
+    if (kind === '_elkdi') return <ElearningKdiReviewCard key={kind} />
+    if (kind === '_el') return <ElearningReviewCard key={kind} org={me.is_platform ? null : orgId} />
     const lb = label(kind); if (!lb) return null
     return wfCard(kind, lb)
   }

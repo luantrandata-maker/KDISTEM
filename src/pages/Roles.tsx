@@ -11,11 +11,12 @@ const MODULES: [string, string][] = [
   ['stem_registrations', 'Đăng ký dạy STEM'], ['buildings', 'Tòa nhà & Tầng'], ['periods', 'Cấu hình tiết học'],
   ['accounts', 'Tài khoản'], ['roles', 'Vai trò và phân quyền'],
   ['edu_plan', 'Kế hoạch giáo dục'], ['stem_assign', 'Phân công GV dạy STEM'], ['curriculum', 'Phân phối chương trình'],
-  ['packages', 'Gói STEM'], ['training', 'Đào tạo giáo viên'],
+  ['packages', 'Gói STEM'], ['training', 'Đào tạo giáo viên'], ['elearning', 'E-learning & luyện thi'],
 ]
 const ACTIONS = [['can_view', 'Xem'], ['can_detail', 'Chi tiết'], ['can_create', 'Tạo mới'], ['can_edit', 'Chỉnh sửa'], ['can_delete', 'Xoá'], ['can_approve', 'Duyệt']] as const
-// Cột Duyệt (208) chỉ có ở chức năng có bước duyệt: Phân phối chương trình (Chỉnh sửa = soạn, Gửi duyệt; Duyệt = duyệt & ban hành)
-const APPROVE = ['curriculum']
+// Cột Duyệt (208) chỉ có ở chức năng có bước duyệt: Phân phối chương trình (Chỉnh sửa = soạn, Gửi duyệt; Duyệt = duyệt & ban hành),
+// E-learning & luyện thi (225: Tạo mới = tạo khoá học / đề luyện; Duyệt = duyệt & ban hành bản của trường)
+const APPROVE = ['curriculum', 'elearning']
 const PORTAL_LABEL: Record<string, string> = { school_admin: 'Giao diện Quản trị trường', teacher: 'Giao diện Giáo viên' }
 const FULL_ACCESS = ['principal', 'it_admin']
 const HIDDEN = ['ministry', 'province', 'department', 'district', 'provider', 'student']

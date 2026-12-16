@@ -300,8 +300,8 @@ td.nowrap{white-space:nowrap}
 .weektkb th.today,.weektkb td.today{background:#f2f8ff}.daynum{font-size:calc(18px * var(--fz,1));color:var(--text)}
 .weektkb th.today .daynum{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--primary);color:#fff}
 .pinjoin{display:grid;place-items:center;min-height:50vh}.pinjoin .panel{width:min(440px,100%);text-align:center}
-.pinform{display:grid;gap:10px;margin-top:10px}
-.pinform input{font-size:calc(34px * var(--fz,1));letter-spacing:12px;text-align:center;padding:12px;border:2px solid var(--line);border-radius:8px;font-family:inherit}
+.pinform{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px}
+.pinform input{width:100%;min-width:0;box-sizing:border-box;font-size:calc(34px * var(--fz,1));letter-spacing:12px;text-align:center;padding:12px;border:2px solid var(--line);border-radius:8px;font-family:inherit}
 .pinform input:focus{border-color:var(--primary);outline:none}
 .livehint{background:#fde8e8;border-radius:6px;padding:8px;color:#8f1f1f}
 .studentlive{display:grid;gap:12px}

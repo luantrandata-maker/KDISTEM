@@ -10,9 +10,9 @@ import { itemKey, weekDates } from './school'
 import { fmtDay, liveHas, loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from './org'
 import type { PlanItem } from './lib'
 import { InfoTip } from '../../components/InfoTip'
-import { DataTable } from '../../components/DataTable'
+import { ColFilter, DataTable } from '../../components/DataTable'
 import { Drawer } from '../../components/Drawer'
-import { PubPill, pubText } from '../../lib/topicParts'
+import { PubPill } from '../../lib/topicParts'
 import { TopicContents } from '../topicContents'
 import '../../styles/ppct.css'
 import { myTeacherId } from '../../lib/persona'
@@ -35,7 +35,8 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const [taught, setTaught] = useState<OrgTaught[]>([])
   const [classes, setClasses] = useState<Cls[]>([])
   const [mine, setMine] = useState<ClassTracks>(new Map())   // lớp của tôi → loại chương trình được giao (null = cả lớp)
-  const [onlyMine, setOnlyMine] = useState(true)
+  // Lớp đang xem (chốt 16/12, thay ô "Chỉ lớp của tôi"): chọn nhiều; null = mặc định lớp được phân công (không có thì tất cả)
+  const [clsPick, setClsPick] = useState<string[] | null>(null)
   const [topics, setTopics] = useState<Map<string, ProgramTopic>>(new Map())
   const [now, setNow] = useState(1)
   const [start, setStart] = useState<Date | null>(null)
@@ -65,22 +66,24 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
     loadLivePlans(year, orgId).then(async r => { setList(r.list); if (r.error) setMsg(r.error); setTaught(await loadOrgTaught(r.list.map(b => b.plan.id))); setReady(true) })
     supabase.rpc('ppct_org_can', { p_org: orgId }).then(({ data }) => setCanAll(data === true))
     myTeacherId(teacherId).then(async tid => {
-      if (!tid) { setOnlyMine(false); return }
+      if (!tid) return
       const m = await loadMyClassTracks(tid)
-      setMine(m); if (!m.size) setOnlyMine(false)
+      setMine(m)
     })
   }, [orgId, teacherId])
 
   // Mỗi khối một bản (trường dùng nhiều gói thì khối nào theo gói đó)
   const sched = useMemo(() => new Map(list.map(b => [b.plan.grade, b])), [list])
-  const shownCls = classes.filter(c => liveHas(sched.get(c.grade), c) && (!onlyMine || mine.has(c.id)))   // 215: chỉ lớp áp dụng
+  const liveCls = classes.filter(c => liveHas(sched.get(c.grade), c))   // 215: chỉ lớp áp dụng
+  const sel = clsPick ?? (mine.size ? [...mine.keys()] : [])
+  const shownCls = liveCls.filter(c => !sel.length || sel.includes(c.id))
   const W = Math.max(35, ...list.map(b => b.plan.weeks_hk1 + b.plan.weeks_hk2))
   // Tuần đang xem và hai tuần trước (để ghi nhận bù)
   type Row = { w: number; it: PlanItem; c: Cls; b: LivePlan }
   const all: Row[] = []
   for (const c of shownCls) {
     const b = sched.get(c.grade)!
-    for (const it of b.items) if (!onlyMine || teachesTrack(mine, c.id, it.track_code)) all.push({ w: it.week_from, it, c, b })
+    for (const it of b.items) if (!mine.has(c.id) || teachesTrack(mine, c.id, it.track_code)) all.push({ w: it.week_from, it, c, b })
   }
   all.sort((a, b) => a.w - b.w || a.it.seq - b.it.seq || a.c.name.localeCompare(b.c.name, 'vi'))
   // Giáo viên chỉ ghi nhận Đã dạy cho lớp và loại chương trình mình được phân công; chưa có phân công thì chỉ người soạn phân phối của trường
@@ -112,7 +115,6 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
     setTaught(await loadOrgTaught(list.map(b => b.plan.id)))
   }
 
-  if (!orgId) return <p className="sub">Chọn trường để xem lịch dạy.</p>
   const fmt = (s?: string) => fmtDay(s ?? null) || 'vừa xong'
   // Giao diện chuẩn (chốt 04/12): một hàng công cụ (lớp của tôi, chọn tuần), bảng DataTable, bấm dòng mở chủ đề xem / tải học liệu
   type R = Row
@@ -135,31 +137,35 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
     return <section key={keyOf(r)} data-ppw={`${r.it.week_from}-${r.it.week_to}`} className={'panel pp-tcard clickrow' + (isNow(r) ? ' now' : '')} role="button" tabIndex={0}
       onClick={() => t && setOpen(t)} onKeyDown={e => { if (e.key === 'Enter' && t) setOpen(t) }}>
       <small className="sub">{wk(r)} · {r.c.name} · {r.it.periods} tiết{isNow(r) && <b className="pp-now"> · Tuần này</b>}</small>
-      <b className="pp-tname">{t?.title ?? '(chủ đề)'}</b>
+      <div className="pp-tnrow"><b className="pp-tname" title={t?.title}>{t?.title ?? '(chủ đề)'}</b>{t && !t.released && <PubPill t={t} />}</div>
       <span className="sub"><TrackName code={r.it.track_code} /></span>
-      <div className="pp-tfoot"><PubPill t={t} /><span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span><span className="pp-tact">{markBtn(r)}</span></div>
+      <div className="pp-tfoot"><span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span><span className="pp-tact">{markBtn(r)}</span></div>
     </section> }
   const cards = (shown: R[]) => <div className="pp-tcards">{[1, 2].map(n => { const l = shown.filter(r => hk(r) === n); return l.length > 0 && <Fragment key={n}>
     {span === 'year' && !late && <div className="pp-hk">{hkHead(n, shown)}</div>}<div className="pp-tgrid">{l.map(card)}</div></Fragment> })}</div>
+  // Hook (useEffect cuộn tới tuần) phải gọi trước lệnh return này
+  if (!orgId) return <p className="sub">Chọn trường để xem lịch dạy.</p>
   return <>
     {msg && <p className="msg err">{msg}</p>}
     <DataTable id="teacher-ppct" fit rows={rows} rowKey={keyOf} noun="chủ đề"
       onRow={r => { const t = topics.get(r.it.topic_id); if (t) setOpen(t) }}
       left={<>
-        {mine.size > 0 && <label className="pp-chk"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} /> Chỉ lớp của tôi{onlyMine && shownCls.length ? ` (${shownCls.map(c => c.name).join(', ')})` : ''}</label>}
+        {liveCls.length > 1 && <ColFilter pin label="Lớp" value={liveCls.filter(c => sel.includes(c.id)).map(c => c.name)}
+          onChange={v => setClsPick(liveCls.filter(c => v.includes(c.name)).map(c => c.id))}
+          options={liveCls.map(c => [c.name, sched.get(c.grade)!.items.filter(it => !mine.has(c.id) || teachesTrack(mine, c.id, it.track_code)).length] as [string, number])} />}
         {(late || lateRows.length > 0) && <button type="button" className={'pp-late' + (late ? ' on' : '')} aria-pressed={late} onClick={() => { setLate(v => !v); setPick(new Set()) }}>Trễ kế hoạch ({lateRows.length})</button>}
         {picked.length > 0 && <button type="button" className="primary" disabled={busy} onClick={markPicked}>Ghi nhận {picked.length} chủ đề</button>}
-        <InfoTip label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường: tuần đang chọn và 2 tuần trước (để ghi nhận bù); nút Trễ kế hoạch hiện mọi chủ đề đã qua mà chưa ghi nhận, tick nhiều dòng để ghi nhận một lần. Bấm một dòng để xem và tải học liệu của chủ đề. Bấm "Ghi nhận" sau khi dạy xong; số liệu dùng cho tiến độ dạy của trường.</InfoTip>
+        <InfoTip bare label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường: tuần đang chọn và 2 tuần trước (để ghi nhận bù); nút Trễ kế hoạch hiện mọi chủ đề đã qua mà chưa ghi nhận, tick nhiều dòng để ghi nhận một lần. Bấm một dòng để xem và tải học liệu của chủ đề. Bấm "Ghi nhận" sau khi dạy xong; số liệu dùng cho tiến độ dạy của trường.</InfoTip>
       </>}
       right={<>{!late && <><span className="segmented viewtoggle" role="group" aria-label="Phạm vi">
           <button type="button" className={span === 'week' ? 'on' : ''} aria-pressed={span === 'week'} onClick={() => pickSpan('week')}>Tuần</button>
           <button type="button" className={span === 'year' ? 'on' : ''} aria-pressed={span === 'year'} onClick={() => pickSpan('year')}>Cả năm</button></span>
         <div className="seg" role="group" aria-label="Tuần">
         <button type="button" disabled={week <= 1} onClick={() => goWeek(week - 1)}>←</button>
-        <button type="button" className={week === now ? 'on' : ''} title={week === now ? undefined : 'Về tuần này'} onClick={() => goWeek(Math.max(1, now))}>Tuần {week}{start ? ` · ${weekDates(start, week)}` : ''}</button>
+        <button type="button" className={week === now ? 'on' : ''} title={(start ? weekDates(start, week) : '') + (week === now ? '' : ' · bấm để về tuần này')} onClick={() => goWeek(Math.max(1, now))}>Tuần {week}</button>
         <button type="button" disabled={week >= W} onClick={() => goWeek(week + 1)}>→</button></div></>}
         <ViewToggle value={view} onChange={setView} /></>}
-      cards={view === 'cards' ? cards : undefined}
+      cards={view === 'cards' ? cards : undefined} cardFilters={[]} slim
       rowProps={r => ({ 'data-ppw': `${r.it.week_from}-${r.it.week_to}`, 'data-now': isNow(r) && span === 'year' ? '1' : undefined } as never)}
       groupRows={span === 'year' && !late ? (r, prev, n, shown) => prev && hk(prev) === hk(r) ? null : <tr className="grprow"><td colSpan={n}><b>{hkHead(hk(r), shown)}</b></td></tr> : undefined}
       empty={!ready ? 'Đang tải…' : late && list.length ? 'Không có chủ đề nào trễ kế hoạch.' : !list.length ? 'Trường chưa có bản phân phối nào được ban hành trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : `Không có chủ đề nào từ tuần ${Math.max(1, week - 2)} đến tuần ${week}.`}
@@ -167,12 +173,11 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
         ...(late ? [{ key: 'x', label: 'Chọn', w: '5%', cell: (r: R) => mayMark(r) && <input type="checkbox" checked={pick.has(keyOf(r))} aria-label={`Chọn ${topics.get(r.it.topic_id)?.title ?? 'chủ đề'} lớp ${r.c.name}`}
           onClick={e => e.stopPropagation()} onChange={() => setPick(s => { const n = new Set(s); if (!n.delete(keyOf(r))) n.add(keyOf(r)); return n })} /> }] : []),
         { key: 'w', label: 'Tuần', w: '9%', text: wk, cell: r => <b>{wk(r)}</b> },
-        { key: 't', label: 'Chủ đề / Dự án', fixed: true, w: '28%', text: r => topics.get(r.it.topic_id)?.title ?? '', cell: r => <b>{topics.get(r.it.topic_id)?.title ?? '(chủ đề)'}</b> },
-        { key: 'k', label: 'Loại CT', w: '12%', text: r => trackName(r.it.track_code), cell: r => <TrackName code={r.it.track_code} /> },
+        { key: 't', label: 'Chủ đề / Dự án', fixed: true, w: '36%', text: r => topics.get(r.it.topic_id)?.title ?? '', cell: r => { const t = topics.get(r.it.topic_id); return <><b>{t?.title ?? '(chủ đề)'}</b>{t && !t.released && <> <PubPill t={t} /></>}</> } },
+        { key: 'k', label: 'Loại CT', w: '14%', text: r => trackName(r.it.track_code), cell: r => <TrackName code={r.it.track_code} /> },
         { key: 'c', label: 'Lớp', w: '7%', text: r => r.c.name, cell: r => r.c.name },
         { key: 'p', label: 'Tiết', w: '5%', text: r => String(r.it.periods), cell: r => r.it.periods },
-        { key: 'h', label: 'Học liệu', w: '11%', text: r => pubText(topics.get(r.it.topic_id)), cell: r => <PubPill t={topics.get(r.it.topic_id)} /> },
-        { key: 's', label: 'Trạng thái', w: '11%', text: r => stateOf(r)[0], cell: r => <span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span> },
+        { key: 's', label: 'Trạng thái', w: '12%', text: r => stateOf(r)[0], cell: r => <span className={'pp-pill ' + stateOf(r)[1]}>{stateOf(r)[0]}</span> },
         { key: 'g', label: 'Ghi nhận', w: '17%', text: r => isDone(r) ? 'Đã dạy' : '', cell: markBtn },
       ]} />
     {open && <Drawer closeOnOutside title={open.title} onClose={() => setOpen(null)}><TopicContents topic={open} admin={false} /></Drawer>}

@@ -48,7 +48,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const [msg, setMsg] = useState('')
   const [canAll, setCanAll] = useState(false)   // 224: người soạn phân phối của trường (BGH, tổ trưởng), KDI ghi nhận được mọi lớp
   const [open, setOpen] = useState<ProgramTopic | null>(null)
-  // Trễ kế hoạch: xem mọi chủ đề đã qua tuần cuối mà chưa ghi nhận (không chỉ 2 tuần trước), tick nhiều dòng ghi nhận một lần
+  // Trễ kế hoạch: xem mọi chủ đề đã qua tuần cuối mà chưa ghi nhận (Tuần chỉ hiện tuần đang chọn, chốt 16/12), tick nhiều dòng ghi nhận một lần
   const [late, setLate] = useState(takeLate)
   const [pick, setPick] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -91,7 +91,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const mayMark = (r: Row) => mine.size ? teachesTrack(mine, r.c.id, r.it.track_code) : canAll
   const isDone = (r: Row) => taught.find(t => t.plan_id === r.b.plan.id && t.class_id === r.c.id && itemKey(t) === itemKey(r.it))
   const lateRows = all.filter(r => r.it.week_to < now && !isDone(r))
-  const rows = late ? lateRows : span === 'year' ? all : all.filter(r => r.it.week_to >= week - 2 && r.it.week_from <= week)
+  const rows = late ? lateRows : span === 'year' ? all : all.filter(r => r.it.week_to >= week && r.it.week_from <= week)
   const keyOf = (r: Row) => r.c.id + itemKey(r.it)
   const picked = late ? lateRows.filter(r => pick.has(keyOf(r)) && mayMark(r)) : []
   const errOf = (m: string) => /row-level|42501/i.test(m) ? 'Bạn không ghi nhận được cho lớp này: lớp hoặc loại chương trình chưa phân công cho bạn, hoặc chủ đề chưa tới tuần dạy.' : /ppct_org_taught/.test(m) ? 'Hãy chạy migration 183 trên Supabase.' : m
@@ -170,7 +170,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
           options={liveCls.map(c => [c.name, sched.get(c.grade)!.items.filter(it => !mine.has(c.id) || teachesTrack(mine, c.id, it.track_code)).length] as [string, number])} />}
         {(late || lateRows.length > 0) && <button type="button" className={'pp-late' + (late ? ' on' : '')} aria-pressed={late} onClick={() => { setLate(v => !v); setPick(new Set()) }}>Trễ kế hoạch ({lateRows.length})</button>}
         {picked.length > 0 && <button type="button" className="primary" disabled={busy} onClick={markPicked}>Ghi nhận {picked.length} chủ đề</button>}
-        <InfoTip bare label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường: tuần đang chọn và 2 tuần trước (để ghi nhận bù); nút Trễ kế hoạch hiện mọi chủ đề đã qua mà chưa ghi nhận, tick nhiều dòng để ghi nhận một lần. Bấm một dòng để xem và tải học liệu của chủ đề. Bấm "Ghi nhận" sau khi dạy xong; số liệu dùng cho tiến độ dạy của trường.</InfoTip>
+        <InfoTip bare label="Cách dùng">Lịch lấy từ bản phân phối đã ban hành của trường: các chủ đề của tuần đang chọn (← → xem tuần khác); nút Trễ kế hoạch hiện mọi chủ đề đã qua mà chưa ghi nhận để ghi nhận bù, tick nhiều dòng để ghi nhận một lần. Bấm một dòng để xem và tải học liệu của chủ đề. Bấm "Ghi nhận" sau khi dạy xong; số liệu dùng cho tiến độ dạy của trường.</InfoTip>
       </>}
       right={<>{!late && <><span className="segmented viewtoggle" role="group" aria-label="Phạm vi">
           <button type="button" className={span === 'week' ? 'on' : ''} aria-pressed={span === 'week'} onClick={() => pickSpan('week')}>Tuần</button>
@@ -185,7 +185,7 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
       merge={{ key: grpKey, cols: ['w', 't', 'k', 'p'] }}
       rowProps={r => ({ 'data-ppw': `${r.it.week_from}-${r.it.week_to}`, 'data-now': isNow(r) && span === 'year' ? '1' : undefined } as never)}
       groupRows={span === 'year' && !late ? (r, prev, n, shown) => prev && hk(prev) === hk(r) ? null : <tr className="grprow"><td colSpan={n}><b>{hkHead(hk(r), shown)}</b></td></tr> : undefined}
-      empty={!ready ? 'Đang tải…' : late && list.length ? 'Không có chủ đề nào trễ kế hoạch.' : !list.length ? 'Trường chưa có bản phân phối nào được ban hành trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : `Không có chủ đề nào từ tuần ${Math.max(1, week - 2)} đến tuần ${week}.`}
+      empty={!ready ? 'Đang tải…' : late && list.length ? 'Không có chủ đề nào trễ kế hoạch.' : !list.length ? 'Trường chưa có bản phân phối nào được ban hành trong năm học này.' : !shownCls.length ? 'Chưa có lớp nào được phân công cho bạn.' : `Không có chủ đề nào trong tuần ${week}.`}
       cols={[
         ...(late ? [{ key: 'x', label: 'Chọn', w: '5%', cell: (r: R) => mayMark(r) && <input type="checkbox" checked={pick.has(keyOf(r))} aria-label={`Chọn ${topics.get(r.it.topic_id)?.title ?? 'chủ đề'} lớp ${r.c.name}`}
           onClick={e => e.stopPropagation()} onChange={() => setPick(s => { const n = new Set(s); if (!n.delete(keyOf(r))) n.add(keyOf(r)); return n })} /> }] : []),

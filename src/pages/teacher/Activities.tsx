@@ -5,14 +5,17 @@ import { HeadAction } from '../../components/PageFrame'
 import { coverStyle } from '../../components/Cover'
 import { NameLink } from '../../components/TableSel'
 import { ViewToggle, useViewMode } from '../../components/ViewToggle'
+import { ActivityList, ActStatus, actIcon } from './ActivityList'
 import { Icon } from '../../components/Icon'
 import { DetailHead } from '../../components/DetailHead'
+import { ActionBar } from '../../components/ActionBar'
+import { SpInfo } from '../../components/SplitPane'
 import { HeadSave } from '../../components/ElView'
 import { mayLeave, useLeaveGuard } from '../../lib/leaveGuard'
 import { TrackSelect } from '../../components/TrackName'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 // Giáo viên → Kho hoạt động & Bài giảng (migration 030)
-// Hoạt động của tôi · Kho của trường (mẫu + đồng nghiệp đã xuất bản) · Bài giảng có thể giao học trước.
+// Hoạt động của tôi · Kho của trường (mẫu + đồng nghiệp đã ban hành) · Bài giảng có thể giao học trước.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { TProps, NoTeacher, Tabs, handoff, useMyClasses } from './common'
@@ -24,7 +27,7 @@ import { RaceGame } from '../../lib/games'
 import '../../styles/activities.css'
 import { useStemTracks } from '../../lib/stemTracks'
 
-type View = { mode: 'list' } | { mode: 'new' } | { mode: 'edit'; a: Activity } | { mode: 'play'; a: Activity; big: boolean }
+type View = { mode: 'list' } | { mode: 'new' } | { mode: 'edit'; a: Activity; edit?: boolean } | { mode: 'play'; a: Activity; big: boolean }
 type T = 'mine' | 'school' | 'lessons'
 type LessonLite = { id: string; title: string; subject: string | null; grades: string | null; program: string | null; is_template: boolean
   status: string; slides: unknown[]; teacher_id: string | null; teachers: { full_name: string } | null
@@ -37,8 +40,8 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
   const [lessons, setLessons] = useState<LessonLite[]>([])
   const [view, setView] = useState<View>({ mode: 'list' })
   const [tab, setTab] = useState<T>(only ?? 'mine')
-  const [kind, setKind] = useState<ActKind | ''>('')
-  const [q, setQ] = useState('')
+  const [loaded, setLoaded] = useState(false)
+  const [peek, setPeek] = useState<Activity | null>(null)   // hoạt động trong kho chung đang xem
   const [err, setErr] = useState('')
 
   async function load() {
@@ -48,7 +51,7 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
         .or('status.eq.published,is_template.eq.true').is('draft_of', null).order('updated_at', { ascending: false }).limit(200),
     ])
     if (a.error) setErr(/does not exist|schema cache/i.test(a.error.message) ? 'Hãy chạy migration 030_activities_self_study_holidays.sql trên Supabase.' : a.error.message)
-    setRows((a.data as unknown as Activity[]) ?? []); setLessons((l.data as unknown as LessonLite[]) ?? [])
+    setRows((a.data as unknown as Activity[]) ?? []); setLessons((l.data as unknown as LessonLite[]) ?? []); setLoaded(true)
   }
   useEffect(() => { load() }, [teacherId])
 
@@ -62,7 +65,7 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
       : { kind: k, title: `${ACT[k].label} mới`, content: STARTER[k] }
     const { data, error } = await supabase.from('activities').insert({ ...body, org_id: orgId, teacher_id: teacherId, status: 'draft' }).select(COLS).single()
     if (error || !data) return setErr('Không tạo được hoạt động: ' + (error?.message ?? ''))
-    setTab('mine'); await load(); setView({ mode: 'edit', a: data as unknown as Activity })
+    setTab('mine'); await load(); setView({ mode: 'edit', a: data as unknown as Activity, edit: true })
   }
   async function remove(a: Activity) {
     if (!confirm(`Xoá hoạt động “${a.title}”? Bài tự học đã giao vẫn giữ nội dung.`)) return
@@ -72,14 +75,12 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
   const assign = (ref: string) => { handoff.set('teacher.selfstudy', ref); go?.('Học trước & tự học') }
 
   if (view.mode === 'new') return <KindPicker onBack={() => setView({ mode: 'list' })} onPick={k => create(k)} />
-  if (view.mode === 'edit') return <Editor a={view.a} onClose={() => { setView({ mode: 'list' }); load() }} onPlay={a => setView({ mode: 'play', a, big: false })} />
+  if (view.mode === 'edit') return <Editor a={view.a} edit={view.edit} onClose={() => { setView({ mode: 'list' }); load() }} onPlay={a => setView({ mode: 'play', a, big: false })} />
   if (view.mode === 'play') return <Play a={view.a} big={view.big} onBig={b => setView({ ...view, big: b })} onClose={() => setView({ mode: 'list' })}
     onEdit={view.a.teacher_id === teacherId && !view.a.is_template ? () => setView({ mode: 'edit', a: view.a }) : undefined} />
 
-  const match = (a: { title: string; program?: string | null }) => !q || a.title.toLowerCase().includes(q.toLowerCase())
   const mine = rows.filter(a => a.teacher_id === teacherId && !a.is_template)
   const school = rows.filter(a => (a.is_template || (a.teacher_id !== teacherId && a.status === 'published')))
-  const src = mine.filter(a => (!kind || a.kind === kind) && match(a))
 
   return (
     <>
@@ -93,35 +94,13 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
         </span>
       </div>}
       {err && <p className="msg">{err}</p>}
-      {tab === 'school' && <ActivityBank rows={school} teacherId={teacherId} orgId={orgId} go={go}
-        onUse={a => create(a.kind, a)} onAssign={a => assign('activity:' + a.id)} />}
       {tab === 'lessons' && <LessonBank rows={lessons} teacherId={teacherId} go={go} onAssign={l => assign('lesson:' + l.id)} />}
-      {tab === 'mine' && <>
-      <div className="libbar">
-        <div className="seg" role="tablist" aria-label="Mẫu hoạt động"><button type="button" className={!kind ? 'on' : ''} onClick={() => setKind('')}>Tất cả <small className="sub">{mine.length}</small></button>
-          {ACT_KINDS.filter(k => mine.some(a => a.kind === k)).map(k => <button key={k} type="button" className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{ACT[k].label} <small className="sub">{mine.filter(a => a.kind === k).length}</small></button>)}</div>
-        <span className="libend"><input className="libq" placeholder="Tìm hoạt động…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" /></span>
-      </div>
-        <div className="lessongrid">
-          {src.map(a => (
-            <div className="panel lessoncard lcpick" key={a.id} role="button" tabIndex={0} onClick={() => setView({ mode: 'edit', a })} onKeyDown={e => { if (e.key === 'Enter') setView({ mode: 'edit', a }) }}>
-              <div className="lessoncover actcover">
-                <span className="progchip pkgchip"><span aria-hidden="true"><Icon n={ACT[a.kind].icon} /></span> {ACT[a.kind].label}</span>
-                <TrackChip code={a.program} />
-                <span className="slidecount">{countItems(a.kind, a.content)} {unitOf(a.kind)}</span>
-              </div>
-              <b>{a.title}</b>
-              <small className="sub">{[a.subject, a.grades && `Khối ${a.grades}`].filter(Boolean).join(' · ')}</small>
-              <div className="lessonfoot" onClick={e => e.stopPropagation()}>
-                <span className={'pill ' + (a.status === 'published' ? 'good' : '')}>{a.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span>
-                <RowMenu label={a.title} items={[{ label: 'Chơi thử', onClick: () => setView({ mode: 'play', a, big: false }) }, { label: 'Giao cho lớp', onClick: () => assign('activity:' + a.id) },
-                  { label: 'Nhân bản', onClick: () => create(a.kind, a) }, { label: 'Xoá', danger: true, onClick: () => remove(a) }]} />
-              </div>
-            </div>
-          ))}
-          {src.length === 0 && <p className="sub">Chưa có hoạt động nào. Bấm “Tạo hoạt động” để chọn một trong {ACT_KINDS.length} mẫu.</p>}
-        </div>
-      </>}
+      {peek && <ActivityModal a={peek} teacherId={teacherId} orgId={orgId} go={go} onClose={() => setPeek(null)} onUse={() => { setPeek(null); create(peek.kind, peek) }} onAssign={() => assign('activity:' + peek.id)} />}
+      {tab === 'mine' && <ActivityList id="teacher-activities" scope="teacher" rows={[...mine, ...school]} loaded={loaded} orgId={orgId} teacherId={teacherId}
+        onOpen={a => mine.includes(a) ? setView({ mode: 'edit', a }) : setPeek(a)}
+        empty={`Chưa có hoạt động. Bấm “+ Tạo hoạt động” để chọn một trong ${ACT_KINDS.length} mẫu.`}
+        menu={a => [{ label: 'Chơi thử', onClick: () => setView({ mode: 'play', a, big: false }) }, { label: 'Giao cho lớp', onClick: () => assign('activity:' + a.id) },
+          { label: 'Nhân bản', onClick: () => create(a.kind, a) }, { label: 'Xoá', danger: true, onClick: () => remove(a) }]} />}
     </>
   )
 }
@@ -133,7 +112,7 @@ function KindPicker({ onBack, onPick }: { onBack: () => void; onPick: (k: ActKin
       <div className="acttypes">
         {ACT_KINDS.map(k => (
           <button key={k} className="panel acttype" onClick={() => onPick(k)}>
-            <span className="acticon" aria-hidden="true"><Icon n={ACT[k].icon} size={24} /></span>
+            <span className="acticon" aria-hidden="true"><Icon n={actIcon({ kind: k })} size={24} /></span>
             <b>{ACT[k].label}</b><small>{ACT[k].desc}</small>
             {!ACT[k].graded && <span className="pill">Không chấm điểm</span>}
           </button>
@@ -144,7 +123,7 @@ function KindPicker({ onBack, onPick }: { onBack: () => void; onPick: (k: ActKin
 }
 
 // Cổng Quản trị nền tảng: thêm hoạt động của KDI (bài mẫu, không gắn giáo viên) và xem chi tiết / chơi thử hoạt động bất kỳ
-type Desk = { mode: 'new' } | { mode: 'open'; id: string } | { mode: 'edit'; a: Activity } | { mode: 'play'; a: Activity; big: boolean }
+type Desk = { mode: 'new' } | { mode: 'open'; id: string } | { mode: 'edit'; a: Activity; edit?: boolean } | { mode: 'play'; a: Activity; big: boolean }
 export function ActivityDesk({ orgId, start, onClose, domain = 'school' }: { orgId: string | null; start: { mode: 'new' } | { mode: 'open'; id: string; edit?: boolean }; onClose: () => void; domain?: 'school' | 'training' }) {
   const [v, setV] = useState<Desk>(start)
   const editFirst = start.mode === 'open' && !!start.edit
@@ -152,10 +131,10 @@ export function ActivityDesk({ orgId, start, onClose, domain = 'school' }: { org
   useEffect(() => {
     if (v.mode !== 'open') return
     supabase.from('activities').select(COLS).eq('id', v.id).maybeSingle().then(({ data, error }) => {
-      if (error || !data) return setErr(error?.message ?? 'Không tìm thấy hoạt động (có thể chưa xuất bản nên không xem được).')
+      if (error || !data) return setErr(error?.message ?? 'Không tìm thấy hoạt động (có thể chưa ban hành nên không xem được).')
       const x = data as unknown as Activity
       // Mở thẳng trình soạn (nút ⋮ → Sửa) nếu hoạt động thuộc đơn vị đang làm việc
-      setV(editFirst && orgId && x.org_id === orgId ? { mode: 'edit', a: x } : { mode: 'play', a: x, big: false })
+      setV(orgId && x.org_id === orgId ? { mode: 'edit', a: x, edit: editFirst } : { mode: 'play', a: x, big: false })
     })
   }, [v.mode === 'open' ? v.id : ''])
   async function create(k: ActKind) {
@@ -163,21 +142,23 @@ export function ActivityDesk({ orgId, start, onClose, domain = 'school' }: { org
     const { data, error } = await supabase.from('activities').insert({ org_id: orgId, teacher_id: null, is_template: true, status: 'draft', domain,
       kind: k, title: `${ACT[k].label} mới`, content: STARTER[k] }).select(COLS).single()
     if (error || !data) return setErr('Không tạo được hoạt động: ' + (error?.message ?? ''))
-    setV({ mode: 'edit', a: data as unknown as Activity })
+    setV({ mode: 'edit', a: data as unknown as Activity, edit: true })
   }
   if (v.mode === 'new') return <>{err && <p className="msg">{err}</p>}<KindPicker onBack={onClose} onPick={create} /></>
   if (v.mode === 'open') return <><div className="bar"><button onClick={onClose}>← Danh sách</button></div>{err ? <p className="msg">{err}</p> : <p className="sub">Đang tải…</p>}</>
-  if (v.mode === 'edit') return <Editor a={v.a} onClose={onClose} onPlay={a => setV({ mode: 'play', a, big: false })} />
+  if (v.mode === 'edit') return <Editor a={v.a} edit={v.edit} onClose={onClose} onPlay={a => setV({ mode: 'play', a, big: false })} />
   const a = v.a
   return <>
     <Play a={a} big={v.big} onBig={b => setV({ ...v, big: b })} onClose={onClose}
       onEdit={orgId && a.org_id === orgId ? () => setV({ mode: 'edit', a }) : undefined} />
     {!v.big && <p className="sub">{[ACT[a.kind]?.label, a.subject, a.grades && `Khối ${a.grades}`, a.program, a.teachers?.full_name ?? (a.is_template ? 'Bài mẫu' : ''),
-      a.status === 'published' ? 'Đã xuất bản' : 'Nháp', `${countItems(a.kind, a.content)} ${unitOf(a.kind)}`].filter(Boolean).join(' · ')}</p>}
+      a.status === 'published' ? 'Đã ban hành' : 'Nháp', `${countItems(a.kind, a.content)} ${unitOf(a.kind)}`].filter(Boolean).join(' · ')}</p>}
   </>
 }
 
-function Editor({ a, onClose, onPlay }: { a: Activity; onClose: () => void; onPlay: (a: Activity) => void }) {
+// Trang một hoạt động (chốt 16/12): mở ra là chỉ xem (thông tin + làm thử), ✎ mới thành form; hoạt động vừa tạo vào thẳng form
+function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: boolean; onClose: () => void; onPlay: (a: Activity) => void }) {
+  const [editing, setEditing] = useState(edit), [saved, setSaved] = useState(a)
   const { codes: CTS } = useStemTracks()
   const [x, setX] = useState<Activity>(a)
   const [dirty, setDirty] = useState(false)
@@ -192,28 +173,33 @@ function Editor({ a, onClose, onPlay }: { a: Activity; onClose: () => void; onPl
       program: x.program || null, content: x.content, status: status ?? x.status }
     const { data, error } = await supabase.from('activities').update(body).eq('id', x.id).select(COLS).single()
     setBusy(false)
-    if (error || !data) return setErr(error?.message.replace(/^Chưa xuất bản được: /, 'Chưa xuất bản được — ') ?? 'Không lưu được')
-    setX(data as unknown as Activity); setDirty(false)
-    setMsg(status === 'published' ? (x.teacher_id ? 'Đã xuất bản — đồng nghiệp thấy trong Kho của trường, có thể giao cho lớp.' : 'Đã xuất bản — giáo viên các trường thấy trong Kho hoạt động tương tác.') : 'Đã lưu.')
+    if (error || !data) return void setErr(error?.message.replace(/^Chưa xuất bản được: /, 'Chưa ban hành được — ') ?? 'Không lưu được')
+    setX(data as unknown as Activity); setSaved(data as unknown as Activity); setDirty(false); setEditing(false)
+    setMsg(status === 'published' ? (x.teacher_id ? 'Đã ban hành — đồng nghiệp thấy trong Kho của trường, có thể giao cho lớp.' : 'Đã ban hành — giáo viên các trường thấy trong Kho hoạt động tương tác.') : 'Đã lưu.')
   }
   useLeaveGuard(dirty)
-  const close = () => { if (mayLeave()) onClose() }
+  const cancel = () => { if (!dirty || confirm('Bỏ các thay đổi chưa lưu?')) { setX(saved); setDirty(false); setErr(''); setEditing(false) } }
 
   return (
     <>
-      {/* Đầu trang chuẩn (08/12): ← nhỏ cạnh tên, loại + trạng thái; Chơi thử · Xuất bản / Thu hồi · Huỷ · Lưu */}
+      {/* Đầu trang chuẩn (08/12): ← nhỏ cạnh tên, loại + trạng thái; Chơi thử · Ban hành / Đưa về nháp · Huỷ · Lưu */}
       <DetailHead back="Kho hoạt động" onBack={onClose} title={x.title || ACT[x.kind].label}
-        extra={<><span className="progchip pkgchip"><Icon n={ACT[x.kind].icon} /> {ACT[x.kind].label}</span>
-          <span className={'pill ' + (x.status === 'published' ? 'good' : 'inactive')}>{x.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span></>}
+        extra={<><span className="progchip pkgchip"><Icon n={actIcon(x)} /> {ACT[x.kind].label}</span>
+          <ActStatus s={x.status} /></>}
         sub={dirty ? 'Chưa lưu' : msg || undefined}
-        actions={<div className="tools">
-          <button type="button" onClick={() => onPlay(x)}>Chơi thử</button>
+        actions={<div className="tools">{editing ? <HeadSave guard={false} onCancel={cancel} onSave={() => { if (!busy) save() }} /> : <>
+          <button type="button" onClick={() => onPlay(x)}>Trình chiếu</button>
           {x.status === 'published'
-            ? <button type="button" className="abtn stswstop" onClick={() => confirm(`Thu hồi xuất bản “${x.title}”? Hoạt động trở về bản nháp.`) && save('draft')} disabled={busy}>Thu hồi</button>
-            : <button type="button" className="primary" onClick={() => save('published')} disabled={busy}>Xuất bản</button>}
-          <HeadSave guard={false} onCancel={close} onSave={() => { if (!busy) save() }} />
+            ? <button type="button" className="abtn stswstop" onClick={() => confirm(`Đưa “${x.title}” về nháp? Đồng nghiệp không thấy hoạt động này trong Kho nữa.`) && save('draft')} disabled={busy}>Đưa về nháp</button>
+            : <button type="button" className="primary" onClick={() => save('published')} disabled={busy}>Ban hành</button>}
+          <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(''); setEditing(true) } }]} /></>}
         </div>} />
       {err && <p className="msg panel warnbox">{err}</p>}
+      {!editing ? <>
+        <div className="panel"><SpInfo items={[['Loại chương trình', x.program ? <TrackName code={x.program} /> : ''], ['Môn', x.subject ?? ''], ['Khối', x.grades ? 'Khối ' + gradeList(x.grades).join(', ') : ''],
+          ['Nội dung', `${countItems(x.kind, x.content)} ${unitOf(x.kind)}`], ['Người soạn', x.teachers?.full_name ?? (x.is_template ? 'Bài mẫu' : '')], ['Hướng dẫn cho học sinh', x.instructions ?? '']]} /></div>
+        <div className="panel" key={x.updated_at}><TryOut a={x} /></div>
+      </> : <>
       <div className="panel pdcard"><div className="formgrid g3">
         <label className="field s2"><span>Tên hoạt động *</span>
           <input value={x.title} onChange={e => upd({ title: e.target.value })} maxLength={200} /></label>
@@ -223,7 +209,7 @@ function Editor({ a, onClose, onPlay }: { a: Activity; onClose: () => void; onPl
         <label className="field wide"><span>Hướng dẫn cho học sinh</span>
           <textarea rows={Math.min(6, Math.max(2, (x.instructions ?? '').split('\n').length))} value={x.instructions ?? ''} onChange={e => upd({ instructions: e.target.value })} /></label>
       </div></div>
-      <ContentEditor kind={x.kind} value={x.content} onChange={content => upd({ content })} />
+      <ContentEditor kind={x.kind} value={x.content} onChange={content => upd({ content })} /></>}
     </>
   )
 }
@@ -284,73 +270,10 @@ function Play({ a, big, onBig, onClose, onEdit }: { a: Activity; big: boolean; o
 }
 
 // ================= Kho hoạt động tương tác =================
-const KIND_ART: Record<ActKind, [string, number]> = {
-  race: ['🏆', 0], wheel: ['🎡', 2], teams: ['⚑', 3], timer: ['⏳', 1], flashcard: ['🃏', 5], match: ['🧩', 1], group: ['🗂', 4], order: ['🪜', 3],
-  sim: ['⚛', 5], quiz: ['📝', 0], truefalse: ['⚖', 2], fill: ['✏', 4], worksheet: ['📋', 1],
-}
-const SIM_ART: Record<string, string> = { circuit_series: '💡', circuit_parallel: '🔌', pendulum: '⏱', lever: '⚖', ruler: '📏', scale: '⚖', thermometer: '🌡' }
-const artOf = (a: Activity): [string, number] => a.kind === 'sim' ? [SIM_ART[a.content?.model] ?? '⚛', 5] : KIND_ART[a.kind] ?? ['◉', 0]
 const kindLabel = (a: Activity) => a.kind === 'sim' ? SIMS[a.content?.model as SimModel]?.label ?? ACT.sim.label : ACT[a.kind].label
 const gradesOf = (s: string | null) => (s ?? '').split(/[,;\s–-]+/).map(x => x.trim()).filter(Boolean)
 
 type MyPlan = { id: string; title: string; program: string | null; lesson: any; status: string; draft_of?: string | null }
-
-function ActivityBank({ rows, teacherId, orgId, go, onUse, onAssign }: {
-  rows: Activity[]; teacherId: string; orgId: string | null; go?: (p: string) => void; onUse: (a: Activity) => void; onAssign: (a: Activity) => void
-}) {
-  const [grp, setGrp] = useState<ActGroup | ''>('')
-  const [q, setQ] = useState(''); const [grade, setGrade] = useState(''); const [subj, setSubj] = useState('')
-  const [open, setOpen] = useState<Activity | null>(null)
-  const grades = [...new Set(rows.flatMap(a => gradesOf(a.grades)))].sort((a, b) => Number(a) - Number(b))
-  const subjects = [...new Set(rows.map(a => a.subject).filter(Boolean) as string[])].sort()
-  const base = rows.filter(a => (!q || (a.title + ' ' + (a.subject ?? '') + ' ' + (a.instructions ?? '')).toLowerCase().includes(q.toLowerCase()))
-    && (!grade || gradesOf(a.grades).includes(grade)) && (!subj || a.subject === subj))
-  const count = (g: ActGroup) => base.filter(a => actGroup(a.kind) === g).length
-  const groups = (Object.keys(ACT_GROUP) as ActGroup[]).filter(g => !grp || g === grp)
-  return (
-    <>
-      <h3 style={{ margin: '4px 0 0' }}>Kho hoạt động tương tác</h3>
-      <p className="sub" style={{ marginTop: 2 }}>Hoạt động có sẵn để thêm vào bài giảng — chỉ cần thay nội dung theo bài của thầy/cô.</p>
-      <div className="statrow">
-        <button className={'statcard' + (grp === '' ? ' on' : '')} onClick={() => setGrp('')}><i>◎</i><span><small>Tất cả nhóm</small><b>{base.length}</b></span></button>
-        {(Object.keys(ACT_GROUP) as ActGroup[]).map(g => (
-          <button key={g} className={'statcard' + (grp === g ? ' on' : '')} onClick={() => setGrp(grp === g ? '' : g)}>
-            <i><Icon n={g === 'game' ? 'gamepad' : g === 'interactive' ? 'atom' : 'clipboard'} size={20} /></i><span><small>{ACT_GROUP[g].label}</small><b>{count(g)}</b></span></button>
-        ))}
-      </div>
-      <div className="tools" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
-        <input className="search" style={{ margin: 0, flex: 1, minWidth: 220 }} placeholder="Tìm theo tên hoạt động, môn học hoặc thẻ…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm hoạt động" />
-        <select value={grp} onChange={e => setGrp(e.target.value as ActGroup | '')} aria-label="Nhóm"><option value="">Tất cả nhóm · {base.length}</option>
-          {(Object.keys(ACT_GROUP) as ActGroup[]).map(g => <option key={g} value={g}>{ACT_GROUP[g].label}</option>)}</select>
-        <select value={grade} onChange={e => setGrade(e.target.value)} aria-label="Khối"><option value="">Tất cả khối</option>{grades.map(g => <option key={g} value={g}>Khối {g}</option>)}</select>
-        <select value={subj} onChange={e => setSubj(e.target.value)} aria-label="Môn"><option value="">Tất cả môn</option>{subjects.map(s => <option key={s}>{s}</option>)}</select>
-      </div>
-      {groups.map(g => {
-        const list = base.filter(a => actGroup(a.kind) === g)
-        if (!list.length) return null
-        return (
-          <div key={g}>
-            <div className="sectionhead"><h3>{ACT_GROUP[g].label}</h3><small>{ACT_GROUP[g].desc}</small></div>
-            <div className="tilegrid" style={{ marginTop: 8 }}>
-              {list.map(a => { const [icon, art] = artOf(a); return (
-                <button key={a.id} className="tile" onClick={() => setOpen(a)}>
-                  <div className={'tileart art' + art}><TrackChip code={a.program} /><span aria-hidden="true"><Icon n={icon} size={36} /></span></div>
-                  <div className="tilebody">
-                    <b>{a.title}</b>
-                    <small>{[a.subject, a.teachers?.full_name ?? (a.is_template ? (a.org_id !== orgId ? 'Mẫu của KDI' : 'Mẫu của trường') : '')].filter(Boolean).join(' · ')}</small>
-                    <div className="tilemeta"><span>{ACT_GROUP[g].tag}</span><span>{kindLabel(a)}</span>{a.grades && <span>Khối {a.grades}</span>}</div>
-                    <span className="tilemore">Xem chi tiết ›</span>
-                  </div>
-                </button>) })}
-            </div>
-          </div>
-        )
-      })}
-      {base.length === 0 && <p className="sub">Kho chưa có hoạt động phù hợp.</p>}
-      {open && <ActivityModal a={open} teacherId={teacherId} orgId={orgId} go={go} onClose={() => setOpen(null)} onUse={() => onUse(open)} onAssign={() => onAssign(open)} />}
-    </>
-  )
-}
 
 function useEsc(onClose: () => void) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [])
@@ -379,7 +302,6 @@ function ActivityModal({ a, teacherId, orgId, go, onClose, onUse, onAssign }: {
   const [plan, setPlan] = useState(''); const [phase, setPhase] = useState(0)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState(false)
-  const [icon] = artOf(a)
   const g = actGroup(a.kind)
   useEffect(() => {
     if (!pick) return
@@ -416,12 +338,12 @@ function ActivityModal({ a, teacherId, orgId, go, onClose, onUse, onAssign }: {
       <div className="modal wide" role="dialog" aria-modal="true" aria-label={a.title} onClick={e => e.stopPropagation()}>
         <div className="modalhero actmodalhero">
           <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-            <span className="acthero-icon" aria-hidden="true"><Icon n={icon} size={40} /></span>
+            <span className="acthero-icon" aria-hidden="true"><Icon n={actIcon(a)} size={34} /></span>
             <div style={{ flex: 1 }}>
               <div className="tilemeta"><span className="herotag">{ACT_GROUP[g].label} — {ACT[a.kind].label}</span>{a.program && <span className="herotag">{trackName(a.program)}</span>}</div>
               <h3>{a.title}</h3>
             </div>
-            <button className="x" onClick={onClose} aria-label="Đóng" style={{ color: '#fff' }}>×</button>
+            <button className="x" onClick={onClose} aria-label="Đóng">×</button>
           </div>
         </div>
         <div className="modalbody">
@@ -450,8 +372,8 @@ function ActivityModal({ a, teacherId, orgId, go, onClose, onUse, onAssign }: {
           <button onClick={onUse}>Sao chép để sửa</button>
           {!a.is_template && <button onClick={onAssign}>Giao cho lớp</button>}
           <span style={{ flex: 1 }} />
-          <button className="primary violet" onClick={() => setPick(true)} disabled={busy}>＋ Thêm vào bài giảng của tôi</button>
-          <button onClick={newLesson} disabled={busy}>✦ Tạo bài giảng mới với hoạt động</button>
+          <button className="primary" onClick={() => setPick(true)} disabled={busy}>+ Thêm vào bài giảng của tôi</button>
+          <button onClick={newLesson} disabled={busy}>Tạo bài giảng mới với hoạt động</button>
         </div>
       </div>
     </div>
@@ -581,7 +503,7 @@ function LessonModal({ l, teacherId, go, onClose, onAssign }: { l: LessonLite; t
             <button onClick={onAssign}>Giao học trước</button>
             <button onClick={() => lesson ? setPreview('player') : setMsg('Bài giảng chưa có nội dung tương tác để xem như học sinh.')}><Icon n="eye" /> Xem trước như học sinh</button>
             {lesson && <button onClick={() => setPreview('show')}>▶ Trình chiếu</button>}
-            <button className="primary violet" onClick={useTemplate} disabled={busy}>✦ Dùng mẫu</button>
+            <button className="primary" onClick={useTemplate} disabled={busy}>Dùng mẫu</button>
           </span>
         </div>
       </div>

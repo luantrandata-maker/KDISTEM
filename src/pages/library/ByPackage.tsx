@@ -1,3 +1,4 @@
+import { ViewToggle } from '../../components/ViewToggle'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TrackChip } from '../../components/TrackName'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -315,9 +316,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
     items={[['topic', 'Theo chủ đề', shown.length], ...TOPIC_KINDS.map(k => [k.key, k.label, nOf(k.key)] as [string, string, number])]} />
 
   const asCards = mode === 'topic' && (cards ?? !admin)
-  const viewBtn = <div className="seg libview" role="group" aria-label="Kiểu xem">
-    <button type="button" className={asCards ? 'on' : ''} onClick={() => setCards(true)}><Icon n="cards" /> Thẻ</button>
-    <button type="button" className={!asCards ? 'on' : ''} onClick={() => { setCards(false); setMode('topic') }}><Icon n="grid" /> Bảng</button></div>
+  const viewBtn = <ViewToggle value={asCards ? 'cards' : 'list'} onChange={v => { if (v === 'cards') setCards(true); else { setCards(false); setMode('topic') } }} />
   const grades = [...new Set(sorted.map(t => t.grade))].sort((a, b) => a - b)
   const g0 = cg != null && grades.includes(cg) ? cg : grades[0]
   const inWeek = (t: ProgramTopic) => { if (multi) return !!teach?.has(t.id); const w = weeks.get(t.id); return !!w && nowWeek != null && w[0] <= nowWeek + 1 && w[1] >= nowWeek }

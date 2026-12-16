@@ -654,10 +654,6 @@ function BankList({ spec, orgId, add, desk: Desk, onPick, onAdd, menu }: {
     </div>
   </>
 }
-export const SysActivities = ({ orgId }: { orgId?: string | null }) => <BankList spec={ACTIVITIES} orgId={orgId} add="+ Thêm hoạt động"
-  menu={(r, open) => [{ label: 'Xem / chơi thử', onClick: () => open({ mode: 'open', id: r.id }) },
-    ...(r.org_id === orgId ? [{ label: 'Sửa', onClick: () => open({ mode: 'edit', id: r.id }) }] : [])]}
-  desk={({ start, onClose }) => <ActivityDesk orgId={orgId ?? null} start={start.mode === 'edit' ? { mode: 'open', id: start.id, edit: true } : start} onClose={onClose} />} />
 export const SysSchoolLessons = ({ orgId }: { orgId?: string | null }) => <BankList spec={LESSONS} orgId={orgId} add="+ Thêm bài giảng"
   desk={({ start, onClose }) => <LessonDesk orgId={orgId ?? null} start={start.mode === 'open' ? { mode: 'view', id: start.id } : start} onClose={onClose} />} />
 // Một danh sách bài giảng (15/11): bài giảng KDI (kho học liệu) + bài giảng giáo viên các trường soạn, như Kho hoạt động

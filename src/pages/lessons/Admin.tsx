@@ -8,7 +8,7 @@ import { LessonList, type LessonRow } from './LessonList'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { DataTable, type Col } from '../../components/DataTable'
 import { supabase, fetchAll } from '../../lib/supabase'
-import { useAllMode, useOrgName } from '../../components/OrgScope'
+import { useAllMode, useUnitName } from '../../components/OrgScope'
 import { Tabs } from '../teacher/common'
 import { useOrgFilter } from '../../components/OrgFilters'
 import { Tiles } from '../department/charts'
@@ -20,6 +20,7 @@ import {
 import { normPlan, LectureView, PlanOverlay } from './Studio'
 import { ACT, type ActKind } from '../teacher/activity'
 import { asLesson, lessonStats } from '../../lib/lessonBlocks'
+import { ActivityList, type ActItem } from '../teacher/ActivityList'
 const ActivityDesk = lazy(() => import('../teacher/Activities').then(m => ({ default: m.ActivityDesk })))
 
 type P = { orgId: string | null; go?: (page: string) => void }
@@ -125,7 +126,7 @@ function SchoolPlans({ orgId, go }: P) {
   const [open, setOpen] = useState<LPlan | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [reviewRequired, setReviewRequired] = useState<boolean | null>(null)
-  const every = useAllMode(), orgName = useOrgName()
+  const every = useAllMode(), orgName = useUnitName()
   const ofl = useOrgFilter()
   async function load() {
     const base = supabase.from('lesson_plans').select(PLAN_COLS)
@@ -269,26 +270,30 @@ function PublishedPlans({ orgId }: P) {
 
 // ===== KDI: mẫu giáo án dùng chung =====
 // Sở / Phòng › Kho hoạt động (chốt 16/12): hoạt động đã ban hành của các trường trực thuộc, chỉ xem; cột Trường để lọc
-type DeptAct = { id: string; org_id: string; kind: ActKind; title: string; subject: string | null; grades: string | null; updated_at: string; teachers: { full_name: string } | null }
+const ACT_COLS = 'id, org_id, teacher_id, kind, title, subject, grades, program, content, status, is_template, updated_at, teachers(full_name)'
 export function DeptActivities({ orgId }: P) {
-  const [rows, setRows] = useState<DeptAct[] | null>(null)
+  const [rows, setRows] = useState<ActItem[] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
-  const orgName = useOrgName()
-  useEffect(() => { fetchAll(() => supabase.from('activities').select('id, org_id, kind, title, subject, grades, updated_at, teachers(full_name)')
+  const orgName = useUnitName()
+  useEffect(() => { fetchAll(() => supabase.from('activities').select(ACT_COLS)
     .eq('status', 'published').eq('domain', 'school').neq('org_id', orgId ?? '').order('updated_at', { ascending: false }).order('id'))
-    .then(({ data }) => setRows((data ?? []) as unknown as DeptAct[])) }, [orgId])
+    .then(({ data }) => setRows((data ?? []) as unknown as ActItem[])) }, [orgId])
   if (open) return <Suspense fallback={<p className="sub">Đang tải…</p>}><ActivityDesk orgId={orgId} start={{ mode: 'open', id: open }} onClose={() => setOpen(null)} /></Suspense>
-  const cols: Col<DeptAct>[] = [
-    { key: 't', label: 'Hoạt động', fixed: true, text: a => a.title, cell: a => <b>{a.title}</b> },
-    { key: 'k', label: 'Loại', text: a => ACT[a.kind]?.label ?? a.kind, cell: a => ACT[a.kind]?.label ?? a.kind },
-    { key: 'g', label: 'Khối', values: a => (a.grades ?? '').split(',').filter(Boolean).map(g => 'Khối ' + g.trim()), text: a => a.grades ? 'Khối ' + a.grades : '', cell: a => a.grades ? 'Khối ' + a.grades : '—' },
-    { key: 's', label: 'Môn', text: a => a.subject ?? '', cell: a => a.subject ?? '—' },
-    { key: 'tc', label: 'Giáo viên', text: a => a.teachers?.full_name ?? '', cell: a => a.teachers?.full_name ?? '—' },
-    { key: 'o', label: 'Trường', text: a => orgName(a.org_id) ?? '', cell: a => orgName(a.org_id) || '—' },
-    { key: 'u', label: 'Cập nhật', cell: a => fmtD(a.updated_at) },
-  ]
-  return <DataTable fit id="dept-activities" rows={rows ?? []} rowKey={a => a.id} cols={cols} noun="hoạt động" onRow={a => setOpen(a.id)}
-    empty={<span className="sub">{rows ? 'Các trường chưa ban hành hoạt động nào.' : 'Đang tải…'}</span>} />
+  return <ActivityList id="dept-activities" scope="dept" rows={rows ?? []} loaded={!!rows} orgId={orgId} orgName={orgName} onOpen={a => setOpen(a.id)} empty="Các trường chưa ban hành hoạt động nào." />
+}
+// KDI › Kho hoạt động (chốt 16/12): hoạt động KDI soạn + của các trường, cùng danh sách với các cổng khác
+export function PlatformActivities({ orgId }: P) {
+  const [rows, setRows] = useState<ActItem[] | null>(null)
+  const [desk, setDesk] = useState<{ mode: 'new' } | { mode: 'open'; id: string } | null>(null)
+  const orgName = useUnitName()
+  const load = () => { fetchAll(() => supabase.from('activities').select(ACT_COLS).eq('domain', 'school').order('updated_at', { ascending: false }).order('id'))
+    .then(({ data }) => setRows((data ?? []) as unknown as ActItem[])) }
+  useEffect(load, [orgId])
+  if (desk) return <Suspense fallback={<p className="sub">Đang tải…</p>}><ActivityDesk orgId={orgId} start={desk} onClose={() => { setDesk(null); load() }} /></Suspense>
+  return <>
+    {orgId && <HeadAction><button type="button" className="primary ttadd" onClick={() => setDesk({ mode: 'new' })}>+ Thêm hoạt động</button></HeadAction>}
+    <ActivityList id="kdi-activities" scope="kdi" rows={rows ?? []} loaded={!!rows} orgId={orgId} orgName={orgName} onOpen={a => setDesk({ mode: 'open', id: a.id })} />
+  </>
 }
 
 export function PlatformLessonTemplates({ orgId }: P) {
@@ -296,52 +301,23 @@ export function PlatformLessonTemplates({ orgId }: P) {
 }
 
 // ===== Trường: Kho hoạt động (bài mẫu của trường và hoạt động giáo viên soạn) =====
-type ActRow = { id: string; kind: ActKind; title: string; subject: string | null; grades: string | null; status: string; is_template: boolean
-  updated_at: string; teacher_id: string | null; teachers: { full_name: string } | null }
 function SchoolActivities({ orgId, canWrite }: { orgId: string | null; canWrite: boolean }) {
-  const [rows, setRows] = useState<ActRow[]>([])
+  const [rows, setRows] = useState<ActItem[] | null>(null)
   const [desk, setDesk] = useState<{ mode: 'new' } | { mode: 'open'; id: string } | null>(null)
-  const [q, setQ] = useState('')
-  const [kind, setKind] = useState('')
   const [err, setErr] = useState('')
   async function load() {
-    const { data, error } = await supabase.from('activities').select('id, kind, title, subject, grades, status, is_template, updated_at, teacher_id, teachers(full_name)')
+    const { data, error } = await supabase.from('activities').select('id, kind, title, subject, grades, program, content, org_id, status, is_template, updated_at, teacher_id, teachers(full_name)')
       .eq('org_id', orgId ?? '').eq('domain', 'school').order('updated_at', { ascending: false })
     if (error) setErr(errText(error.message))
-    setRows((data as unknown as ActRow[]) ?? [])
+    setRows((data as unknown as ActItem[]) ?? [])
   }
   useEffect(() => { if (orgId) load() }, [orgId])
   if (desk) return <Suspense fallback={<p className="sub">Đang tải…</p>}><ActivityDesk orgId={orgId} start={desk} onClose={() => { setDesk(null); load() }} /></Suspense>
-  const shown = rows.filter(r => (!kind || r.kind === kind) && (!q || `${r.title} ${r.subject ?? ''} ${r.teachers?.full_name ?? ''}`.toLowerCase().includes(q.toLowerCase())))
-  const kinds = [...new Set(rows.map(r => r.kind))]
   return (
     <>
-      <Tiles items={[
-        { label: 'Hoạt động', value: rows.length, sub: `${new Set(rows.map(r => r.teacher_id).filter(Boolean)).size} giáo viên soạn` },
-        { label: 'Đã ban hành', value: rows.filter(r => r.status === 'published').length },
-        { label: 'Bài mẫu của trường', value: rows.filter(r => r.is_template).length },
-      ]} />
       {err && <p className="msg">{err}</p>}
-      <div className="tools" style={{ marginBottom: 12 }}>
-        <input className="search" style={{ margin: 0 }} placeholder="Tìm hoạt động…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm hoạt động" />
-        <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Lọc loại"><option value="">Tất cả loại</option>{kinds.map(k => <option key={k} value={k}>{ACT[k]?.label ?? k}</option>)}</select>
-        {canWrite && <HeadAction><button className="primary ttadd" onClick={() => setDesk({ mode: 'new' })}>+ Thêm hoạt động mẫu</button></HeadAction>}
-      </div>
-      <div className="wrap"><table>
-        <thead><tr><th>Hoạt động</th><th>Loại</th><th>Giáo viên</th><th>Môn · khối</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead>
-        <tbody>{shown.map(a => (
-          <tr key={a.id}>
-            <td><NameLink onClick={() => setDesk({ mode: 'open', id: a.id })}>{a.title}</NameLink>{a.is_template && <> <span className="pill">Mẫu</span></>}</td>
-            <td>{ACT[a.kind]?.label ?? a.kind}</td>
-            <td>{a.teachers?.full_name ?? <small>Trường</small>}</td>
-            <td><small>{[a.subject, a.grades && `Khối ${a.grades}`].filter(Boolean).join(' · ')}</small></td>
-            <td><span className={'pill ' + (a.status === 'published' ? 'active' : '')}>{a.status === 'published' ? 'Đã ban hành' : 'Nháp'}</span></td>
-            <td><small>{fmtD(a.updated_at)}</small></td>
-          </tr>
-        ))}</tbody>
-      </table></div>
-      {shown.length === 0 && <p className="sub">Chưa có hoạt động nào.</p>}
-      <p className="sub tablenote">Hoạt động tương tác (trắc nghiệm, nối cặp, sắp xếp…) giáo viên thêm vào bài giảng. Bài mẫu của trường do quản trị trường soạn, giáo viên dùng lại được.</p>
+      {canWrite && <HeadAction><button className="primary ttadd" onClick={() => setDesk({ mode: 'new' })}>+ Thêm hoạt động mẫu</button></HeadAction>}
+      <ActivityList id="school-activities" scope="school" rows={rows ?? []} loaded={!!rows} orgId={orgId} onOpen={a => setDesk({ mode: 'open', id: a.id })} />
     </>
   )
 }

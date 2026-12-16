@@ -9,7 +9,9 @@ import { TreeHide } from './TreeHead'
 import { FilterDrawer, Pop, ProDefault, RangeBox, RowMenu, rngOn as isOn, rngText, useFillHeight, type FilterKind, type Rng, type RowAction } from './ProTools'
 
 /** Kết quả của `tree` (DataTable): cây và điều kiện lọc theo mục đang chọn */
-export type TreeOut<T> = { aside: ReactNode; keep: (r: T) => boolean }
+export type TreeOut<T> = { aside: ReactNode; keep: (r: T) => boolean
+  /** Công tắc nguồn (Của tôi · Kho chung · Tất cả) đứng đầu hàng công cụ; khi có thì ô tìm gọn, dạng Thẻ bỏ "Tìm theo" */
+  lead?: ReactNode }
 
 export type Col<T> = {
   key: string
@@ -119,7 +121,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band, slim, merge }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band, slim, merge, tidy: tidyProp }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng kiểu báo cáo (chốt 14/12): tiêu đề cột nền xanh đậm, chữ trắng */
   report?: boolean
@@ -131,6 +133,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   head?: { th: ReactNode; td: (r: T) => ReactNode }
   /** Dòng cuối (vd. dòng thêm mới). Dạng hàm: nhận khoá các cột đang hiện theo thứ tự (kèm cột đầu nếu có) để dựng ô thẳng cột */
   foot?: ReactNode | ((keys: string[]) => ReactNode)
+  /** Một hàng công cụ gọn (16/12): ô tìm ghi "Tìm <noun>", dạng Thẻ bỏ "Tìm theo". Có công tắc nguồn (`lead`) thì tự bật */
+  tidy?: boolean
   /** Dải nhỏ ngay dưới hàng công cụ, trên bảng (vd số liệu tóm tắt của Phân công) */
   band?: ReactNode
   /** Ô tìm, bộ lọc của trang: nằm cùng hàng với công cụ bảng (bên trái) */
@@ -450,17 +454,19 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
       </div>
   </>
 
+  const tidy = tidyProp || !!tr?.lead
   if (pro) {
     const byLabel = by ? cols.find(c => c.key === by)?.label ?? 'Tất cả' : 'Tất cả'
     const ico = (d: string) => <svg className="ticon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
     return <div className={'tt ttpro' + (vdense ? ' dense' : '')}>
       {!noTools && <div className="tttools ttprotools" ref={toolsRef}>
-        {!ownSearch && <div className="tsrch">
-          <label className="tsin">{ico('M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-3.5-3.5')}<input type="search" placeholder="Tìm trong bảng" aria-label="Tìm trong bảng" value={q} onChange={e => setQ(e.target.value)} /></label>
-          <button type="button" className="tdd tby" aria-expanded={pop?.k === 'by'} onClick={e => setPop(pop?.k === 'by' ? null : { k: 'by', el: e.currentTarget })}>Tìm theo: <b>{byLabel}</b><span className="tcar" aria-hidden="true" /></button>
+        {tr?.lead}
+        {!ownSearch && <div className={'tsrch' + (tidy && cards ? ' tsolo' : '')}>
+          <label className="tsin">{ico('M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-3.5-3.5')}<input type="search" placeholder={tidy ? `Tìm ${noun}` : 'Tìm trong bảng'} aria-label="Tìm trong bảng" value={q} onChange={e => setQ(e.target.value)} /></label>
+          {!(tidy && cards) && <button type="button" className="tdd tby" aria-expanded={pop?.k === 'by'} onClick={e => setPop(pop?.k === 'by' ? null : { k: 'by', el: e.currentTarget })}>Tìm theo: <b>{byLabel}</b><span className="tcar" aria-hidden="true" /></button>}
         </div>}
         {left && <div className="ttleft">{left}</div>}
-        {cards && fcols.filter(c => !cardFilters || cardFilters.includes(c.key)).map(c => isRngCol(c.key) ? <span key={c.key}>{rngCtl(c, true)}</span>
+        {cards && fcols.filter(c => !cardFilters || cardFilters.includes(c.key) || !!flt[c.key]?.length).map(c => isRngCol(c.key) ? <span key={c.key}>{rngCtl(c, true)}</span>
           : <ColFilter key={c.key} pin fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />)}
         <span className="tspacer" />
         {!hideF && pins.map(k => { const c = cols.find(x => x.key === k)!; return isRngCol(k) ? rngCtl(c, true) : <ColFilter key={k} pin fewNoSearch label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}

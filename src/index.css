@@ -1176,29 +1176,35 @@ a.btnlink.primary{background:var(--primary);color:#fff}
 .roletable{width:100%;font-size:calc(13px * var(--fz,1))}.roletable td{padding:4px 8px;border-bottom:1px solid var(--line)}
 .btag{display:inline-flex;gap:4px;align-items:center;font-size:calc(11px * var(--fz,1));font-weight:700;color:var(--primary);background:#e6f1fd;padding:2px 8px;border-radius:4px;white-space:nowrap}
 /* trình soạn */
-.lessoned{display:grid;grid-template-columns:220px minmax(0,1fr) 230px;gap:12px;align-items:start}
-.lphases,.loutline{position:sticky;top:58px;display:grid;gap:6px;max-height:calc(100vh - 96px);overflow:auto}
-.main button.lphase{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;text-align:left;padding:8px;border-radius:6px}
-.main button.lphase.on{border-color:var(--primary);background:#e6f1fd}
+/* Trang soạn bài giảng tương tác (chốt 16/12): 2 cột, dàn ý nằm trong giai đoạn đang mở; một màu chủ đạo */
+.lessoned{display:grid;grid-template-columns:calc(260px * var(--fz,1)) minmax(0,1fr);gap:8px;align-items:start}
+.lphases{position:sticky;top:58px;display:grid;gap:2px;margin:0;padding:10px;max-height:calc(100vh - 96px);overflow:auto}
+.lsum{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:0 6px 6px}.lsum small{color:var(--muted);font-size:calc(12px * var(--fz,1))}
+.main button.lphase{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:center;text-align:left;padding:7px 6px;border:0;border-radius:6px;background:none}.main button.lphase:hover{background:var(--soft)}
+.main button.lphase.on{background:#e9f0fb}.main button.lphase.on b{color:var(--primary)}
+.lsub{display:grid;margin:0 0 4px 17px;padding-left:8px;border-left:2px solid #cfdcf0}
+.main .lsub button{display:flex;gap:6px;align-items:center;min-width:0;border:0;background:none;text-align:left;padding:4px 6px;min-height:0;font-size:calc(12.5px * var(--fz,1));color:inherit;font-weight:400}.main .lsub button:hover{background:var(--soft);color:var(--primary)}
+.lsub button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lsub button>span:first-child:not(:last-child){flex:none;overflow:visible;font-size:calc(11px * var(--fz,1))}.lsub button svg{flex:none;color:var(--muted)}
 .lphase small{display:block;color:var(--muted);font-size:calc(11px * var(--fz,1))}.lphase em{font-style:normal;font-size:calc(12px * var(--fz,1));color:var(--muted)}
 .lnum{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-size:calc(12px * var(--fz,1));font-weight:700}
 .lnum.c0,.olphase.c0,.lsphase.c0{--c:#f59e0b}.lnum.c1,.olphase.c1,.lsphase.c1{--c:#2e95f2}.lnum.c2,.olphase.c2,.lsphase.c2{--c:#7c3aed}.lnum.c3,.olphase.c3,.lsphase.c3{--c:#ea580c}.lnum.c4,.olphase.c4,.lsphase.c4{--c:#16a34a}
-.lnum{background:var(--c)}
-.lhint{background:#f5f3ff;border-radius:6px;padding:8px;font-size:calc(12px * var(--fz,1))}.lhint small{color:#7c3aed;font-weight:700;font-size:calc(10px * var(--fz,1))}
-.ltotals{display:grid;gap:4px;font-size:calc(12px * var(--fz,1));border-top:1px solid var(--line);padding-top:8px}.ltotals span{display:flex;justify-content:space-between}.ltotals .accent{color:#7c3aed}
-.lcenter{display:grid;gap:10px;min-width:0}.lcenter .panel{margin:0}
-.lblockhead{display:flex;gap:8px;align-items:center;margin-bottom:8px}.lblockhead .tools{margin-left:auto;display:flex;gap:4px}.lblockhead .tools button{padding:4px 9px}
+.lsinfo .lstop{align-content:start;align-self:start}.lsinfo .lstop input{height:auto}
+.lnum{background:var(--c,#94a3b8)}.lphase.on .lnum{background:var(--primary)}
+.main .lhint{margin:8px 0 0;color:var(--muted);font-size:calc(12.5px * var(--fz,1))}
+.lphasehead{padding:10px 14px}
+.lcenter{display:grid;gap:8px;min-width:0}.lcenter .panel{margin:0}.lblock{scroll-margin-top:120px}
+.lblockhead{display:flex;gap:8px;align-items:center;margin-bottom:8px}.lblockhead .tools{margin-left:auto;display:flex;gap:4px}.main .lblockhead .tools button{padding:4px 8px;min-height:0;height:calc(28px * var(--fz,1))}
 .lblockform{background:var(--soft);border-radius:6px;padding:10px;margin-bottom:10px}
-.main button.addblock{width:100%;padding:14px;border:2px dashed #c4b5fd;background:#faf5ff;color:#6d28d9;font-weight:700;border-radius:6px}.addblock small{font-weight:400;color:var(--muted);margin-left:8px}
+.main button.addblock{width:100%;padding:12px;border:1.5px dashed #b6c8e6;background:#f6f9fe;color:var(--primary);font-weight:700;border-radius:6px}.addblock small{font-weight:400;color:var(--muted);margin-left:8px}
 .blockpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
-.main .blockpick button{display:flex;gap:8px;align-items:center;text-align:left}.blockpick span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:5px;background:#ede9fe;font-size:calc(13px * var(--fz,1))}
+.main .blockpick button{display:flex;gap:8px;align-items:center;text-align:left}.blockpick span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:5px;background:#e9f0fb;color:var(--primary);font-size:calc(13px * var(--fz,1))}
 .main button.olphase{display:flex;justify-content:space-between;width:100%;border:0;border-left:3px solid var(--c);border-radius:4px;padding:4px 8px;font-weight:700;font-size:calc(12px * var(--fz,1));text-transform:uppercase;color:var(--c);background:none}
 .olphase em{font-style:normal;color:var(--muted)}
 .main button.olblock{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 8px 3px 14px;font-size:calc(12px * var(--fz,1));color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lsoutline{display:grid;gap:8px}.lsphase{border-left:3px solid var(--c);background:var(--soft);border-radius:5px;padding:6px 10px;display:grid;gap:4px}
 .lsphasehead{display:flex;justify-content:space-between;gap:8px}.lsphasehead small{color:var(--muted)}
 .lsblock{display:flex;gap:8px;align-items:flex-start;font-size:calc(12.5px * var(--fz,1));background:var(--surface);border-radius:5px;padding:6px}.lsblock small{color:var(--muted)}
-@media (max-width:1100px){.lessoned{grid-template-columns:1fr}.lphases,.loutline{position:static;max-height:none}}
+@media (max-width:1100px){.lessoned{grid-template-columns:1fr}.lphases{position:static;max-height:none}}
 /* lớp phủ: xem như học sinh, trình chiếu, hộp thoại */
 .overlay{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column}
 .overlay.player{background:var(--bg)}
@@ -1417,7 +1423,7 @@ a.namelink:hover{color:var(--primary)}
 /* Dòng bảng có tên dạng .namelink: bấm cả dòng để mở (lib/rowClick.ts) */
 tbody tr:is(:has(.namelink:not(:disabled)),:has([data-rowopen]:not(:disabled))):not(.clickrow){cursor:pointer}
 tbody tr:is(:has(.namelink:not(:disabled)),:has([data-rowopen]:not(:disabled))):not(.clickrow):hover>td{background:var(--soft)}
-/* Công tắc Thẻ | Danh sách và lưới thẻ theo quy ước */
+/* Công tắc Thẻ | Bảng và lưới thẻ theo quy ước */
 .segmented.viewtoggle{margin:0}.main .segmented.viewtoggle button{min-height:30px;padding:0 12px;font-size:calc(13px * var(--fz,1))}
 .tilegrid.sq{grid-template-columns:repeat(4,minmax(0,1fr))}.tilegrid.sq .tileart{height:auto;aspect-ratio:1/1}
 .tilegrid.wide{grid-template-columns:repeat(3,minmax(0,1fr))}.tilegrid.wide .tileart{height:auto;aspect-ratio:16/9}
@@ -4478,7 +4484,7 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 /* Nút "+ Thêm …" ở hàng tab con của Danh mục: cùng cỡ với nút "+ Thêm gói" ở hàng tab trên */
 .main .subact button{height:34px;min-height:0;padding:0 12px;font-size:calc(13.5px * var(--fz,1));border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1;box-sizing:border-box}
 .main .subact button.primary.ttadd{padding:0 12px}
-/* Thanh công cụ có ô lọc Tỉnh / trường và nút Thẻ | Danh sách: ô tìm hẹp lại để cả thanh nằm trên một dòng */
+/* Thanh công cụ có ô lọc Tỉnh / trường và nút Thẻ | Bảng: ô tìm hẹp lại để cả thanh nằm trên một dòng */
 .main .ttprotools:has(>.ttleft):has(>.viewtoggle)>.tsrch{flex:0 1 300px;min-width:200px}
 /* Bảng trong khung vừa màn hình (FitScreen): chỉ khung cuộn, bảng bên trong không cuộn riêng (tránh hai thanh kéo, VD Danh mục › Môn học) */
 .main:is([data-ph],[data-ui="std"]) .fitscreen .wrap:has(> table){max-height:none;overflow:visible}
@@ -5451,12 +5457,6 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .main .libbar>.seg[aria-label="Khối"]>button{white-space:nowrap;flex:none}
 .main .libbar>.seg[aria-label="Khối"]>button small{margin-left:4px}
 /* E-learning › Khoá học dạng Thẻ (chốt 16/12): tên một dòng riêng, trạng thái + phiên bản ở chân thẻ */
-.main .elcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(280px * var(--fz,1)),1fr));gap:10px;padding:10px 12px}
-.main .elcards .coursecard{display:flex;flex-direction:column;gap:4px;margin:0;min-height:130px;box-shadow:none;border:1px solid var(--line)}
-.main .elcards .elcname{font-size:calc(14px * var(--fz,1))}
-.main .elcards .elcdesc2{margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.main .elcards .elcfoot{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
-.main .elcards .elcfoot>small{display:inline;margin:0}.main .elcards .coursecard>small{display:block}
 /* Ô đứng cạnh ô có dòng gợi ý bên dưới: không giãn theo chiều cao hàng */
 .formgrid>.field.fstart{align-self:start}
 /* DataTable merge (16/12): ô gộp nhiều dòng canh giữa, vạch đậm hơn giữa các nhóm */
@@ -5482,3 +5482,20 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .dash-bars.more>.dash-br{grid-column:1/-2}
 .main .dash-more{height:calc(22px * var(--fz,1));min-height:0;width:calc(22px * var(--fz,1));padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--primary);font-size:calc(15px * var(--fz,1));line-height:1;cursor:pointer}
 .main .dash-more:hover{background:#eef4ff}
+/* Khoá học e-learning dạng Thẻ: thẻ ảnh bìa (components/ContentCard.tsx) */
+.main .egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(250px * var(--fz,1)),1fr));gap:12px;padding:10px 0 12px}
+.elunit{display:block;max-width:calc(130px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Công tắc Của tôi | Kho chung | Tất cả đứng đầu hàng công cụ (useSource) */
+.main .tttools .ttsrc{flex:none}.main .tttools .ttsrc button{height:calc(28px * var(--fz,1));font-weight:600}.main .tttools .ttsrc button i{font-style:normal;font-weight:400;opacity:.75}
+.main .tttools .ttsrc button.on{background:var(--primary);color:#fff}.main .ttprotools .tsolo{flex:0 1 calc(260px * var(--fz,1));min-width:calc(180px * var(--fz,1))}.main .tsrch.tsolo input{border-right:1px solid var(--line);border-radius:8px}
+.ecard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card,#fff);cursor:pointer}
+.ecard:hover,.ecard:focus-visible{border-color:var(--primary);box-shadow:0 4px 14px rgba(15,23,42,.08)}
+.ecov{position:relative;height:calc(92px * var(--fz,1));background-size:cover;background-position:center;color:#fff;display:flex;align-items:flex-end;justify-content:flex-end;padding:10px 12px}
+.ecunit{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 9px;border-radius:999px;background:rgba(2,6,23,.5);font-size:calc(11.5px * var(--fz,1));font-weight:600}
+.ecunit.mine{background:#fff;color:var(--primary)}
+.ecks{position:absolute;left:10px;bottom:10px;display:flex;gap:4px;flex-wrap:wrap}.ecks i{font-style:normal;font-weight:700;font-size:calc(12px * var(--fz,1));padding:1px 7px;border-radius:5px;background:rgba(255,255,255,.94);color:var(--primary)}
+.ecbody{flex:1;display:flex;flex-direction:column;gap:4px;padding:10px 12px}
+.ecbody>b{font-size:calc(14px * var(--fz,1));line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.main .ecard small{display:inline;margin:0;color:var(--muted);font-size:calc(12.5px * var(--fz,1));line-height:1.3}
+.ecfoot{margin-top:auto;padding-top:8px;display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}.main .ecfoot .pill{margin:0}
+.ecmenu{margin-left:auto}.ecwho{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ecwho svg{vertical-align:-2px}.ecunit .progdot{display:none}

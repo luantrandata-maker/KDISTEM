@@ -4,6 +4,7 @@ import { KIND_LABEL, dueLabel, handoff } from '../teacher/common'
 import { SProps, NoStudent, useMe, useTopics, vnDate } from './common'
 import { useMyWork } from './Assignments'
 import { TopicCard } from './Topics'
+import { askStemTopic, isNow, StemTopicCard, useStemTopics } from './StemTopics'
 import { useSelfStudy } from './SelfStudy'
 import { ssKindLabel } from '../teacher/SelfStudy'
 
@@ -16,6 +17,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
   const t = useTopics(me)
   const work = useMyWork(me)
   const ss = useSelfStudy(me?.class_id, me?.id)
+  const stem = useStemTopics(studentId)
   const [today, setToday] = useState<Slot[]>([])
   const [live, setLive] = useState<{ title: string } | null>(null)
 
@@ -39,13 +41,18 @@ export function StudentHome({ studentId, go, year }: SProps) {
   return (
     <>
       <div className="kidhero">
-        <div><h2>Chào {first} 👋</h2><small>Lớp {me?.class_name.replace(/^Lớp\s*/i, '')} · Học STEM — khám phá điều kỳ diệu</small></div>
+        <div><h2>Chào {first}</h2><small>Lớp {me?.class_name.replace(/^Lớp\s*/i, '')}{stem.now > 0 && ` · Tuần ${stem.now}`}</small></div>
       </div>
       {live && (
         <button className="todo hi livebanner" onClick={() => go?.('Giáo dục STEM')}>
           <span><b>Lớp đang có tiết học: {live.title}</b><br /><small>Nhập mã PIN trên màn chiếu để vào lớp</small></span><span className="n">→</span>
         </button>
       )}
+      {(stem.rows?.length ?? 0) > 0 && <div className="panel stweekbox">
+        <div className="bar"><h3>Tuần này em học</h3><button className="linkbtn" onClick={() => go?.('Chủ đề')}>Tất cả chủ đề ›</button></div>
+        {stem.rows!.some(x => isNow(x)) ? <div className="stgrid">{stem.rows!.filter(x => isNow(x)).map(x => <StemTopicCard key={x.topic_id + x.week_from + x.track_code} t={x} onOpen={k => { askStemTopic(x, k); go?.('Chủ đề') }} />)}</div>
+          : <small>Tuần này lớp em không có chủ đề STEM.</small>}
+      </div>}
       {hero && (
         <div className="panel herotopic">
           <div>
@@ -62,7 +69,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
       )}
       <div className="twocol">
         <div className="panel">
-          <div className="bar"><h3>Hôm nay</h3><button className="linkbtn" onClick={() => go?.('Lịch học')}>Lịch học →</button></div>
+          <div className="bar"><h3>Hôm nay</h3><button className="linkbtn" onClick={() => go?.('Lịch học')}>Lịch học ›</button></div>
           {today.map(s => (
             <div className="roomrow" key={s.id}>
               <span><b>{s.subject}</b>{s.kind === 'stem' && <span className="badge">STEM</span>}<br /><small>{[s.stem_rooms?.name, s.teachers?.full_name].filter(Boolean).join(' · ')}</small></span>
@@ -73,7 +80,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
           {today.length + stemToday.length === 0 && <small>Hôm nay không có tiết học.</small>}
         </div>
         <div className="panel">
-          <div className="bar"><h3>Bài tập cần làm · {todo.length}</h3><button className="linkbtn" onClick={() => go?.('Bài tập')}>Xem tất cả →</button></div>
+          <div className="bar"><h3>Bài tập cần làm · {todo.length}</h3><button className="linkbtn" onClick={() => go?.('Bài tập')}>Xem tất cả ›</button></div>
           {todo.slice(0, 5).map(a => {
             const d = dueLabel(a.due_at)
             return (
@@ -82,10 +89,10 @@ export function StudentHome({ studentId, go, year }: SProps) {
               </button>
             )
           })}
-          {todo.length === 0 && <small>Em đã hoàn thành tất cả bài tập. 🎉</small>}
+          {todo.length === 0 && <small>Em đã hoàn thành tất cả bài tập.</small>}
         </div>
         {ss.items.length > 0 && <div className="panel">
-          <div className="bar"><h3>Học trước & tự học · {ss.todo.length}</h3><button className="linkbtn" onClick={() => go?.('Học trước & tự học')}>Xem tất cả →</button></div>
+          <div className="bar"><h3>Học trước & tự học · {ss.todo.length}</h3><button className="linkbtn" onClick={() => go?.('Học trước & tự học')}>Xem tất cả ›</button></div>
           {ss.todo.slice(0, 5).map(i => {
             const d = dueLabel(i.due_at)
             return (
@@ -94,13 +101,13 @@ export function StudentHome({ studentId, go, year }: SProps) {
               </button>
             )
           })}
-          {ss.todo.length === 0 && <small>Em đã làm hết bài học trước và tự học. 🎉</small>}
+          {ss.todo.length === 0 && <small>Em đã làm hết bài học trước và tự học.</small>}
         </div>}
       </div>
-      <div className="bar" style={{ marginTop: 6 }}><h3>Chủ đề của em</h3><button className="linkbtn" onClick={() => go?.('Chủ đề')}>Xem tất cả →</button></div>
+      {t.topics.some(x => x.status !== 'done') && <><div className="bar" style={{ marginTop: 6 }}><h3>Chủ đề thầy cô giao</h3></div>
       <div className="topicgrid">
         {t.topics.filter(x => x.status !== 'done').slice(0, 4).map(x => <TopicCard key={x.id} topic={x} pct={t.progress(x.id)} onOpen={() => { handoff.set('student.topic', x.id); go?.('Chủ đề') }} />)}
-      </div>
+      </div></>}
     </>
   )
 }

@@ -4899,6 +4899,19 @@ select pg_temp.chk('ph_ph', 'PH1 225: phụ huynh không đọc học liệu ch�
 update ppct_org_versions set meta = coalesce(meta, '{}'::jsonb) || jsonb_build_object('classes', jsonb_build_array((select c2 from iso225))) where plan_id = (select pb from iso225);
 select pg_temp.chk('hs_225', 'PH1 225: lớp không áp dụng phân phối thì học sinh không đọc', $q$select count(*) from program_topic_items where topic_id = (select t from iso225)$q$, '0');
 update ppct_org_versions set meta = meta - 'classes' where plan_id = (select pb from iso225);
+-- 228: học sinh xem học liệu từ tuần bắt đầu; danh sách chủ đề của lớp
+select pg_temp.chk('hs_225', 'HS 228: thấy chủ đề trong phân phối của lớp, tuần đã tới thì mở', $q$select title || ':' || is_open || ':' || lectures || ':' || worksheets from my_student_topics() where topic_id = (select t from iso225)$q$, 'ISO-225 a:true:1:1');
+select pg_temp.chk('hs_kb', 'HS 228: học sinh trường khác không thấy, truyền mã học sinh khác cũng không', format('select count(*) from my_student_topics(%L) where topic_id = (select t from iso225)', (select id from students where full_name = 'ISO HS 225')), '0');
+select pg_temp.chk('kdi', 'HS 228: KDI xem thử theo học sinh', format('select count(*) from my_student_topics(%L) where topic_id = (select t from iso225)', (select id from students where full_name = 'ISO HS 225')), '1');
+select pg_temp.chk('admin_kb', 'HS 228: quản trị trường khác không xem thử được', format('select count(*) from my_student_topics(%L)', (select id from students where full_name = 'ISO HS 225')), '0');
+select pg_temp.chk('gv_ph2', 'HS 228: giáo viên không xem theo học sinh', format('select count(*) from my_student_topics(%L)', (select id from students where full_name = 'ISO HS 225')), '0');
+create temp table iso228 as select items from ppct_org_versions where plan_id = (select pb from iso225);
+update ppct_org_versions set items = (select jsonb_agg(x || '{"week_from":60,"week_to":60}') from jsonb_array_elements(items) x) where plan_id = (select pb from iso225);
+select pg_temp.chk('hs_225', 'HS 228: chủ đề chưa tới tuần thì chưa mở, vẫn thấy tên', $q$select title || ':' || is_open from my_student_topics() where topic_id = (select t from iso225)$q$, 'ISO-225 a:false');
+select pg_temp.chk('hs_225', 'HS 228: chủ đề chưa tới tuần thì không đọc được học liệu', $q$select count(*) from program_topic_items where topic_id = (select t from iso225)$q$, '0');
+select pg_temp.chk('hs_225', 'HS 228: chủ đề chưa tới tuần thì không mở được tệp', $q$select learning_file_readable('x/program-topics/iso225-pht.pdf')::text$q$, 'false');
+update ppct_org_versions set items = (select items from iso228) where plan_id = (select pb from iso225);
+drop table iso228;
 delete from students where full_name = 'ISO HS 225';
 -- Rút lại, chống ghi đè
 update ppct_org_plans set status = 'draft' where id = (select pb from iso225);

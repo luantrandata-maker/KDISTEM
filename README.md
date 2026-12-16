@@ -24,7 +24,7 @@ Chạy lần lượt các file trong `supabase/migrations/` theo số thứ tự
 - Máy chủ email mặc định của Supabase chỉ gửi vài thư mỗi giờ. Khi mời nhiều người, cấu hình SMTP riêng (Authentication → Emails → SMTP Settings). Nếu thư không gửi được, lời mời vẫn có hiệu lực khi người đó tự đăng ký bằng đúng email.
 - Có thể Việt hoá mẫu thư "Magic Link" và "Confirm signup" ở Authentication → Emails → Templates.
 
-## Phân hệ 1 hiện tại: Chương trình & học liệu (từ migration 176 tới 227)
+## Phân hệ 1 hiện tại: Chương trình & học liệu (từ migration 176 tới 228)
 
 Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối › Học phần › Chủ đề → Gói STEM → Gán gói cho trường → Phân phối theo trường**. Các mục README về PPCT theo tiết (057), chương trình giáo dục CT1–CT5 (058), định mức vật tư (059) mô tả mô hình cũ, phần lớn màn đã ẩn khỏi menu phân hệ 1. Khi hai chỗ khác nhau, mục này đúng.
 
@@ -38,6 +38,7 @@ Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối �
 | 6. Gửi duyệt, duyệt & ban hành | Trường gửi (Tổ trưởng chuyên môn soạn & gửi, 207); người duyệt theo thiết lập (mặc định BGH, KDI duyệt thay được; quyền theo ma trận vai trò, 208) | Phân phối chương trình | Chưa tạo · Đang soạn · Chờ duyệt (Chờ KDI duyệt) · Đã ban hành / Bị trả lại; sửa bản đã ban hành tạo phiên bản mới (179). Thiết lập ở Quy trình phê duyệt › Phân phối chương trình (200): KDI đặt mặc định (cần duyệt không; BGH · KDI · trường rồi KDI) và cho trường tự đặt hay không; không cần duyệt thì nút là **Ban hành** Người gửi **Rút lại** được khi chưa duyệt; lưu đè bản người khác vừa sửa thì báo (225). |
 | 6b. Giáo viên đạt chuẩn (227) | Trường, KDI | Phân phối chương trình (cột Giáo viên đạt chuẩn, thẻ Giáo viên dạy khối này), Tổng quan, Đáp ứng chương trình | `teacher_training_state(năm, trường)`: mỗi lớp × loại chương trình × giáo viên được phân công một trạng thái, theo chứng nhận còn hạn của gói đào tạo có `ct_codes` chứa loại đó và đúng cấp học. Chỉ cảnh báo, không chặn ban hành |
 | 7. Dạy, ghi nhận Đã dạy | Giáo viên | Lịch dạy STEM của tôi | `ppct_org_taught` (183), chỉ tính lớp áp dụng của phiên bản đang dùng (215). Phân công giảng dạy ghi **loại chương trình** (mã loại trong cột `subject`, chốt 15/12) thì giáo viên chỉ thấy và chỉ bấm Đã dạy chủ đề thuộc loại đó ở lớp đó (Lịch dạy, Tổng quan giáo viên, Học liệu; `lib/myTracks.ts`); phân công ghi môn hoặc lịch STEM ở Thời khoá biểu = cả lớp. **Chưa nối với điểm danh phân hệ 4**, đã chốt làm sau (xem `docs/viec-de-sau.md`) Giáo viên chỉ ghi nhận cho lớp, loại chương trình được phân công và chủ đề đã tới tuần dạy; nút *Trễ kế hoạch* ghi nhận nhiều chủ đề một lần (225). |
+| 7b. Học sinh xem học liệu (228) | Học sinh | Chủ đề, Tổng quan | `my_student_topics()`: chủ đề trong phân phối đang dùng của lớp. Bài giảng, Phiếu học tập mở từ tuần bắt đầu của chủ đề (`my_student_topic_ids`); phiếu tải về được, bài giảng chỉ xem |
 | 8. Theo dõi | KDI, Sở / Phòng, trường | Tổng quan chương trình | Cần hỗ trợ: chờ duyệt quá 5 ngày, chậm hơn kế hoạch trên 8%, chủ đề 4 tuần tới chưa ban hành học liệu (theo trạng thái chủ đề, không theo số phần), còn 3 tuần vào năm học chưa tạo phân phối |
 
 Sở / Phòng chỉ xem. Việc đã bàn chưa làm: `docs/viec-de-sau.md`.

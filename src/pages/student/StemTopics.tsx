@@ -1,0 +1,144 @@
+// Chủ đề của học sinh theo phân phối đang dùng của lớp (228, chốt 16/12): Tuần này em học · Sắp học · Các tuần trước, hoặc Cả năm.
+// Học liệu (Bài giảng, Phiếu học tập) mở từ tuần bắt đầu của chủ đề, database chặn (my_student_topic_ids). Phiếu tải về được, bài giảng chỉ xem.
+import { useEffect, useState, type ReactNode } from 'react'
+import { supabase } from '../../lib/supabase'
+import { TrackName } from '../../components/TrackName'
+import { ElView } from '../../components/ElView'
+import { Icon } from '../../components/Icon'
+import { FileViewer, fileKind } from '../../components/FileViewer'
+import { useBackClose } from '../../lib/history'
+import { embedUrl } from '../elearning/common'
+import { openFile } from '../../lib/files'
+import { Viewer, type TopicItem } from '../topicContents'
+import { Tabs, handoff } from '../teacher/common'
+
+export type StemTopic = { topic_id: string; title: string; track_code: string; week_from: number; week_to: number; week_now: number; opens_on: string | null
+  is_open: boolean; taught: boolean; teachers: string | null; lectures: number; worksheets: number }
+type Kind = 'lecture' | 'worksheet'
+
+/** null = đang tải */
+export function useStemTopics(studentId: string | null) {
+  const [rows, setRows] = useState<StemTopic[] | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    let off = false
+    setRows(null); setErr('')
+    if (studentId) supabase.rpc('my_student_topics', { p_student: studentId }).then(({ data, error }) => { if (off) return
+      if (error) setErr('Chưa tải được chủ đề. Em tải lại trang giúp nhé.')
+      const l = (data ?? []) as StemTopic[], open = new Set(l.filter(x => x.is_open).map(x => x.topic_id))   // chủ đề dạy hai lần: đã mở lần đầu thì mở luôn
+      setRows(l.map(x => ({ ...x, is_open: open.has(x.topic_id) }))) })
+    return () => { off = true }
+  }, [studentId])
+  return { rows, err, now: rows?.[0]?.week_now ?? 0 }
+}
+
+const keyOf = (t: StemTopic) => `${t.topic_id}|${t.week_from}|${t.track_code}`
+const weeks = (t: StemTopic) => t.week_from === t.week_to ? `Tuần ${t.week_from}` : `Tuần ${t.week_from}–${t.week_to}`
+const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`
+export const isNow = (t: StemTopic, w = t.week_now) => t.week_from <= w && t.week_to >= w
+function state(t: StemTopic): [string, string] {
+  if (t.taught) return ['Đã học', 'good']
+  if (t.week_from > t.week_now) return ['Sắp học', '']
+  if (t.week_to < t.week_now) return ['Đã qua', '']
+  const n = t.week_to - t.week_from + 1
+  return [n > 1 ? `Đang học · tuần ${t.week_now - t.week_from + 1}/${n}` : 'Đang học', 'info']
+}
+
+/** Mở một chủ đề ở màn Chủ đề từ Tổng quan */
+export const askStemTopic = (t: StemTopic, kind?: Kind) => handoff.set('student.stemtopic', JSON.stringify([keyOf(t), kind ?? null]))
+const takeStemTopic = (): [string, Kind | null] | null => { try { return JSON.parse(handoff.take('student.stemtopic') ?? 'null') } catch { return null } }
+
+export function StemTopicCard({ t, onOpen }: { t: StemTopic; onOpen: (kind?: Kind) => void }) {
+  const [label, tone] = state(t)
+  const go = t.is_open ? () => onOpen() : undefined
+  const part = (k: Kind, name: string, n: number) => n > 0 && <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); onOpen(k) }}>{name} ({n})</button>
+  return <section className={'stcard' + (isNow(t) && !t.taught ? ' now' : '') + (t.is_open ? ' clickrow' : ' wait')} role={go ? 'button' : undefined} tabIndex={go ? 0 : undefined}
+    onClick={go} onKeyDown={e => { if (go && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go() } }}>
+    <div className="strow"><TrackName code={t.track_code} /><span className={'pill ' + tone}>{label}</span></div>
+    <b className="sttitle" title={t.title}>{t.title}</b>
+    <span className="sub">{weeks(t)}{t.teachers && ` · ${t.teachers}`}</span>
+    <div className="stfoot">{!t.is_open ? <span className="sub">{t.opens_on ? `Mở từ ${dm(t.opens_on)}` : 'Chưa mở'}</span>
+      : t.lectures + t.worksheets ? <>{part('lecture', 'Bài giảng', t.lectures)}{part('worksheet', 'Phiếu học tập', t.worksheets)}</> : <span className="sub">Chưa có học liệu</span>}</div>
+  </section>
+}
+
+export function StemTopics({ studentId }: { studentId: string }) {
+  const { rows, err, now } = useStemTopics(studentId)
+  const [pre] = useState(takeStemTopic)
+  const [open, setOpen] = useState<{ key: string; kind?: Kind } | null>(pre ? { key: pre[0], kind: pre[1] ?? undefined } : null)
+  const [span, setSpan] = useState<'now' | 'year'>('now')
+  const [off, setOff] = useState(0)   // ← →: lệch bao nhiêu tuần so với tuần này
+  const [q, setQ] = useState('')
+  useBackClose(!!open, () => setOpen(null))
+  if (err) return <p className="msg" role="alert">{err}</p>
+  if (!rows) return <p className="sub">Đang tải…</p>
+  const cur = open && rows.find(t => keyOf(t) === open.key && t.is_open)
+  if (cur) return <StemTopicDetail key={open!.key} t={cur} start={open!.kind} onBack={() => setOpen(null)} />
+  if (!rows.length) return <p className="sub">Lớp em chưa có chủ đề STEM trong năm học này.</p>
+
+  const w = now + off, last = Math.max(...rows.map(t => t.week_to))
+  const find = q.trim().toLowerCase()
+  const grid = (title: string, l: StemTopic[], empty?: string): ReactNode => (l.length > 0 || empty) && <>
+    <h3 className="sthead">{title}</h3>
+    {l.length ? <div className="stgrid">{l.map(t => <StemTopicCard key={keyOf(t)} t={t} onOpen={kind => setOpen({ key: keyOf(t), kind })} />)}</div> : <p className="sub">{empty}</p>}</>
+  return <>
+    <div className="sttools">
+      <input type="search" placeholder="Tìm chủ đề…" aria-label="Tìm chủ đề" value={q} onChange={e => setQ(e.target.value)} />
+      <span className="segmented" role="group" aria-label="Khoảng thời gian">{([['now', 'Đang học'], ['year', 'Cả năm']] as const).map(([k, l]) =>
+        <button key={k} type="button" className={span === k ? 'on' : ''} aria-pressed={span === k} onClick={() => setSpan(k)}>{l}</button>)}</span>
+      {span === 'now' && !find && now > 0 && <span className="stweek">
+        <button type="button" className="iconbtn" aria-label="Tuần trước" disabled={w <= 1} onClick={() => setOff(off - 1)}><Icon n="chevLeft" size={16} /></button>
+        <b>Tuần {w}</b>
+        <button type="button" className="iconbtn" aria-label="Tuần sau" disabled={w >= last} onClick={() => setOff(off + 1)}><Icon n="chevRight" size={16} /></button>
+        {off !== 0 && <button type="button" className="linkbtn" onClick={() => setOff(0)}>Về tuần này</button>}</span>}
+    </div>
+    {find ? grid('Kết quả tìm', rows.filter(t => t.title.toLowerCase().includes(find)), 'Không có chủ đề nào khớp.')
+      : span === 'year' ? grid(`Cả năm · ${rows.length} chủ đề`, rows)
+      : <>{grid(off ? `Tuần ${w}` : 'Tuần này em học', rows.filter(t => isNow(t, w)), off ? 'Tuần này không có chủ đề STEM.' : 'Tuần này lớp em không có chủ đề STEM.')}
+        {grid('Sắp học', rows.filter(t => t.week_from > w).slice(0, 3))}
+        {grid('Các tuần trước', rows.filter(t => t.week_to < w).sort((a, b) => b.week_to - a.week_to).slice(0, 3))}</>}
+  </>
+}
+
+const tagOf = (i: TopicItem) => { if (!i.file_path) return i.url ? (embedUrl(i.url) ? 'Video' : 'Liên kết') : 'Bài đọc'
+  const k = fileKind(i.file_name ?? i.file_path); return k === 'pdf' ? 'PDF' : k === 'image' ? 'Hình ảnh' : k === 'video' ? 'Video' : /\.pptx?$/i.test(i.file_name ?? i.file_path) ? 'PowerPoint' : /\.docx?$/i.test(i.file_name ?? i.file_path) ? 'Word' : 'Tệp' }
+
+function StemTopicDetail({ t, start, onBack }: { t: StemTopic; start?: Kind; onBack: () => void }) {
+  const [items, setItems] = useState<TopicItem[] | null>(null)
+  const [err, setErr] = useState('')
+  const [kind, setKind] = useState<Kind>(start ?? (t.lectures || !t.worksheets ? 'lecture' : 'worksheet'))
+  const [sel, setSel] = useState<string | null>(null)   // null: màn rộng xem mục đầu, điện thoại xem danh sách
+  useEffect(() => { supabase.from('program_topic_items').select('*').eq('topic_id', t.topic_id).in('kind', ['lecture', 'worksheet']).order('seq')
+    .then(({ data, error }) => { if (error) setErr('Chưa tải được học liệu. Em tải lại trang giúp nhé.'); setItems((data ?? []) as TopicItem[]) }) }, [t.topic_id])
+  const list = (items ?? []).filter(i => i.kind === kind)
+  const cur = list.find(i => i.id === sel) ?? list[0]
+  const [label, tone] = state(t)
+  return <ElView back="Chủ đề" onBack={onBack} title={<>{t.title} <span className={'pill ' + tone}>{label}</span></>} sub={<><TrackName code={t.track_code} /> · {weeks(t)}{t.teachers && ` · ${t.teachers}`}</>}>
+    <section className="panel">
+      <Tabs<Kind> value={kind} onChange={k => { setKind(k); setSel(null) }} items={[['lecture', 'Bài giảng', items ? items.filter(i => i.kind === 'lecture').length : t.lectures], ['worksheet', 'Phiếu học tập', items ? items.filter(i => i.kind === 'worksheet').length : t.worksheets]]} />
+      {err ? <p className="msg" role="alert">{err}</p> : !items ? <p className="sub">Đang tải…</p>
+        : !cur ? <p className="sub">{kind === 'lecture' ? 'Chủ đề chưa có bài giảng.' : 'Chủ đề chưa có phiếu học tập.'}</p>
+        : <div className={'stview' + (sel ? ' picked' : '')}>
+          <div className="stlist" role="list">{list.map(i => <button key={i.id} type="button" role="listitem" className={'stitem' + (i === cur ? ' on' : '')} aria-current={i === cur} onClick={() => setSel(i.id)}>
+            <Icon n={tagOf(i) === 'Video' ? 'film' : tagOf(i) === 'Hình ảnh' ? 'image' : 'fileText'} size={18} /><span><b>{i.title}</b><small className="sub">{tagOf(i)}</small></span></button>)}</div>
+          <div className="stbody"><button type="button" className="ghostbtn stback" onClick={() => setSel(null)}>← Danh sách</button><ItemView key={cur.id} i={cur} /></div>
+        </div>}
+    </section>
+  </ElView>
+}
+
+/** Nội dung một mục: PDF, ảnh, video mở trong trang; Word / PowerPoint xem qua Office Online như màn của giáo viên; liên kết nhúng được thì nhúng */
+function ItemView({ i }: { i: TopicItem }) {
+  const dl = i.kind === 'worksheet'
+  const name = i.file_name ?? i.file_path ?? ''
+  const office = !!i.file_path && fileKind(name) === 'office'
+  return <div className="stitemview">
+    {i.file_path && !office && <FileViewer path={i.file_path} name={name} allowDownload={dl} />}
+    {office && <>{dl && <button type="button" onClick={() => openFile(i.file_path!)}><Icon n="download" size={15} /> Tải về</button>}<Viewer item={i} /></>}
+    {!i.file_path && i.url && (embedUrl(i.url) || /docs\.google\.com/.test(i.url) ? <Viewer item={i} />
+      : <a className="filebtn" href={i.url} target="_blank" rel="noopener noreferrer">Mở liên kết ↗</a>)}
+    {i.detail && <p className="stdetail">{i.detail}</p>}
+    {i.content?.parts?.map((x, k) => <section key={k}>{x.title && <h4>{x.title}</h4>}<p className="stdetail">{x.body}</p></section>)}
+    {!i.file_path && !i.url && !i.detail && !i.content?.parts?.length && <p className="sub">Mục này chưa có nội dung.</p>}
+  </div>
+}

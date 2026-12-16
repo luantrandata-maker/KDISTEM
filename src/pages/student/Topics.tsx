@@ -5,6 +5,8 @@ import { KIND_LABEL, PROGRAM_COLOR, dueLabel, handoff, Tabs } from '../teacher/c
 import { SProps, NoStudent, useMe, useTopics, tint, vnDate, type Topic } from './common'
 import { useMyWork } from './Assignments'
 import { useBackClose } from '../../lib/history'
+import { PageFrame } from '../../components/PageFrame'
+import { StemTopics } from './StemTopics'
 
 type Material = { id: string; title: string; kind: string; url: string | null; lesson_id: string | null }
 type Post = { id: string; body: string; author_name: string | null; author_role: string | null; created_at: string; author_id: string }
@@ -12,7 +14,19 @@ const MAT: Record<string, string> = { doc: 'Tài liệu', slide: 'Slide', video:
 type F = 'all' | 'planned' | 'active' | 'done'
 const ST: Record<Topic['status'], string> = { planned: 'Chưa học', active: 'Đang học', done: 'Hoàn thành' }
 
-export function StudentTopics({ studentId, orgId, go }: SProps) {
+/** Màn Chủ đề: chủ đề theo phân phối của lớp (228); chủ đề thầy cô giao theo cách cũ (class_topics) nằm ở tab riêng, chỉ hiện khi có */
+export function StudentTopics(p: SProps) {
+  const me = useMe(p.studentId)
+  const [old, setOld] = useState(false)
+  const [tab, setTab] = useState(() => handoff.peek('student.topic') ? 1 : 0)
+  useEffect(() => { if (me?.class_id) supabase.from('class_topics').select('id').eq('class_id', me.class_id).limit(1).then(({ data }) => setOld(!!data?.length)) }, [me?.class_id])
+  if (!p.studentId) return <NoStudent />
+  return <PageFrame tabs={old || tab ? ['Chương trình STEM', 'Thầy cô giao'] : undefined} value={tab} onTab={setTab}>
+    {tab ? <GivenTopics {...p} /> : <StemTopics studentId={p.studentId} />}
+  </PageFrame>
+}
+
+function GivenTopics({ studentId, orgId, go }: SProps) {
   const me = useMe(studentId)
   const t = useTopics(me)
   const [f, setF] = useState<F>('all')

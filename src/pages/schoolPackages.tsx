@@ -267,7 +267,9 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
               { key: 'edit', label: 'Sửa thời hạn, trạng thái, phạm vi', icon: 'pencil', onClick: () => setEdit(r.sp_id) },
               { key: 'del', label: 'Bỏ gán', icon: 'trash', onClick: () => unassign(r) },
             ]} /></div>}
-            {st !== 'next' && (() => { const gs = (ppct.get(cur.org_id) ?? []).filter(x => x.pkg === r.package_id && (r.grades ?? []).includes(x.grade)).sort((a, b) => a.grade - b.grade)
+            {/* Màn của trường (chốt 16/12): không lặp dòng Phân phối CT (đã có cột trong bảng + Cần hỗ trợ), chỉ còn nút mở Phân phối ở cuối dòng gói */}
+            {own && go && st !== 'next' && <button type="button" className="spppct-go" style={{ marginLeft: 'auto' }} onClick={openPpct}>Phân phối chương trình ›</button>}
+            {!own && st !== 'next' && (() => { const gs = (ppct.get(cur.org_id) ?? []).filter(x => x.pkg === r.package_id && (r.grades ?? []).includes(x.grade)).sort((a, b) => a.grade - b.grade)
               if (!gs.length) return null
               const sum = ORDER.map(s => [s, gs.filter(x => x.status === s).map(x => gradeShort(x.grade))] as const).filter(([, l]) => l.length)
                 .map(([s, l]) => `${l.join(', ')} ${ORG_STATUS[s][0].toLowerCase()}`).join(' · ')
@@ -364,7 +366,8 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
     </>
     if (own) return <div className="elview">
       <div className="dash-flt"><select value={year} onChange={e => setYear(e.target.value)} aria-label="Năm học">{years.map(y => <option key={y} value={y}>Năm học {yearLabel(y)}</option>)}</select>
-        <span className="sub">{sub}</span><button type="button" className="dash-flt-end" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button></div>
+        {/* chốt 16/12: không ghi lại tỉnh · năm · khối · phạm vi (trùng ô Năm học và thẻ gói) */}
+        <button type="button" className="dash-flt-end" onClick={() => setCmp([cur.org_id])}>⇄ So sánh với gói</button></div>
       {body}
     </div>
     return <ElView back="Danh sách trường" onBack={() => { setOpenOrg(null); setView(null) }} title={cur.name} sub={sub}

@@ -44,11 +44,34 @@ export function FramedTabs({ tabs, actions, actionsOn, start, ...props }: { tabs
   </PageFrame>
 }
 
-/** Chỗ đặt nút thao tác của trang trong khung: trang có tab → hàng tab của khung; không có tab → cùng hàng tiêu đề. */
+/** Chỗ đặt nút thao tác của trang trong khung: trang có tab → hàng tab của khung.
+ *  Không có tab: giao diện chuẩn đưa nút vào cuối hàng công cụ của bảng đầu tiên trong khung (.ttheadact, chốt 16/12),
+ *  không có bảng (hoặc màn cũ) thì nằm cùng hàng tiêu đề. */
 export function actionSlot(main: Element | null | undefined): Element | null {
   if (!main) return null
   const tabbed = main.querySelector(':scope > .pframe > .pfhead > .segmented, :scope > .pframe .headtabs-mark')
-  return main.querySelector(tabbed ? ':scope > .pframe > .pfhead > .pfact' : ':scope > .pfcrumb > .pfact')
+  if (tabbed) return main.querySelector(':scope > .pframe > .pfhead > .pfact')
+  // bảng chính của trang: bỏ qua bảng nằm trong khung phải, thẻ, tổng quan, chi tiết
+  const inTools = main.getAttribute('data-ui') === 'std'
+    ? Array.from(main.querySelectorAll(':scope > .pframe > .pfbody .ttheadact')).find(e => !e.closest('.ttpane, .panel, .dash, .pdgrid, .elview, .drawer, dialog')) : null
+  return inTools ?? main.querySelector(':scope > .pfcrumb > .pfact')
+}
+
+/** Theo dõi chỗ đặt nút (bảng có thể hiện sau khi tải xong, hoặc đổi dạng xem làm bảng dựng lại). */
+export function useActionSlot(anchor: { current: Element | null }, on = true) {
+  const [box, setBox] = useState<Element | null>(null)
+  useLayoutEffect(() => {
+    if (!on) return
+    const main = anchor.current?.closest('main')
+    if (!main) return
+    let raf = 0
+    const pick = () => { raf = 0; const b = actionSlot(main); setBox(x => x === b ? x : b) }
+    pick()
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(pick) })
+    mo.observe(main, { childList: true, subtree: true })
+    return () => { mo.disconnect(); if (raf) cancelAnimationFrame(raf) }
+  }, [on])
+  return box
 }
 
 /** Chỗ đặt nút thao tác ở cuối hàng tab con (TabbedPages có actsInRow); undefined = không có hàng tab con. */
@@ -58,8 +81,7 @@ export const SubActSlot = createContext<Element | null | undefined>(undefined)
 export function HeadAction({ children }: { children: ReactNode }) {
   const sub = useContext(SubActSlot)
   const anchor = useRef<HTMLSpanElement>(null)
-  const [box, setBox] = useState<Element | null>(null)
-  useLayoutEffect(() => { if (sub === undefined) setBox(actionSlot(anchor.current?.closest('main'))) }, [sub])
+  const box = useActionSlot(anchor, sub === undefined)
   if (sub !== undefined) return sub ? createPortal(children, sub) : null
   return <><span ref={anchor} hidden />{box ? createPortal(children, box) : children}</>
 }

@@ -148,8 +148,9 @@ export default function Students({ orgId, year, years = [] }: { orgId?: string |
   // Ít cột: chia bề ngang theo tỉ lệ (w), không để cột Học sinh ăn hết chỗ trống (CLAUDE.md §3)
   const cols: Col<St>[] = [
     { key: 'name', label: 'Học sinh', fixed: true, w: '34%', text: s => s.full_name + ' ' + (s.student_code ?? ''), cell: s => <b title={s.student_code ?? undefined}>{s.full_name}</b> },
-    { key: 'code', label: 'Mã học sinh', w: '18%', text: s => s.student_code ?? '', cell: s => s.student_code || '—' },
-    { key: 'cls', label: 'Lớp', w: '12%', text: s => s.classes?.name ?? '', cell: s => s.classes?.name ?? '—' },
+    { key: 'code', label: 'Mã học sinh', w: '14%', text: s => s.student_code ?? '', cell: s => s.student_code || '—' },
+    // đã chọn một lớp trên cây thì cột Lớp thừa: ẩn (chốt 16/12)
+    ...(String(sel).startsWith('b:') ? [] : [{ key: 'cls', label: 'Lớp', w: '12%', text: s => s.classes?.name ?? '', cell: s => s.classes?.name ?? '—' } as Col<St>]),
     { key: 'st', label: 'Trạng thái', w: '18%', text: s => STATUS[s.status] ?? s.status, cell: pillOf },
     { key: 'cs', label: 'Đồng ý PH', w: '18%', text: s => consents[s.id] ? 'Đã có' : 'Chưa có', cell: s => s.status === ERASED ? '—' : <ConsentBadge c={consents[s.id]} /> },
   ]
@@ -171,7 +172,7 @@ export default function Students({ orgId, year, years = [] }: { orgId?: string |
     {!(form && msg?.[1]) && note}
     <DataTable fit id="students-v2" rows={all} rowKey={s => s.id} cols={cols} noun="học sinh" tree={tree} onRow={s => { setMsg(null); setForm(null); setPrivacy(false); setOpen(s.id) }}
       pane={pane} paneCols={['name', 'cls', 'st']} selKey={form && !form.id ? null : open}
-      left={<InfoTip>Đồng ý của cha mẹ: {active.filter(r => consents[r.id]).length}/{active.length} học sinh đang học đã có. Bấm ⋯ › In giấy đồng ý để phát cho phụ huynh ký; thu lại thì Nhập đồng ý PH (file mẫu có sẵn học sinh chưa có đồng ý).</InfoTip>}
+      left={<InfoTip bare left>Đồng ý của cha mẹ: {active.filter(r => consents[r.id]).length}/{active.length} học sinh đang học đã có. Bấm ⋯ › In giấy đồng ý để phát cho phụ huynh ký; thu lại thì Nhập đồng ý PH (file mẫu có sẵn học sinh chưa có đồng ý).</InfoTip>}
       empty={!loaded ? 'Đang tải…' : 'Không có học sinh phù hợp.'} />
   </>
 }

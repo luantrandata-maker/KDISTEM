@@ -117,7 +117,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng kiểu báo cáo (chốt 14/12): tiêu đề cột nền xanh đậm, chữ trắng */
   report?: boolean
@@ -129,6 +129,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   head?: { th: ReactNode; td: (r: T) => ReactNode }
   /** Dòng cuối (vd. dòng thêm mới). Dạng hàm: nhận khoá các cột đang hiện theo thứ tự (kèm cột đầu nếu có) để dựng ô thẳng cột */
   foot?: ReactNode | ((keys: string[]) => ReactNode)
+  /** Dải nhỏ ngay dưới hàng công cụ, trên bảng (vd số liệu tóm tắt của Phân công) */
+  band?: ReactNode
   /** Ô tìm, bộ lọc của trang: nằm cùng hàng với công cụ bảng (bên trái) */
   left?: ReactNode
   /** Nút chính của trang (vd. Thêm…): cuối hàng, bên phải */
@@ -459,7 +461,10 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
           {!cards && colsMenu(true)}
         </div>
         {right}
+        {/* nút thao tác của trang không có tab (HeadAction) được đưa vào đây, xem actionSlot */}
+        <div className="pfact ttheadact" />
       </div>}
+      {band}
       {pop?.k === 'by' && <Pop anchor={pop.el} onClose={closePop} className="tmenu tradio">
         {[['', 'Tất cả'] as [string, string], ...fcols.map(c => [c.key, c.label] as [string, string])].map(([k, l]) =>
           <label key={k}><input type="radio" name={id + '-by'} checked={by === k} onChange={() => { setBy(k); closePop() }} />{l}</label>)}

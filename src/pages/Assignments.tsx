@@ -10,7 +10,6 @@ import { type Year } from '../lib/year'
 import { DataTable, type Col } from '../components/DataTable'
 import { HeadAction } from '../components/PageFrame'
 import { SplitPane, SpInfo } from '../components/SplitPane'
-import { StatTiles } from '../components/Dash'
 import { TrackName } from '../components/TrackName'
 import { trackName as trackLabel, useStemTracks } from '../lib/stemTracks'   // tiêu đề cột dạng chữ (Lọc theo cột, Ẩn / hiện cột)
 import { useViewMode } from '../components/ViewToggle'
@@ -47,13 +46,15 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
     return l.some(x => x != null) ? l.reduce<number>((n, x) => n + (x ?? 0), 0) : null
   }
   const pers = [...busy].map(perOf).filter((x): x is number => x != null)
-  const tiles = <div className="pctiles"><StatTiles items={byClass
+  const stats: { label: string; value: ReactNode; tone?: 'warn' }[] = (byClass
     ? [{ label: 'Ô đã có giáo viên', value: `${cells.filter(Boolean).length}/${cells.length}` },
       { label: 'Ô chưa gán', value: cells.filter(x => !x).length, tone: cells.some(x => !x) ? 'warn' : undefined },
       { label: 'Giáo viên STEM', value: busy.size }]
     : [{ label: 'Giáo viên đã có lớp', value: `${busy.size}/${p.teachers.filter(t => t.status === 'active').length}` },
       { label: 'Giáo viên chưa phân công', value: free.length, tone: free.length ? 'warn' : undefined },
-      { label: 'Tiết/tuần trung bình', value: pers.length ? fmt(pers.reduce((a, b) => a + b, 0) / pers.length) : '—' }]} /></div>
+      { label: 'Tiết/tuần trung bình', value: pers.length ? fmt(pers.reduce((a, b) => a + b, 0) / pers.length) : '—' }])
+  // Dải số mỏng trên bảng (chốt 16/12), thay ba ô số lớn
+  const tiles = <div className="pcstrip">{stats.map(x => <span key={x.label}>{x.label}<b className={x.tone}>{x.value}</b></span>)}</div>
 
   const gather = (e: React.MouseEvent, a: NonNullable<typeof add>) => { e.stopPropagation(); setMsg(''); setAdd(a) }
   const chip = (id: string) => <span key={id} className="pcwho"><i aria-hidden="true">{initial(tName(id))}</i>{tName(id)}</span>
@@ -88,13 +89,14 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
     ...tracks.map((t): Col<TRow> => ({
       key: 't:' + t, label: p.trackCodes.has(t) ? trackLabel(t) : assignLabel(p, t), thClass: 'c-trk',
       values: r => r.by[t] ?? [], text: r => (r.by[t] ?? []).join(', '),
-      cell: r => r.by[t]?.length ? <span className="pctags">{r.by[t].map(n => <span key={n} className="pctag">{n}</span>)}</span> : '—',
+      // ô trống: "+ Gán" mở form gán lớp cho giáo viên với loại chương trình này (chốt 16/12, giống bảng Theo lớp)
+      cell: r => r.by[t]?.length ? <span className="pctags">{r.by[t].map(n => <span key={n} className="pctag">{n}</span>)}</span>
+        : <span className="pcset"><button type="button" className="pcadd" disabled={!p.classes.length} onClick={e => gather(e, { teacherId: r.id, subs: [t] })}>+ Gán</button></span>,
     })),
     { key: 'n', label: 'Số lớp', num: true, text: r => String(r.n), cell: r => r.n },
     { key: 'per', label: 'Tiết/tuần', num: true, text: r => r.per == null ? '' : fmt(r.per), cell: r => r.per == null ? '—' : fmt(r.per) },
-    { key: 'st', label: 'Phân công', values: r => [r.n ? 'Đã phân công' : 'Chưa phân công'], text: r => r.n ? 'Đã phân công' : 'Chưa phân công',
-      cell: r => <span className="pcact">{!r.n && <span className="pill warn">Chưa phân công</span>}
-        <button type="button" className="pcadd" disabled={!p.classes.length} onClick={e => gather(e, { teacherId: r.id })}>+ Gán lớp</button></span> },
+    { key: 'st', label: 'Phân công', off: true, values: r => [r.n ? 'Đã phân công' : 'Chưa phân công'], text: r => r.n ? 'Đã phân công' : 'Chưa phân công',
+      cell: r => r.n ? 'Đã phân công' : 'Chưa phân công' },
   ]
 
   // Khung phải
@@ -123,13 +125,12 @@ export default function Assignments({ year, years = [], orgId }: { year?: Year |
   const empty = !p.loaded ? 'Đang tải…' : byClass ? 'Chưa có lớp nào trong năm học này.' : 'Trường chưa có giáo viên.'
   return <>
     <HeadAction><button type="button" className="primary ttadd" disabled={!p.teachers.length || !p.classes.length} onClick={() => { setMsg(''); setOpen(null); setAdd({}) }}>+ Thêm phân công</button></HeadAction>
-    {tiles}
     {msg && <p className="sub" role="status"><b>{msg}</b></p>}
     {byClass
-      ? <DataTable key="c" fit report id="assign-matrix-class" rows={cls} rowKey={c => c.id} cols={classCols} noun="lớp" groupRows={gradeRow} right={toggle}
+      ? <DataTable key="c" fit report id="assign-matrix-class" rows={cls} rowKey={c => c.id} cols={classCols} noun="lớp" groupRows={gradeRow} right={toggle} band={tiles}
         onRow={c => { setMsg(''); setAdd(null); setOpen({ k: 'class', id: c.id }) }} pane={pane} paneCols={['name', ...tracks.map(t => 't:' + t)]}
         selKey={open?.k === 'class' ? open.id : null} empty={empty} />
-      : <DataTable key="t" fit report id="assign-matrix-teacher" rows={tRows} rowKey={r => r.id} cols={teacherCols} noun="giáo viên" right={toggle}
+      : <DataTable key="t" fit report id="assign-matrix-teacher" rows={tRows} rowKey={r => r.id} cols={teacherCols} noun="giáo viên" right={toggle} band={tiles}
         onRow={r => { setMsg(''); setAdd(null); setOpen({ k: 'teacher', id: r.id }) }} pane={pane} paneCols={['name', 'n', 'per']}
         selKey={open?.k === 'teacher' ? open.id : null} empty={empty} />}
   </>

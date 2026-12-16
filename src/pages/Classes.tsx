@@ -47,6 +47,7 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
   }, [open])
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
   const tName = (id: string | null) => p.teachers.find(t => t.id === id)?.full_name ?? ''
+  const short = (n: string) => n.split(/\s+/).slice(-2).join(' ')   // tên gọn trong thẻ lớp (rê chuột xem đủ)
   const roomOf = (c: PClass) => rooms.find(r => r.id === c.room_id)?.name ?? ''
   const stemOf = (c: PClass) => p.assigns.filter(a => a.class_id === c.id).map(a => `${tName(a.teacher_id)} · ${assignLabel(p, a.subject)}`)
 
@@ -164,22 +165,25 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
     <DataTable fit id="classes-v2" rows={p.classes} rowKey={c => c.id} cols={cols} noun="lớp" onRow={c => { setMsg(null); setForm(null); setAddFor(null); setOpen(c.id) }}
       pane={pane} paneCols={['name', 'n', 'gvcn', 'gv']} selKey={form && !form.id ? null : open}
       right={<ViewToggle value={mode} onChange={setMode} />} cardFilters={['g', 'ct', 'gv']}
+      // Thẻ (chốt 16/12, kiểu B): lưới đều, tên khối là một dòng mảnh; mỗi dòng trong thẻ là một loại chương trình + giáo viên dạy, ô trống "+ Gán"
       cards={mode === 'cards' ? shown => [...new Set(shown.map(c => c.grade))].sort((a, b) => a - b).map(g => {
         const list = shown.filter(c => c.grade === g)
-        return <section key={g} className="pcgrp"><h3>Khối {g} <small>{list.length} lớp · {list.reduce((n, c) => n + (p.size[c.id] ?? 0), 0)} học sinh</small></h3>
-          <div className="pcards">{list.map(c => {
-            const tr = classTracks(p, c), gv = [...new Set(p.assigns.filter(a => a.class_id === c.id).map(a => tName(a.teacher_id)))]
+        return <section key={g} className="pcsec"><h3>Khối {g} <small>{list.length} lớp · {list.reduce((n, c) => n + (p.size[c.id] ?? 0), 0)} học sinh</small></h3>
+          <div className="pcards pcgrid">{list.map(c => {
+            const tr = classTracks(p, c), cn = tName(c.homeroom_teacher_id)
             const pick = () => { setMsg(null); setForm(null); setAddFor(null); setOpen(c.id) }
             return <div key={c.id} className={'pcard' + (open === c.id ? ' on' : '')} role="button" tabIndex={0} onClick={pick} onKeyDown={e => { if (e.key === 'Enter') pick() }}>
               <div className="pchead"><span className="pcbig">{c.name}</span><small className="sub">{p.size[c.id] ?? 0} học sinh</small></div>
-              <dl className="pckv"><dt>GVCN</dt><dd>{tName(c.homeroom_teacher_id) || '—'}</dd>
-                <dt>GV STEM</dt><dd>{gv.length ? gv.join(', ') : tr.length
-                  ? <button type="button" className="pill warn pcask" disabled={!p.teachers.length} onClick={e => { e.stopPropagation(); setMsg(null); setForm(null); setOpen(c.id); setAddFor(c.id) }}>Chưa phân công ›</button> : '—'}</dd></dl>
-              <div className="pcfoot">{tr.length ? tr.map(t => <span key={t}><TrackName code={t} /></span>) : 'Khối chưa có trong gói'}</div>
+              {cn && <div className="pccn">GVCN <span>{cn}</span></div>}
+              {tr.length ? <div className="pcrows">{tr.map(t => { const gv = [...new Set(p.assigns.filter(a => a.class_id === c.id && a.subject === t).map(a => tName(a.teacher_id)))]
+                return <div key={t} className="pcrow"><span className="pcrn"><TrackName code={t} /></span>
+                  {gv.length ? <b title={gv.join(', ')}>{gv.map(short).join(', ')}</b>
+                    : <span className="pcset"><button type="button" className="pcadd" disabled={!p.teachers.length} onClick={e => { e.stopPropagation(); setMsg(null); setForm(null); setOpen(c.id); setAddFor(c.id) }}>+ Gán</button></span>}</div> })}</div>
+                : <div className="pcnone">Khối chưa có trong gói</div>}
             </div>
           })}</div></section>
       }) : undefined}
-      left={year && <InfoTip>Lớp thêm mới thuộc năm học {year.name}. Nhập từ file: lớp đã có (trùng tên) chỉ cập nhật GVCN, khối, phòng nếu file có ghi. Loại chương trình tự theo gói của trường ở khối của lớp; GV STEM lấy từ Phân công giảng dạy.</InfoTip>}
+      left={year && <InfoTip bare left>Lớp thêm mới thuộc năm học {year.name}. Nhập từ file: lớp đã có (trùng tên) chỉ cập nhật GVCN, khối, phòng nếu file có ghi. Loại chương trình tự theo gói của trường ở khối của lớp; GV STEM lấy từ Phân công giảng dạy.</InfoTip>}
       empty={!p.loaded ? 'Đang tải…' : 'Chưa có lớp nào trong năm học này.'} />
   </>
 }

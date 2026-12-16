@@ -19,6 +19,7 @@ import { InfoTip } from '../../components/InfoTip'
 import { PkgCard } from '../programPackages'
 import { usePackageSchoolRows } from '../ph1/status'
 import { currentYear } from '../../lib/schoolPackages'
+import { trackName, useStemTracks } from '../../lib/stemTracks'
 import { useEduLevels } from '../../lib/eduLevels'
 import { CompetencyCodes } from './Modules'
 import { LessonPage, lessonState, type KUnit } from './Kho'
@@ -29,7 +30,7 @@ import { loadSchoolTraining, type SchoolTraining } from './TruongApDung'
 
 type St = 'draft' | 'pending' | 'approved' | 'rejected' | 'published' | 'superseded' | 'archived'
 type Pkg = { id: string; family_id: string; code: string | null; title: string; description: string | null; status: St; version_no: number; published_at: string | null
-  levels: string[] | null; mode: 'online' | 'offline' | 'hybrid'; audience: string | null; outcomes: string | null; entry_conditions: string | null
+  levels: string[] | null; ct_codes: string[] | null; mode: 'online' | 'offline' | 'hybrid'; audience: string | null; outcomes: string | null; entry_conditions: string | null
   pass_attendance: number; pass_score: number | null; need_product: boolean
   color: string | null; bg_url: string | null; card_tagline: string | null; card_highlights: string[] | null; card_footer: string | null }
 /** open: false = gói đơn vị chưa có (222), chỉ xem tên bài */
@@ -37,7 +38,7 @@ type U = KUnit & { program_id: string; source_id: string | null; open?: boolean 
 type Lib = { id: string; les_version: number; les_dirty: boolean }
 type Fam = { fam: string; head: Pkg; pub?: Pkg; draft?: Pkg; state: 'on' | 'draft' | 'off'; vers: Pkg[] }
 
-const SEL = 'id, family_id, code, title, description, status, version_no, published_at, levels, mode, audience, outcomes, entry_conditions, pass_attendance, pass_score, need_product, color, bg_url, card_tagline, card_highlights, card_footer'
+const SEL = 'id, family_id, code, title, description, status, version_no, published_at, levels, ct_codes, mode, audience, outcomes, entry_conditions, pass_attendance, pass_score, need_product, color, bg_url, card_tagline, card_highlights, card_footer'
 const USEL = 'id, program_id, parent_id, kind, seq, title, hours, mode, has_test, note, detail, mod_code, objective, competency_codes, min_req, equipment_type_ids, topic_ids, les_status, les_version, les_published_at, les_dirty, source_id'
 const COLORS = ['#13428a', '#0f766e', '#9333ea', '#ea580c', '#e11d48', '#0891b2']
 const MODE: Record<string, string> = { online: 'Trực tuyến', offline: 'Trực tiếp', hybrid: 'Trực tiếp + trực tuyến' }
@@ -145,7 +146,7 @@ export function TrainingPkgPage({ view, go }: { view?: 'school' | 'dept'; go?: (
   }, [shown, units]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (codes) return <CompetencyCodes onBack={() => setCodes(false)} />
-  if (form) return <PkgForm f={form === 'new' ? null : form} defColor={form === 'new' ? COLORS[fams.length % COLORS.length] : color(form)}
+  if (form) return <PkgForm f={form === 'new' ? null : form} topicIds={form === 'new' ? [] : [...new Set([form.draft, form.pub, form.head].flatMap(p => mods(p)).flatMap(m => m.topic_ids ?? []))]} defColor={form === 'new' ? COLORS[fams.length % COLORS.length] : color(form)}
     onBack={() => setForm(null)} onSaved={(fam, t) => { setForm(null); setMsg([t, false]); if (fam) { setCur(fam); setTab('all') } reload() }} />
   if (prog) return <ProgramDetail key={prog + ':' + rk} id={prog} admin={admin} back="Gói đào tạo" onBack={() => { setProg(null); reload() }}
     onOpen={id => { setProg(id); reload() }} onMsg={m => { setMsg(m); reload() }} />
@@ -322,6 +323,7 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
         {outs.length ? outs.map((o, i) => <div key={i} className="pkgc-row"><span className="pkgtick" style={{ background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span><div>{o}</div></div>)
           : <small className="sub">{admin ? 'Chưa ghi. Bấm ✎ để thêm.' : '—'}</small>}</div>
       <dl className="pgkv">
+        <dt>Dạy được loại chương trình</dt><dd>{p.ct_codes?.length ? p.ct_codes.map(trackName).join(', ') : '—'}</dd>
         <dt>Đối tượng</dt><dd>{p.audience || '—'}</dd>
         <dt>Hình thức</dt><dd>{MODE[p.mode] ?? '—'}</dd>
         <dt>Điều kiện tham gia</dt><dd>{p.entry_conditions || '—'}</dd>
@@ -359,10 +361,17 @@ function PkgCompare({ fams, mods, lessons, modKey }: { fams: Fam[]; mods: (f: Fa
 }
 
 // ----- Form gói (thêm / sửa thông tin): trang riêng, Huỷ · Lưu trên đầu -----
-function PkgForm({ f, defColor, onBack, onSaved }: { f: Fam | null; defColor: string; onBack: () => void; onSaved: (fam: string | null, t: string) => void }) {
+function PkgForm({ f, topicIds, defColor, onBack, onSaved }: { f: Fam | null; topicIds: string[]; defColor: string; onBack: () => void; onSaved: (fam: string | null, t: string) => void }) {
   const h = f?.head
   const { levels } = useEduLevels()
-  const [x, setX] = useState({ title: h?.title ?? '', code: h?.code ?? '', levels: h?.levels ?? [], mode: h?.mode ?? 'hybrid', audience: h?.audience ?? '',
+  // 227: loại chương trình giáo viên dạy được sau khi đạt gói; gợi ý từ chủ đề phân hệ 1 gắn trong mô-đun, KDI xác nhận
+  const { tracks } = useStemTracks()
+  const [sug, setSug] = useState<string[]>([])
+  useEffect(() => {
+    if (topicIds.length) supabase.from('program_topics').select('program_modules(track_code)').in('id', topicIds)
+      .then(({ data }) => setSug([...new Set(((data ?? []) as unknown as { program_modules: { track_code: string } | null }[]).flatMap(t => t.program_modules ? [t.program_modules.track_code] : []))].sort()))
+  }, [topicIds.join()])   // eslint-disable-line react-hooks/exhaustive-deps
+  const [x, setX] = useState({ title: h?.title ?? '', code: h?.code ?? '', levels: h?.levels ?? [], cts: h?.ct_codes ?? [], mode: h?.mode ?? 'hybrid', audience: h?.audience ?? '',
     description: h?.description ?? '', outcomes: h?.outcomes ?? '', entry: h?.entry_conditions ?? '', att: h?.pass_attendance ?? 80, score: h?.pass_score ?? null as number | null,
     product: h?.need_product ?? false, color: h?.color ?? null as string | null, bg: h?.bg_url ?? null as string | null, tagline: h?.card_tagline ?? '',
     hl: (h?.card_highlights ?? []).join('\n'), footer: h?.card_footer ?? '' })
@@ -370,7 +379,7 @@ function PkgForm({ f, defColor, onBack, onSaved }: { f: Fam | null; defColor: st
   async function save() {
     if (!x.title.trim()) return setErr('Nhập tên gói.')
     setBusy(true)
-    const row = { title: x.title.trim(), code: x.code.trim() || null, levels: x.levels, mode: x.mode, audience: x.audience.trim() || null, description: x.description.trim() || null,
+    const row = { title: x.title.trim(), code: x.code.trim() || null, levels: x.levels, ct_codes: x.cts, mode: x.mode, audience: x.audience.trim() || null, description: x.description.trim() || null,
       outcomes: x.outcomes.trim() || null, entry_conditions: x.entry.trim() || null, pass_attendance: x.att, pass_score: x.score, need_product: x.product,
       color: x.color, bg_url: x.bg, card_tagline: x.tagline.trim() || null, card_highlights: x.hl.split('\n').map(s => s.trim()).filter(Boolean), card_footer: x.footer.trim() || null }
     let fam = f?.fam ?? null, error
@@ -385,8 +394,11 @@ function PkgForm({ f, defColor, onBack, onSaved }: { f: Fam | null; defColor: st
       <div className="pdmain"><section className="panel"><div className="formgrid g3">
         <label className="field s2"><span>Tên gói *</span><input autoFocus maxLength={200} value={x.title} onChange={e => setX({ ...x, title: e.target.value })} placeholder="VD: Gói STEM cơ bản" /></label>
         <label className="field"><span>Mã</span><input maxLength={40} value={x.code} onChange={e => setX({ ...x, code: e.target.value })} placeholder="Tự đặt nếu để trống" /></label>
-        <div className="field"><span>Cấp học</span><MultiSelect value={x.levels} onChange={v => setX({ ...x, levels: v })} ariaLabel="Cấp học" placeholder="Mọi cấp học"
+        <div className="field fstart"><span>Cấp học</span><MultiSelect value={x.levels} onChange={v => setX({ ...x, levels: v })} ariaLabel="Cấp học" placeholder="Mọi cấp học"
           options={levels.map(l => [l.code, l.name] as [string, string])} /></div>
+        <div className="field s2"><span>Dạy được loại chương trình</span><MultiSelect value={x.cts} onChange={v => setX({ ...x, cts: v })} ariaLabel="Dạy được loại chương trình" placeholder="Chưa chọn"
+          options={tracks.filter(t => t.active !== false || x.cts.includes(t.code)).map(t => [t.code, t.name] as [string, string])} />
+          {sug.some(c => !x.cts.includes(c)) && <small className="sub">Gợi ý từ mô-đun: {sug.filter(c => !x.cts.includes(c)).map(trackName).join(', ')} <button type="button" className="linkbtn" onClick={() => setX({ ...x, cts: [...new Set([...x.cts, ...sug])] })}>+ Thêm</button></small>}</div>
         <label className="field"><span>Hình thức</span><select value={x.mode} onChange={e => setX({ ...x, mode: e.target.value as Pkg['mode'] })}>
           {Object.entries(MODE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className="field"><span>Đối tượng</span><input maxLength={200} value={x.audience} onChange={e => setX({ ...x, audience: e.target.value })} placeholder="VD: Giáo viên mới dạy STEM" /></label>

@@ -297,7 +297,7 @@ const SchoolTopics = lazy(() => import('./pages/ph1/SchoolTopics').then(m => ({ 
 // Trường › Chương trình giáo dục (15/12): "Đề xuất mua gói" là tab ngay cạnh Các gói STEM, không còn là mục menu riêng (PAGE_TAB giữ link cũ / thông báo)
 const SchoolEduProgram = (p: any) => <FramedTabs {...p} tabs={[['Gói của trường', (q: any) => <SchoolPackages {...q} own />], ['Chủ đề theo khối', SchoolTopics], ['Các gói STEM', ProgramPackages], ['Đề xuất mua gói', PackageOrders]]} />
 /** Trang cũ đã thành tab: tên trang cũ → [trang, tab, tab con] (link cũ, thông báo, nút "Đề xuất mua gói ›" trên thẻ gói) */
-const PAGE_TAB: Record<string, [string, string, string?]> = { 'Đề xuất mua gói': ['Chương trình giáo dục', 'Đề xuất mua gói'] }
+const PAGE_TAB: Record<string, [string, string, string?]> = { 'Đáp ứng chương trình': ['Giám sát & kết quả đào tạo', 'Đáp ứng chương trình'], 'Đề xuất mua gói': ['Chương trình giáo dục', 'Đề xuất mua gói'] }
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)

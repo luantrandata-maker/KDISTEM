@@ -2,6 +2,7 @@
 // tạo kế hoạch ở trang riêng rồi soạn theo mục: 1 Chương trình → 2 Xếp lịch (ngày, giờ, địa điểm) → 3 Lịch đào tạo → 4 Gán trường.
 // Sau ban hành: gán trường → trường chọn nhà giáo, gửi danh sách → đơn vị lập kế hoạch duyệt hoặc trả lại.
 // TrainingPlansPage: KDI và Sở / Phòng (kế hoạch của đơn vị mình). SchoolTrainingAssigned: trường (kế hoạch được giao).
+import { takePlanOpen } from './openTarget'
 import { useOrgFilter } from '../../components/OrgFilters'
 import { HeadAction } from '../../components/PageFrame'
 import { DetailHead } from '../../components/DetailHead'
@@ -102,7 +103,7 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
   // Danh sách kế hoạch: xem dạng bảng hoặc dạng lịch (nhớ trên trình duyệt này)
   const [look, setLookS] = useState<'table' | 'cal'>(() => { try { return localStorage.getItem('tplan.look') === 'cal' ? 'cal' : 'table' } catch { return 'table' } })
   const setLook = (v: 'table' | 'cal') => { setLookS(v); try { localStorage.setItem('tplan.look', v) } catch { /* chỉ đổi trong phiên */ } }
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(() => takePlanOpen()?.plan ?? null)   // 227: mở thẳng đợt từ Phân phối chương trình
   const [create, setCreate] = useState<{ node: ClsNode | null } | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [q, setQ] = useState('')
@@ -964,7 +965,7 @@ export function SchoolTrainingAssigned({ orgId }: { orgId: string }) {
   const [items, setItems] = useState<Item[]>([])
   const [enr, setEnr] = useState<{ plan_id: string; teacher_id: string; teachers: { org_id: string } | null }[]>([])
   const [pend, setPend] = useState<{ plan_id: string; org_id: string }[]>([])
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(() => { const t = takePlanOpen(); return t ? t.plan + ':' + t.org : null })   // 227: mở thẳng đợt từ Phân phối chương trình
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rk, setRk] = useState(0)
   // Quản trị hệ thống: kế hoạch giao cho tất cả trường trong một danh sách; mở một dòng để chọn GV, gửi duyệt thay trường

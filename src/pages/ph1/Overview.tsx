@@ -1,6 +1,10 @@
 // Tổng quan phân hệ 1 · Quản trị KDI (183): trường đang dùng gói, phân bố theo gói / cấp, tiến độ triển khai,
 // tiến độ dạy theo tuần, trường cần hỗ trợ, bảng theo trường. Bấm trường → Chương trình giáo dục › Trường áp dụng (mở sẵn trường).
 // Số liệu tính ở ./status (useSchoolStatus), dùng chung với Trường áp dụng và Phân phối theo trường.
+import { ONLY_PH1 } from '../../lib/nav'
+import { trackName } from '../../lib/stemTracks'
+import { needTrain, type ReadyState } from '../ppct/TeacherReady'
+import { askReadyOpen } from '../training/openTarget'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Drawer } from '../../components/Drawer'
@@ -44,6 +48,11 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   // Biểu đồ tương tác (chốt 04/12): bấm một thanh (tỉnh / gói / cấp) bật / tắt bộ lọc đó, mọi biểu đồ và bảng cùng đổi
   const tog = (set: (f: (v: string[]) => string[]) => void, v: string) => set(a => a.includes(v) ? a.filter(x => x !== v) : [...a, v])
   const { topics, modules, schools, byOrg, loaded, ready, msg, weeks, packages, pkgColor, pkgName, rows, reload } = useSchoolStatus(year)
+  const [train, setTrain] = useState<{ org_id: string; org_name: string; ct_code: string; teachers: { id: string; state: ReadyState }[] }[]>([])
+  useEffect(() => { if (!kdi || ONLY_PH1) return
+    let off = false
+    supabase.rpc('program_readiness', { p_year: year }).then(({ data, error }) => { if (!off) setTrain(error ? [] : (data ?? []) as typeof train) })
+    return () => { off = true } }, [kdi, year])
   const mat = useMaterials(topics, modules, kdi)
   const years = useYears(year)
   // 184: gói sắp hết hạn (năm cuối, còn ≤ 60 ngày) và đã hết hạn năm trước mà chưa gia hạn
@@ -196,6 +205,17 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
     tasks.push({ key: k, kind, title: title(list.length), sub: list.slice(0, 3).map(s => `${s.name} (${s.issues.find(i => i.kind === k)!.text.toLowerCase()})`).join(' · ') + (list.length > 3 ? '…' : ''),
       due, tone: bad ? 'bad' : 'warn', act, rank: bad ? 1 : 4,
       go: () => list.length === 1 ? actOf(list[0].org_id)[k]?.() : setTask({ kind: k, title: title(list.length), list }) })
+  }
+  // 227: giáo viên chưa đạt chuẩn ở các trường đang xem; loại chương trình đang dạy mà chưa gói đào tạo nào khai báo dạy được
+  if (kdi && !ONLY_PH1) {
+    const on = train.filter(r => shown.some(s => s.org_id === r.org_id))
+    const by = new Map<string, { name: string; ids: Set<string> }>()
+    on.forEach(r => r.teachers.filter(t => needTrain(t.state)).forEach(t => { const x = by.get(r.org_id) ?? { name: r.org_name, ids: new Set<string>() }; x.ids.add(t.id); by.set(r.org_id, x) }))
+    const l = [...by].sort((a, b) => b[1].ids.size - a[1].ids.size), n = l.reduce((a, x) => a + x[1].ids.size, 0)
+    if (n) tasks.push({ key: 'train', kind: 'Đào tạo', title: `Mở đợt đào tạo cho ${n} giáo viên chưa đạt chuẩn`, sub: l.slice(0, 3).map(([, x]) => `${x.name} (${x.ids.size} GV)`).join(' · ') + (l.length > 3 ? '…' : ''),
+      due: 'Đang dạy', tone: 'warn', act: 'Lập đợt', rank: 4, go: () => { askReadyOpen({ orgs: l.map(x => x[0]), year, plan: true }); go?.('Đáp ứng chương trình') } })
+    const no = [...new Set(on.filter(r => r.teachers.some(t => t.state === 'noprog')).map(r => trackName(r.ct_code)))]
+    if (no.length) tasks.push({ key: 'noprog', kind: 'Đào tạo', title: `Chọn gói đào tạo cho ${no.length} loại chương trình`, sub: `${no.join(', ')}: chưa có gói nào ghi dạy được`, due: '—', tone: '', act: 'Mở gói', rank: 5, go: () => go?.('Chương trình đào tạo') })
   }
   if (kdi && ending.length) { const d = Math.min(...ending.map(daysLeft)), orgs = new Set(ending.map(r => r.org_id)).size
     tasks.push({ key: 'renew', kind: 'Gói', title: `Gia hạn gói cho ${orgs} trường`, sub: [...new Set(ending.map(r => r.name))].slice(0, 3).join(' · ') + (orgs > 3 ? '…' : ''),

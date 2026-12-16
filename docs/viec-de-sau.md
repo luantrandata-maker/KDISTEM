@@ -42,6 +42,9 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Thời hạn gán riêng gói đào tạo nhập tay như gói STEM; khi nối hợp đồng thì lấy theo hợp đồng.
 - [x] (15/12, 222) Trường chưa có gói đào tạo chỉ xem tên mô-đun và bài; nội dung bài, tệp của bài khoá ở CSDL. Trường, Sở không còn chỗ tự soạn chương trình đào tạo, chỉ dùng gói KDI.
 - [x] (16/12, 224) Sau chạy thử PH1 → PH2: học liệu chủ đề chưa ban hành khoá ở CSDL với trường / Sở, học sinh không đọc học liệu giáo viên, "Đã dạy" chỉ lớp được phân công, thông báo khi trường gửi / bị trả lại danh sách đào tạo, thông báo lỗi SQL của đào tạo dùng chữ "ban hành".
+- [x] (16/12, 227) Nối đào tạo với giảng dạy: trạng thái đạt chuẩn của giáo viên đang dạy ở Phân phối, Tổng quan, Đáp ứng chương trình; ô "Dạy được loại chương trình" ở form gói.
+- [ ] Trường ghi đào tạo theo **số lượng** không có tên giáo viên nên không biết ai đạt chuẩn: muốn tính phải ghi theo danh sách.
+- [ ] Màn Đáp ứng chương trình giáo dục (`edu_program_readiness`, 124) vẫn đọc bảng phân công cũ.
 - [ ] Đề xuất mua gói (`PackageOrders`) hiện chỉ lập cho gói STEM, chưa chọn được gói đào tạo.
 - [ ] Menu 3 mục chính (Chương trình · Tổ chức · Báo cáo đào tạo), cổng giáo viên "Đào tạo của tôi".
 

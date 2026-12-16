@@ -1,6 +1,7 @@
 // Đáp ứng chương trình (migration 115): mỗi trường dạy những chương trình STEM nào, GV được phân công có đủ chuẩn không,
 // thiếu thì lập kế hoạch đào tạo (tạo kế hoạch nháp với chương trình đào tạo gợi ý, hoặc gán trường vào kế hoạch đang mở).
-// GV đạt chuẩn: có chứng chỉ đào tạo cùng loại chương trình, hoặc đạt tất cả năng lực đích của một chương trình đào tạo cùng loại.
+// 227: lớp, phân công lấy từ gói STEM của trường và Phân công giảng dạy, cùng cách tính với màn Phân phối (teacher_training_state).
+// GV đạt chuẩn: có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học.
 import { useEffect, useState } from 'react'
 import { MultiFilters, useMultiFilters } from '../../components/MultiFilters'
 import { useOrgFilters } from '../../components/OrgFilters'
@@ -11,8 +12,12 @@ import { StatCards } from '../../components/StatCards'
 import { DataTable } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
 import { InfoTip } from '../../components/InfoTip'
+import { TrackName } from '../../components/TrackName'
+import { trackName } from '../../lib/stemTracks'
+import { needTrain, READY, type ReadyState } from '../ppct/TeacherReady'
+import { takeReadyOpen } from './openTarget'
 
-type T = { id: string; name: string; cert: string | null; comp: boolean; program: string | null; missing: string[] | null; ok: boolean }
+type T = { id: string; name: string; cert: string | null; comp: boolean; program: string | null; missing: string[] | null; ok: boolean; state: ReadyState; plan: string | null }
 type Sug = { id: string; code: string | null; title: string }
 type Row = { org_id: string; org_name: string; org_level: string | null; ct_code: string; ct_name: string | null; classes: number; grades: number[]
   edu_programs: string[]; teachers: T[]; assigned: number; qualified: number; suggest: Sug[] }
@@ -20,17 +25,22 @@ type Verdict = 'none' | 'short' | 'ok'
 const PER_KEY = 'readiness.per'
 
 function schoolYear(off = 0) { const d = new Date(), y = (d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1) + off; return `${y}-${y + 1}` }
-const errText = (m: string) => /schema cache|does not exist|Could not find/i.test(m) ? 'Hãy chạy migration 115 trên Supabase để xem mức đáp ứng chương trình.' : m
+const errText = (m: string) => /schema cache|does not exist|Could not find/i.test(m) ? 'Hãy chạy migration 227 trên Supabase để xem mức đáp ứng chương trình.' : m
 
 // Số GV cần: theo số lớp và số lớp tối đa một GV dạy; trường có chương trình mà chưa có lớp thì cần ít nhất 1 GV
 function need(r: Row, per: number) { return r.classes ? Math.max(1, Math.ceil(r.classes / Math.max(1, per))) : 1 }
-function verdict(r: Row, per: number): Verdict { return !r.assigned ? 'none' : r.qualified >= need(r, per) ? 'ok' : 'short' }
-const short = (r: Row, per: number) => Math.max(0, need(r, per) - r.qualified)
+function verdict(r: Row, per: number): Verdict { return !r.assigned ? 'none' : r.qualified === r.assigned && r.assigned >= need(r, per) ? 'ok' : 'short' }
+const studying = (t: T) => t.state === 'learning' || t.state === 'await'
+/** GV cần đào tạo: chưa đạt chuẩn và chưa có tên trong đợt nào */
+const toTrainOf = (r: Row) => r.teachers.filter(t => !t.ok && !studying(t))
+/** Thiếu: GV cần đào tạo + số GV phải phân công thêm theo số lớp */
+const short = (r: Row, per: number) => toTrainOf(r).length + Math.max(0, need(r, per) - r.assigned)
 
 export function ProgramReadinessPage({ orgId }: { orgId: string }) {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [err, setErr] = useState('')
-  const [year, setYear] = useState(schoolYear())
+  const [pre] = useState(takeReadyOpen)   // mở từ phân hệ 1 với trường, năm học chọn sẵn
+  const [year, setYear] = useState(pre?.year ?? schoolYear())
   const [per, setPerS] = useState(() => { try { return Number(localStorage.getItem(PER_KEY)) || 6 } catch { return 6 } })
   const setPer = (n: number) => { setPerS(n); try { localStorage.setItem(PER_KEY, String(n)) } catch { /* bỏ qua */ } }
   const [ct, setCt] = useState<string[]>([])
@@ -46,6 +56,15 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     setRows(null)
     supabase.rpc('program_readiness', { p_year: year || null }).then(({ data, error }) => { setErr(error ? errText(error.message) : ''); setRows((data as Row[]) ?? []) })
   }, [year])
+  // Từ Phân phối / Tổng quan chương trình: lọc sẵn trường, tick sẵn dòng cần bồi dưỡng, mở ngăn lập kế hoạch
+  useEffect(() => { if (pre?.orgs.length) mf.set('school', pre.orgs) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  const [auto, setAuto] = useState(!!pre?.plan)
+  useEffect(() => {
+    if (!auto || !rows || !can) return
+    setAuto(false)
+    const k = rows.filter(r => pre!.orgs.includes(r.org_id) && r.teachers.some(t => needTrain(t.state))).map(key)
+    if (k.length) { setSel(new Set(k)); setPlan(true) }
+  }, [auto, rows, can])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { supabase.rpc('training_can_write', { p_org: orgId }).then(({ data }) => setCan(!!data)) }, [orgId])
 
   const all = rows ?? []
@@ -55,18 +74,18 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
   const scope = all.filter(r => (!ct.length || ct.includes(r.ct_code)) && of.fit(r.org_id))
   const shown = scope.filter(r => !f || verdict(r, per) === f)
   const n = (v: Verdict) => scope.filter(r => verdict(r, per) === v).length
-  const toTrain = scope.reduce((t, r) => t + r.teachers.filter(x => !x.ok).length, 0)
+  const toTrain = scope.reduce((t, r) => t + toTrainOf(r).length, 0)
   const multi = of.multi
   // Tổng hợp theo trường: trường dạy bao nhiêu chương trình, đáp ứng mấy, thiếu bao nhiêu GV, cần bồi dưỡng bao nhiêu GV
   const bySchool = [...scope.reduce((m, r) => { const x = m.get(r.org_id) ?? { id: r.org_id, name: r.org_name, rows: [] as Row[] }; x.rows.push(r); return m.set(r.org_id, x) }, new Map<string, { id: string; name: string; rows: Row[] }>()).values()]
-    .map(x => { const tids = new Set(x.rows.flatMap(r => r.teachers.filter(t => !t.ok).map(t => t.id)))
+    .map(x => { const tids = new Set(x.rows.flatMap(r => toTrainOf(r).map(t => t.id)))
       return { ...x, ok: x.rows.filter(r => verdict(r, per) === 'ok').length, none: x.rows.filter(r => verdict(r, per) === 'none').length,
         lack: x.rows.reduce((t, r) => t + (r.assigned ? short(r, per) : need(r, per)), 0), train: tids.size,
-        progs: x.rows.filter(r => verdict(r, per) !== 'ok').map(r => r.ct_code) } })
+        progs: x.rows.filter(r => verdict(r, per) !== 'ok').map(r => trackName(r.ct_code)) } })
     .sort((a, b) => b.lack - a.lack || a.name.localeCompare(b.name, 'vi'))
   const picked = all.filter(r => sel.has(key(r)))
   const toggle = (r: Row) => setSel(s => { const x = new Set(s); if (x.has(key(r))) x.delete(key(r)); else x.add(key(r)); return x })
-  const needsWork = (r: Row) => verdict(r, per) !== 'ok' || r.teachers.some(x => !x.ok)
+  const needsWork = (r: Row) => verdict(r, per) !== 'ok' || toTrainOf(r).length > 0
 
   return <>
     <StatCards active={f || null} onPick={k => setF((k ?? '') as typeof f)} items={[
@@ -80,7 +99,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     <section className="panel" style={{ display: 'grid', gap: 10, marginTop: 14 }}>
       <div className="distfilter">
         <MultiSelect single value={year ? [year] : []} onChange={v => setYear(v[0] ?? '')} options={[-1, 0, 1].map(o => [schoolYear(o), `Năm học ${schoolYear(o)}`] as [string, string])} placeholder="Tất cả năm học" ariaLabel="Năm học" compact />
-        {cts.length > 1 && <MultiSelect value={ct} onChange={setCt} options={cts.map(([c, l]) => [c, `${c} · ${l}`] as [string, string])} placeholder="Chương trình" ariaLabel="Chương trình" compact />}
+        {cts.length > 1 && <MultiSelect value={ct} onChange={setCt} options={cts.map(([c, l]) => [c, l] as [string, string])} placeholder="Chương trình" ariaLabel="Chương trình" compact />}
         <MultiFilters defs={of.defs} f={mf} />
         <label className="field inline"><span>Số lớp tối đa / GV</span> <input type="number" min={1} max={40} value={per} style={{ width: 64 }} onChange={e => setPer(Math.max(1, Math.round(Number(e.target.value) || 1)))} aria-label="Số lớp tối đa một nhà giáo dạy" /></label>
       </div>
@@ -89,7 +108,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
         <span style={{ flex: 1 }} />
         {([['program', 'Theo chương trình'], ['school', 'Tổng hợp theo trường']] as const).map(([k, l]) =>
           <button key={k} type="button" className={`distfchip${view === k ? ' on' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}
-        <InfoTip left>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng chỉ đào tạo cùng loại chương trình, hoặc đạt tất cả năng lực đích của một chương trình đào tạo cùng loại ở lần đánh giá gần nhất. Số GV cần = số lớp ÷ số lớp tối đa một GV dạy.
+        <InfoTip left>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học. Thiếu = số nhà giáo cần đào tạo cộng số phải phân công thêm theo ô Số lớp tối đa / GV.
           {can && ' Lập kế hoạch: tick các dòng cần bồi dưỡng rồi bấm Lập kế hoạch đào tạo; chọn tạo đợt mới (nháp) hoặc gán vào đợt đang mở có chương trình cùng loại.'}</InfoTip></div>
     </section>
     {view === 'school' && <section className="panel" style={{ marginTop: 14 }}>
@@ -104,7 +123,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
         ]} />}
     </section>}
     {view === 'program' && can && sel.size > 0 && <div className="panel bar" style={{ marginTop: 14 }} role="region" aria-label="Lập kế hoạch đào tạo">
-      <span>Đã chọn <b>{sel.size}</b> dòng · {picked.reduce((t, r) => t + r.teachers.filter(x => !x.ok).length, 0)} GV chưa đạt chuẩn</span>
+      <span>Đã chọn <b>{sel.size}</b> dòng · {new Set(picked.flatMap(r => toTrainOf(r).map(t => t.id))).size} GV cần đào tạo</span>
       <div className="tools"><button type="button" onClick={() => setSel(new Set())}>Bỏ chọn</button>
         <button type="button" className="primary" onClick={() => { setMsg(null); setPlan(true) }}>Lập kế hoạch đào tạo</button></div>
     </div>}
@@ -115,20 +134,20 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
         head={can ? { th: null, td: r => needsWork(r) && <input type="checkbox" checked={sel.has(key(r))} onChange={() => toggle(r)} onClick={e => e.stopPropagation()} aria-label={`Chọn ${r.org_name} ${r.ct_code}`} /> } : undefined}
         cols={[
           ...(multi ? [{ key: 'o', label: 'Trường', fixed: true, text: (r: Row) => r.org_name, cell: (r: Row) => <b>{r.org_name}</b> }] : []),
-          { key: 'ct', label: 'Chương trình', fixed: !multi, text: r => `${r.ct_code} ${r.ct_name ?? ''}`, cell: r => <span title={r.edu_programs.join('; ') || undefined}><b>{r.ct_code}</b> · {r.ct_name}</span> },
+          { key: 'ct', label: 'Chương trình', fixed: !multi, text: r => trackName(r.ct_code), cell: r => <TrackName code={r.ct_code} /> },
           { key: 'c', label: 'Lớp', text: r => String(r.classes), cell: r => <span title={r.grades.length ? `Khối ${r.grades.join(', ')}` : undefined}>{r.classes || '—'}</span> },
-          { key: 'a', label: 'GV phân công', text: r => String(r.assigned), cell: r => { const bad = r.teachers.filter(x => !x.ok).length
-            return <span title={bad ? `${bad} chưa đạt chuẩn` : undefined} className={bad ? 'warnline' : undefined}>{r.assigned}</span> } },
-          { key: 'q', label: 'Đạt chuẩn / cần', text: r => String(r.qualified), cell: r => `${r.qualified}/${need(r, per)}` },
-          { key: 'v', label: 'Kết luận', text: r => ({ ok: 'Đáp ứng', none: 'Chưa phân công GV', short: 'Thiếu GV đạt chuẩn' })[verdict(r, per)], cell: r => { const v = verdict(r, per), bad = r.teachers.filter(x => !x.ok).length
-            const tip = v === 'short' ? (bad >= short(r, per) ? `Bồi dưỡng ${short(r, per)} GV đã phân công` : `Bồi dưỡng ${bad} GV, phân công thêm ${short(r, per) - bad} GV`) : v === 'ok' && bad ? `${bad} GV khác nên bồi dưỡng` : undefined
-            return <span title={tip}>{v === 'ok' ? <Chip tone="good">Đáp ứng</Chip> : v === 'none' ? <Chip tone="bad">Chưa phân công GV</Chip> : <Chip tone="warn">Thiếu {short(r, per)} GV đạt chuẩn</Chip>}</span> } },
+          { key: 'a', label: 'GV phân công', text: r => String(r.assigned), cell: r => { const bad = toTrainOf(r).length
+            return <span title={bad ? `${bad} cần đào tạo` : undefined} className={bad ? 'warnline' : undefined}>{r.assigned}</span> } },
+          { key: 'q', label: 'Đạt chuẩn', text: r => String(r.qualified), cell: r => <span title={`Cần ít nhất ${need(r, per)} GV theo số lớp`}>{r.qualified}/{r.assigned}</span> },
+          { key: 'v', label: 'Kết luận', text: r => ({ ok: 'Đáp ứng', none: 'Chưa phân công GV', short: 'Thiếu GV đạt chuẩn' })[verdict(r, per)], cell: r => { const v = verdict(r, per), bad = toTrainOf(r).length, more = short(r, per) - bad, st = r.teachers.filter(studying).length
+            const tip = [bad ? `Bồi dưỡng ${bad} GV đã phân công` : '', v !== 'none' && more ? `phân công thêm ${more} GV theo số lớp` : '', st ? `${st} GV đang học` : ''].filter(Boolean).join(', ') || undefined
+            return <span title={tip}>{v === 'ok' ? <Chip tone="good">Đáp ứng</Chip> : v === 'none' ? <Chip tone="bad">Chưa phân công GV</Chip> : <Chip tone="warn">{short(r, per) ? `Thiếu ${short(r, per)} GV đạt chuẩn` : ''}{short(r, per) && st ? ' · ' : ''}{st ? `${st} đang học` : ''}</Chip>}</span> } },
         ]} />}
     </section>}
-    {(() => { const r = all.find(x => key(x) === open); return r && <Drawer title={`${r.org_name} · ${r.ct_code}`} onClose={() => setOpen(null)}>
+    {(() => { const r = all.find(x => key(x) === open); return r && <Drawer title={`${r.org_name} · ${trackName(r.ct_code)}`} onClose={() => setOpen(null)}>
       {r.teachers.length ? <ul className="rdteachers">{r.teachers.map(t => <li key={t.id}>
-        {t.ok ? <Chip tone="good">Đạt chuẩn</Chip> : <Chip tone="warn">Chưa đạt</Chip>} <b>{t.name}</b>{' '}
-        <small className="sub">{t.cert ? `Chứng chỉ ${t.cert}` : t.comp ? `Đạt năng lực của ${t.program}` : t.program ? `Thiếu năng lực: ${(t.missing ?? []).join(', ')}` : 'Chưa có chứng chỉ; chưa có chương trình đào tạo cùng loại để đối chiếu năng lực'}</small></li>)}</ul>
+        <span className={'pill ' + ({ ok: 'good', warn: 'warn', info: 'blue', muted: 'inactive' } as Record<string, string>)[READY[t.state][1]]}>{READY[t.state][0]}</span> <b>{t.name}</b>{' '}
+        <small className="sub">{[t.program, t.plan, t.cert && `Chứng nhận ${t.cert}`].filter(Boolean).join(' · ')}</small></li>)}</ul>
         : <p className="sub">Chưa phân công nhà giáo dạy chương trình này.</p>}
       <p><b>Chương trình đào tạo gợi ý:</b> {r.suggest.length ? r.suggest.map(s => [s.code, s.title].filter(Boolean).join(' ')).join('; ') : 'chưa có chương trình đào tạo cùng loại đã ban hành'}</p>
     </Drawer> })()}
@@ -142,10 +161,12 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
   const cts = [...new Set(rows.map(r => r.ct_code))].sort()
   const sugs = [...new Map(rows.flatMap(r => r.suggest).map(s => [s.id, s])).values()]
   const [progs, setProgs] = useState<Set<string>>(new Set(sugs.slice(0, 1).map(s => s.id)))
+  // Chỉ tiêu: số GV cần đào tạo của trường (GV dạy nhiều loại chương trình tính một lần) + số phải phân công thêm
   const quota = new Map<string, number>()
-  rows.forEach(r => quota.set(r.org_id, (quota.get(r.org_id) ?? 0) + Math.max(r.teachers.filter(t => !t.ok).length, r.assigned ? short(r, per) : 0)))
+  for (const o of new Set(rows.map(r => r.org_id))) { const rs = rows.filter(r => r.org_id === o)
+    quota.set(o, Math.max(1, new Set(rs.flatMap(r => toTrainOf(r).map(t => t.id))).size + rs.reduce((a, r) => a + (r.assigned ? short(r, per) - toTrainOf(r).length : 0), 0))) }
   const names = new Map(rows.map(r => [r.org_id, r.org_name]))
-  const [name, setName] = useState(`Bồi dưỡng GV dạy ${cts.join(', ')} năm học ${year}`)
+  const [name, setName] = useState(`Bồi dưỡng GV dạy ${cts.map(trackName).join(', ')} năm học ${year}`)
   const [mode, setMode] = useState<'new' | 'open'>('new')
   const [opens, setOpens] = useState<OpenPlan[]>([])
   const [target, setTarget] = useState('')
@@ -156,8 +177,8 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
       .then(({ data }) => setOpens(((data as unknown as OpenPlan[]) ?? []).filter(p => (!p.ends_on || p.ends_on >= new Date().toISOString().slice(0, 10))
         && p.training_plan_items.some(i => (i.training_programs?.ct_codes ?? []).some(c => cts.includes(c))))))
   }, [])
-  const note = `Lập từ màn Đáp ứng chương trình (${cts.join(', ')}). Trường cần bồi dưỡng: ` + [...quota.entries()].map(([o, k]) => `${names.get(o)} ${k} GV`).join('; ') + '.'
-    + ' GV chưa đạt chuẩn: ' + rows.map(r => `${r.org_name} (${r.ct_code}): ${r.teachers.filter(t => !t.ok).map(t => t.name).join(', ') || '—'}`).join('; ')
+  const note = `Lập từ màn Đáp ứng chương trình (${cts.map(trackName).join(', ')}). Trường cần bồi dưỡng: ` + [...quota.entries()].map(([o, k]) => `${names.get(o)} ${k} GV`).join('; ') + '.'
+    + ' GV chưa đạt chuẩn: ' + rows.map(r => `${r.org_name} (${trackName(r.ct_code)}): ${toTrainOf(r).map(t => t.name).join(', ') || '—'}`).join('; ')
   async function create() {
     setBusy(true); setErr('')
     const { data, error } = await supabase.from('training_plans').insert({ org_id: orgId, name: name.trim(), year_name: year, mode: 'hybrid', term: 'summer', pub_status: 'draft', status: 'planned', note: note.slice(0, 2000) }).select('id, plan_code').single()

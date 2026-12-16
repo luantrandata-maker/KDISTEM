@@ -4033,7 +4033,13 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .tcper{display:inline-block;background:var(--surface-2,#f1f5f9);border-radius:20px;padding:1px 8px;font-size:12px}
 .tcexstat{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#475569}
 .tcdim{opacity:.5}
-@container (max-width:760px){.tcone{grid-template-columns:1fr}.tctoc{display:none}.tccards{grid-template-columns:1fr}}
+/* Mục lục 6 phần luôn hiện (chốt 15/12), cả khi ngăn bên phải đang ở cỡ thu gọn: hẹp thì cột mục lục nhỏ lại, rất hẹp thì thành dải nút đứng yên trên đầu */
+@container (max-width:760px){.tcone{grid-template-columns:150px minmax(0,1fr);gap:14px}.tccards{grid-template-columns:1fr}
+  .main .tctoc button,.drawer .tctoc button{gap:6px;padding:6px;font-size:calc(12.5px * var(--fz,1))}.tctoc button i{display:none}}
+@container (max-width:560px){.tcone{grid-template-columns:1fr;gap:10px}
+  .tctoc{position:sticky;top:0;z-index:5;margin:-12px -12px 0;padding:8px 12px;background:var(--surface-2,#f4f6fb);border-bottom:1px solid var(--line)}
+  .tctocin{display:flex;flex-wrap:wrap;gap:4px;padding:0}.tctoch{display:none}
+  .main .tctoc button,.drawer .tctoc button{width:auto;padding:4px 8px;border:1px solid var(--line);background:var(--card,#fff);border-radius:20px}}
 /* Trang chủ đề v71: nền xám nhạt, 2 khung trắng (Thông tin chung · Nội dung dạy học), thẻ tệp bấm là mở tab mới, nút ＋ và ⋮ */
 .tconewrap{background:var(--surface-2,#f4f6fb);border-radius:12px;padding:12px}
 .tctocin{background:transparent;border:0;padding:4px 0}

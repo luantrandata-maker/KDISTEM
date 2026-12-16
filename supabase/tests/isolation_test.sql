@@ -18,7 +18,7 @@ grant usage on sequence t_result_id_seq to authenticated;
 drop table if exists t_bypass;
 create temp table t_bypass as select * from approval_bypass where to_regclass('public.approval_bypass') is not null;
 delete from approval_bypass;
--- 225: tạm đặt e-learning như trước (mọi đơn vị được tạo, không duyệt) cho các phép thử cũ; trả lại ở cuối
+-- 226: tạm đặt e-learning như trước (mọi đơn vị được tạo, không duyệt) cho các phép thử cũ; trả lại ở cuối
 drop table if exists t_el;
 create temp table t_el as select * from elearning_settings where org_id is null and to_regclass('public.elearning_settings') is not null;
 update elearning_settings set creators = 'all', review = false, kdi_review = false where org_id is null;
@@ -1754,61 +1754,61 @@ select pg_temp.chk('hs_kb', 'KDI dùng chung: học sinh thấy khoá chung', $q
 select pg_temp.chk('admin_ph', 'KDI dùng chung: nhân sự trường khác đọc được đề chung', $q$select string_agg(title, ',') from practice_exams where title like 'ISO KDI%'$q$, 'ISO KDI dùng chung');
 select pg_temp.chk('admin_ph', 'KDI dùng chung: trường không sửa được đề của KDI', $q$update practice_exams set title = 'ISO hack' where title = 'ISO KDI dùng chung'$q$, 'rows:0');
 
--- ===== 225: quyền tạo và duyệt khoá học / đề luyện =====
+-- ===== 226: quyền tạo và duyệt khoá học / đề luyện =====
 do $$ declare p uuid; begin
   perform pg_temp.mk('kdi_el', '@platform', 'platform_admin');
   update elearning_settings set creators = 'kdi_dept', review = true, approver = 'school' where org_id is null;
 end $$;
-select pg_temp.chk('gv_both', '225: mặc định KDI và Sở: giáo viên trường không tạo được đề', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 225 x', 'random', '{"count":1}')$q$, 'ERR');
-select pg_temp.chk('so_hy', '225: mặc định KDI và Sở: Sở tạo được đề', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 225 Sở', 'random', '{"count":1}')$q$, 'rows:1');
-select pg_temp.chk('admin_ph', '225: trường tự mở quyền tạo (được tự đặt)', $q$select elearning_settings_save(my_org_id(), null, null, null, null, true)::text$q$, '');
+select pg_temp.chk('gv_both', '226: mặc định KDI và Sở: giáo viên trường không tạo được đề', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 226 x', 'random', '{"count":1}')$q$, 'ERR');
+select pg_temp.chk('so_hy', '226: mặc định KDI và Sở: Sở tạo được đề', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 226 Sở', 'random', '{"count":1}')$q$, 'rows:1');
+select pg_temp.chk('admin_ph', '226: trường tự mở quyền tạo (được tự đặt)', $q$select elearning_settings_save(my_org_id(), null, null, null, null, true)::text$q$, '');
 update elearning_settings set creators = 'all' where org_id is null;
 insert into org_role_permissions (org_id, role_id, module, can_view, can_detail, can_create, can_edit, can_delete, can_approve)
   select pg_temp.oid_('ISO-TRUONG'), id, 'elearning', true, true, false, false, false, false from roles where key = 'teacher' and org_id is null;
-select pg_temp.chk('iso_gv', '225: trường bỏ Tạo mới của giáo viên ở ma trận thì không tạo được', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 225 x', 'random', '{"count":1}')$q$, 'ERR');
+select pg_temp.chk('iso_gv', '226: trường bỏ Tạo mới của giáo viên ở ma trận thì không tạo được', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 226 x', 'random', '{"count":1}')$q$, 'ERR');
 delete from org_role_permissions where org_id = pg_temp.oid_('ISO-TRUONG') and module = 'elearning';
-select pg_temp.probe('gv_both@iso-test.local', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 225 đề GV', 'random', '{"count":1}'), (my_org_id(), 'ISO 225 đề trả', 'random', '{"count":1}')$q$, true);
-select pg_temp.chk('gv_both', '225: bật duyệt: giáo viên không ban hành thẳng', $q$update practice_exams set status = 'published' where title = 'ISO 225 đề GV'$q$, 'ERR');
-select pg_temp.chk('gv_both', '225: giáo viên không tự đổi trạng thái duyệt', $q$update practice_exams set review = 'pending' where title = 'ISO 225 đề GV'$q$, 'ERR*');
-select pg_temp.probe('gv_both@iso-test.local', $q$select elearning_review_send('exam', (select id from practice_exams where title = 'ISO 225 đề GV'))::text$q$, true);
-select pg_temp.probe('gv_both@iso-test.local', $q$select elearning_review_send('exam', (select id from practice_exams where title = 'ISO 225 đề trả'))::text$q$, true);
-select pg_temp.chk('gv_both', '225: gửi duyệt → Chờ duyệt', $q$select review || '/' || review_step || '/' || status from practice_exams where title = 'ISO 225 đề GV'$q$, 'pending/school/draft');
-select pg_temp.chk('gv_both', '225: đang chờ duyệt thì khoá sửa', $q$update practice_exams set title = 'ISO 225 sửa' where title = 'ISO 225 đề GV'$q$, 'ERR*');
-select pg_temp.chk('admin_ph', '225: Hiệu trưởng có thông báo chờ duyệt', $q$select count(*) from notifications where user_id = auth.uid() and title like 'Chờ duyệt đề luyện: "ISO 225%'$q$, '2');
-select pg_temp.chk('gv_both', '225: giáo viên không tự duyệt', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 225 đề GV'), true)::text$q$, 'ERR');
-select pg_temp.chk('admin_ph', '225: trả lại phải có lý do', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 225 đề trả'), false, ' ')::text$q$, 'ERR*');
-select pg_temp.probe('admin_ph@iso-test.local', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 225 đề trả'), false, 'Thiếu câu vận dụng')::text$q$, true);
-select pg_temp.probe('admin_ph@iso-test.local', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 225 đề GV'), true)::text$q$, true);
-select pg_temp.chk('gv_both', '225: Hiệu trưởng duyệt → Đã ban hành', $q$select status || '/' || coalesce(review, '-') from practice_exams where title = 'ISO 225 đề GV'$q$, 'published/-');
-select pg_temp.chk('gv_both', '225: bị trả lại: thấy lý do, sửa được', $q$select (elearning_review_info('exam', (select id from practice_exams where title = 'ISO 225 đề trả')) ->> 'note') || '|' || (select review from practice_exams where title = 'ISO 225 đề trả')$q$, 'Thiếu câu vận dụng|returned');
-select pg_temp.chk('admin_ph', '225: Hiệu trưởng ban hành thẳng bản mình soạn', $q$insert into practice_exams (org_id, title, mode, criteria, status) values (my_org_id(), 'ISO 225 HT', 'random', '{"count":1}', 'published')$q$, 'rows:1');
+select pg_temp.probe('gv_both@iso-test.local', $q$insert into practice_exams (org_id, title, mode, criteria) values (my_org_id(), 'ISO 226 đề GV', 'random', '{"count":1}'), (my_org_id(), 'ISO 226 đề trả', 'random', '{"count":1}')$q$, true);
+select pg_temp.chk('gv_both', '226: bật duyệt: giáo viên không ban hành thẳng', $q$update practice_exams set status = 'published' where title = 'ISO 226 đề GV'$q$, 'ERR');
+select pg_temp.chk('gv_both', '226: giáo viên không tự đổi trạng thái duyệt', $q$update practice_exams set review = 'pending' where title = 'ISO 226 đề GV'$q$, 'ERR*');
+select pg_temp.probe('gv_both@iso-test.local', $q$select elearning_review_send('exam', (select id from practice_exams where title = 'ISO 226 đề GV'))::text$q$, true);
+select pg_temp.probe('gv_both@iso-test.local', $q$select elearning_review_send('exam', (select id from practice_exams where title = 'ISO 226 đề trả'))::text$q$, true);
+select pg_temp.chk('gv_both', '226: gửi duyệt → Chờ duyệt', $q$select review || '/' || review_step || '/' || status from practice_exams where title = 'ISO 226 đề GV'$q$, 'pending/school/draft');
+select pg_temp.chk('gv_both', '226: đang chờ duyệt thì khoá sửa', $q$update practice_exams set title = 'ISO 226 sửa' where title = 'ISO 226 đề GV'$q$, 'ERR*');
+select pg_temp.chk('admin_ph', '226: Hiệu trưởng có thông báo chờ duyệt', $q$select count(*) from notifications where user_id = auth.uid() and title like 'Chờ duyệt đề luyện: "ISO 226%'$q$, '2');
+select pg_temp.chk('gv_both', '226: giáo viên không tự duyệt', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 226 đề GV'), true)::text$q$, 'ERR');
+select pg_temp.chk('admin_ph', '226: trả lại phải có lý do', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 226 đề trả'), false, ' ')::text$q$, 'ERR*');
+select pg_temp.probe('admin_ph@iso-test.local', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 226 đề trả'), false, 'Thiếu câu vận dụng')::text$q$, true);
+select pg_temp.probe('admin_ph@iso-test.local', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 226 đề GV'), true)::text$q$, true);
+select pg_temp.chk('gv_both', '226: Hiệu trưởng duyệt → Đã ban hành', $q$select status || '/' || coalesce(review, '-') from practice_exams where title = 'ISO 226 đề GV'$q$, 'published/-');
+select pg_temp.chk('gv_both', '226: bị trả lại: thấy lý do, sửa được', $q$select (elearning_review_info('exam', (select id from practice_exams where title = 'ISO 226 đề trả')) ->> 'note') || '|' || (select review from practice_exams where title = 'ISO 226 đề trả')$q$, 'Thiếu câu vận dụng|returned');
+select pg_temp.chk('admin_ph', '226: Hiệu trưởng ban hành thẳng bản mình soạn', $q$insert into practice_exams (org_id, title, mode, criteria, status) values (my_org_id(), 'ISO 226 HT', 'random', '{"count":1}', 'published')$q$, 'rows:1');
 -- Ban giám hiệu rồi Sở / Phòng
 update elearning_settings set approver = 'school_dept' where org_id is null;
-select pg_temp.probe('iso_gv@iso-test.local', $q$insert into courses (org_id, title, status) values (my_org_id(), 'ISO 225 khoá', 'draft')$q$, true);
-insert into course_lessons (course_id, position, title, kind, body) select id, 1, 'ISO 225 bài', 'reading', 'x' from courses where title = 'ISO 225 khoá';
-select pg_temp.probe('iso_gv@iso-test.local', $q$select elearning_review_send('course', (select id from courses where title = 'ISO 225 khoá'))::text$q$, true);
-select pg_temp.chk('iso_gv', '225: khoá chờ duyệt thì không thêm bài', $q$insert into course_lessons (course_id, position, title, kind, body) select id, 2, 'ISO 225 bài 2', 'reading', 'y' from courses where title = 'ISO 225 khoá'$q$, 'ERR*');
-select pg_temp.chk('iso_so', '225: Sở chưa duyệt được khi trường chưa duyệt', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 225 khoá'), true)::text$q$, 'ERR');
-select pg_temp.probe('iso_admin@iso-test.local', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 225 khoá'), true)::text$q$, true);
-select pg_temp.chk('iso_gv', '225: trường duyệt → chuyển Sở / Phòng', $q$select review_step || '/' || status from courses where title = 'ISO 225 khoá'$q$, 'dept/draft');
-select pg_temp.chk('iso_so', '225: Sở có thông báo chờ duyệt', $q$select count(*) from notifications where user_id = auth.uid() and title like 'Chờ duyệt khoá học: "ISO 225%'$q$, '1');
-select pg_temp.chk('so_bn', '225: Sở khác không duyệt được', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 225 khoá'), true)::text$q$, 'ERR*');
-select pg_temp.probe('iso_so@iso-test.local', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 225 khoá'), true)::text$q$, true);
-select pg_temp.chk('iso_gv', '225: Sở duyệt → Đã ban hành', $q$select status from courses where title = 'ISO 225 khoá'$q$, 'published');
+select pg_temp.probe('iso_gv@iso-test.local', $q$insert into courses (org_id, title, status) values (my_org_id(), 'ISO 226 khoá', 'draft')$q$, true);
+insert into course_lessons (course_id, position, title, kind, body) select id, 1, 'ISO 226 bài', 'reading', 'x' from courses where title = 'ISO 226 khoá';
+select pg_temp.probe('iso_gv@iso-test.local', $q$select elearning_review_send('course', (select id from courses where title = 'ISO 226 khoá'))::text$q$, true);
+select pg_temp.chk('iso_gv', '226: khoá chờ duyệt thì không thêm bài', $q$insert into course_lessons (course_id, position, title, kind, body) select id, 2, 'ISO 226 bài 2', 'reading', 'y' from courses where title = 'ISO 226 khoá'$q$, 'ERR*');
+select pg_temp.chk('iso_so', '226: Sở chưa duyệt được khi trường chưa duyệt', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 226 khoá'), true)::text$q$, 'ERR');
+select pg_temp.probe('iso_admin@iso-test.local', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 226 khoá'), true)::text$q$, true);
+select pg_temp.chk('iso_gv', '226: trường duyệt → chuyển Sở / Phòng', $q$select review_step || '/' || status from courses where title = 'ISO 226 khoá'$q$, 'dept/draft');
+select pg_temp.chk('iso_so', '226: Sở có thông báo chờ duyệt', $q$select count(*) from notifications where user_id = auth.uid() and title like 'Chờ duyệt khoá học: "ISO 226%'$q$, '1');
+select pg_temp.chk('so_bn', '226: Sở khác không duyệt được', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 226 khoá'), true)::text$q$, 'ERR*');
+select pg_temp.probe('iso_so@iso-test.local', $q$select elearning_review_decide('course', (select id from courses where title = 'ISO 226 khoá'), true)::text$q$, true);
+select pg_temp.chk('iso_gv', '226: Sở duyệt → Đã ban hành', $q$select status from courses where title = 'ISO 226 khoá'$q$, 'published');
 -- Bản của KDI: duyệt theo chức vụ
 do $$ declare p uuid; begin
   insert into kdi_positions (name, sort) values ('ISO duyệt e-learning', 99) returning id into p;
   insert into kdi_position_members (position_id, user_id) select p, id from profiles where email = 'kdi@iso-test.local';
   update elearning_settings set kdi_review = true, kdi_positions = array[p] where org_id is null;
 end $$;
-select pg_temp.chk('kdi_el', '225: KDI bật duyệt: không ban hành thẳng', $q$insert into practice_exams (org_id, title, mode, criteria, status, shared) values (my_org_id(), 'ISO 225 KDI', 'random', '{"count":1}', 'published', true)$q$, 'ERR');
-select pg_temp.probe('kdi_el@iso-test.local', $q$insert into practice_exams (org_id, title, mode, criteria, shared) values (my_org_id(), 'ISO 225 KDI', 'random', '{"count":1}', true)$q$, true);
-select pg_temp.chk('admin_ph', '225: đề nháp dùng chung của KDI: trường không thấy', $q$select count(*) from practice_exams where title = 'ISO 225 KDI'$q$, '0');
-select pg_temp.probe('kdi_el@iso-test.local', $q$select elearning_review_send('exam', (select id from practice_exams where title = 'ISO 225 KDI'))::text$q$, true);
-select pg_temp.chk('kdi_el', '225: KDI không giữ chức vụ duyệt thì không duyệt', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 225 KDI'), true)::text$q$, 'ERR');
-select pg_temp.chk('kdi_el', '225: KDI không giữ chức vụ không đổi được thiết lập', $q$select elearning_kdi_review_save(false, '{}')::text$q$, 'ERR');
-select pg_temp.probe('kdi@iso-test.local', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 225 KDI'), true)::text$q$, true);
-select pg_temp.chk('admin_ph', '225: chức vụ duyệt → đề KDI tới trường', $q$select count(*) from practice_exams where title = 'ISO 225 KDI' and status = 'published'$q$, '1');
+select pg_temp.chk('kdi_el', '226: KDI bật duyệt: không ban hành thẳng', $q$insert into practice_exams (org_id, title, mode, criteria, status, shared) values (my_org_id(), 'ISO 226 KDI', 'random', '{"count":1}', 'published', true)$q$, 'ERR');
+select pg_temp.probe('kdi_el@iso-test.local', $q$insert into practice_exams (org_id, title, mode, criteria, shared) values (my_org_id(), 'ISO 226 KDI', 'random', '{"count":1}', true)$q$, true);
+select pg_temp.chk('admin_ph', '226: đề nháp dùng chung của KDI: trường không thấy', $q$select count(*) from practice_exams where title = 'ISO 226 KDI'$q$, '0');
+select pg_temp.probe('kdi_el@iso-test.local', $q$select elearning_review_send('exam', (select id from practice_exams where title = 'ISO 226 KDI'))::text$q$, true);
+select pg_temp.chk('kdi_el', '226: KDI không giữ chức vụ duyệt thì không duyệt', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 226 KDI'), true)::text$q$, 'ERR');
+select pg_temp.chk('kdi_el', '226: KDI không giữ chức vụ không đổi được thiết lập', $q$select elearning_kdi_review_save(false, '{}')::text$q$, 'ERR');
+select pg_temp.probe('kdi@iso-test.local', $q$select elearning_review_decide('exam', (select id from practice_exams where title = 'ISO 226 KDI'), true)::text$q$, true);
+select pg_temp.chk('admin_ph', '226: chức vụ duyệt → đề KDI tới trường', $q$select count(*) from practice_exams where title = 'ISO 226 KDI' and status = 'published'$q$, '1');
 update elearning_settings set creators = 'all', review = false, approver = 'school', kdi_review = false, kdi_positions = '{}' where org_id is null;
 delete from elearning_settings where org_id is not null and org_id in (select id from organizations where code in ('THCS-PH'));
 delete from kdi_positions where name = 'ISO duyệt e-learning';

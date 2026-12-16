@@ -1,4 +1,4 @@
--- 225: Quyền tạo và duyệt khoá học / đề luyện e-learning (chốt 16/12/2026, sau 224).
+-- 226 (trước đặt số 225, trùng 225_ph1_fixes nên chưa chạy được trên CSDL thật): Quyền tạo và duyệt khoá học / đề luyện e-learning (chốt 16/12/2026, sau 224).
 -- • Ai được tạo (KDI đặt mặc định ở Quy trình phê duyệt › Khoá học & đề luyện): Chỉ KDI · KDI và Sở / Phòng (mặc định) · Tất cả đơn vị.
 --   "Cho trường tự đặt" (mặc định bật): trường / Sở bật / tắt riêng quyền tạo và duyệt của mình, hoặc Bỏ để theo mặc định.
 --   Bị khoá quyền tạo: vẫn xem, giao nội dung của KDI / cấp trên và sửa, ra bản mới cho nội dung đã có; chỉ mất "+ Tạo".
@@ -10,7 +10,7 @@
 -- • Duyệt bản của KDI (mặc định tắt, như học liệu 198–199): chọn chức vụ KDI được duyệt; chức vụ gán ở Người dùng & vai trò › KDI.
 -- • Áp dụng cho bản nháp và bản đang soạn vn+1 (Nháp → Ban hành). Ngừng dùng ⇄ Dùng lại không qua duyệt.
 -- • Nội dung dùng chung của KDI / cấp trên: đơn vị khác chỉ thấy bản không phải nháp (bản nháp, chờ duyệt chỉ đơn vị soạn thấy).
--- Cần chạy sau 224.
+-- Cần chạy sau 225.
 
 -- ===== 1. Thiết lập: dòng hệ thống (org_id trống) + dòng riêng của đơn vị =====
 create table if not exists elearning_settings (
@@ -32,15 +32,15 @@ insert into elearning_settings (org_id, creators, allow_own, review, approver)
 select null, 'kdi_dept', true, true, 'school' where not exists (select 1 from elearning_settings where org_id is null);
 alter table elearning_settings enable row level security;   -- không có policy: đọc / ghi qua hàm
 revoke all on elearning_settings from anon, authenticated;
-comment on table elearning_settings is 'Quyền tạo và duyệt khoá học / đề luyện e-learning: dòng org_id trống là mặc định của KDI (225)';
+comment on table elearning_settings is 'Quyền tạo và duyệt khoá học / đề luyện e-learning: dòng org_id trống là mặc định của KDI (226)';
 
 -- Trạng thái duyệt của từng bản (status vẫn là draft tới khi ban hành)
 alter table practice_exams add column if not exists review text check (review in ('pending', 'returned'));
 alter table practice_exams add column if not exists review_step text check (review_step in ('school', 'dept', 'kdi'));
 alter table courses add column if not exists review text check (review in ('pending', 'returned'));
 alter table courses add column if not exists review_step text check (review_step in ('school', 'dept', 'kdi'));
-comment on column practice_exams.review is 'pending = chờ duyệt, returned = bị trả lại, trống = không trong lượt duyệt (225)';
-comment on column courses.review is 'pending = chờ duyệt, returned = bị trả lại, trống = không trong lượt duyệt (225)';
+comment on column practice_exams.review is 'pending = chờ duyệt, returned = bị trả lại, trống = không trong lượt duyệt (226)';
+comment on column courses.review is 'pending = chờ duyệt, returned = bị trả lại, trống = không trong lượt duyệt (226)';
 
 create table if not exists elearning_reviews (
   kind text not null check (kind in ('exam', 'course')),
@@ -57,7 +57,7 @@ create table if not exists elearning_reviews (
 );
 alter table elearning_reviews enable row level security;   -- đọc qua elearning_review_info
 revoke all on elearning_reviews from anon, authenticated;
-comment on table elearning_reviews is 'Lượt gửi duyệt gần nhất của đề luyện / khoá học, đường duyệt chốt lúc gửi, lý do trả lại (225)';
+comment on table elearning_reviews is 'Lượt gửi duyệt gần nhất của đề luyện / khoá học, đường duyệt chốt lúc gửi, lý do trả lại (226)';
 
 -- Quyền theo vai trò (dòng "E-learning & luyện thi" của ma trận)
 insert into role_permissions (role_id, module, can_view, can_detail, can_create, can_edit, can_delete, can_approve)

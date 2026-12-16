@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TrackChip } from '../../components/TrackName'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { loadFrame, type ProgramModule, type ProgramTopic, type ProgramPackage, type PackageItem, type PackageSkip } from '../../lib/programFrame'
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
 import { trackName } from '../../lib/stemTracks'
@@ -206,7 +206,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   const [items, setItems] = useState<Item[]>([])
   const [mode, setMode] = useState<'topic' | Kind>('topic')
   const [view, setView] = useState<Item | null>(null)
-  const loadCounts = () => supabase.from('program_topic_items').select('*').order('seq').then(({ data }) => {
+  const loadCounts = () => fetchAll(() => supabase.from('program_topic_items').select('*').order('seq').order('id')).then(({ data }) => {
     const rows = (data ?? []) as Item[]
     const m = new Map<string, Count>()
     for (const r of rows) { const c = m.get(r.topic_id) ?? { ...ZERO }; c[r.kind as keyof Count]++; m.set(r.topic_id, c) }

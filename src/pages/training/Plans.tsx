@@ -1,6 +1,6 @@
 // Phân hệ 1 — Kế hoạch đào tạo (084, 101). Khuôn Phân phối chương trình: khung phân loại (mặc định chỉ cấp Chương trình, cấu hình thêm cấp),
 // tạo kế hoạch ở trang riêng rồi soạn theo mục: 1 Chương trình → 2 Xếp lịch (ngày, giờ, địa điểm) → 3 Lịch đào tạo → 4 Gán trường.
-// Sau phát hành: gán trường → trường chọn nhà giáo, gửi danh sách → đơn vị lập kế hoạch duyệt hoặc trả lại.
+// Sau ban hành: gán trường → trường chọn nhà giáo, gửi danh sách → đơn vị lập kế hoạch duyệt hoặc trả lại.
 // TrainingPlansPage: KDI và Sở / Phòng (kế hoạch của đơn vị mình). SchoolTrainingAssigned: trường (kế hoạch được giao).
 import { useOrgFilter } from '../../components/OrgFilters'
 import { HeadAction } from '../../components/PageFrame'
@@ -72,7 +72,7 @@ function yearOptions() {
   const d = new Date(), y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1
   return [y - 1, y, y + 1, y + 2].map(a => `${a}-${a + 1}`)
 }
-/** Chương trình đào tạo đã phát hành, kèm phiên bản đã thay thế (kế hoạch cũ vẫn dùng): cây Môn → Nội dung, tổng giờ */
+/** Chương trình đào tạo đã ban hành, kèm phiên bản đã thay thế (kế hoạch cũ vẫn dùng): cây Môn → Nội dung, tổng giờ */
 function usePrograms() {
   const [list, setList] = useState<Prog[]>([])
   useEffect(() => {
@@ -340,7 +340,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   if (!p || !f) return <ElView back="Đợt đào tạo" onBack={onBack} title="Đang tải…">{msg && <p className="msg">{msg[0]}</p>}</ElView>
 
   const edit = can && p.pub_status === 'draft'
-  // Bản nháp mở thẳng chế độ soạn; đã phát hành mở chế độ xem, bấm bút để sửa lịch
+  // Bản nháp mở thẳng chế độ soạn; đã ban hành mở chế độ xem, bấm bút để sửa lịch
   const editing = editSt ?? edit
   const editSched = can && p.pub_status !== 'archived'
   // Duyệt / từ chối đăng ký của GV (đơn vị tổ chức): danh sách chờ duyệt và danh sách chờ chỗ
@@ -376,7 +376,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const enrOf = (org: string) => enr.filter(e => e.teachers?.org_id === org)
   const planUnitCount = items.reduce((a, i) => { const g = progs.find(x => x.id === i.program_id); if (!g) return a
     return a + g.subjects.flatMap(sj => sj.contents).filter(c => !i.units || i.units.includes(c.id)).length }, 0)
-  // Chuyển chương trình trong kế hoạch sang phiên bản phát hành mới nhất (126)
+  // Chuyển chương trình trong kế hoạch sang phiên bản ban hành mới nhất (126)
   const upgrade = async (i: Item) => {
     const n = newerOf(i); if (!n) return
     if (!confirm(`Chuyển "${i.training_programs?.title ?? n.title}" trong kế hoạch sang phiên bản v${n.version_no}?\n\nNội dung đã chọn, buổi đã xếp và nội dung nhà giáo đăng ký được nối sang nội dung cùng tên của v${n.version_no}. Nội dung không còn trong v${n.version_no} sẽ bỏ khỏi lựa chọn; buổi của nội dung đó giữ nguyên nhưng không gắn nội dung.`)) return
@@ -475,8 +475,8 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         editing && edit && infoDirty && { key: 'info', label: 'Lưu thông tin', kind: 'primary', rank: 1, disabled: !f.name.trim() || badDates(f) || busy,
           onClick: () => run(supabase.from('training_plans').update(toRow(f)).eq('id', p.id), 'Đã lưu thông tin.') },
         editing && editSched && { key: 'save', label: busy ? 'Đang lưu…' : 'Lưu lịch', kind: sched.dirty ? 'primary' : undefined, rank: 1, disabled: !sched.dirty || busy, onClick: saveSched },
-        can && p.pub_status === 'draft' && { key: 'pub', label: 'Phát hành', kind: 'primary', rank: 1, disabled: warn.length > 0 || scErr.length > 0 || busy,
-          title: warn.length ? 'Chưa phát hành được: ' + warn.join('; ') : scErr.length ? 'Lịch còn lỗi' : undefined, onClick: () => setStatus('published', `Đã phát hành ${p.plan_code}.`) },
+        can && p.pub_status === 'draft' && { key: 'pub', label: 'Ban hành', kind: 'primary', rank: 1, disabled: warn.length > 0 || scErr.length > 0 || busy,
+          title: warn.length ? 'Chưa ban hành được: ' + warn.join('; ') : scErr.length ? 'Lịch còn lỗi' : undefined, onClick: () => setStatus('published', `Đã ban hành ${p.plan_code}.`) },
         can && p.pub_status === 'published' && { key: 'assign', label: 'Gán trường', kind: 'primary', onClick: () => setAssign(true) },
         can && p.pub_status === 'published' && !p.closed_at && { key: 'close', label: 'Kết thúc đợt', rank: 4, onClick: closePlan },
         can && !!p.closed_at && { key: 'reopen', label: 'Mở lại đợt', rank: 4, onClick: reopenPlan },
@@ -501,7 +501,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     {!editing && p.note && <div className="distforrow"><span className="distforlab">Ghi chú</span><span className="distforpath" style={{ whiteSpace: 'pre-wrap' }}>{p.note}</span></div>}
   </div>
 
-  const schools = p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa phát hành đợt.</p> : <div style={{ display: 'grid', gap: 12 }}>
+  const schools = p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa ban hành đợt.</p> : <div style={{ display: 'grid', gap: 12 }}>
       <SelfRegister p={p} can={can} regs={regs} orgs={orgs} names={names} onSave={(v, ok) => run(supabase.from('training_plans').update(v).eq('id', p.id), ok)}
         onInvite={() => load()} onReview={reviewReg} />
       <Capacity p={p} can={can} enr={enr.length} regs={regs} orgs={orgs} names={names}
@@ -527,7 +527,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         <h3 className="tptabh">{tabBar}{tab === 'reg' && can && p.pub_status === 'published' && !p.closed_at && <><span className="sp" /><button type="button" className="primary ttadd" onClick={() => setAdding(true)}>+ Thêm giáo viên</button></>}</h3>
         {tab === 'reg' && schools}
         {tab === 'exams' && <PlanExams planId={p.id} planOrg={p.org_id} items={items} can={can && !p.closed_at && p.pub_status !== 'archived'} />}
-        {tab === 'results' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa phát hành đợt.</p>
+        {tab === 'results' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa ban hành đợt.</p>
           : <>
             <div className="ptbar"><span className="sub">Cách tính kết quả:</span>
               {can && !p.closed_at ? <StatusSwitch now={p.result_source === 'manual' ? 'Nhập tay / Excel' : 'Tự tính'} onError={m => setMsg([errText(m), true])}
@@ -546,7 +546,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   return <div className="panel distpanel">
     {head}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {edit && warn.length > 0 && <p className="warnline">Chưa phát hành được: {warn.join('; ')}.</p>}
+    {edit && warn.length > 0 && <p className="warnline">Chưa ban hành được: {warn.join('; ')}.</p>}
     {forStrip}
     <details className="panel tpinfo" open={!p.year_name}>
       <summary><b>Thông tin đợt</b>{infoDirty && <small className="distunsaved"> · chưa lưu</small>}</summary>
@@ -562,14 +562,14 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
       <h3><i>1</i>Chương trình <small className="sub">{items.length} chương trình · {num(totalHours)} giờ{totalQuota ? ` · chỉ tiêu ${totalQuota} GV` : ''}</small></h3>
       <div className={edit ? "tppick" : ""}>
         {edit && <div>
-          <p className="distpickhead"><b>Chương trình đào tạo đã phát hành</b> <span className="sub">{lvl ? `ưu tiên chương trình dùng cho ${cls.path(p.node_id).find(n => n.edu_level)?.name}` : 'tick để thêm vào kế hoạch'}</span></p>
+          <p className="distpickhead"><b>Chương trình đào tạo đã ban hành</b> <span className="sub">{lvl ? `ưu tiên chương trình dùng cho ${cls.path(p.node_id).find(n => n.edu_level)?.name}` : 'tick để thêm vào kế hoạch'}</span></p>
           {[...progs].filter(g => g.status === 'published').sort((a, b) => Number(fits(b)) - Number(fits(a))).map(g => { const on = items.some(i => i.program_id === g.id)
             return <div key={g.id} className={'distprogcard' + (on ? ' on' : '') + (fits(g) ? '' : ' off')}>
               <label className="distproghead"><input type="checkbox" checked={on} onChange={() => toggleProg(g, !on)} />
                 <span>{g.ct_code && <Chip tone="ct">{g.ct_code}</Chip>} <b>{g.code} · {g.title}</b><br />
                   <small className="sub">{g.subjects.length} môn · {g.subjects.reduce((a, sj) => a + sj.contents.length, 0)} nội dung · {num(g.hours)} giờ{!fits(g) ? ' · khác cấp học' : ''}</small></span></label>
             </div> })}
-          {!progs.some(g => g.status === 'published') && <p className="sub">Chưa có chương trình đào tạo nào được phát hành.</p>}
+          {!progs.some(g => g.status === 'published') && <p className="sub">Chưa có chương trình đào tạo nào được ban hành.</p>}
         </div>}
         <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
           <div className="wrap"><table className="libtable">
@@ -577,7 +577,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
             <tbody>{items.map((i, k) => <tr key={i.program_id}>
               <td>{k + 1}</td>
               <td style={{ whiteSpace: 'normal' }}><i className="tpdot" style={{ background: colorOf(k) }} /><b>{i.training_programs?.title ?? '—'}</b><br /><small className="sub">{[i.training_programs?.code, verOf(i), i.training_programs?.ct_code].filter(Boolean).join(' · ')}</small>
-                {newerOf(i) && <div className="tpnewer"><small className={p.pub_status === 'draft' ? 'holwarn' : 'sub'}>Đã có phiên bản mới v{newerOf(i)!.version_no}. Kế hoạch vẫn dùng v{progs.find(x => x.id === i.program_id)?.version_no} bình thường{p.pub_status === 'draft' ? ', nhưng cần chuyển sang bản mới trước khi phát hành' : ''}.</small>
+                {newerOf(i) && <div className="tpnewer"><small className={p.pub_status === 'draft' ? 'holwarn' : 'sub'}>Đã có phiên bản mới v{newerOf(i)!.version_no}. Kế hoạch vẫn dùng v{progs.find(x => x.id === i.program_id)?.version_no} bình thường{p.pub_status === 'draft' ? ', nhưng cần chuyển sang bản mới trước khi ban hành' : ''}.</small>
                   {can && p.pub_status !== 'archived' && !p.closed_at && <button type="button" disabled={busy} onClick={() => upgrade(i)}>Chuyển sang v{newerOf(i)!.version_no}</button>}</div>}
                 <UnitPick prog={progs.find(x => x.id === i.program_id)} value={i.units ?? null} edit={edit} onSave={v => patchItem(i, { units: v })} /></td>
               <td>{num(hoursOf(i))}</td>
@@ -822,7 +822,7 @@ function SelfRegister({ p, can, regs, orgs, names, onSave, onInvite, onReview }:
       </table></div>
     </>}
     <small className="sub">Nhà giáo đăng ký ở mục Đăng ký đào tạo (hoặc bấm link mời). Hệ thống kiểm tra hạn đăng ký, chương trình tiên quyết, chỉ tiêu của trường và trùng lịch;
-      nội dung đã đạt ở kế hoạch trước được đề xuất miễn. Trường gửi danh sách duyệt như thường lệ.{p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy kế hoạch sau khi phát hành và gán trường.' : ''}</small>
+      nội dung đã đạt ở kế hoạch trước được đề xuất miễn. Trường gửi danh sách duyệt như thường lệ.{p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy kế hoạch sau khi ban hành và gán trường.' : ''}</small>
   </section>
 }
 
@@ -1033,9 +1033,9 @@ export function SchoolTrainingAssigned({ orgId }: { orgId: string }) {
         { key: 't', label: 'Thời gian', text: r => span(r.training_plans!), cell: r => span(r.training_plans!) || '—' },
         { key: 'g', label: 'Chương trình', text: r => items.filter(i => i.plan_id === r.plan_id).map(i => i.training_programs?.title).join('; '),
           cell: r => { const t = items.filter(i => i.plan_id === r.plan_id).sort((a, b) => a.seq - b.seq).map(i => i.training_programs?.title ?? '—'); return <span title={t.join('\n')}>{t[0] ?? '—'}{t.length > 1 ? ` +${t.length - 1}` : ''}</span> } },
-        { key: 'c', label: 'Nhà giáo / chỉ tiêu', text: r => String(enr.filter(e => e.plan_id === r.plan_id && e.teachers?.org_id === r.org_id).length), cell: r => {
+        { key: 'c', label: 'Nhà giáo / chỉ tiêu', text: r => String(modeOf(r, r.training_plans!.record_mode) === 'count' ? r.headcount ?? 0 : enr.filter(e => e.plan_id === r.plan_id && e.teachers?.org_id === r.org_id).length), cell: r => {
           const p = r.training_plans!, c = enr.filter(e => e.plan_id === r.plan_id && e.teachers?.org_id === r.org_id).length, pd = pend.filter(x => x.plan_id === r.plan_id && x.org_id === r.org_id).length
-          const n2 = r.record_mode === 'count' ? r.headcount ?? 0 : c
+          const n2 = modeOf(r, p.record_mode) === 'count' ? r.headcount ?? 0 : c
           return <span className="nowrap" title={p.self_register && !pd ? `Mở tự đăng ký${p.register_until ? ` đến ${day(p.register_until)}` : ''}` : undefined}>{n2}{r.quota != null && ` / ${r.quota}`} GV{pd > 0 && <> <Chip tone="warn">{pd} chờ duyệt</Chip></>}</span> } },
         { key: 's', label: 'Trạng thái', text: r => ORG_ST[r.status][0], cell: r => <span title={r.status === 'returned' && r.note ? `Lý do: ${r.note}` : undefined}><Chip tone={ORG_ST[r.status][1]}>{ORG_ST[r.status][0]}</Chip></span> },
       ]} />}

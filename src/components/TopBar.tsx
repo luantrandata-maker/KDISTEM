@@ -123,7 +123,7 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
         if (['district', 'department'].includes(data.type)) out.push({ id: data.id, name: data.name })
         pid = data.parent_id
       }
-      const { data: m } = await supabase.from('memberships').select('profiles(full_name), roles!inner(key)').eq('org_id', testOrg).eq('roles.key', 'principal')
+      const { data: m } = await supabase.from('memberships').select('profiles!memberships_user_id_fkey(full_name), roles!inner(key)').eq('org_id', testOrg).eq('roles.key', 'principal')
       const names = ((m ?? []) as unknown as { profiles: { full_name: string } | null }[]).map(x => x.profiles?.full_name).filter((x): x is string => !!x && x !== name)
       if (!off) { setUps(out); setBgh(names.join(', ')) }
     })()

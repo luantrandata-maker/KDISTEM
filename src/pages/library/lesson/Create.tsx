@@ -115,7 +115,7 @@ export function CreateLesson({ orgId, programs, subjectsOf, program, subject, pr
   const status = <>{busy && <p className="sub" role="status">{busy}</p>}{err && <p className="msg">{err}</p>}</>
 
   if (step === 'menu') return (
-    <Modal title={head} sub={pickPlace ? (tr ? 'Chọn chương trình đào tạo, nội dung rồi chọn cách nhập. Bài giảng mới là bản nháp, chưa phát hành.' : 'Chọn chương trình, môn rồi chọn cách nhập. Bài học mới là bản nháp, chưa phát hành.') : crumb} onClose={onClose} foot={<button type="button" onClick={onClose}>Huỷ</button>}>
+    <Modal title={head} sub={pickPlace ? (tr ? 'Chọn chương trình đào tạo, nội dung rồi chọn cách nhập. Bài giảng mới là bản nháp, chưa ban hành.' : 'Chọn chương trình, môn rồi chọn cách nhập. Bài học mới là bản nháp, chưa ban hành.') : crumb} onClose={onClose} foot={<button type="button" onClick={onClose}>Huỷ</button>}>
       {pickPlace && place}
       <div className="lways">
         {([['upload', 'Tải giáo án từ nguồn', 'Tệp Word (.docx), bài giảng PowerPoint. Hệ thống tách thành bộ học liệu 5 thẻ.'],
@@ -208,7 +208,7 @@ export function CreateLesson({ orgId, programs, subjectsOf, program, subject, pr
   const issues = [...(docx?.res.kit.issues ?? []), ...(pptx?.res.kit.issues ?? [])]
   const dup = same(title)
   return (
-    <Modal wide title={L('Tài liệu bài học')} sub="Tải giáo án Word để hệ thống tách thành bộ học liệu 5 thẻ. Dữ liệu chỉ lưu khi bấm lưu, không tự phát hành." onClose={onClose}
+    <Modal wide title={L('Tài liệu bài học')} sub="Tải giáo án Word để hệ thống tách thành bộ học liệu 5 thẻ. Dữ liệu chỉ lưu khi bấm lưu, không tự ban hành." onClose={onClose}
       foot={<><button type="button" className="primary" disabled={!!busy || !(docx || pptx)} onClick={() => save([docx, pptx].filter(Boolean) as Parsed[], title)}>Lưu bản tách nháp</button></>}>
       <div className="lsrc" role="tablist">
         <button type="button" role="tab" aria-selected="true" className="on"><b>Tệp giáo án (.docx)</b><small>Đọc theo mẫu giáo án KDI, không dùng AI</small></button>

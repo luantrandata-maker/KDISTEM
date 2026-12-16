@@ -15,7 +15,7 @@ import { ColFilter, DataTable } from '../components/DataTable'
 import { ElView, HeadSave } from '../components/ElView'
 import { HeadAction } from '../components/PageFrame'
 import { PPCT_OPEN, takeCtgdOpen } from './ppct/openTarget'
-import { ORG_STATUS, loadOrgPlans, loadSlots, slotKey } from './ppct/org'
+import { ORG_STATUS, loadOrgPlans, loadSlots, planSt, slotKey } from './ppct/org'
 import '../styles/ppct.css'
 import { ORDER, PpctBar, ppctText, type GradeSt } from './ppct/PpctBar'
 import { ApplyTag } from '../components/ApplyTag'
@@ -131,7 +131,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
       const pl = new Map(p.plans.map(x => [slotKey(x), x]))
       const m = new Map<string, GradeSt[]>()
       for (const x of s.slots) { const y = pl.get(slotKey(x))
-        m.set(x.org_id, [...(m.get(x.org_id) ?? []), { grade: x.grade, status: y?.status ?? 'none', pkg: x.package_id, at: y?.updated_at }]) }
+        m.set(x.org_id, [...(m.get(x.org_id) ?? []), { grade: x.grade, status: planSt(y), pkg: x.package_id, at: y?.updated_at }]) }
       setPpct(m)
     })
   }, [year])

@@ -97,7 +97,7 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
     <DataTable id="training-results-plans" fit rows={rows} rowKey={p => p.id} cols={resCols} empty={empty} left={left} right={right} tree={tree} onRow={p => setOpen(p.id)} noun="đợt" />
   return <>
     <StatCards items={[
-      { icon: 'layers', value: plans ? list.length : '…', label: 'Đợt đã phát hành' },
+      { icon: 'layers', value: plans ? list.length : '…', label: 'Đợt đã ban hành' },
       { icon: 'users', value: tot.n, label: 'Lượt nhà giáo ghi danh' },
       { icon: 'checkCircle', tone: 'good', value: tot.pass, label: 'Đạt', sub: `${tot.n ? Math.round(tot.pass * 100 / tot.n) : 0}% · ${Math.max(0, tot.n - tot.pass - tot.fail)} chờ kết luận` },
       { icon: 'award', tone: 'good', value: tot.cert, label: 'Chứng chỉ đã cấp' },
@@ -107,9 +107,9 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
       ? <>
         <div className="bar"><button type="button" onClick={() => setTab('list')}>‹ Tất cả đợt</button></div>
         <ClsTree scope="training" items={list} header={() => <>{ofl.node(plans.map(p => p.org_id))}</>}>
-          {rows => table(rows, 'Không có đợt đã phát hành trong mục này.')}</ClsTree></>
+          {rows => table(rows, 'Không có đợt đã ban hành trong mục này.')}</ClsTree></>
       : <>
-        {table(found, 'Chưa có đợt đào tạo đã phát hành.', <>
+        {table(found, 'Chưa có đợt đào tạo đã ban hành.', <>
           <input placeholder="Tìm mã, tên đợt…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đợt" />
           <MoreFilters active={ofl.active}>{ofl.node(plans.map(p => p.org_id))}</MoreFilters></>,
           <button type="button" onClick={() => setTab('tree')}>Theo khung phân loại</button>,

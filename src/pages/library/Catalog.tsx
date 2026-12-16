@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, fetchAll } from '../../lib/supabase'
 import { openFile } from '../../lib/files'
 import { useStemTracks } from '../../lib/stemTracks'
 import { trackName } from '../../lib/stemTracks'
@@ -62,7 +62,7 @@ export function LibraryCatalog({ orgId }: { orgId: string | null }) {
   const [kind, setKind] = useState<Kind>('plan')
   const [view, setView] = useState<Row | null>(null)
   const [topic, setTopic] = useState<ProgramTopic | null>(null)
-  useEffect(() => { supabase.from('program_topic_items').select('*').order('seq').then(({ data }) => setItems((data ?? []) as Row[])) }, [rk])
+  useEffect(() => { fetchAll(() => supabase.from('program_topic_items').select('*').order('seq').order('id')).then(({ data }) => setItems((data ?? []) as Row[])) }, [rk])
 
   const topicOf = useMemo(() => new Map(usable.map(t => [t.id, t])), [usable])
   const mine = items.filter(i => topicOf.has(i.topic_id))

@@ -74,7 +74,8 @@ export function TrainingPkgPage({ view, go }: { view?: 'school' | 'dept'; go?: (
   const [prog, setProg] = useState<string | null>(null)   // trang chương trình đầy đủ (đề cuối khoá, khung đánh giá, chứng nhận)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const stemRows = usePackageSchoolRows(currentYear())
-  const totSchools = new Set(stemRows.filter(x => x.package_id).map(x => x.org_id)).size
+  // Mẫu số: trường đang dùng gói STEM và trường đã có đợt (trường chưa có gói vẫn vào đợt được), nên tỉ lệ không vượt 100%
+  const totSchools = new Set([...stemRows.filter(x => x.package_id).map(x => x.org_id), ...[...trained.values()].flatMap(s => [...s])]).size
   useEffect(() => { if (!ro) supabase.rpc('training_program_can_create').then(({ data }) => setAdmin(!!data)) }, [ro])
   useEffect(() => {
     let off = false

@@ -234,7 +234,7 @@ export async function chotCard(orgId: string, row: KitRow, kit0: KitData, card: 
   return r.error ? { error: errMsg(r.error.message) } : {}
 }
 
-/** Phát hành bộ học liệu: phát hành luôn giáo án, bài giảng, học liệu nháp và định mức của bài */
+/** Ban hành bộ học liệu: ban hành luôn giáo án, bài giảng, học liệu nháp và định mức của bài */
 export async function publishKit(orgId: string, row: KitRow, note: string | null, store: KitStore = 'library'): Promise<{ version?: number; error?: string }> {
   if (store === 'training') {
     const t = await supabase.rpc('training_lesson_publish', { p_id: row.id })

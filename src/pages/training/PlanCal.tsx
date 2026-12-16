@@ -25,7 +25,7 @@ export function PlanCal({ plans, onOpen, label }: { plans: TPlan[]; onOpen: (id:
     return new Date(from(next) + 'T00:00')
   })
   const today = ymd(new Date())
-  // Chú thích màu kiêm bộ lọc trạng thái phát hành
+  // Chú thích màu kiêm bộ lọc trạng thái ban hành
   const [stF, setStF] = useState<'' | 'published' | 'draft' | 'archived'>('')
   const shift = (k: number) => setAnchor(a => view === 'week' ? new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7 * k) : view === 'month' ? new Date(a.getFullYear(), a.getMonth() + k, 1) : new Date(a.getFullYear() + k, a.getMonth(), 1))
   const fill = useFillRest(true)
@@ -68,7 +68,7 @@ export function PlanCal({ plans, onOpen, label }: { plans: TPlan[]; onOpen: (id:
           <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
       </div>
       <div className="tplegf" role="group" aria-label="Lọc theo trạng thái">
-        {([['', 'Tất cả'], ['published', 'Đã phát hành'], ['draft', 'Nháp'], ['archived', 'Ngừng dùng']] as const).map(([k, l]) =>
+        {([['', 'Tất cả'], ['published', 'Đã ban hành'], ['draft', 'Nháp'], ['archived', 'Ngừng dùng']] as const).map(([k, l]) =>
           <button key={l} type="button" className={'tplegb' + (stF === k ? ' on' : '')} aria-pressed={stF === k} onClick={() => setStF(k)}>
             {k && <i className={TONE[k]} />}{l} <b>{k ? inRange.filter(p => p.pub_status === k).length : inRange.length}</b></button>)}
         <small className="sub">trong {({ week: 'tuần', month: 'tháng', year: 'năm' })[view]}</small></div>

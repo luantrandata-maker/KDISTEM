@@ -1,4 +1,4 @@
-// Trang bài học theo video demo (23/10): bộ học liệu 5 thẻ, mỗi thẻ xem / cập nhật / chốt nội dung; đủ 5 thẻ thì phát hành.
+// Trang bài học theo video demo (23/10): bộ học liệu 5 thẻ, mỗi thẻ xem / cập nhật / chốt nội dung; đủ 5 thẻ thì ban hành.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DetailHead } from '../../../components/DetailHead'
 import { MoreMenu } from '../../../components/MoreMenu'
@@ -18,7 +18,7 @@ import { GradeChecks, SubjectPicker, gradeList } from '../../../components/Picke
 import { Icon } from '../../../components/Icon'
 
 type Fields = { title: string; subject: string; grades: string; periods: string; program_id: string; prog_subject: string }
-const STATUS: Record<KitRow['status'], [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã phát hành', 'good'], archived: ['Đã thu hồi', 'off'], inactive: ['Ngừng dùng', 'off'] }
+const STATUS: Record<KitRow['status'], [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã ban hành', 'good'], archived: ['Đã thu hồi', 'off'], inactive: ['Ngừng dùng', 'off'] }
 /** Cách gọi theo nơi dùng: bài học (Học liệu) hay bài giảng đào tạo */
 export type KitTerms = { noun: string; program: string; progSubject: string; per: string; catalogDocs: boolean }
 export const LIB_TERMS: KitTerms = { noun: 'bài học', program: 'Chương trình', progSubject: 'Môn học trong chương trình', per: 'tiết', catalogDocs: true }
@@ -69,7 +69,7 @@ export function LessonPage({ orgId, id, programs, subjectsOf, code, onBack, onCh
   if (err) return <p className="msg">{err}</p>
   if (!row) return <p className="sub">Đang tải…</p>
   const checked = row.content.checked ?? []
-  // Bài giảng đào tạo (105): Kho hoạt động tuỳ chọn, phát hành chỉ cần chốt 4 thẻ còn lại
+  // Bài giảng đào tạo (105): Kho hoạt động tuỳ chọn, ban hành chỉ cần chốt 4 thẻ còn lại
   const NEED = store === 'training' ? CARDS.filter(c => c.k !== 'bank') : CARDS
   const needDone = NEED.filter(c => checked.includes(c.k)).length
   const prog = programs.find(p => p.id === row.program_id)
@@ -148,7 +148,7 @@ export function LessonPage({ orgId, id, programs, subjectsOf, code, onBack, onCh
     const next = [...NEED.slice(i + 1), ...NEED.slice(0, Math.max(i, 0))].find(c => !done.includes(c.k))
     setDraft(null); setFields(null)
     if (next) { setEdit(next.k); setTab(next.k); setMsg(`Đã lưu và chốt thẻ ${CARDS.find(c => c.k === card)!.no}. Đang mở thẻ ${next.no}.`) }
-    else { setEdit(null); setMsg(`Đã lưu và chốt thẻ ${CARDS.find(c => c.k === card)!.no}. Đủ thẻ để phát hành.`) }
+    else { setEdit(null); setMsg(`Đã lưu và chốt thẻ ${CARDS.find(c => c.k === card)!.no}. Đủ thẻ để ban hành.`) }
     reload()
   }
   async function chotRest() {
@@ -170,16 +170,16 @@ export function LessonPage({ orgId, id, programs, subjectsOf, code, onBack, onCh
     const note = ask ? prompt('Ghi chú cho bản cập nhật (trường đã dùng sẽ thấy):', '') : null
     if (note === null && ask) return
     const rest = NEED.filter(c => !checked.includes(c.k))
-    if (rest.length && !confirm(`Còn ${rest.length} thẻ chưa chốt (${rest.map(c => c.no).join(', ')}). Chốt luôn các thẻ này rồi phát hành?`)) return
+    if (rest.length && !confirm(`Còn ${rest.length} thẻ chưa chốt (${rest.map(c => c.no).join(', ')}). Chốt luôn các thẻ này rồi ban hành?`)) return
     setMsg('')
     if (rest.length && !(await chotMany(rest.map(c => c.k)))) return
-    setBusy('Đang phát hành…')
+    setBusy('Đang ban hành…')
     let cur: KitRow
     try { cur = rest.length ? await fresh() : row! } catch (e) { setBusy(''); return setMsg(e instanceof Error ? e.message : String(e)) }
     const r = await publishKit(orgId, cur, note, store)
     setBusy('')
     if (r.error) return setMsg(r.error)
-    setMsg(`Đã phát hành ${store === 'training' ? T.noun : 'bộ học liệu'} (v${r.version}).`); reload()
+    setMsg(`Đã ban hành ${store === 'training' ? T.noun : 'bộ học liệu'} (v${r.version}).`); reload()
   }
   /** Áp dụng phần đọc được từ file vào các thẻ: thẻ được điền chuyển về "Cần kiểm tra" */
   async function apply(res: ParseResult, cards: KitCard[], docs: KDoc[] = []) {
@@ -238,7 +238,7 @@ export function LessonPage({ orgId, id, programs, subjectsOf, code, onBack, onCh
               <small className="sub lmenuhint">Thẻ được điền từ file chuyển về “Cần kiểm tra”.</small>
             </MoreMenu>
             <button type="button" className="primary" disabled={!!busy || !!edit} onClick={publish}
-              title={needDone < NEED.length ? `Còn ${NEED.length - needDone} thẻ${store === 'training' ? ' bắt buộc' : ''} chưa chốt: bấm để chốt luôn rồi phát hành` : 'Có thể cập nhật lại sau khi phát hành.'}>{row.status === 'published' ? 'Phát hành bản cập nhật' : store === 'training' ? 'Phát hành bài giảng' : 'Phát hành bộ học liệu'}</button>
+              title={needDone < NEED.length ? `Còn ${NEED.length - needDone} thẻ${store === 'training' ? ' bắt buộc' : ''} chưa chốt: bấm để chốt luôn rồi ban hành` : 'Có thể cập nhật lại sau khi ban hành.'}>{row.status === 'published' ? 'Ban hành bản cập nhật' : store === 'training' ? 'Ban hành bài giảng' : 'Ban hành bộ học liệu'}</button>
           </div>
         </div>
       </div>

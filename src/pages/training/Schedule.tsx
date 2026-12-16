@@ -197,7 +197,7 @@ export function TrainingCalendarPage({ orgId, online = false }: { orgId: string;
         {can && <>
         <button type="button" onClick={() => { setMsg(null); setOpen({ kind: 'new' }) }} disabled={!plans?.length}>Thêm buổi</button>
         <button type="button" className="primary" onClick={() => { setMsg(null); setOpen({ kind: 'auto' }) }} disabled={!plans?.length}>Xếp lịch từ đợt</button></>}</>}
-      empty={rows.length ? 'Không có buổi nào khớp bộ lọc.' : plans.length ? 'Chưa có buổi nào.' : 'Chưa có đợt nào đã phát hành.'}
+      empty={rows.length ? 'Không có buổi nào khớp bộ lọc.' : plans.length ? 'Chưa có buổi nào.' : 'Chưa có đợt nào đã ban hành.'}
       cols={[
         { key: 'title', label: 'Buổi đào tạo', fixed: true, text: s => `${s.title} ${pl(s.plan_id)?.plan_code ?? ''} ${pl(s.plan_id)?.name ?? ''}`, cell: s => { const p = pl(s.plan_id)
           return <button type="button" className="namelink" title={[sinfo(s).programs.join('; '), all && orgName(p?.org_id), p?.plan_code, p?.name].filter(Boolean).join(' · ')} onClick={e => { e.stopPropagation(); setMsg(null); setOpen({ kind: 'sess', id: s.id }) }}>{s.title}</button> } },
@@ -482,7 +482,7 @@ function SessionForm({ orgId, plans, initial, onBack, onDone }: { orgId: string;
 type CUnit = { id: string; program_id: string; parent_id: string | null; title: string; hours: number; mode: Mode | null; has_test: boolean; detail: Detail | null }
 type CProg = { id: string; code: string | null; title: string; version_no: number; status: string; builder: string | null; pass_score: number | null }
 type CLesson = { id: string; org_id: string; title: string; status: string; author: string | null; updated_at: string }
-const LST: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã phát hành', 'good'], inactive: ['Ngừng dùng', 'off'] }
+const LST: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã ban hành', 'good'], inactive: ['Ngừng dùng', 'off'] }
 function SessionContent({ unitId, can, onOpen, label = 'Nội dung đào tạo' }: { unitId: string | null; label?: string; can: boolean; onOpen: (v: { lesson: string; org: string } | { detail: CUnit; crumb: string }) => void }) {
   const [d, setD] = useState<{ u: CUnit; subj: string | null; prog: CProg | null; lessons: CLesson[] } | null | 'none'>(null)
   useEffect(() => {
@@ -519,7 +519,7 @@ function SessionContent({ unitId, can, onOpen, label = 'Nội dung đào tạo' 
           {d.lessons.length ? <ul className="sesslessons">{d.lessons.map(l => <li key={l.id}>
             <span>{l.title}{l.author && <small className="sub"> · {l.author}</small>} {can && <Chip tone={LST[l.status]?.[1]}>{LST[l.status]?.[0] ?? l.status}</Chip>}</span>
             <button type="button" className="primary" onClick={() => onOpen({ lesson: l.id, org: l.org_id })}>Xem bài giảng</button></li>)}</ul>
-            : <p className="sub" style={{ margin: '4px 0 0' }}>Nội dung này chưa có bài giảng{can ? ' đã soạn. Soạn ở Học liệu đào tạo › Bài giảng, chọn đúng chương trình và nội dung.' : ' đã phát hành.'}</p>}
+            : <p className="sub" style={{ margin: '4px 0 0' }}>Nội dung này chưa có bài giảng{can ? ' đã soạn. Soạn ở Học liệu đào tạo › Bài giảng, chọn đúng chương trình và nội dung.' : ' đã ban hành.'}</p>}
         </div>
       </>}
   </section>

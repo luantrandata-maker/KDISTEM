@@ -224,7 +224,7 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
       : <input key={u.id + val} className="slcell" data-gc={key} data-gr={u.id} defaultValue={val} inputMode={key === 'hours' ? 'decimal' : undefined} aria-label={`${key === 'title' ? 'Tên' : 'Số giờ'} ${u.title}`}
           onBlur={e => save(e.target.value)} />
   }
-  const kitChip = (u: TUnit) => { const k = kit.get(u.id); return k === 'published' ? <span className="gpill good">Đã phát hành</span> : k ? <span className="gpill warn">Đang soạn</span> : <span className="gpill warn">Chưa có</span> }
+  const kitChip = (u: TUnit) => { const k = kit.get(u.id); return k === 'published' ? <span className="gpill good">Đã ban hành</span> : k ? <span className="gpill warn">Đang soạn</span> : <span className="gpill warn">Chưa có</span> }
   const noOf = (r: CRow) => inSel.indexOf(r) + 1
   const tcols: Col<CRow>[] = [
     { key: 'no', label: '#', thClass: 'c-no', fixed: true, cell: r => <span className="sub">{noOf(r)}</span> },
@@ -239,7 +239,7 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
       ? <select className="slcell" value={r.u.mode ?? ''} aria-label={`Hình thức ${r.u.title}`} onChange={e => upd(r.u, { mode: (e.target.value || null) as TUnit['mode'] })}>
           <option value="">{MODE[programMode]} (theo CT)</option><option value="online">Trực tuyến</option><option value="offline">Trực tiếp</option></select>
       : r.u.mode ? MODE[r.u.mode] : <small className="sub">{MODE[programMode]}</small> },
-    { key: 'mat', label: 'Học liệu', thClass: 'c-mat', off: true, text: r => kit.get(r.u.id) === 'published' ? 'Đã phát hành' : kit.get(r.u.id) ? 'Đang soạn' : 'Chưa có',
+    { key: 'mat', label: 'Học liệu', thClass: 'c-mat', off: true, text: r => kit.get(r.u.id) === 'published' ? 'Đã ban hành' : kit.get(r.u.id) ? 'Đang soạn' : 'Chưa có',
       cell: r => <button type="button" className="slopen" onClick={() => onOpen(r.u.id)} title={editable ? 'Soạn nội dung: bài giảng, tài liệu, hoạt động, bài test' : 'Xem nội dung'}>{kitChip(r.u)}<span className="slmore">{editable ? 'Soạn ›' : 'Xem ›'}</span></button> },
     ...(editable ? [{ key: 'act', label: '', thClass: 'c-act', fixed: true, cell: (r: CRow) =>
       <span className="slact"><span className="sldrag" draggable title="Kéo để đổi vị trí" aria-label={`Kéo ${r.u.title} để đổi vị trí`}

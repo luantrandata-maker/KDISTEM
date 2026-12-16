@@ -230,7 +230,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
   ]
   const viewSeg = multi ? <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{VIEWS.map(([k, l]) =>
     <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div> : undefined
-  const empty = all.length ? 'Không có số liệu khớp bộ lọc.' : 'Chưa có đợt đào tạo đã phát hành được giao cho trường.'
+  const empty = all.length ? 'Không có số liệu khớp bộ lọc.' : 'Chưa có đợt đào tạo đã ban hành được giao cho trường.'
 
   return <>
     <StatCards active={sts.length === 1 && sts[0] === 'todo' ? 'todo' : null} onPick={k => setSts(k ? [k as St] : [])} items={[

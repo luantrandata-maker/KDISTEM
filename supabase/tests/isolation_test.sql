@@ -1740,6 +1740,15 @@ select pg_temp.chk('hs_kb', 'Khoá học: học sinh thấy khoá đã công b�
 select pg_temp.chk('hs_kb', 'Khoá học: học sinh đánh dấu đã học', $q$insert into course_progress (lesson_id, student_id) select id, my_student_id() from course_lessons where title = 'ISO Bài 1'$q$, 'rows:1');
 select pg_temp.chk('hs_kb', 'Khoá học: học sinh không thêm bài', $q$insert into course_lessons (course_id, title, kind, body) select id, 'ISO hack', 'reading', 'x' from courses where title = 'ISO Khoá Toán 6'$q$, 'ERR');
 select pg_temp.chk('admin_ph', 'Khoá học: trường khác không thấy', $q$select count(*) from courses where title like 'ISO%'$q$, '0');
+-- 223: đề / khoá "dùng chung" của KDI tới mọi trường (KDI nằm ngoài cây Sở › Trường); đề KDI không dùng chung thì không
+insert into practice_exams (org_id, title, mode, question_ids, status, shared)
+  select pg_temp.oid_('@platform'), t, 'fixed', array(select id from question_bank where org_id = pg_temp.oid_('THCS-KB') limit 1), 'published', sh
+    from (values ('ISO KDI dùng chung', true), ('ISO KDI riêng', false)) v(t, sh) where pg_temp.oid_('@platform') is not null;
+insert into courses (org_id, title, status, shared) select pg_temp.oid_('@platform'), 'ISO KDI khoá chung', 'published', true where pg_temp.oid_('@platform') is not null;
+select pg_temp.chk('hs_kb', 'KDI dùng chung: học sinh thấy đề chung, không thấy đề riêng', $q$select string_agg(title, ',') from practice_exams where title like 'ISO KDI%'$q$, 'ISO KDI dùng chung');
+select pg_temp.chk('hs_kb', 'KDI dùng chung: học sinh thấy khoá chung', $q$select count(*) from courses where title = 'ISO KDI khoá chung'$q$, '1');
+select pg_temp.chk('admin_ph', 'KDI dùng chung: nhân sự trường khác đọc được đề chung', $q$select string_agg(title, ',') from practice_exams where title like 'ISO KDI%'$q$, 'ISO KDI dùng chung');
+select pg_temp.chk('admin_ph', 'KDI dùng chung: trường không sửa được đề của KDI', $q$update practice_exams set title = 'ISO hack' where title = 'ISO KDI dùng chung'$q$, 'rows:0');
 
 -- ===== 056: loại phòng (STEM / phòng học / kho), vật tư theo phòng =====
 insert into stem_rooms (org_id, name, room_kind, status) values

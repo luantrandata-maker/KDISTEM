@@ -57,7 +57,8 @@ import { SchoolProfile } from './pages/School'
 import { TrainingPlans, TrainingLessons } from './pages/Training'
 import { TeacherHome, TeacherSchedule, TeacherClasses, TeacherBooking } from './pages/TeacherPortal'
 import { TeacherAssignments, TeacherGrading } from './pages/teacher/Assignments'
-import { TeacherClassroom } from './pages/teacher/Classroom'
+import { TeacherClassroom, TeachPage } from './pages/teacher/Classroom'
+import { TeachCtx, type TeachStart } from './lib/teach'
 import { TeacherTrainingSchedule, TeacherTrainingLessons } from './pages/teacher/Training'
 import { TeacherActivities } from './pages/teacher/Activities'
 import { PLAN_MODE } from './lib/planMode'
@@ -701,6 +702,7 @@ function Shell({ session }: { session: Session }) {
   const [students, setStudents] = useState<{ id: string; full_name: string; profile_id: string | null; classes: { name: string } | null }[]>([])
   const [actingStudent, setActingStudent] = useState<string | null>(null)
   const [changingPw, setChangingPw] = useState(false)
+  const [teaching, setTeaching] = useState<TeachStart | null>(null)   // màn Dạy trên lớp phủ lên trang đang mở (230)
   const yrs = useYears(access.profile?.org_id)
   // 208: soạn phân phối theo quyền Chỉnh sửa "Phân phối chương trình" của vai trò (Tổ trưởng chuyên môn mặc định có);
   // quản trị trường xem thử cổng Giáo viên thì không tính (dùng Xem như Tổ trưởng chuyên môn)
@@ -722,9 +724,11 @@ function Shell({ session }: { session: Session }) {
       const keep = st.role && views.includes(st.role) && NAV[st.role].some(g => g.items.includes(st.page ?? ''))
       // Link mời đăng ký đào tạo (?dk=<kế hoạch>): mở thẳng mục Đăng ký đào tạo của giáo viên
       const dk = new URLSearchParams(location.search).get('dk') && views.includes('teacher') && NAV.teacher.some(g => g.items.includes('Đào tạo của tôi'))
+      // Quét QR vào lớp (?pin=…, 230): mở thẳng Giáo dục STEM của học sinh; màn đó tự vào lớp
+      const pin = new URLSearchParams(location.search).get('pin') && views.includes('student')
       // Vừa chọn "Xem với vai trò" (193): history.state chỉ có vai trò → mở trang đầu của giao diện đó
       const r0: RoleKey = st.role && views.includes(st.role) ? st.role : views[0]
-      const r = dk ? 'teacher' : keep ? st.role! : r0, p = dk ? 'Đăng ký đào tạo' : keep ? st.page! : NAV[r0][0].items[0]
+      const r = pin ? 'student' : dk ? 'teacher' : keep ? st.role! : r0, p = pin ? 'Giáo dục STEM' : dk ? 'Đăng ký đào tạo' : keep ? st.page! : NAV[r0][0].items[0]
       navigatePage(r, p, true); setRole(r); setPage(p)
     }
   }, [access.loading, views.length])
@@ -977,8 +981,9 @@ function Shell({ session }: { session: Session }) {
         <main className="main" data-ph={ph} data-ui={std ? 'std' : undefined}><ProDefault.Provider value={!!ph || std}><PageCtx.Provider value={page}><CatalogLists />
           <div className="pagehead" data-group={groups.find(g => g.items.includes(page))?.label}><h1>{lab(page)}</h1><PageButtons page={page} title={lab(page)} go={goPage} /></div>
           {locked.has(page) ? <LockedModule name={lab(page)} phase={PHASE_OF[ENT_MODULE_OF[page]] ?? null} entitlement={access.entitlement} go={goPage} />
-            : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (again ? '~' + again : '') + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
-            year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
+            : Page ? <TeachCtx.Provider value={role === 'teacher' ? setTeaching : null}><Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (again ? '~' + again : '') + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
+            year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense></TeachCtx.Provider> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
+          {teaching && role === 'teacher' && <TeachPage key={JSON.stringify(teaching)} start={teaching} teacherId={teacherId} orgId={access.profile.org_id} onClose={() => setTeaching(null)} />}
         </PageCtx.Provider></ProDefault.Provider></main>
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />
         <HelpWidget role={role} page={lab(page)} brand={{ name: brand?.display_name ?? null, support: brand?.support_text ?? null }} go={groups.some(g => g.items.includes('Hỗ trợ từ KDI')) ? (p: string) => show(role, p) : undefined}

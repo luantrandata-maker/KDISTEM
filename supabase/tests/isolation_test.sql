@@ -4912,6 +4912,19 @@ select pg_temp.chk('hs_225', 'HS 228: chủ đề chưa tới tuần thì không
 select pg_temp.chk('hs_225', 'HS 228: chủ đề chưa tới tuần thì không mở được tệp', $q$select learning_file_readable('x/program-topics/iso225-pht.pdf')::text$q$, 'false');
 update ppct_org_versions set items = (select items from iso228) where plan_id = (select pb from iso225);
 drop table iso228;
+-- 230: Dạy trên lớp từ bài giảng của chủ đề
+create temp table iso230 as select (select id from program_topic_items where topic_id = i.t and kind = 'lecture' order by seq limit 1) as it from iso225 i;
+grant select on iso230 to public;
+select pg_temp.chk('admin_ph', 'Lớp 230: quản trị trường mở lớp bằng bài giảng của chủ đề', $q$select (start_class_lesson((select c from iso225), '', null, null, (select it from iso230))).topic_id = (select t from iso225)$q$, 'true');
+select pg_temp.chk('admin_kb', 'Lớp 230: trường khác không mở được', $q$select (start_class_lesson((select c from iso225), '', null, null, (select it from iso230))).id::text$q$, 'ERR 42501');
+select pg_temp.chk('gv_ph2', 'Lớp 230: giáo viên không được phân công không mở được', $q$select (start_class_lesson((select c from iso225), '', null, null, (select it from iso230))).id::text$q$, 'ERR 42501');
+insert into class_sessions (org_id, class_id, title, pin, topic_id, topic_item_id) select ph, c, 'ISO 230', '230230', t, (select it from iso230) from iso225;
+select pg_temp.chk('hs_225', 'Lớp 230: chưa vào lớp thì không đọc được nội dung', $q$select class_session_content((select id from class_sessions where title = 'ISO 230'))::text$q$, 'ERR 42501');
+select pg_temp.chk('admin_kb', 'Lớp 230: trường khác không đọc được nội dung', format('select class_session_content(%L)::text', (select id from class_sessions where title = 'ISO 230')), 'ERR 42501');
+insert into class_session_attendance (org_id, session_id, student_id) select s.org_id, s.id, (select id from students where full_name = 'ISO HS 225') from class_sessions s where s.title = 'ISO 230';
+select pg_temp.chk('hs_225', 'Lớp 230: đã vào lớp thì đọc được, không nhận tệp', $q$select (c->>'kind') || ':' || (c ? 'item') from class_session_content((select id from class_sessions where title = 'ISO 230')) c$q$, 'item:false');
+delete from class_sessions where title = 'ISO 230' or class_id = (select c from iso225);
+drop table iso230;
 delete from students where full_name = 'ISO HS 225';
 -- Rút lại, chống ghi đè
 update ppct_org_plans set status = 'draft' where id = (select pb from iso225);

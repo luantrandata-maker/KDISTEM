@@ -1,0 +1,40 @@
+/* Màn Dạy trên lớp (230, chốt 16/12; teacher/Classroom.tsx): phủ cả cửa sổ, trang chiếu rộng hết khung, một thanh công cụ bên dưới */
+.teachwrap{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:8px 12px;min-width:0}
+.lvhead{display:flex;align-items:center;gap:10px;min-height:calc(40px * var(--fz,1));flex-wrap:wrap}
+.main .lvhead h1{margin:0;font-size:calc(18px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.main .lvhead .sub{margin:0;align-self:center}
+.lvacts{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.main .lvacts button.on,.main .lvbar button.on{background:#e9f0fb;border-color:var(--primary);color:var(--primary)}
+.main button.lvcode{display:inline-flex;align-items:center;gap:8px;background:var(--primary);border-color:var(--primary);color:#fff;padding:3px 12px}.main button.lvcode:hover{background:var(--primary-hover)}
+.lvpin{font-size:calc(20px * var(--fz,1));letter-spacing:2px;color:#ffc46b;white-space:nowrap}
+.lvstart{width:min(520px,100%);margin:24px auto;display:grid;gap:12px}.lvstart select{width:100%}
+.lvother{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:6px;padding:8px 12px}
+.lvstage{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px}
+.lvstage.hasside{grid-template-columns:minmax(0,1fr) calc(340px * var(--fz,1))}
+.lvstage:fullscreen{background:var(--bg);padding:10px}
+.lvmain{position:relative;min-height:0;min-width:0}
+.lvmain>.slide{height:100%;max-height:none;aspect-ratio:auto;min-height:0;box-sizing:border-box}
+.lvmain .slide h2{font-size:clamp(26px,4vw,60px)}.lvmain .slidebody{font-size:clamp(18px,2.2vw,32px)}
+.lvmain iframe.lvfile,.lvmain img.lvfile{width:100%;height:100%;border:1px solid var(--line);border-radius:8px;background:#fff;object-fit:contain;display:block}
+.dkphase{align-items:center;text-align:center}
+.dkblock .dkbody{flex:1;min-height:0;overflow:auto;font-size:clamp(17px,1.7vw,26px)}.dkblock .dkbody iframe{min-height:60vh}
+.lvmain .board{inset:0}
+.lvside{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.lvvote,.lvtool{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px}
+.lvtoolh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.lvside .bigname{font-size:calc(30px * var(--fz,1))}.lvside .barrow{grid-template-columns:minmax(0,1fr) auto}.lvside .barrow .track{grid-column:1/-1;grid-row:2}
+.lvside .formgrid{grid-template-columns:minmax(0,1fr)}
+.lvroster{display:grid;gap:2px;color:var(--muted);font-size:calc(13px * var(--fz,1))}.lvroster .on{color:#15803d;font-weight:600}
+.lvbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.lvtools,.lvnav,.lvend{display:flex;gap:6px;align-items:center}
+.main .lvnav button{min-width:calc(40px * var(--fz,1));font-size:calc(16px * var(--fz,1))}
+.lvqr,.lvask{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(15,29,58,.72)}
+.lvask{position:fixed;z-index:95}.lvask .panel{width:min(460px,calc(100vw - 32px));margin:0}.lvask h3{margin:0 0 6px}
+.lvqr>div{background:#fff;border-radius:12px;padding:20px 32px;text-align:center;cursor:pointer}.lvqr p{margin:6px 0 0}.lvqr img{width:min(46vh,420px);display:block;margin:0 auto}
+.lvqr .lvpin{font-size:56px;letter-spacing:6px;color:var(--primary)}
+@media(max-width:1100px){.lvtools button span{display:none}}
+@media(max-width:800px){.lvstage.hasside{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}.lvside{max-height:40vh}}
+/* Học sinh: cùng kiểu trang chiếu */
+.studentlive .slide{aspect-ratio:auto;min-height:52vh;max-height:none}
+/* Nút Dạy trên lớp ở mục Bài giảng của chủ đề */
+.main .tcteach{flex:none;height:calc(28px * var(--fz,1));padding:0 10px;font-size:calc(12.5px * var(--fz,1))}

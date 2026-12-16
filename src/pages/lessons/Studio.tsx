@@ -18,7 +18,7 @@ import { Icon } from '../../components/Icon'
 import { RowMenu } from '../../components/ProTools'
 import { useTopicNames, useLessons, TopicPicker, type LessonRow } from './LessonList'
 import { PlanPreview } from './Admin'
-import { TeacherClassroom } from '../teacher/Classroom'
+import { useTeach } from '../../lib/teach'
 // Soạn bài giảng (060): giáo án theo mẫu, tiến trình dạy học theo bước, gắn hoạt động / học liệu / rubric / định mức vật tư,
 // xem trước – in, trình chiếu, dạy thử; lưu nháp → gửi duyệt → xuất bản; nhân bản, phiên bản, dạy thử & góp ý
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
@@ -243,7 +243,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   const [tab, setTab] = useState<ETab>('info')
   const [preview, setPreview] = useState(false)
   const [editing, setEditing] = useState(() => { const e = editNext === id; if (e) editNext = null; return e })
-  const [trial, setTrial] = useState(false)   // Dạy thử mở tại chỗ (chốt 16/12), không chuyển sang màn Giáo dục STEM
+  const teach = useTeach()   // màn Dạy trên lớp (230)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [dirty, setDirty] = useState(false)
   useLeaveGuard(dirty)   // rời trang khi chưa lưu thì hỏi
@@ -365,16 +365,15 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   }
   function teachTrial() {
     if (dirty && !confirm('Có thay đổi chưa lưu. Vẫn mở lớp học với bản đã lưu?')) return
-    setTrial(true)
+    if (p) teach?.({ planId: p.id, topicId: p.topic_id ?? undefined })
   }
 
   const canPublish = ['draft', 'editing', 'rejected', 'approved'].includes(p.status) && (p.status === 'approved' || !reviewRequired || p.is_template)
   const canSubmit = editable(p.status) && !p.is_template
 
-  if (trial) return <TeacherClassroom teacherId={teacherId} orgId={orgId} trial={{ planId: p.id, title: p.title || 'Bài giảng', onBack: () => setTrial(false) }} />
   return (
     <>
-      {/* Đầu trang (chốt 16/12): ← tên bài · trạng thái; mặc định chỉ xem: Gửi duyệt / Ban hành / Trình chiếu / Dạy thử + ✎ (bản đã ban hành: hỏi rồi mở bản đang soạn vn+1) + 🗑 Huỷ thay đổi; đang sửa chỉ còn Huỷ · Lưu */}
+      {/* Đầu trang (chốt 16/12): ← tên bài · trạng thái; mặc định chỉ xem: Gửi duyệt / Ban hành / Trình chiếu / Dạy trên lớp + ✎ (bản đã ban hành: hỏi rồi mở bản đang soạn vn+1) + 🗑 Huỷ thay đổi; đang sửa chỉ còn Huỷ · Lưu */}
       <DetailHead back="Danh sách" onBack={onClose} title={p.title || 'Bài giảng chưa đặt tên'}
         extra={<><LStatusPill s={p.status} />{p.version_no > 0 && <small className="sub"> v{p.version_no}</small>}{dirty && <small className="sub"> · Chưa lưu</small>}</>}
         sub={[p.topic_id ? topicName(p.topic_id) : 'Chưa gắn chủ đề', p.grades && `Khối ${p.grades}`,
@@ -392,7 +391,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
           ['approved', 'archived'].includes(p.status) && { key: 'nv', label: 'Tạo phiên bản mới', disabled: busy, onClick: () => run('lesson_plan_new_version', { p_plan: p.id }, 'Đã tạo phiên bản mới để soạn.') },
           !!p.draft_of && !!link && { key: 'live', label: 'Xem bản đang dùng', onClick: () => onOpen(link.id) },
           (p.slides.length > 0 || blocksOf(p) > 0) && { key: 'show', label: 'Trình chiếu', kind: canPublish || canSubmit ? undefined : 'primary', onClick: () => (blocksOf(p) > 0 ? setOverlay({ plan: p, kind: 'show' }) : onPresent(p)) },
-          { key: 'trial', label: 'Dạy thử', title: 'Mở lớp học với bài giảng này', onClick: teachTrial },
+          teach && { key: 'trial', label: 'Dạy trên lớp', title: 'Mở lớp và chiếu bài giảng này', onClick: teachTrial },
           blocksOf(p) > 0 && { key: 'player', label: 'Xem như học sinh', onClick: () => setOverlay({ plan: p, kind: 'player' }) },
           PLAN_MODE && { key: 'pv', label: preview ? 'Quay lại soạn' : 'Xem trước giáo án', onClick: () => setPreview(!preview) },
           // ✎: bản đang soạn thì sửa tại chỗ; bản đã ban hành thì hỏi rồi mở bản đang soạn vn+1 (thay nút "Tạo bản nháp để sửa")

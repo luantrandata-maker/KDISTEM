@@ -14,6 +14,7 @@ import { ColFilter, DataTable } from '../../components/DataTable'
 import { Drawer } from '../../components/Drawer'
 import { PubPill } from '../../lib/topicParts'
 import { TopicContents } from '../topicContents'
+import { TAUGHT_EVENT, useTeach } from '../../lib/teach'
 import '../../styles/ppct.css'
 import { myTeacherId } from '../../lib/persona'
 import { useViewMode, ViewToggle } from '../../components/ViewToggle'
@@ -52,6 +53,9 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
   const [late, setLate] = useState(takeLate)
   const [pick, setPick] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
+  const teach = useTeach()
+  // Kết thúc tiết ở màn Dạy trên lớp có ghi Đã dạy (230): tải lại
+  useEffect(() => { const f = () => { loadOrgTaught(list.map(b => b.plan.id)).then(setTaught) }; window.addEventListener(TAUGHT_EVENT, f); return () => window.removeEventListener(TAUGHT_EVENT, f) }, [list])
   useEffect(() => { try { sessionStorage.removeItem(PPCT_LATE) } catch { /* bỏ qua */ } }, [])
 
   useEffect(() => {
@@ -129,10 +133,14 @@ export function TeacherPpct({ orgId, teacherId }: { orgId: string | null; teache
       Array.from(document.querySelectorAll<HTMLElement>('[data-ppw]')).find(e => Number((e.dataset.ppw ?? '').split('-')[0]) >= w)
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }) }
   useEffect(() => { if (span === 'year' && ready) goWeek(week) }, [span, ready, view])   // vào Cả năm: tự cuộn tới tuần đang dạy
+  // Dạy trên lớp (230): lớp được phân công, chủ đề đã ban hành, chưa ghi nhận
+  const teachBtn = (r: R) => { const t = topics.get(r.it.topic_id)
+    return teach && t?.released && !isDone(r) && r.it.week_from <= now && mine.size > 0 && mayMark(r) && <button type="button" className="pp-sm" title="Mở lớp và chiếu bài giảng của chủ đề"
+      onClick={e => { e.stopPropagation(); teach({ topicId: t.id, topicTitle: t.title, classId: r.c.id }) }}>Dạy</button> }
   const markBtn = (r: R, short = false) => { const d = isDone(r)
     return d ? <span className="sub">{fmt(d.taught_at)} · {d.periods} tiết {mayMark(r) && <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); toggle(r) }}>Bỏ</button>}</span>
       : r.it.week_from > now ? <span className="sub">{short ? 'Chưa tới tuần' : 'Chưa tới tuần dạy'}</span>
-      : mayMark(r) ? <button type="button" className="pp-sm" title="Ghi nhận lớp đã dạy xong chủ đề này" onClick={e => { e.stopPropagation(); toggle(r) }}>{short ? 'Ghi nhận' : 'Ghi nhận đã dạy'}</button> : <span className="sub">—</span> }
+      : mayMark(r) ? <>{teachBtn(r)} <button type="button" className="pp-sm" title="Ghi nhận lớp đã dạy xong chủ đề này" onClick={e => { e.stopPropagation(); toggle(r) }}>Ghi nhận</button></> : <span className="sub">—</span> }
   // Thẻ (chốt 16/12): các lớp học chung một chủ đề (cùng tuần, cùng loại chương trình) gộp vào một thẻ, mỗi lớp một dòng
   const grpKey = (r: R) => `${r.it.topic_id}|${r.it.track_code}|${r.it.week_from}|${r.it.week_to}`
   const canMarkNow = (r: R) => !isDone(r) && r.it.week_from <= now && mayMark(r)

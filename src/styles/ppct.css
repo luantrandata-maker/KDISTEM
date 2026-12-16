@@ -683,3 +683,7 @@
 .pp-tname{min-width:0;font-size:calc(14px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp-tfoot{margin-top:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pp-tfoot .pp-pill{margin-left:0}.pp-tact{margin-left:auto;white-space:nowrap}
+/* Thẻ gộp lớp (16/12): mỗi lớp một dòng (tên lớp · trạng thái · ghi nhận) */
+.pp-tcls{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:6px}
+.pp-tcl{display:flex;align-items:center;gap:8px;min-height:calc(26px * var(--fz,1))}
+.pp-tcl>b{min-width:calc(40px * var(--fz,1))}.pp-tcl .pp-pill{margin-left:0}

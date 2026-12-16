@@ -1,6 +1,6 @@
 // Học liệu đào tạo (khuôn Học liệu của Phân hệ 2): gom học liệu của tất cả chương trình đào tạo vào một chỗ.
 // Tab Nội dung đào tạo: mỗi nội dung của chương trình, mở ra soạn 5 phần. Chương trình nháp / bị trả lại thì sửa thẳng;
-// đã phát hành thì tạo phiên bản mới (hoặc mở bản nháp đang có) rồi sửa đúng nội dung / dòng đó trong bản nháp.
+// đã ban hành thì tạo phiên bản mới (hoặc mở bản nháp đang có) rồi sửa đúng nội dung / dòng đó trong bản nháp.
 // Tab Link tài liệu, Định mức vật tư, Kho hoạt động: gộp các dòng tương ứng của nội dung chương trình và của bài giảng đào tạo (bộ 5 thẻ).
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -12,6 +12,7 @@ import { DataTable, type Col } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
 import { HeadAction } from '../../components/PageFrame'
 import { STATUS } from './Programs'
+import { currentVersions, heldVersions } from '../../lib/trainingOutline'
 import { ContentDetail, LISTS, detailCount, lab, type Detail } from './Content'
 import { DOC_TYPE, kitOf } from '../library/lesson/model'
 import { TrainingItemForm } from './MaterialForm'
@@ -27,7 +28,7 @@ export type Part = 'content' | 'docs' | 'mats' | 'acts'
 type Line = { key: string; prog: Prog | null; unit: Unit | null; lesson: Lesson | null; idx: number | null; cells: Record<string, string>; url?: string; file?: string }
 
 const EDITABLE = ['draft', 'rejected']
-const LSTATUS: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã phát hành', 'good'], inactive: ['Ngừng dùng', 'off'] }
+const LSTATUS: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã ban hành', 'good'], inactive: ['Ngừng dùng', 'off'] }
 const MKIND: Record<string, string> = { supply: 'Vật tư tiêu hao', tool: 'Dụng cụ', equipment: 'Thiết bị' }
 const PER = Object.fromEntries(LISTS.mats.cols.find(c => c.key === 'per')!.options!)
 const SHEET: Record<Exclude<Part, 'content'>, string> = { docs: 'Link-tai-lieu', mats: 'Dinh-muc-vat-tu', acts: 'Kho-hoat-dong' }
@@ -47,28 +48,31 @@ export async function allUnits() {
 export const openProgs = <P extends { id: string; status: string },>(progs: P[], units: { program_id: string }[]) => {
   const has = new Set(units.map(u => u.program_id)); return progs.filter(p => has.has(p.id) || !['published', 'superseded'].includes(p.status)) }
 
-function useData() {
+function useData(orgId?: string | null) {
   const [d, setD] = useState<{ progs: Prog[]; units: Unit[]; lessons: Lesson[] } | null>(null)
   const [err, setErr] = useState('')
   const [rk, setRk] = useState(0)
   useEffect(() => {
     (async () => {
-      const [p, u, l] = await Promise.all([
+      const [p, u, l, held] = await Promise.all([
         supabase.from('training_programs').select('id, code, title, status, pass_score, family_id').eq('is_library', false).order('code'),
         allUnits(),
         supabase.from('training_lessons').select('id, org_id, title, program_id, unit_id, status, content').order('title'),
+        heldVersions(orgId),
       ])
       const e = p.error ?? u.error
       if (e) setErr(/schema cache|does not exist/i.test(e.message) ? 'Hãy chạy các migration Đào tạo & đánh giá năng lực nhà giáo trên Supabase.' : e.message)
-      setD({ progs: openProgs((p.data as Prog[]) ?? [], (u.data as Unit[]) ?? []), units: ((u.data as Unit[]) ?? []).map(x => ({ ...x, hours: Number(x.hours) || 0 })).sort((a, b) => a.seq - b.seq),
-        lessons: (l.data as Lesson[]) ?? [] })
+      // Gói đã có bản mới thì không liệt kê bản cũ (trừ bản trường đang giữ)
+      const all = (p.data as Prog[]) ?? [], cur = currentVersions(all, held), old = new Set(all.filter(x => !cur.includes(x)).map(x => x.id))
+      setD({ progs: openProgs(cur, (u.data as Unit[]) ?? []), units: ((u.data as Unit[]) ?? []).filter(x => !old.has(x.program_id)).map(x => ({ ...x, hours: Number(x.hours) || 0 })).sort((a, b) => a.seq - b.seq),
+        lessons: ((l.data as Lesson[]) ?? []).filter(x => !x.program_id || !old.has(x.program_id)) })
     })()
-  }, [rk])
+  }, [rk, orgId])
   return { d, err, reload: () => setRk(k => k + 1) }
 }
 
 export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string | null }) {
-  const { d, err, reload } = useData()
+  const { d, err, reload } = useData(orgId)
   const [admin, setAdmin] = useState(false)
   const [progF, setProgF] = useState<string[]>([])
   // Một chương trình đang lọc: mặc định cho form thêm
@@ -147,14 +151,14 @@ export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string 
     const draft = p?.family_id && p.status === 'published' ? d.progs.find(x => x.family_id === p.family_id && EDITABLE.includes(x.status)) ?? null : null
     const canVersion = admin && p?.status === 'published'
     async function newVersion() {
-      if (!p || !confirm('Chương trình đã phát hành nên không sửa trực tiếp được. Tạo phiên bản mới (bản nháp chép từ phiên bản này) để sửa? Phiên bản đang phát hành vẫn dùng đến khi bản mới được phát hành.')) return
+      if (!p || !confirm('Chương trình đã ban hành nên không sửa trực tiếp được. Tạo phiên bản mới (bản nháp chép từ phiên bản này) để sửa? Phiên bản đang ban hành vẫn dùng đến khi bản mới được ban hành.')) return
       const { data, error } = await supabase.rpc('training_program_new_version', { p_program: p.id })
       if (error) return setMsg([error.message, true])
-      toDraft(`Đã tạo phiên bản nháp mới của ${p.code}. Sửa nội dung này rồi gửi duyệt và phát hành lại chương trình.`, data as string, oc!.id, null)
+      toDraft(`Đã tạo phiên bản nháp mới của ${p.code}. Sửa nội dung này rồi gửi duyệt và ban hành lại chương trình.`, data as string, oc!.id, null)
     }
     return <ContentDetail key={oc.id} title={oc.title} crumb={crumb(oc)} hours={oc.hours} detail={oc.detail ?? {}} editable={admin && !!p && EDITABLE.includes(p.status)}
-      notice={!admin ? 'Bạn chỉ có quyền xem nội dung này.' : canVersion ? (draft ? `Chương trình đã phát hành nên chỉ xem. Đang có bản nháp ${draft.code}: mở bản nháp để sửa nội dung này.`
-        : 'Chương trình đã phát hành nên chỉ xem. Tạo phiên bản mới để sửa; bản đang phát hành vẫn dùng đến khi bản mới được phát hành.')
+      notice={!admin ? 'Bạn chỉ có quyền xem nội dung này.' : canVersion ? (draft ? `Chương trình đã ban hành nên chỉ xem. Đang có bản nháp ${draft.code}: mở bản nháp để sửa nội dung này.`
+        : 'Chương trình đã ban hành nên chỉ xem. Tạo phiên bản mới để sửa; bản đang ban hành vẫn dùng đến khi bản mới được ban hành.')
         : p ? `Chương trình đang ở trạng thái "${STATUS[p.status]?.[0] ?? p.status}", chưa sửa được.` : undefined}
       extra={canVersion && (draft ? <button type="button" className="primary" onClick={() => toDraft('Đang sửa trong phiên bản nháp của chương trình.', draft.id, oc.id, null)}>Mở bản nháp để sửa</button>
         : <button type="button" className="primary" onClick={newVersion}>Tạo phiên bản mới để sửa</button>)}
@@ -198,7 +202,7 @@ export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string 
       ? <StatCards active={card} onPick={setCard} items={[
         { icon: 'layers', value: baseC.length, label: 'Nội dung đào tạo', sub: `${progs.length} chương trình` },
         { k: 'has', icon: 'folders', tone: 'good', value: baseC.filter(u => detailCount(u.detail)).length, label: 'Nội dung đã có học liệu', sub: `${baseC.filter(u => !detailCount(u.detail)).length} chưa có` },
-        { icon: 'edit', tone: 'good', value: baseLessons.length, label: 'Bài giảng đào tạo', sub: `${baseLessons.filter(l => l.status === 'published').length} đã phát hành` },
+        { icon: 'edit', tone: 'good', value: baseLessons.length, label: 'Bài giảng đào tạo', sub: `${baseLessons.filter(l => l.status === 'published').length} đã ban hành` },
       ]} />
       : <StatCards active={src || null} onPick={k => setSrc((k ?? '') as typeof src)} items={[
         { icon: 'layers', value: baseL.length, label: LISTS[part].tab, sub: `${progs.length} chương trình` },

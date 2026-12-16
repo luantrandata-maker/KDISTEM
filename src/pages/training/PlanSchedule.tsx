@@ -424,7 +424,7 @@ export function PlanSessions({ s, plan, no, checks: withChecks, extra, tabs }: {
   const ds = done.map(r => r.date)
   const hours = s.rows.reduce((a, r) => a + r.hours, 0)
   const tone = !s.order.length ? '' : errors.length ? 'bad' : list.length ? 'warn' : 'good'
-  const st = errors.length ? `⊗ ${errors.length} lỗi lịch, chưa phát hành được` : list.length ? `⚠ ${list.length} lưu ý` : '✓ Lịch hợp lệ'
+  const st = errors.length ? `⊗ ${errors.length} lỗi lịch, chưa ban hành được` : list.length ? `⚠ ${list.length} lưu ý` : '✓ Lịch hợp lệ'
   const pIdx = (pid: string) => s.order.indexOf(pid)
   const code = (pid: string) => { const p = s.progs.find(x => x.id === pid); return p?.code || p?.title || '' }
   const inSel = sel ? done.filter(r => r.program_id === sel) : done

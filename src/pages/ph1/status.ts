@@ -8,7 +8,7 @@ import { useStemTracks } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramModule, type ProgramTopic } from '../../lib/programFrame'
 import { loadSchoolPkgs, spState, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { partsOf, useTopicParts } from '../../lib/topicParts'
-import { deptView, loadOrgPlans, loadSlots, orgTopics, orgWeek1, slotBlock, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
+import { deptView, loadOrgPlans, loadSlots, orgTopics, orgWeek1, planSt, slotBlock, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
 import type { GradeSt } from '../ppct/PpctBar'
 import type { PkgTopic, PlanItem } from '../ppct/lib'
 import { progressTone, type Tone } from '../../components/Dash'
@@ -46,6 +46,7 @@ export function useSchoolStatus(year: string) {
   const parts = useTopicParts()
   const [msg, setMsg] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [ready, setReady] = useState(false)   // đã tải xong ít nhất một lần: trước đó màn chỉ hiện "Đang tải…", không hiện số 0
   const [pk, setPk] = useState<{ packages: ProgramPackage[]; items: PackageItem[] }>({ packages: [], items: [] })
   const [topics, setTopics] = useState<ProgramTopic[]>([])
   const [modules, setModules] = useState<ProgramModule[]>([])
@@ -81,7 +82,7 @@ export function useSchoolStatus(year: string) {
       const orgs = [...new Set(r.rows.filter(x => x.sp_id).map(x => x.org_id))]
       const cm = new Map(await Promise.all(orgs.map(async o => [o, await orgWeek1(o, year)] as const)))
       if (off) return
-      setLive(vm); setCal(cm); setLoaded(true)
+      setLive(vm); setCal(cm); setLoaded(true); setReady(true)
     })()
     return () => { off = true }
   }, [year, rk])
@@ -100,7 +101,7 @@ export function useSchoolStatus(year: string) {
       const gs: GradeStatus[] = ss.map(s => {
         const p = planOf.get(slotKey(s)) ?? null
         const pr = prog.find(x => x.plan_id === p?.id)
-        const status: GradeSt['status'] = p ? (p.live_version != null ? 'approved' : p.status) : 'none'
+        const status: GradeSt['status'] = planSt(p)
         const pendingDays = p?.status === 'pending' && p.submitted_at ? Math.floor((today - new Date(p.submitted_at).getTime()) / DAY) : null
         // Học liệu theo trạng thái chủ đề: chủ đề đã ban hành có thể chỉ có 2–4 phần, không tính là thiếu
         const soon = new Set<string>()
@@ -141,7 +142,7 @@ export function useSchoolStatus(year: string) {
   const pkgIdx = (id: string) => Math.max(0, pk.packages.findIndex(p => p.id === id))
   const pkgColor = (id: string) => pk.packages[pkgIdx(id)]?.color || PKG_C[pkgIdx(id) % PKG_C.length]
   const pkgName = (id: string) => pk.packages.find(p => p.id === id)?.name ?? '—'
-  return { topics, modules, schools, byOrg, loaded, msg, weeks, packages: pk.packages, pkgColor, pkgName, rows, reload: () => setRk(k => k + 1) }
+  return { topics, modules, schools, byOrg, loaded, ready, msg, weeks, packages: pk.packages, pkgColor, pkgName, rows, reload: () => setRk(k => k + 1) }
 }
 
 /** Trường đang dùng từng gói trong năm học (gói → các trường), cho số "N trường đang dùng" ở Gói STEM / Loại chương trình */

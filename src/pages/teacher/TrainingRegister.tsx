@@ -53,7 +53,7 @@ export function TeacherTrainingRegister({ teacherId }: TProps) {
   useEffect(() => {
     if (!link || !rows) return
     const r = rows.find(x => x.plan_id === link)
-    if (!r) setErr('Kế hoạch trong link không mở đăng ký cho trường của bạn, hoặc chưa phát hành.')
+    if (!r) setErr('Kế hoạch trong link không mở đăng ký cho trường của bạn, hoặc chưa ban hành.')
     else if (r.enrolled) setOk(`Bạn đã có tên trong "${r.name}".`)
     else if (!isOpen(r)) setErr(`"${r.name}" đã hết hạn đăng ký hoặc trường đã gửi danh sách.`)
     else setOpen(r.plan_id)

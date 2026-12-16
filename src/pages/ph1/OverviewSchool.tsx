@@ -24,7 +24,7 @@ const wk = weekText
 export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
   const [year, setYear] = useState(currentYear())
   const years = useYears(year)
-  const { schools, loaded, msg, weeks, pkgColor, pkgName, rows, topics } = useSchoolStatus(year)
+  const { schools, loaded, ready, msg, weeks, pkgColor, pkgName, rows, topics } = useSchoolStatus(year)
   const [view, setView] = useState<{ grade: number } | { topic: string } | 'missing' | null>(null)   // ngăn xem chi tiết (chốt 08/12)
   const [cls, setCls] = useState<Cls[]>([])
   useEffect(() => { supabase.rpc('ph1_progress_classes', { p_year: year }).then(({ data, error }) => setCls(error ? [] : (data ?? []) as Cls[])) }, [year])
@@ -118,6 +118,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
       {filtered && <button type="button" className="linkbtn" onClick={() => { setFGrade([]); setFClass([]) }}>Bỏ lọc</button>}
     </div>
     {msg && <p className="warnline">{msg}</p>}
+    {!ready ? <p className="sub">Đang tải…</p> : <>
     <StatTiles items={[
       { label: 'Gói đang dùng', value: s ? s.pkgs.map(pkgName).join(', ') : '…', unit: s ? kRange(s.grades) : '',
         sub: mine.length ? `${termShort(mine[0])}${ends.length ? ` · còn ${Math.min(...ends)} ngày` : ''}` : undefined },
@@ -189,5 +190,6 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
       ]} />
     </DashCard>
     {drawer}
+    </>}
   </div>
 }

@@ -3,7 +3,7 @@ import { CompetencySetupLink } from '../../components/CompetencySetup'
 import { DetailHead } from '../../components/DetailHead'
 import { HeadAction } from '../../components/PageFrame'
 // Cấu trúc 3 cấp: Chương trình đào tạo → Môn → Nội dung đào tạo. Cách làm giống Phân hệ 2: hướng dẫn các bước,
-// thẻ số liệu, danh sách có lọc; thêm / sửa / xem chi tiết mở view riêng; Nháp → Đã phát hành → Ngừng dùng, nhân bản để sửa.
+// thẻ số liệu, danh sách có lọc; thêm / sửa / xem chi tiết mở view riêng; Nháp → Đã ban hành → Ngừng dùng, nhân bản để sửa.
 import { MultiSelect } from '../../components/MultiSelect'
 import { ChipMulti } from '../../components/Pickers'
 import { Icon } from '../../components/Icon'
@@ -36,11 +36,11 @@ export type TProgram = {
 }
 // 093: phiên bản & duyệt
 export type Status = 'draft' | 'pending' | 'approved' | 'rejected' | 'published' | 'superseded' | 'archived'
-/** Nhóm trạng thái cho thẻ tổng hợp: Đã phát hành · Nháp (gồm chờ duyệt, đã duyệt, bị trả lại) · Ngừng dùng */
+/** Nhóm trạng thái cho thẻ tổng hợp: Đã ban hành · Nháp (gồm chờ duyệt, đã duyệt, bị trả lại) · Ngừng dùng */
 const GROUP: Record<string, Status[]> = { published: ['published'], draft: ['draft', 'pending', 'approved', 'rejected'], off: ['superseded', 'archived'] }
 export const STATUS: Record<Status, [string, string]> = {
   draft: ['Nháp', 'warn'], pending: ['Chờ duyệt', 'warn'], approved: ['Đã duyệt', 'good'], rejected: ['Bị trả lại', 'bad'],
-  published: ['Đã phát hành', 'good'], superseded: ['Đã thay thế', 'off'], archived: ['Ngừng dùng', 'off'],
+  published: ['Đã ban hành', 'good'], superseded: ['Đã thay thế', 'off'], archived: ['Ngừng dùng', 'off'],
 }
 const EDITABLE: Status[] = ['draft', 'rejected']
 type Unit = { id: string; program_id: string; parent_id: string | null; kind: 'subject' | 'content'; seq: number; title: string; hours: number; mode: 'online' | 'offline' | null; has_test: boolean; note: string | null; detail: Detail; source_id?: string | null }
@@ -118,7 +118,7 @@ export function TrainingProgramsPage({ go }: { go?: (page: string) => void } = {
     { key: 'builder', label: 'Đơn vị xây dựng', off: true, text: p => p.builder ?? '', cell: p => p.builder || '—' },
     { key: 'pass', label: 'Điều kiện đạt', off: true, text: p => `${p.pass_attendance}%`, cell: p => `Chuyên cần ≥ ${p.pass_attendance}%${p.pass_score != null ? ` · điểm ≥ ${p.pass_score}` : ''}${p.need_product ? ' · có sản phẩm' : ''}` },
     { key: 'comp', label: 'Năng lực hướng tới', off: true, text: p => `${p.competencies.length} năng lực`, cell: p => p.competencies.length ? `${p.competencies.length} năng lực · mức ${p.target_level}` : '—' },
-    { key: 'pub', label: 'Ngày phát hành', off: true, text: p => p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '', cell: p => p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '—' },
+    { key: 'pub', label: 'Ngày ban hành', off: true, text: p => p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '', cell: p => p.published_at ? new Date(p.published_at).toLocaleDateString('vi-VN') : '—' },
     { key: 'upd', label: 'Cập nhật', off: true, cell: p => new Date(p.updated_at).toLocaleDateString('vi-VN') },
   ]
   return (
@@ -127,14 +127,14 @@ export function TrainingProgramsPage({ go }: { go?: (page: string) => void } = {
       {list && <StatCards active={card} onPick={setCard} items={[
         { icon: 'book', value: found.filter(p => !GROUP.off.includes(p.status)).length, label: 'Chương trình',
           sub: `${found.reduce((a, p) => a + (stats.get(p.id)?.contents ?? 0), 0)} nội dung · ${num(found.reduce((a, p) => a + (stats.get(p.id)?.hours ?? 0), 0))} giờ` },
-        { k: 'published', icon: 'checkCircle', tone: 'good', value: found.filter(p => GROUP.published.includes(p.status)).length, label: 'Đã phát hành' },
+        { k: 'published', icon: 'checkCircle', tone: 'good', value: found.filter(p => GROUP.published.includes(p.status)).length, label: 'Đã ban hành' },
         { k: 'draft', icon: 'edit', tone: found.some(p => p.status === 'pending') ? 'warn' : '', value: found.filter(p => GROUP.draft.includes(p.status)).length, label: 'Nháp',
           sub: found.some(p => p.status === 'pending') ? `${found.filter(p => p.status === 'pending').length} chờ duyệt` : undefined },
         { k: 'off', icon: 'pause', value: found.filter(p => GROUP.off.includes(p.status)).length, label: 'Ngừng dùng' },
       ]} />}
       {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-programs-v3" fit rows={shown} rowKey={p => p.id} cols={progCols} noun="chương trình"
         onRow={p => { setMsg(null); setView({ kind: 'open', id: p.id }) }}
-        empty={admin ? 'Chưa có chương trình đào tạo nào. Bấm "+ Thêm chương trình".' : 'Chưa có chương trình đào tạo nào được phát hành cho đơn vị.'}
+        empty={admin ? 'Chưa có chương trình đào tạo nào. Bấm "+ Thêm chương trình".' : 'Chưa có chương trình đào tạo nào được ban hành cho đơn vị.'}
         left={<>
           <input placeholder="Tìm mã, tên, đối tượng…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" /></>}
         right={admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setView({ kind: 'new' }) }}>+ Thêm chương trình</button></HeadAction>} />}
@@ -185,7 +185,7 @@ function Seg<T extends string>({ value, opts, onPick, off }: { value: T; opts: [
 }
 
 /** Form thêm / sửa chương trình đào tạo: mục lục bên trái, các thẻ đánh số ở giữa, Xem nhanh + nút Lưu bên phải (như chương trình giáo dục).
- *  edit: sửa được nội dung; scopeEdit: sửa được đơn vị xây dựng, phạm vi, hiệu lực, chương trình giáo dục đáp ứng (cả khi đã phát hành). */
+ *  edit: sửa được nội dung; scopeEdit: sửa được đơn vị xây dựng, phạm vi, hiệu lực, chương trình giáo dục đáp ứng (cả khi đã ban hành). */
 function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, note, onSave, onCancel, onDelete }: {
   f: Info; set: (f: Info) => void; x: Extra; setX: (x: Extra) => void; isNew?: boolean; edit: boolean; scopeEdit: boolean; family?: string | null; owner?: string | null
   busy?: boolean; note?: React.ReactNode; onSave: () => void; onCancel: () => void; onDelete?: () => void
@@ -280,7 +280,7 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
       </section>
 
       <section id="tf-5" className="panel pfcard">
-        <h4><i>5</i>Đơn vị, phạm vi & hiệu lực</h4><p className="pfhint">Vẫn sửa được sau khi phát hành. Đơn vị trong phạm vi (và đơn vị trực thuộc) mới thấy và chọn được chương trình khi lập kế hoạch.</p>
+        <h4><i>5</i>Đơn vị, phạm vi & hiệu lực</h4><p className="pfhint">Vẫn sửa được sau khi ban hành. Đơn vị trong phạm vi (và đơn vị trực thuộc) mới thấy và chọn được chương trình khi lập kế hoạch.</p>
         <div className="pgrid">
           <label className="field" style={S(6)}><span>Đơn vị xây dựng <small className="sub">(nơi biên soạn nội dung)</small></span>
             <input disabled={dis} maxLength={200} list="tp-builders" value={f.builder ?? ''} onChange={e => set({ ...f, builder: e.target.value })} placeholder="KDI Education, Sở GD&ĐT…, Trường ĐHSP…" />
@@ -454,10 +454,10 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
       {([['info', 'Chương trình'], ['assign', 'Kế hoạch triển khai']] as [PTab, string][]).map(([k, l]) => <button key={k} type="button" className={t === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
     </div>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {t === 'info' && edit && warn.length > 0 && !editInfo && <p className="warnline">Chưa phát hành được: {warn.join('; ')}.</p>}
+    {t === 'info' && edit && warn.length > 0 && !editInfo && <p className="warnline">Chưa ban hành được: {warn.join('; ')}.</p>}
 
     {t === 'info' && editInfo && x && <TForm f={f} set={setF} x={x} setX={setX} edit={edit} scopeEdit={scopeEdit} family={p.family_id} owner={p.org_id} busy={busy}
-      note={!edit ? 'Chương trình đã gửi duyệt hoặc phát hành: nội dung không sửa được (bấm "Tạo phiên bản mới" ở đầu trang). Đơn vị, phạm vi, hiệu lực và chương trình giáo dục đáp ứng vẫn sửa được.' : undefined}
+      note={!edit ? 'Chương trình đã gửi duyệt hoặc ban hành: nội dung không sửa được (bấm "Tạo phiên bản mới" ở đầu trang). Đơn vị, phạm vi, hiệu lực và chương trình giáo dục đáp ứng vẫn sửa được.' : undefined}
       onSave={saveInfo} onCancel={() => { load(); setEditInfo(false) }} onDelete={admin && p.status === 'draft' ? del : undefined} />}
 
     {t === 'info' && !editInfo && <div className={'pdgrid' + (side ? '' : ' pdnoside')}>
@@ -518,7 +518,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
 // ===== Phiên bản & duyệt (093) =====
 type TLog = { id: number; from_status: string | null; to_status: string; note: string | null; at: string }
 type TVer = Pick<TProgram, 'id' | 'version_no' | 'status' | 'published_at' | 'updated_at' | 'note'>
-/** Nút gửi duyệt / duyệt / phát hành / tạo phiên bản mới / ngừng dùng — hiện trên thẻ thông tin */
+/** Nút gửi duyệt / duyệt / ban hành / tạo phiên bản mới / ngừng dùng — hiện trên thẻ thông tin */
 function TrainingVersionActions({ p, admin, warn, onOpen, onChanged, onDelete, lead }: {
   lead?: (Act | false | null | undefined)[]
   p: TProgram; admin: boolean; warn: string[]; onOpen: (id: string) => void; onChanged: (m: string, err?: boolean) => void; onDelete?: () => void
@@ -531,11 +531,11 @@ function TrainingVersionActions({ p, admin, warn, onOpen, onChanged, onDelete, l
     const { error } = await supabase.rpc('training_program_set_status', { p_program: p.id, p_status: s, p_note: note?.trim() || null })
     setBusy(false)
     if (error) return onChanged(errText(error.message), true)
-    onChanged({ pending: 'Đã gửi duyệt.', approved: 'Đã duyệt.', rejected: 'Đã trả lại để sửa.', published: `Đã phát hành ${p.code} v${p.version_no}.`,
+    onChanged({ pending: 'Đã gửi duyệt.', approved: 'Đã duyệt.', rejected: 'Đã trả lại để sửa.', published: `Đã ban hành ${p.code} v${p.version_no}.`,
       draft: 'Đã mở lại thành bản nháp.', archived: 'Đã ngừng dùng.', superseded: '' }[s])
   }
   async function newVersion() {
-    if (!confirm('Tạo phiên bản mới (bản nháp chép từ phiên bản này)? Phiên bản đang phát hành vẫn dùng đến khi bản mới được phát hành.')) return
+    if (!confirm('Tạo phiên bản mới (bản nháp chép từ phiên bản này)? Phiên bản đang ban hành vẫn dùng đến khi bản mới được ban hành.')) return
     setBusy(true)
     const { data, error } = await supabase.rpc('training_program_new_version', { p_program: p.id })
     setBusy(false)
@@ -545,14 +545,14 @@ function TrainingVersionActions({ p, admin, warn, onOpen, onChanged, onDelete, l
   const s = p.status
   const ready = !warn.length
   if (!admin) return lead?.some(Boolean) ? <ActionBar items={lead} /> : null
-  const why = ready ? undefined : `Chưa gửi duyệt / phát hành được: ${warn.join('; ')}.`
+  const why = ready ? undefined : `Chưa gửi duyệt / ban hành được: ${warn.join('; ')}.`
   return <ActionBar items={[
     ...(lead ?? []),
     (s === 'draft' || s === 'rejected') && { key: 'send', label: 'Gửi duyệt', rank: 1, disabled: busy || !ready, title: why, onClick: () => setStatus('pending', 'Ghi chú gửi người duyệt (không bắt buộc):') },
-    s === 'draft' && { key: 'pub', label: 'Phát hành', kind: 'primary', disabled: busy || !ready, title: why, onClick: () => { if (confirm('Phát hành ngay phiên bản này? Phiên bản đang phát hành (nếu có) sẽ được thay thế.')) setStatus('published') } },
+    s === 'draft' && { key: 'pub', label: 'Ban hành', kind: 'primary', disabled: busy || !ready, title: why, onClick: () => { if (confirm('Ban hành ngay phiên bản này? Phiên bản đang ban hành (nếu có) sẽ được thay thế.')) setStatus('published') } },
     s === 'pending' && { key: 'ok', label: 'Duyệt', kind: 'primary', disabled: busy, onClick: () => setStatus('approved', 'Ghi chú khi duyệt (không bắt buộc):') },
     s === 'pending' && { key: 'back', label: 'Trả lại', kind: 'danger', rank: 1, disabled: busy, onClick: () => setStatus('rejected', 'Lý do trả lại:', true) },
-    s === 'approved' && { key: 'pub2', label: 'Phát hành', kind: 'primary', disabled: busy, onClick: () => setStatus('published', 'Ghi chú phát hành (không bắt buộc):') },
+    s === 'approved' && { key: 'pub2', label: 'Ban hành', kind: 'primary', disabled: busy, onClick: () => setStatus('published', 'Ghi chú ban hành (không bắt buộc):') },
     s === 'approved' && { key: 'reopen', label: 'Mở lại để sửa', disabled: busy, onClick: () => setStatus('draft') },
     (s === 'published' || s === 'superseded') && { key: 'ver', label: 'Tạo phiên bản mới', kind: 'primary', disabled: busy, onClick: newVersion },
     onDelete && { key: 'del', label: 'Xoá bản nháp', icon: 'trash', kind: 'danger', disabled: busy, onClick: onDelete },
@@ -614,7 +614,7 @@ function TrainingDeploy({ p, go }: { p: TProgram; go?: (page: string) => void })
   const planName = (id: string) => plans?.find(x => x.plan_id === id)?.training_plans?.name ?? ''
   return <section className="panel" style={{ display: 'grid', gap: 12 }}>
     <div className="bar"><h3 style={{ margin: 0 }}>Đợt đào tạo dùng chương trình ({plans?.length ?? '…'})</h3>
-      <InfoTip>Tính trên tất cả phiên bản của chương trình. Chỉ phiên bản đã phát hành mới chọn được khi tạo đợt mới.</InfoTip>
+      <InfoTip>Tính trên tất cả phiên bản của chương trình. Chỉ phiên bản đã ban hành mới chọn được khi tạo đợt mới.</InfoTip>
       {go && p.status === 'published' && <button type="button" className="primary" onClick={() => go('Kế hoạch & lịch đào tạo')}>Tạo đợt đào tạo</button>}</div>
     {!plans ? <p className="sub">Đang tải…</p> : plans.length === 0 ? <p className="sub" style={{ margin: 0 }}>Chưa có đợt đào tạo nào dùng chương trình này.</p> : <>
       <StatCards items={[
@@ -636,7 +636,7 @@ function TrainingDeploy({ p, go }: { p: TProgram; go?: (page: string) => void })
         ]} />
       <h3 style={{ margin: '8px 0 0' }}>Mức độ triển khai theo đơn vị</h3>
       {rows.length > 1 && <div className="distfilter">{orgF.node(rows.map(r => r.org_id))}</div>}
-      {rows.length === 0 ? <p className="sub" style={{ margin: 0 }}>Chưa có đơn vị nào được gán trong các đợt đã phát hành.</p>
+      {rows.length === 0 ? <p className="sub" style={{ margin: 0 }}>Chưa có đơn vị nào được gán trong các đợt đã ban hành.</p>
         : <DataTable<DRowM> id="tp-deploy-orgs" className="ttwrap" fitCols simple noFoot rows={rows.filter(r => orgF.fit(r.org_id))} rowKey={r => r.plan_id + r.org_id} noun="đơn vị" cols={[
           { key: 'o', label: 'Đơn vị', fixed: true, w: '26%', text: r => r.org_name, cell: r => <b>{r.org_name}</b> },
           { key: 'p', label: 'Đợt', text: r => planName(r.plan_id), cell: r => planName(r.plan_id) },

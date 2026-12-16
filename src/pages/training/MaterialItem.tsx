@@ -1,5 +1,5 @@
 // Xem chi tiết / sửa một dòng ở tab Link tài liệu, Định mức vật tư, Kho hoạt động (Học liệu đào tạo).
-// Dòng của nội dung chương trình: sửa hoặc xoá khi chương trình còn nháp / bị trả lại; đã phát hành thì tạo phiên bản mới để sửa.
+// Dòng của nội dung chương trình: sửa hoặc xoá khi chương trình còn nháp / bị trả lại; đã ban hành thì tạo phiên bản mới để sửa.
 // Dòng của bài giảng đào tạo: mở bài giảng để sửa.
 import { Fragment, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -74,12 +74,12 @@ export function MaterialItem({ it, admin, draftId, autoEdit, onClose, onDone, on
     write(l => l.filter((_, i) => i !== it.idx), `Đã xoá ${NOUN[it.part]}.`)
   }
   async function newVersion() {
-    if (!confirm('Chương trình đã phát hành nên không sửa trực tiếp được. Tạo phiên bản mới (bản nháp chép từ phiên bản này) để sửa? Phiên bản đang phát hành vẫn dùng đến khi bản mới được phát hành.')) return
+    if (!confirm('Chương trình đã ban hành nên không sửa trực tiếp được. Tạo phiên bản mới (bản nháp chép từ phiên bản này) để sửa? Phiên bản đang ban hành vẫn dùng đến khi bản mới được ban hành.')) return
     setMsg(''); setBusy(true)
     const { data, error } = await supabase.rpc('training_program_new_version', { p_program: it.prog!.id })
     setBusy(false)
     if (error) return setMsg(error.message)
-    onDone(`Đã tạo phiên bản nháp mới của ${it.prog!.code}. Sửa dòng này trong bản nháp, rồi gửi duyệt và phát hành lại chương trình.`, data as string)
+    onDone(`Đã tạo phiên bản nháp mới của ${it.prog!.code}. Sửa dòng này trong bản nháp, rồi gửi duyệt và ban hành lại chương trình.`, data as string)
   }
 
   const progLabel = it.prog ? `${it.prog.code} · ${it.prog.title} · ${STATUS[it.prog.status as keyof typeof STATUS]?.[0] ?? it.prog.status}` : '—'
@@ -112,8 +112,8 @@ export function MaterialItem({ it, admin, draftId, autoEdit, onClose, onDone, on
 
   const note = !admin || edit ? null
     : it.lesson ? 'Dòng này lấy từ bài giảng đào tạo. Bấm “Mở bài giảng để sửa” để sửa trong thẻ học liệu của bài.'
-    : canVersion && draftId ? 'Chương trình đã phát hành và đang có một phiên bản nháp. Mở bản nháp đó để sửa, rồi gửi duyệt và phát hành lại.'
-    : canVersion ? 'Chương trình đã phát hành nên không sửa trực tiếp. Tạo phiên bản mới để sửa, rồi gửi duyệt và phát hành lại.'
+    : canVersion && draftId ? 'Chương trình đã ban hành và đang có một phiên bản nháp. Mở bản nháp đó để sửa, rồi gửi duyệt và ban hành lại.'
+    : canVersion ? 'Chương trình đã ban hành nên không sửa trực tiếp. Tạo phiên bản mới để sửa, rồi gửi duyệt và ban hành lại.'
     : !canEdit && fromUnit ? `Chương trình đang ở trạng thái "${STATUS[status as keyof typeof STATUS]?.[0] ?? status}", chưa sửa được.` : null
 
   return <Drawer closeOnOutside={!edit} onClose={onClose} title={`${edit ? 'Sửa' : 'Chi tiết'} ${NOUN[it.part]}`}

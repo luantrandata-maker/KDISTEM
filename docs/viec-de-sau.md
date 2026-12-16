@@ -97,3 +97,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Học liệu chủ đề nối sang E-learning (giao phiếu, đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
 - [ ] Gói của trường, Tổng quan trường: màn 1024 và điện thoại còn tràn ngang.
 - [ ] Gói JS tải đầu khoảng 2 MB (630 kB nén), tách nhỏ để mở nhanh hơn.
+
+## Điện thoại (ghi ngày 16/12/2026, sau menu ngăn trượt)
+
+- [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Báo cáo đào tạo, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM, Đào tạo của tôi; học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
+- [ ] Lịch học của học sinh trên điện thoại: cột ngày quá hẹp, nên có dạng xem theo ngày.

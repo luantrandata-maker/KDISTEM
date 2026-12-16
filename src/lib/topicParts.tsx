@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabase'
+import { fetchAll, supabase } from './supabase'
 
 // 6 phần nội dung của một chủ đề (bảng program_topic_items, cột kind). Một phần tính là "có" khi có ít nhất một mục.
 export const TOPIC_KINDS = [
@@ -20,7 +20,7 @@ const subs = new Set<(m: TopicParts) => void>()
 async function load(): Promise<TopicParts> {
   const m: TopicParts = new Map()
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from('program_topic_items').select('topic_id,kind').range(from, from + 999)
+    const { data, error } = await supabase.from('program_topic_items').select('topic_id,kind').order('id').range(from, from + 999)
     if (error) break
     for (const r of (data ?? []) as { topic_id: string; kind: string }[]) {
       const s = m.get(r.topic_id) ?? new Set<string>(); s.add(r.kind); m.set(r.topic_id, s)
@@ -28,7 +28,7 @@ async function load(): Promise<TopicParts> {
     if (!data || data.length < 1000) break
   }
   // Bài giảng tương tác KDI gắn chủ đề (191) cũng tính là có phần Bài giảng
-  const { data: li } = await supabase.from('library_items').select('topic_id').eq('kind', 'lesson').not('topic_id', 'is', null).limit(5000)
+  const { data: li } = await fetchAll(() => supabase.from('library_items').select('topic_id').eq('kind', 'lesson').not('topic_id', 'is', null).order('id'))
   for (const r of (li ?? []) as { topic_id: string }[]) { const s = m.get(r.topic_id) ?? new Set<string>(); s.add('lecture'); m.set(r.topic_id, s) }
   return m
 }
@@ -60,9 +60,9 @@ export function PartsCell({ m, topicId }: { m: TopicParts | null; topicId: strin
 }
 
 /** Học liệu với trường, Sở, giáo viên: chỉ theo trạng thái, không hiện số phần (chủ đề đã ban hành có thể chỉ có 2–4 phần) */
-export const pubText = (t?: { released?: boolean | null } | null) => t?.released ? 'Đã ban hành' : 'KDI đang soạn'
-export function PubPill({ t }: { t?: { released?: boolean | null } | null }) {
-  return <span className={'pill ' + (t?.released ? 'good' : 'warn')}>{pubText(t)}</span>
+export const pubText = (t?: { released?: boolean | null; active?: boolean } | null) => t?.active === false ? 'Ngừng dùng' : t?.released ? 'Đã ban hành' : 'KDI đang soạn'
+export function PubPill({ t }: { t?: { released?: boolean | null; active?: boolean } | null }) {
+  return <span className={'pill ' + (t?.active === false ? 'inactive' : t?.released ? 'good' : 'warn')}>{pubText(t)}</span>
 }
 
 /** Các phần học liệu đang có của chủ đề (trường, Sở, giáo viên): chỉ liệt kê phần có, không ghi thiếu */

@@ -1,13 +1,16 @@
 // Khung chia đôi (chốt 15/12, CLAUDE.md §5): danh mục / màn ít nội dung mở chi tiết và form ở khung bên phải của bảng
 // (DataTable `pane`), danh sách vẫn nằm bên trái. Bấm ✕ hoặc Esc để đóng. Màn nhiều nội dung vẫn dùng trang riêng (ElView).
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { useEscBack } from './DetailHead'
 import { HeadSave } from './ElView'
+import { LeaveCtx, mayLeave } from '../lib/leaveGuard'
 
 /** Nội dung khung phải: tiêu đề (kèm nhãn trạng thái ở `extra`), nút thao tác (✎ 🗑, Huỷ · Lưu) và nút ✕ đóng trên cùng một hàng đứng yên. */
-export function SplitPane({ title, extra, actions, onClose, children }: {
+export function SplitPane({ title, extra, actions, onClose: close0, children }: {
   title: ReactNode; extra?: ReactNode; actions?: ReactNode; onClose: () => void; children?: ReactNode
 }) {
+  const scope = useContext(LeaveCtx)
+  const onClose = () => { if (mayLeave(scope)) close0() }
   useEscBack(onClose)
   return <section className="splitpane" aria-label={typeof title === 'string' ? title : undefined}>
     <div className="sphead">

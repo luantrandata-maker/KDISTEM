@@ -19,7 +19,7 @@ import { currentYear, loadSchoolPkgs } from '../../lib/schoolPackages'
 import { contentItems } from '../../lib/packageContent'
 import { Icon } from '../../components/Icon'
 import { Tabs } from '../teacher/common'
-import { orgWeek1 } from '../ppct/org'
+import { currentIds, orgWeek1 } from '../ppct/org'
 import { myTeacherId } from '../../lib/persona'
 import { loadMyClassTracks } from '../../lib/myTracks'
 
@@ -82,7 +82,8 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('ppct_org_plans').select('id, org_id, live_version').eq('school_year', currentYear()).not('live_version', 'is', null)
-      const pl = (data ?? []) as { id: string; org_id: string; live_version: number }[]
+      const on = await currentIds(currentYear())   // bản theo gói đang dùng (225)
+      const pl = ((data ?? []) as { id: string; org_id: string; live_version: number }[]).filter(x => !on || on.has(x.id))
       if (!pl.length) return setPlanWeeks([])
       const v = await supabase.from('ppct_org_versions').select('plan_id, version, items').in('plan_id', pl.map(x => x.id))
       const m = new Map<string, Set<string>>(), wk = new Map<string, [number, number]>(), pw: PlanWeek[] = []

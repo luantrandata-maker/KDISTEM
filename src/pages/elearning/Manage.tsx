@@ -12,7 +12,7 @@ import { TopicPicker, useTopicNames } from '../lessons/LessonList'
 import { useGradeTree } from '../../components/GradeTree'
 import { MultiSelect } from '../../components/MultiSelect'
 import { GradeChecks, GradeMulti, SubjectMulti } from '../../components/Pickers'
-import { supabase } from '../../lib/supabase'
+import { fetchAll, supabase } from '../../lib/supabase'
 import { downloadXlsx, importSummary, type Column } from '../../lib/sheet'
 import { OrgPick, useAllMode, useOrgName } from '../../components/OrgScope'
 import { uploadLearningFile, openFile, MAX_FILE_MB } from '../../lib/files'
@@ -197,7 +197,7 @@ function Exams({ orgId, subject, ofl: shared }: { orgId: string | null; subject?
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   async function load() {
     const [e, a] = await Promise.all([supabase.from('practice_exams').select('*').order('created_at', { ascending: false }),
-      supabase.from('exam_attempts').select('exam_id, student_id, score, status').eq('status', 'submitted').limit(20000)])
+      fetchAll(() => supabase.from('exam_attempts').select('exam_id, student_id, score, status').eq('status', 'submitted').order('id'))])
     if (e.error) setMsg([errText(e.error.message), true])
     setRows(((e.data as Exam[]) ?? []).filter(x => !subject || x.subject === subject))
     const m = new Map<string, { n: number; students: Set<string>; sum: number }>()
@@ -348,7 +348,7 @@ function ExamResults({ exam, roster }: { exam: Exam; roster: boolean }) {
   const [rows, setRows] = useState<(Attempt & { students: { full_name: string; student_code: string | null; classes: { name: string } | null } | null })[]>([])
   const [stats, setStats] = useState<{ attempts: number; students: number; avg: number | null; schools: number; items: { id: string; stem: string; level: Level; shown: number; rate: number }[] } | null>(null)
   useEffect(() => {
-    supabase.from('exam_attempts').select('*, students(full_name, student_code, classes(name))').eq('exam_id', exam.id).order('submitted_at', { ascending: false }).limit(5000)
+    fetchAll(() => supabase.from('exam_attempts').select('*, students(full_name, student_code, classes(name))').eq('exam_id', exam.id).order('submitted_at', { ascending: false }).order('id'))
       .then(({ data }) => setRows((data as any[]) ?? []))
     supabase.rpc('exam_stats', { p_exam: exam.id }).then(({ data }) => setStats(data as any))
   }, [exam.id])
@@ -441,8 +441,8 @@ function Courses({ orgId, ofl: shared }: { orgId: string | null; ofl?: OrgF }) {
   const fClasses = every ? tctx.classes : classes, fGroups = every ? tctx.groups : groups
   const fSchool = every ? !!form?.org && tctx.isSchool : isSchool, fOrg = every ? form?.org || null : orgId
   async function load() {
-    const [c, l, p, e, t] = await Promise.all([supabase.from('courses').select('*').order('created_at', { ascending: false }), supabase.from('course_lessons').select('*').order('position'),
-      supabase.from('course_progress').select('lesson_id').limit(50000), supabase.from('practice_exams').select('id, title, status').neq('status', 'draft'),
+    const [c, l, p, e, t] = await Promise.all([supabase.from('courses').select('*').order('created_at', { ascending: false }), fetchAll(() => supabase.from('course_lessons').select('*').order('position').order('id')),
+      fetchAll(() => supabase.from('course_progress').select('lesson_id').order('lesson_id').order('student_id')), supabase.from('practice_exams').select('id, title, status').neq('status', 'draft'),
       supabase.from('course_topics').select('*').order('position')])
     setTopics((t.data as Topic[]) ?? [])
     if (c.error) setMsg([errText(c.error.message), true])
@@ -672,7 +672,7 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
   // Học liệu đã xuất bản trong Kho học liệu mà đơn vị thấy (chỉ loại "Học liệu": tệp / đường dẫn)
   useEffect(() => {
     if ((f?.kind === 'library' || lessons.some(l => l.kind === 'library')) && !lib)
-      supabase.from('library_items').select('id, kind, title, subject, grades, owner_name, content').eq('status', 'published').in('kind', ['material', 'unit']).order('title').limit(3000)
+      fetchAll(() => supabase.from('library_items').select('id, kind, title, subject, grades, owner_name, content').eq('status', 'published').in('kind', ['material', 'unit']).order('title').order('id'))
         .then(({ data }) => setLib((data as LibOpt[]) ?? []))
   }, [f?.kind, lessons.length])
   function edit(l: Partial<Lesson> | null) { setTf(null); setF(l); setAdded(''); setRound(n => n + 1); setFile(null); setErr(''); setLibQ(''); setPick('material'); setUnitId('') }
@@ -1010,7 +1010,7 @@ function CourseProgress({ course, lessons, topics, onSummary }: { course: Course
   }, [course.id])
   useEffect(() => {
     if (view !== 'grid' || !ls.length) return
-    supabase.from('course_progress').select('lesson_id, student_id').in('lesson_id', ls.map(l => l.id)).limit(50000)
+    fetchAll(() => supabase.from('course_progress').select('lesson_id, student_id').in('lesson_id', ls.map(l => l.id)).order('lesson_id').order('student_id'))
       .then(({ data }) => setMarks(new Set(((data as any[]) ?? []).map(x => x.lesson_id + ':' + x.student_id))))
     if (!exIds.length) return
     supabase.from('practice_exams').select('id, pass_pct').in('id', exIds).then(({ data }) => setPass(new Map(((data as any[]) ?? []).map(x => [x.id, Number(x.pass_pct ?? 0)]))))

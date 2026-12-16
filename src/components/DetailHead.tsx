@@ -4,6 +4,7 @@
 import { useContext, useEffect, useRef, type ReactNode } from 'react'
 import { ProDefault } from './ProTools'
 import { PageCrumb } from './PageCorner'
+import { LeaveCtx, mayLeave } from '../lib/leaveGuard'
 
 /** Esc: quay lại (trừ khi đang gõ, đang mở hộp thoại / ngăn kéo / menu).
  *  Trang chi tiết lồng nhau (vd Danh mục › Môn học › Tink, 15/12): chỉ trang mở sau cùng quay lại, không lùi hai cấp một lần. */
@@ -27,10 +28,12 @@ export function useEscBack(onBack: () => void, enabled = true) {
   }, [enabled])
 }
 
-export function DetailHead({ back, onBack, title, extra, actions, sub }: {
+export function DetailHead({ back, onBack: back0, title, extra, actions, sub }: {
   /** Không có back / onBack: trang gốc (vd màn của trường mở thẳng chi tiết), không có nút ← và Esc */
   back?: string; onBack?: () => void; title?: ReactNode; extra?: ReactNode; actions?: ReactNode; sub?: ReactNode
 }) {
+  const scope = useContext(LeaveCtx)
+  const onBack = back0 && (() => { if (mayLeave(scope)) back0() })   // có thay đổi chưa lưu thì hỏi trước
   useEscBack(onBack ?? (() => {}), !!onBack)
   const pro = useContext(ProDefault)
   const tip = `Quay lại: ${back} (Esc)`

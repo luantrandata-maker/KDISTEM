@@ -71,7 +71,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 10/12: vẫn giữ hướng nối điểm danh, nhưng **chưa làm**; hiện tại chỉ cần nút "Đã dạy".
 
 **Hiện trạng**
-- Tiến độ dạy phân hệ 1 tính từ `ppct_org_taught` (183): giáo viên / BGH bấm "✓ Đã dạy" ở *Lịch dạy STEM của tôi*.
+- Tiến độ dạy phân hệ 1 tính từ `ppct_org_taught` (183): giáo viên / BGH bấm "Ghi nhận đã dạy" ở *Lịch dạy STEM của tôi*.
 - *Buổi dạy & điểm danh* (phân hệ 4, `teaching_sessions`) chỉ nối với PPCT kiểu cũ (`curriculum_lessons`, 057, đã ẩn), **chưa nối** với phân phối theo trường (`ppct_org_plans`). Điểm danh không cập nhật tiến độ phân hệ 1.
 
 **Đã chốt**
@@ -84,3 +84,12 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 - [ ] Soạn kế hoạch bài dạy bằng AI cho chọn **chủ đề đã ban hành** để AI soạn theo học liệu KDI (hiện giáo viên tự gõ chủ đề, không dựa vào học liệu).
 - [ ] Soát màn Trợ lý AI (`pages/ai.tsx`) theo quy tắc giao diện chuẩn: bỏ dòng chú thích, tab theo khung chuẩn, bộ lọc / ô chọn nhiều giá trị.
+
+## Phân hệ 1 sau đợt rà soát full mạch (ghi 16/12/2026)
+
+- [x] (16/12, 225) Học sinh chỉ đọc Phiếu học tập, Bài giảng của chủ đề lớp mình.
+- [ ] Màn học sinh hiện Phiếu học tập, Bài giảng của chủ đề đang học (quyền đã mở ở 225, chưa có màn).
+- [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
+- [ ] Học liệu chủ đề nối sang E-learning (giao phiếu, đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
+- [ ] Gói của trường, Tổng quan trường: màn 1024 và điện thoại còn tràn ngang.
+- [ ] Gói JS tải đầu khoảng 2 MB (630 kB nén), tách nhỏ để mở nhanh hơn.

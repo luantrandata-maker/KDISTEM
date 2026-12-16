@@ -7,7 +7,7 @@ import { DataTable } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
 import { BarRows, DashCard, Progress, StatTiles, WeekChart, progressTone } from '../../components/Dash'
 import { EXPIRE_DAYS, currentYear, daysLeft, kRange, termShort, useYears, yearLabel } from '../../lib/schoolPackages'
-import { ORG_STATUS } from '../ppct/org'
+import { fmtDay, ORG_STATUS } from '../ppct/org'
 import { PPCT_OPEN } from '../ppct/openTarget'
 import { BEHIND, SOON_WEEKS, pct, useSchoolStatus, type GradeStatus } from './status'
 import { PubPill, pubText } from '../../lib/topicParts'
@@ -173,7 +173,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
           rows={[...clGrade].sort((a, b) => (b.planned - b.taught) / (b.total || 1) - (a.planned - a.taught) / (a.total || 1) || a.class_name.localeCompare(b.class_name, 'vi')).map(c => ({
             key: c.class_id, label: c.class_name, onClick: () => tog(setFClass, c.class_id), on: fClass.includes(c.class_id),
             right: <span className={c.total && pct(c.planned - c.taught, c.total) > BEHIND ? 'dash-bad' : ''}>{pct(c.taught, c.total)}%</span>,
-            note: c.last_by ? `${c.last_by} · ${new Date(c.last_at!).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}` : 'chưa ghi nhận',
+            note: c.last_by ? `${c.last_by} · ${fmtDay(c.last_at)}` : 'chưa ghi nhận',
             parts: [{ v: Math.min(c.taught, c.total), color: C_DONE, title: 'Đã dạy' }, { v: Math.max(0, c.planned - c.taught), color: C_DUE, title: 'Chậm so với kế hoạch' },
               { v: Math.max(0, c.total - Math.max(c.planned, c.taught)), color: C_LEFT, title: 'Còn lại' }] }))} />
           : <p className="sub">Chưa có lớp nào thuộc khối đã ban hành phân phối.</p>}

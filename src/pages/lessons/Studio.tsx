@@ -5,6 +5,7 @@ import { ElView, HeadSave } from '../../components/ElView'
 import { TrackSelect } from '../../components/TrackName'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { DetailHead } from '../../components/DetailHead'
+import { useLeaveGuard } from '../../lib/leaveGuard'
 import { useHiddenBtn } from '../../components/PageButtons'
 import { MultiSelect } from '../../components/MultiSelect'
 import { NameLink, SelBar, SelTd, SelTh, useRowSel } from '../../components/TableSel'
@@ -233,6 +234,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
   const [preview, setPreview] = useState(false)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [dirty, setDirty] = useState(false)
+  useLeaveGuard(dirty)   // rời trang khi chưa lưu thì hỏi
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState(false)
   const [versions, setVersions] = useState<Version[]>([])
@@ -301,7 +303,11 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
     setP(normPlan(data as LPlan)); setDirty(false); if (!quiet) say('Đã lưu bản nháp.')
     return true
   }
+  /** Bài chưa có nội dung nào (hoạt động, slide ngoài trang bìa, bước dạy, học liệu đính kèm, mục giáo án): không gửi duyệt, không xuất bản */
+  const blank = () => !blocksOf(p!) && !p!.slides.some(s => s.kind !== 'title' || s.body?.trim()) && !p!.steps.length && !p!.library_ids.length && !Object.values(p!.doc ?? {}).some(v => String(v ?? '').replace(/<[^>]*>/g, '').trim())
+  const BLANK = 'Bài giảng chưa có nội dung. Soạn ít nhất một hoạt động hoặc một slide nội dung rồi mới gửi duyệt, xuất bản.'
   async function submit() {
+    if (blank()) return say(BLANK, true)
     const miss = missingRequired()
     if (miss.length) { setTab('doc'); return say('Còn mục bắt buộc chưa soạn: ' + miss.join(', '), true) }
     if (dirty && !(await save(true))) return
@@ -318,6 +324,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
     await load(); say(ok)
   }
   async function publish() {
+    if (blank()) return say(BLANK, true)
     const miss = missingRequired()
     if (miss.length) { setTab('doc'); return say('Còn mục bắt buộc chưa soạn: ' + miss.join(', '), true) }
     const note = prompt('Ghi chú cho phiên bản xuất bản (không bắt buộc):', p!.version_no ? 'Cập nhật sau dạy thử' : 'Bản đầu tiên')
@@ -329,7 +336,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
       if (r.err) return say(r.err, true)
       return onOpen(p!.draft_of)
     }
-    run('lesson_plan_publish', { p_plan: p!.id, p_note: note }, 'Đã xuất bản — đồng nghiệp thấy bài trong Mẫu bài giảng.')
+    run('lesson_plan_publish', { p_plan: p!.id, p_note: note }, 'Đã xuất bản — đồng nghiệp thấy bài trong Kho bài giảng.')
   }
   async function makeDraft() {
     setBusy(true); const r = await rpcErr('lesson_plan_draft', { p_plan: p!.id }); setBusy(false)
@@ -343,7 +350,6 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
     if (error) return say(errText(error.message), true)
     onOpen(orig)
   }
-  const close = () => { if (!dirty || confirm('Có thay đổi chưa lưu. Thoát không lưu?')) onClose() }
   function teachTrial() {
     if (dirty && !confirm('Có thay đổi chưa lưu. Vẫn mở lớp học với bản đã lưu?')) return
     handoff.set('classroom.plan', p!.id); go?.('Giáo dục STEM')
@@ -356,7 +362,7 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
     <>
       {/* Đầu trang chuẩn (191, vòng 2): ← tên bài · trạng thái; một nút cho bước tiếp theo (Gửi duyệt / Xuất bản / Rút lại / Tạo bản nháp để sửa),
           Lưu khi có thay đổi; Bỏ bản nháp là thùng rác. Các dải thông báo cũ gộp vào dòng phụ dưới tên bài. */}
-      <DetailHead back="Danh sách" onBack={close} title={p.title || 'Bài giảng chưa đặt tên'}
+      <DetailHead back="Danh sách" onBack={onClose} title={p.title || 'Bài giảng chưa đặt tên'}
         extra={<><LStatusPill s={p.status} />{p.version_no > 0 && <small className="sub"> v{p.version_no}</small>}{dirty && <small className="sub"> · Chưa lưu</small>}</>}
         sub={[p.topic_id ? topicName(p.topic_id) : 'Chưa gắn chủ đề', p.grades && `Khối ${p.grades}`,
           p.draft_of ? `Bản nháp sửa${link ? ` của “${link.title}”` : ''}: học sinh vẫn dùng bản đã xuất bản` : '',

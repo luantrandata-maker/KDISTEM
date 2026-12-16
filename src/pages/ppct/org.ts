@@ -16,7 +16,7 @@ export type OrgPlan = {
   layout?: unknown
   /** 179: số phiên bản đang soạn / đang xem, phiên bản đang dùng (null = chưa ban hành lần nào) */
   version?: number; live_version?: number | null
-  submitted_at: string | null; reviewed_at: string | null; approved_at: string | null; created_by_kdi: boolean
+  submitted_by?: string | null; submitted_at: string | null; reviewed_at: string | null; approved_at: string | null; created_by_kdi: boolean
   /** 200: đường duyệt chốt lúc gửi, bước đang chờ (trống = ban giám hiệu) */
   review_route?: 'school' | 'kdi' | 'school_kdi' | null; review_step?: 'school' | 'kdi' | null
   /** 215: lớp áp dụng của bản đang soạn, null = tất cả lớp của khối */
@@ -28,11 +28,11 @@ export type OrgVersion = {
   version: number; approved_at: string; approved_by_name: string; made_by_name: string; items: PlanItem[]
   meta: Pick<OrgPlan, 'name' | 'weeks_hk1' | 'weeks_hk2' | 'periods_per_week' | 'rest_weeks' | 'note' | 'layout'> & { classes?: string[] | null }
 }
-export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen' | 'approve_step' | 'publish'; note: string; by_name: string; by_kdi: boolean; at: string }
+export type OrgLog = { id: string; plan_id: string; action: 'create' | 'submit' | 'approve' | 'reject' | 'reopen' | 'approve_step' | 'publish' | 'withdraw'; note: string; by_name: string; by_kdi: boolean; at: string }
 /** Một khối trường được gán gói trong năm học */
 export type OrgSlot = { org_id: string; package_id: string; grade: number; full_package: boolean; sp_id: string
   /** 184: ngày kích hoạt, ngày ngừng / kết thúc, lý do ngừng */
-  activated_on?: string | null; ends_on?: string | null; stop_reason?: string | null
+  activated_on?: string | null; starts_on?: string | null; ends_on?: string | null; stop_reason?: string | null
   /** 197: nội dung gói chốt lúc gán cho trường */
   content_id?: string | null }
 export type Skip = { school_package_id: string; track_code: string; grade: number; slot: number | null; topic_id: string | null }
@@ -42,16 +42,18 @@ export const ORG_STATUS: Record<OrgStatus | 'none', [string, string]> = {
 }
 export const LOG_NAME: Record<OrgLog['action'], [string, string]> = {
   create: ['Tạo từ gói', 'info'], submit: ['Gửi duyệt', 'warn'], approve: ['Duyệt & ban hành', 'ok'], reject: ['Trả lại', 'bad'], reopen: ['Mở lại để sửa', 'muted'],
-  approve_step: ['Trường duyệt, chuyển KDI', 'warn'], publish: ['Ban hành', 'ok'],
+  approve_step: ['Trường duyệt, chuyển KDI', 'warn'], publish: ['Ban hành', 'ok'], withdraw: ['Rút lại', 'muted'],
 }
 
 export const orgErr = (m: string) => (/ppct_org|schema cache/i.test(m) && /exist|cache|find|function/i.test(m) ? 'Hãy chạy migration 176 trên Supabase.'
   : /row-level|42501/i.test(m) ? 'Bạn không có quyền với phân phối của trường này.'
   : /23505|duplicate/i.test(m) ? 'Khối này đã có bản phân phối trong năm học.'
-  : m.replace(/^.*?ERROR:\s*/, ''))
+  : m.replace(/^.*?ERROR:\s*/, '').replace(/\s+(?:\d{2}|P0|PG)[0-9A-Z]{3}$/, ''))   // bỏ mã lỗi ở cuối câu
 
-export const fmtAt = (s: string | null) => s ? new Date(s).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''
-export const fmtDay = (s: string | null) => s ? new Date(s).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''
+const p2 = (n: number) => String(n).padStart(2, '0')
+/** Ngày ghi 16/12 (toLocaleDateString vi-VN ra 16-12 trên trình duyệt mới) */
+export const fmtDay = (s: string | null) => { const d = s ? new Date(s) : null; return d && !isNaN(d.getTime()) ? `${p2(d.getDate())}/${p2(d.getMonth() + 1)}` : '' }
+export const fmtAt = (s: string | null) => { const d = s ? new Date(s) : null; return d && !isNaN(d.getTime()) ? `${p2(d.getHours())}:${p2(d.getMinutes())} ${fmtDay(s)}` : '' }
 
 /** Chủ đề trường học ở khối theo gói, bỏ phần trường không áp dụng (không dùng trọn gói) */
 export function orgTopics(topics: ProgramTopic[], items: PackageItem[], s: OrgSlot, skips: Skip[], tracks: StemTrack[]): PkgTopic[] {
@@ -97,16 +99,16 @@ export async function orgWeek1(org: string, year: string): Promise<Date | null> 
 /** Khối trường được gán gói (bản gán chưa kết thúc) và phần trường không áp dụng */
 export async function loadSlots(year: string, org: string | null) {
   // 184: gói còn hiệu lực trong năm học (năm nằm trong thời hạn); bản đã ngừng vẫn lấy (hiện "Ngừng", không tạo mới được)
-  let q = supabase.from('school_packages').select('id, org_id, package_id, grades, full_package, activated_on, ends_on, stop_reason, school_package_skips(track_code, grade, slot, topic_id)')
+  let q = supabase.from('school_packages').select('id, org_id, package_id, grades, full_package, activated_on, starts_on, ends_on, stop_reason, school_package_skips(track_code, grade, slot, topic_id)')
     .lte('school_year', year).gte('to_year', year).or('ends_on.is.null,stop_reason.not.is.null')
   if (org) q = q.eq('org_id', org)
   const { data, error } = await q
-  type Row = { id: string; org_id: string; package_id: string; grades: number[] | null; full_package: boolean; activated_on?: string | null; ends_on?: string | null; stop_reason?: string | null
+  type Row = { id: string; org_id: string; package_id: string; grades: number[] | null; full_package: boolean; activated_on?: string | null; starts_on?: string | null; ends_on?: string | null; stop_reason?: string | null
     school_package_skips: Omit<Skip, 'school_package_id'>[] | null }
   const rows = (data ?? []) as Row[]
   const cid = await contentIds(rows.map(r => r.id)); await loadContents([...cid.values()])
   const slots: OrgSlot[] = rows.flatMap(r => (r.grades ?? []).map(g => ({ org_id: r.org_id, package_id: r.package_id, grade: g, full_package: r.full_package, sp_id: r.id,
-    activated_on: r.activated_on ?? null, ends_on: r.ends_on ?? null, stop_reason: r.stop_reason ?? null, content_id: cid.get(r.id) ?? null })))
+    activated_on: r.activated_on ?? null, starts_on: r.starts_on ?? null, ends_on: r.ends_on ?? null, stop_reason: r.stop_reason ?? null, content_id: cid.get(r.id) ?? null })))
   const skips: Skip[] = rows.flatMap(r => (r.school_package_skips ?? []).map(k => ({ ...k, school_package_id: r.id })))
   return { slots: slots.sort((a, b) => a.grade - b.grade), skips, error: error ? error.message : '' }
 }
@@ -148,11 +150,13 @@ export async function createFromPackage(s: OrgSlot, year: string, pkg: ProgramPa
   return { id: (data as string) ?? '', error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
 
-export async function saveOrgPlan(id: string, meta: Partial<OrgPlan> & { classes: string[] | null }, items: PlanItem[]) {
-  const { data, error } = await supabase.rpc('ppct_org_save', { p_plan: id, p_meta: meta, p_items: items })
+export async function saveOrgPlan(id: string, meta: Partial<OrgPlan> & { classes: string[] | null }, items: PlanItem[],
+  /** updated_at của bản lúc mở ra sửa: người khác vừa lưu trước thì máy chủ báo, không ghi đè (225) */
+  seen?: string) {
+  const { data, error } = await supabase.rpc('ppct_org_save', { p_plan: id, p_meta: meta, p_items: items, p_seen: seen || null })
   return { status: data as OrgStatus | null, error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
-export async function orgRpc(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete', args: Record<string, unknown>) {
+export async function orgRpc(fn: 'ppct_org_submit' | 'ppct_org_review' | 'ppct_org_delete' | 'ppct_org_withdraw', args: Record<string, unknown>) {
   const { error } = await supabase.rpc(fn, args)
   return error ? orgErr(error.message + ' ' + (error.code ?? '')) : ''
 }
@@ -163,9 +167,16 @@ export type LivePlan = { plan: OrgPlan; items: PlanItem[]; classes: string[] | n
 /** 215: lớp có học theo bản phân phối đang dùng không (đúng khối và nằm trong lớp áp dụng) */
 export const liveHas = (b: LivePlan | undefined, c: { id: string; grade: number }) =>
   !!b && b.plan.grade === c.grade && (!b.classes || b.classes.includes(c.id))
+/** 225: mã các bản phân phối đang dùng (mỗi trường × khối một bản, theo gói còn hiệu lực). Nâng cấp gói giữa năm: bản theo gói cũ chỉ còn ở
+ *  lịch sử khi bản theo gói mới đã ban hành. null = chưa đọc được (chưa chạy migration), khi đó không lọc */
+export async function currentIds(year: string, org: string | null = null): Promise<Set<string> | null> {
+  const { data, error } = await supabase.rpc('ppct_org_current_ids', { p_year: year, p_org: org })
+  return error ? null : new Set((data ?? []) as string[])
+}
+export const isLive = (p?: { live_version?: number | null } | null) => p?.live_version != null
 export async function loadLivePlans(year: string, org: string): Promise<{ list: LivePlan[]; error: string }> {
-  const { data, error } = await supabase.from('ppct_org_plans').select('*').eq('school_year', year).eq('org_id', org).not('live_version', 'is', null)
-  const plans = (data ?? []) as OrgPlan[]
+  const [{ data, error }, on] = await Promise.all([supabase.from('ppct_org_plans').select('*').eq('school_year', year).eq('org_id', org).not('live_version', 'is', null), currentIds(year, org)])
+  const plans = ((data ?? []) as OrgPlan[]).filter(p => !on || on.has(p.id))
   if (error || !plans.length) return { list: [], error: error ? orgErr(error.message + ' ' + (error.code ?? '')) : '' }
   const v = await supabase.from('ppct_org_versions').select('plan_id, version, items, meta').in('plan_id', plans.map(p => p.id))
   const rows = (v.data ?? []) as { plan_id: string; version: number; items: PlanItem[]; meta: OrgVersion['meta'] | null }[]

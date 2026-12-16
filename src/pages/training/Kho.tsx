@@ -287,7 +287,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
   const listSec = (k: ListKey) => ed ? <ListEditor cols={LISTS[k].cols} rows={d[k] ?? []} edit empty={LISTS[k].empty} onChange={r => setD({ ...d, [k]: r })} />
     : d[k]?.length ? <ListEditor cols={LISTS[k].cols} rows={d[k] ?? []} edit={false} empty="" onChange={() => {}} /> : <p className="tcempty">Chưa có {LISTS[k].tab.toLowerCase()}.</p>
   return <>
-    <DetailHead back={back} onBack={() => { if (!ed || confirm('Bỏ các thay đổi chưa lưu?')) onBack() }}
+    <DetailHead back={back} onBack={onBack}
       title={ed ? `Sửa ${l.title}` : l.title} sub={mod ? `${mod.title}${mod.mod_code ? ' · ' + mod.mod_code : ''}` : undefined}
       extra={plain && l.les_version ? undefined : readOnly ? (l.les_version ? <small className="pdver">v{l.les_version}</small> : <span className="pill warn">KDI đang soạn</span>) : !ed && <span className={'pill ' + stCls}>{stTxt}</span>}
       actions={ed ? <HeadSave onCancel={() => setEd(null)} onSave={busy ? undefined : save} /> : <ActionBar items={acts} />} />

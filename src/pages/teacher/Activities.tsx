@@ -8,6 +8,7 @@ import { ViewToggle, useViewMode } from '../../components/ViewToggle'
 import { Icon } from '../../components/Icon'
 import { DetailHead } from '../../components/DetailHead'
 import { HeadSave } from '../../components/ElView'
+import { mayLeave, useLeaveGuard } from '../../lib/leaveGuard'
 import { TrackSelect } from '../../components/TrackName'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 // Giáo viên → Kho hoạt động & Bài giảng (migration 030)
@@ -195,12 +196,13 @@ function Editor({ a, onClose, onPlay }: { a: Activity; onClose: () => void; onPl
     setX(data as unknown as Activity); setDirty(false)
     setMsg(status === 'published' ? (x.teacher_id ? 'Đã xuất bản — đồng nghiệp thấy trong Kho của trường, có thể giao cho lớp.' : 'Đã xuất bản — giáo viên các trường thấy trong Kho hoạt động tương tác.') : 'Đã lưu.')
   }
-  const close = () => { if (!dirty || confirm('Có thay đổi chưa lưu. Thoát không lưu?')) onClose() }
+  useLeaveGuard(dirty)
+  const close = () => { if (mayLeave()) onClose() }
 
   return (
     <>
       {/* Đầu trang chuẩn (08/12): ← nhỏ cạnh tên, loại + trạng thái; Chơi thử · Xuất bản / Thu hồi · Huỷ · Lưu */}
-      <DetailHead back="Kho hoạt động" onBack={close} title={x.title || ACT[x.kind].label}
+      <DetailHead back="Kho hoạt động" onBack={onClose} title={x.title || ACT[x.kind].label}
         extra={<><span className="progchip pkgchip"><Icon n={ACT[x.kind].icon} /> {ACT[x.kind].label}</span>
           <span className={'pill ' + (x.status === 'published' ? 'good' : 'inactive')}>{x.status === 'published' ? 'Đã xuất bản' : 'Nháp'}</span></>}
         sub={dirty ? 'Chưa lưu' : msg || undefined}
@@ -209,7 +211,7 @@ function Editor({ a, onClose, onPlay }: { a: Activity; onClose: () => void; onPl
           {x.status === 'published'
             ? <button type="button" className="abtn stswstop" onClick={() => confirm(`Thu hồi xuất bản “${x.title}”? Hoạt động trở về bản nháp.`) && save('draft')} disabled={busy}>Thu hồi</button>
             : <button type="button" className="primary" onClick={() => save('published')} disabled={busy}>Xuất bản</button>}
-          <HeadSave onCancel={close} onSave={() => { if (!busy) save() }} />
+          <HeadSave guard={false} onCancel={close} onSave={() => { if (!busy) save() }} />
         </div>} />
       {err && <p className="msg panel warnbox">{err}</p>}
       <div className="panel pdcard"><div className="formgrid g3">

@@ -6,7 +6,8 @@ import { FILE_BUCKET, MAX_FILE_MB, fileUrl, openFile, uploadLearningFile } from 
 import { readKitFile, type KitDraft, type KitStep } from '../lib/kitImport'
 import type { MaterialGroup, ProgramModule, ProgramTopic } from '../lib/programFrame'
 import { useStemTracks } from '../lib/stemTracks'
-import { useTopicReview } from '../lib/topicReview'
+import { publishCheck, useTopicReview } from '../lib/topicReview'
+import { useInputGuard } from '../lib/leaveGuard'
 import { STAGE_LABEL, STAGE_TONE, STATUS_LABEL, TOPIC_KINDS, reloadTopicParts, topicDrafting, topicStatus, type TopicStage } from '../lib/topicParts'
 import { fmtDay, yearLabel } from '../lib/schoolPackages'
 import { ChangesTable, NextBanner, PublishPanel, VER_COLS, fixText, fmtAt, groupVers, snapLabel, type TopicVer } from './topicVersions'
@@ -175,7 +176,9 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   const topicId = topic.id
   // Thông tin chung: bấm ✎ để sửa ngay tại chỗ; lưu xong tải lại chủ đề để phần xem cập nhật (kể cả trang gọi không tải lại)
   const [t, setT] = useState(topic)
-  useEffect(() => { setT(topic); setInfoEdit(false) }, [topic])
+  // Trang gọi tải lại danh sách (cùng chủ đề) thì giữ nguyên chế độ sửa; chỉ đổi sang chủ đề khác mới về chế độ xem
+  useEffect(() => { setT(topic) }, [topic])
+  useEffect(() => { setInfoEdit(false) }, [topicId])
   const [mod, setMod] = useState<ProgramModule | undefined>(module)
   useEffect(() => {
     if (module) { setMod(module); return }
@@ -383,19 +386,34 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     if (error) return /function|schema cache/i.test(error.message) ? 'Hãy chạy migration 194–198 trên Supabase.' : errText(error.message)
     stopEdit(); await refetch(); reloadTopicParts(); after?.()
   }
+  // Điều kiện ban hành (225): KDI đặt ở Quy trình phê duyệt › Học liệu; đủ điều kiện mà chưa đủ 6 phần thì hỏi lại
+  const ready = (what: string): string | boolean => {
+    const have = new Set<string>(items.map(i => i.kind)); if (ilessons.some(x => x.status === 'published')) have.add('lecture')
+    const c = publishCheck(rvInfo, have)
+    if (c.stop) return c.stop + (drafting || !admin ? '' : ' Bấm ✎ để thêm.')
+    return !c.ask || confirm(`${c.ask}\n\n${what}?`)
+  }
+  const ifReady = (what: string, run: () => Promise<string | void>) => async () => { const r = ready(what); return typeof r === 'string' ? r : r ? run() : undefined }
   const publish = () => rpc('topic_publish', { p_topic: topicId, p_note: '' })
   const published = async () => { setPub(false); stopEdit(); await refetch(); reloadTopicParts() }
   const ts = topicStatus(t)
+  // Ngừng dùng: báo trước có bao nhiêu trường đang xếp chủ đề trong phân phối năm nay (225); ban giám hiệu các trường đó nhận thông báo
+  const stopUse = async () => {
+    const { data: n } = await supabase.rpc('topic_used_orgs', { p_topic: topicId })
+    if (!confirm(`Ngừng dùng "${t.title}"?\n\nChủ đề ẩn khỏi gói và học liệu cho trường; bật lại bằng "Dùng lại".`
+      + (n ? `\n\n${n} trường đang có chủ đề này trong phân phối chương trình. Ban giám hiệu các trường đó sẽ nhận thông báo để thay chủ đề.` : ''))) return
+    return setStatus({ active: false })
+  }
   const openPub = async () => { stopEdit(); setSnap(null); setPub(true); goto('ov') }
-  const send: StatusStep = { label: 'Gửi duyệt', run: () => rpc('topic_review_send', { p_topic: topicId }) }
+  const send: StatusStep = { label: 'Gửi duyệt', run: ifReady('Vẫn gửi duyệt', () => rpc('topic_review_send', { p_topic: topicId })) }
   const giveBack = async () => { const e = await rpc('topic_review_return', { p_topic: topicId, p_note: ret ?? '' }); if (e) setMsg(e) }
-  const stSteps: StatusStep[] = waiting ? (pub ? [] : can ? [{ label: 'Trả lại', tone: 'stop', run: async () => setRet(ret ?? '') }, { label: 'Duyệt & ban hành', run: drafting ? openPub : publish }]
+  const stSteps: StatusStep[] = waiting ? (pub ? [] : can ? [{ label: 'Trả lại', tone: 'stop', run: async () => setRet(ret ?? '') }, { label: 'Duyệt & ban hành', run: ifReady('Vẫn ban hành', drafting ? openPub : publish) }]
       : rv && rv.sent_by === rvInfo?.me ? [{ label: 'Rút lại', tone: 'stop', run: () => rpc('topic_review_withdraw', { p_topic: topicId }) }] : [])
     : !can && (ts === 'building' || (ts === 'released' && drafting)) ? [send]
-    : ts === 'building' ? [{ label: 'Ban hành', run: publish }]
-    : ts === 'released' && drafting ? (pub ? [] : [{ label: 'Ban hành', run: openPub }])
-    : ts === 'released' ? [{ label: 'Ngừng dùng', tone: 'stop', confirm: `Ngừng dùng "${t.title}"? Chủ đề ẩn khỏi gói và học liệu cho trường; bật lại bằng "Dùng lại".`, run: () => setStatus({ active: false }) }]
-    : [{ label: 'Dùng lại', run: () => setStatus({ active: true, released: live != null || can }) }]
+    : ts === 'building' ? [{ label: 'Ban hành', run: ifReady('Vẫn ban hành', publish) }]
+    : ts === 'released' && drafting ? (pub ? [] : [{ label: 'Ban hành', run: ifReady('Vẫn ban hành', openPub) }])
+    : ts === 'released' ? [{ label: 'Ngừng dùng', tone: 'stop', run: stopUse }]
+    : [{ label: 'Dùng lại', run: () => setStatus({ active: true, released: live != null }) }]
   const stage: TopicStage = waiting ? 'pending' : ts === 'building' && !items.length && !ilessons.length ? 'empty' : ts
   const stNow = waiting ? STAGE_LABEL.pending : drafting ? 'Đang soạn thay đổi' : ts === 'released' && live != null ? `v${live} · ${STATUS_LABEL.released}` : STAGE_LABEL[stage]
   const stSwitch = <StatusSwitch now={stNow} tone={drafting && !waiting ? 'warn' : STAGE_TONE[stage]} steps={stSteps} onError={setMsg} />
@@ -403,7 +421,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   function stopEdit() { setInfoEdit(false); setEdit(null); setAsk(false); refetch() }   // 206: ảnh sản phẩm lưu ngay trong form, nạp lại để phần xem có ảnh mới
   // Sửa chủ đề đã ban hành: hỏi một lần rồi mở bản nháp Phiên bản n+1; trường vẫn dùng phiên bản đang dùng
   async function startEdit() {
-    setSnap(null); setPub(false)
+    setSnap(null); setPub(false); setMsg('')
     if (live != null && !drafting) {
       if (!confirm(`Phần sửa được lưu ở bản đang soạn.\n\nTrường và giáo viên vẫn dùng v${live} cho tới khi bấm Ban hành. Tiếp tục?`)) return
       const err = await rpc('topic_draft_open', { p_topic: topicId })
@@ -427,7 +445,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   }
   const bar = admin && !(pub && drafting) ? <span className="tcbar2">{ed ? <>
       <button type="button" onClick={stopEdit}>Huỷ</button>
-      <button type="button" className="primary" onClick={() => saveRef.current?.()}>Lưu</button></>
+      <button type="button" className="primary" onClick={() => { if (edit) return setMsg(`Đang nhập dở một mục ở ${TOPIC_KINDS.find(k => k.key === edit.kind)?.label ?? 'nội dung'}. Lưu hoặc huỷ mục đó trước.`); saveRef.current?.() }}>Lưu</button></>
     : <>{stSwitch}{!waiting && <button type="button" aria-label="Chỉnh sửa" title="Chỉnh sửa" className="abtn iconbtn" onClick={startEdit}><Icon n="pencil" size={17} /></button>}
       {drafting && !waiting && <button type="button" aria-label="Bỏ các thay đổi đang soạn" title={`Bỏ các thay đổi đang soạn, quay về v${live}`} className="abtn iconbtn" onClick={dropDraft}><Icon n="trash" size={17} /></button>}</>}</span> : null
   const liveV = vers.find(v => v.version === live && v.minor === liveMinor)
@@ -535,6 +553,8 @@ function ItemForm({ d, tbl, startMode, groups, topic, onCancel, onSaved }: { d: 
   const [msg, setMsg] = useState('')
   const set = (p: Partial<Draft>) => setF(x => ({ ...x, ...p }))
   const mat = f.kind === 'material', test = f.kind === 'test'
+  const box = useRef<HTMLDivElement>(null)
+  useInputGuard(box, true, true)   // đang nhập mục mà rời trang thì hỏi
   useEffect(() => {
     if (test) supabase.from('practice_exams').select('id,title,subject,grade,mode,question_ids,criteria,duration_min,status').order('created_at', { ascending: false }).limit(300)
       .then(({ data }) => setExams((data ?? []) as Exam[]))
@@ -549,6 +569,7 @@ function ItemForm({ d, tbl, startMode, groups, topic, onCancel, onSaved }: { d: 
   }
   async function save() {
     if (!f.title.trim()) return setMsg('Nhập tên.')
+    if (mat && f.qty != null && !(f.qty >= 0)) return setMsg('Số lượng phải từ 0 trở lên.')
     const manual = mode === 'manual'
     const st = steps.map(x => ({ ...x, title: x.title.trim(), phase: x.phase?.trim() || undefined, goal: x.goal?.trim() || undefined })).filter(x => x.title)
     const pt = parts.map(x => ({ title: x.title.trim(), body: x.body.trim() })).filter(x => x.title || x.body)
@@ -567,7 +588,7 @@ function ItemForm({ d, tbl, startMode, groups, topic, onCancel, onSaved }: { d: 
   const shown = exams.filter(e => !qn || [e.title, e.subject, e.grade ? 'khối ' + e.grade : ''].join(' ').toLowerCase().includes(qn))
     .sort((a, b) => Number(b.grade === topic.grade) - Number(a.grade === topic.grade)).slice(0, 30)
 
-  return <div className="panel">
+  return <div className="panel" ref={box}>
     <div className="formgrid">
       {!mat && <div className="field" style={{ gridColumn: '1 / -1' }}><span>Cách thêm</span>
         <div className="seg">{([['file', 'Tải file lên'], ['link', 'Dán link'], ...(test ? [['exam', 'Chọn từ đề có sẵn']] : []), ...(MANUAL.includes(f.kind) ? [['manual', 'Nhập trực tiếp']] : [])] as [Mode, string][]).map(([k, l]) =>

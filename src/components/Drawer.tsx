@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { LeaveCtx, mayLeave, newScope } from '../lib/leaveGuard'
 
 // Độ rộng bảng chi tiết: tỉ lệ màn hình, mặc định một nửa; người dùng kéo mép trái để đổi, nhớ cho lần mở sau.
 const KEY = 'drawer.width'
@@ -13,10 +14,16 @@ const Ico = ({ full }: { full: boolean }) => <svg viewBox="0 0 24 24" width="18"
   <path d={full ? 'M20 4l-6 6M14 4v6h6M4 20l6-6M10 20v-6H4' : 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'} /></svg>
 
 // Bảng chi tiết trượt ra bên phải. Đóng bằng nút ×, phím Esc hoặc bấm ra ngoài (trừ khi đang sửa: closeOnOutside=false).
-export function Drawer({ title, onClose, onBack, children, closeOnOutside = true, head, actions }: {
+export function Drawer({ title, onClose: close0, onBack: back0, children, closeOnOutside = true, head, actions }: {
   title: React.ReactNode; onClose: () => void; onBack?: () => void; children: React.ReactNode
   wide?: boolean; closeOnOutside?: boolean; head?: React.ReactNode; actions?: React.ReactNode
 }) {
+  // Đóng ngăn khi form bên trong có thay đổi chưa lưu thì hỏi trước (leaveGuard)
+  const outer = useContext(LeaveCtx)
+  const [scope] = useState(() => newScope(outer))
+  const onClose = () => { if (mayLeave(scope)) close0() }
+  const onBack = back0 && (() => { if (mayLeave(scope)) back0() })
+  const closeRef = useRef(onClose); closeRef.current = onClose
   const [ratio, setRatio] = useState(savedRatio)
   const drag = useRef(false)
   const wrap = useRef<HTMLDivElement>(null)
@@ -30,11 +37,11 @@ export function Drawer({ title, onClose, onBack, children, closeOnOutside = true
   useLayoutEffect(() => { const f = () => setSide(sideW()); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
   const toggleFull = () => setFull(v => !v)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && closeOnOutside) onClose() }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && closeOnOutside) closeRef.current() }
     window.addEventListener('keydown', k)
     document.body.classList.add('drawer-open')
     return () => { window.removeEventListener('keydown', k); document.body.classList.remove('drawer-open') }
-  }, [onClose, closeOnOutside])
+  }, [closeOnOutside])
 
   const clamp = (px: number) => Math.min(window.innerWidth - sideW(), Math.max(Math.min(MIN_PX, window.innerWidth), px)) / window.innerWidth
   function start(e: React.PointerEvent<HTMLDivElement>) {
@@ -61,6 +68,7 @@ export function Drawer({ title, onClose, onBack, children, closeOnOutside = true
   }
 
   return (
+    <LeaveCtx.Provider value={scope}>
     <div ref={wrap} className="drawerwrap" onMouseDown={e => { if (closeOnOutside && e.target === e.currentTarget) onClose() }}>
       <aside className="drawer" role="dialog" aria-modal="true" style={{ width: isFull ? `calc(100vw - ${side}px)` : `min(${(ratio * 100).toFixed(2)}vw, calc(100vw - ${side}px))` }}>
         {!isFull && <div className="drawerresize" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng" title="Kéo để đổi độ rộng"
@@ -80,6 +88,7 @@ export function Drawer({ title, onClose, onBack, children, closeOnOutside = true
         <div className="drawerbody">{children}</div>
       </aside>
     </div>
+    </LeaveCtx.Provider>
   )
 }
 

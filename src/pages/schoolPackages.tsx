@@ -134,7 +134,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
         m.set(x.org_id, [...(m.get(x.org_id) ?? []), { grade: x.grade, status: planSt(y), pkg: x.package_id, at: y?.updated_at }]) }
       setPpct(m)
     })
-  }, [year])
+  }, [year, rows])   // gán, nâng cấp, bỏ gán xong thì trạng thái phân phối đổi theo
 
   const years = useYears(year)
   // 183: trạng thái triển khai từng trường (Tổng quan dùng chung): cần hỗ trợ → tiến độ dạy

@@ -15,6 +15,7 @@ import FontSize from './components/FontSize'
 import { TermChip } from './components/TermChip'
 import Bell from './components/Bell'
 import { navigatePage, onHistoryPage } from './lib/history'
+import { mayLeave } from './lib/leaveGuard'
 import MfaGate from './components/MfaGate'
 import logo from './assets/kdi-logo.png'
 import logoWhite from './assets/kdi-logo-white.png'
@@ -681,6 +682,7 @@ function Shell({ session }: { session: Session }) {
   const home = usePlatformHome(session?.user.id)   // quản trị KDI: chọn vai trò xem (193); dải "Đang xem như" đã bỏ 11/12, về KDI qua menu tài khoản
   const [role, setRole] = useState<RoleKey | null>(null)
   const [page, setPage] = useState('')
+  const [again, setAgain] = useState(0)   // bấm lại mục menu đang mở
   const [tabReq, setTabReq] = useState<{ tab: string; sub?: string; n: number } | null>(null)
   // Thu gọn menu thành dải biểu tượng; rê chuột vào dải thì menu bung ra đè lên nội dung (nhớ theo trình duyệt)
   const [collapsed, setCollapsedS] = useState(() => { try { return localStorage.getItem('menu.rail') === '1' } catch { return false } })
@@ -797,7 +799,9 @@ function Shell({ session }: { session: Session }) {
   if (!role) return null
 
   // Tất cả lần đổi trang đi qua show() để ghi vào lịch sử trình duyệt
-  const show = (r: RoleKey, p0: string) => { let p = renamedPage(p0); const al = PAGE_TAB[p]
+  // Đang có thay đổi chưa lưu thì hỏi trước; bấm lại mục đang mở thì về màn đầu của mục đó (đóng trang chi tiết)
+  const show = (r: RoleKey, p0: string) => { if (!mayLeave()) return
+    let p = renamedPage(p0); const al = PAGE_TAB[p]; if (r === role && p === page) setAgain(n => n + 1)
     if (al && NAV[r].some(g => g.items.includes(al[0]))) { p = al[0]; setTabReq(t => ({ tab: al[1], sub: al[2], n: (t?.n ?? 0) + 1 })) } else setTabReq(null)
     navigatePage(r, p); setRole(r); setPage(p) }
   const changeRole = (r: RoleKey) => show(r, NAV[r][0].items[0])
@@ -972,7 +976,7 @@ function Shell({ session }: { session: Session }) {
         <main className="main" data-ph={ph} data-ui={std ? 'std' : undefined}><ProDefault.Provider value={!!ph || std}><PageCtx.Provider value={page}><CatalogLists />
           <div className="pagehead" data-group={groups.find(g => g.items.includes(page))?.label}><h1>{lab(page)}</h1><PageButtons page={page} title={lab(page)} go={goPage} /></div>
           {locked.has(page) ? <LockedModule name={lab(page)} phase={PHASE_OF[ENT_MODULE_OF[page]] ?? null} entitlement={access.entitlement} go={goPage} />
-            : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
+            : Page ? <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (again ? '~' + again : '') + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
             year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
         </PageCtx.Provider></ProDefault.Provider></main>
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />

@@ -693,3 +693,9 @@
 .pp-tcls{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:6px}
 .pp-tcl{display:flex;align-items:center;gap:8px;min-height:calc(26px * var(--fz,1))}
 .pp-tcl>b{min-width:calc(40px * var(--fz,1))}.pp-tcl .pp-pill{margin-left:0}
+/* Tiến độ dạy theo lớp (16/12, ClassProgress.tsx): ngăn lớp và dải số liệu */
+.cp-dr{display:flex;flex-direction:column;gap:10px}
+.cp-now{display:flex;flex-direction:column;gap:3px;border:1px solid var(--primary);border-radius:8px;padding:8px 12px;box-shadow:inset 3px 0 0 var(--primary)}
+.cp-now>b{font-size:calc(15px * var(--fz,1))}
+.cp-st,.cp-band{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:calc(13px * var(--fz,1))}
+.cp-bad{color:var(--bad-fg,#b91c1c)}

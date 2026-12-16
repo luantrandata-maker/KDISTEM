@@ -244,6 +244,7 @@ const PlatformLessonTemplates = lazy(() => import('./pages/lessons/Admin').then(
 // Phân phối chương trình theo tiết + tiến độ (057): cùng một màn cho trường / GV, Sở (soạn mẫu ban hành), KDI (mẫu dùng chung)
 // 172: trường có tab "Bản phân phối của trường" (theo khối, dời tuần), giáo viên có "Lịch dạy STEM của tôi" (Đã dạy) đứng đầu
 const TeacherPpct = lazy(() => import('./pages/ppct/TeacherPpct').then(m => ({ default: m.TeacherPpct })))
+const SchoolProgress = lazy(() => import('./pages/ppct/ClassProgress').then(m => ({ default: m.SchoolProgress })))
 const ppctTabs = (mode: 'school' | 'authority' | 'platform', extra: [string, ComponentType<any>][] = [], first: [string, ComponentType<any>][] = [], books?: ComponentType<any>) => {
   const tabs: [string, ComponentType<any>][] = [
     ...first,
@@ -392,7 +393,7 @@ const SCHOOL: PageMap = {
   'Phân công GV dạy STEM': StemAssign,
   'Tổng quan chương trình': SchoolPh1Overview,
   // Mô hình mới (chốt 04/12): chỉ còn phân phối theo khối; 6 tab cũ (Bản phân phối cũ, Kế hoạch năm, Phân bổ tiết, Lịch dự kiến, Lớp × môn, Tiến độ dạy) ẩn khỏi menu trường
-  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo khối', OrgPpctSchool]]} />,
+  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={[['Phân phối theo khối', OrgPpctSchool], ['Tiến độ dạy', SchoolProgress]]} />,   // Tiến độ dạy theo lớp (chốt 16/12)
   // Mô hình mới (chốt 04/12): gói của trường (chỉ xem) · chủ đề theo khối · danh mục gói KDI; gộp mục Gói STEM cũ
   'Chương trình giáo dục': SchoolEduProgram,
   'Hồ sơ Trường học': SchoolProfile,
@@ -429,7 +430,7 @@ const SCHOOL: PageMap = {
 const TEACHER: PageMap = {
   // Mô hình mới (chốt 05/12): lịch dạy STEM của tôi (ghi nhận đã dạy, mở học liệu); Chương trình giáo dục cũ → Học liệu (dạng thẻ, khối mình dạy, tuần này)
   // 207: Tổ trưởng chuyên môn có thêm tab soạn phân phối theo khối (gửi Ban giám hiệu duyệt)
-  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={p.ppctLead ? [['Lịch dạy STEM của tôi', TeacherPpct], ['Phân phối theo khối', LeadPpct]] : [['Lịch dạy STEM của tôi', TeacherPpct]]} />,
+  'Phân phối chương trình': (p: any) => <FramedTabs {...p} tabs={p.ppctLead ? [['Lịch dạy STEM của tôi', TeacherPpct], ['Phân phối theo khối', LeadPpct], ['Tiến độ dạy', SchoolProgress]] : [['Lịch dạy STEM của tôi', TeacherPpct]]} />,
   'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,

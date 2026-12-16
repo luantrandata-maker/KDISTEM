@@ -119,7 +119,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band, slim, merge }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng kiểu báo cáo (chốt 14/12): tiêu đề cột nền xanh đậm, chữ trắng */
   report?: boolean
@@ -163,11 +163,16 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   /** Dòng tiêu đề nhóm chèn trước một dòng (vd. Học phần › Khối), nhận dòng trước đó, số cột và các dòng đang hiện.
    *  Chỉ dùng khi bảng đang ở thứ tự mặc định (người dùng chưa chọn sắp xếp). */
   groupRows?: (r: T, prev: T | undefined, span: number, shown: T[]) => ReactNode
+  /** Gộp ô (chốt 16/12, vd Phân phối của giáo viên): các dòng liền nhau cùng `key` chỉ ghi các cột `cols` một lần (rowspan), vạch đậm giữa các nhóm.
+   *  Chỉ gộp ở thứ tự mặc định; người dùng chọn sắp xếp thì mỗi dòng ghi đủ. */
+  merge?: { key: (r: T) => string; cols: string[] }
   /** Lọc ngay dưới tiêu đề cột (thay ngăn kéo Bộ lọc): cột chữ có ô tìm, cột số lọc Từ – Đến, cột ít giá trị chỉ tick */
   colFilter?: boolean
   /** Dạng Thẻ (chốt 11/12): vẽ các dòng đã lọc / tìm / sắp xếp thành thẻ thay cho bảng; thanh công cụ (tìm, Lọc theo cột, sắp xếp) giữ nguyên.
    *  Các ô lọc theo cột nằm luôn trên thanh công cụ, cạnh ô tìm (không có nút Lọc theo cột). */
   cards?: (shown: T[]) => ReactNode
+  /** Hàng công cụ gọn một dòng (16/12, vd Phân phối của giáo viên): bỏ nút Sắp xếp, Lọc theo cột chỉ còn biểu tượng */
+  slim?: boolean
   /** Dạng Thẻ: chỉ hiện các ô lọc theo cột có key trong danh sách này ([] = không hiện ô lọc nào). Bỏ trống = hiện hết */
   cardFilters?: string[]
   /** Khung chia đôi (chốt 15/12): chi tiết / form của dòng đang chọn nằm bên phải bảng (`SplitPane`); có `pane` thì bảng thu hẹp bên trái */
@@ -189,7 +194,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   const [ownSearch, setOwnSearch] = useState(false)
   useLayoutEffect(() => {
     const el = toolsRef.current?.querySelector('.ttleft')
-    setOwnSearch(!!el?.querySelector('input[type=search], input[placeholder^="Tìm"], input[placeholder^="tìm"]'))
+    // Bỏ qua ô "Tìm…" trong bảng chọn của bộ lọc (ColFilter pin) đang mở: không phải ô tìm riêng của trang (16/12)
+    setOwnSearch(!!el && Array.from(el.querySelectorAll('input[type=search], input[placeholder^="Tìm"], input[placeholder^="tìm"]')).some(i => !i.closest('.ttfpop')))
   })
   const [flt, setFlt] = useState<Record<string, string[]>>({})
   const [menu, setMenu] = useState(false)
@@ -255,6 +261,11 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   const sortKey = (c: Col<T>, r: T) => { const t = c.text!(r) ?? ''; const d = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : t }
   const sc = pro && view.sort ? cols.find(c => c.key === view.sort![0] && c.text) : undefined
   const shown = sc ? [...filtered].sort((a, b) => sortKey(sc, a).localeCompare(sortKey(sc, b), 'vi', { numeric: true }) * view.sort![1]) : filtered
+  // Gộp ô theo `merge`: số dòng của nhóm ở dòng đầu nhóm, 0 ở dòng tiếp theo, -1 khi không gộp
+  const mergeOn = !!merge && !view.sort && !cards
+  const mergeSpan = (i: number) => { if (!mergeOn) return -1
+    const k = merge!.key(shown[i]); if (i > 0 && merge!.key(shown[i - 1]) === k) return 0
+    let n = 1; while (i + n < shown.length && merge!.key(shown[i + n]) === k) n++; return n }
   // Giá trị của từng cột (đếm theo các dòng khớp những cột lọc khác), sắp theo chữ
   const options = (c: Col<T>): [string, number][] => {
     const m = new Map<string, number>()
@@ -406,15 +417,16 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
           : <ColFilter fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />
           : null}</th>)}</tr>}
       </thead>
-      <tbody>{shown.map((r, i) => pro
-        ? <Fragment key={rowKey(r)}>{groupRows && !view.sort && groupRows(r, shown[i - 1], shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0), shown)}<tr className={'clickrow' + (picked.has(rowKey(r)) ? ' tsel' : '') + (selKey != null && rowKey(r) === selKey ? ' ttrowsel' : '')} onClickCapture={e => { if (bulk && (e.shiftKey || e.ctrlKey || e.metaKey)) rowClick(r, i, e) }} onClick={e => rowClick(r, i, e)} {...rowProps?.(r)}>
-          {sideHead && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={[selOn && c === lead ? 'c-leadsel' : '', stick(c) ? 'c-stick' : '', c.num ? 'num' : ''].filter(Boolean).join(' ') || undefined}>
+      <tbody>{shown.map((r, i) => { const mg = mergeSpan(i)
+        return pro
+        ? <Fragment key={rowKey(r)}>{groupRows && !view.sort && groupRows(r, shown[i - 1], shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0), shown)}<tr className={'clickrow' + (mg >= 1 && i > 0 ? ' ttmg' : '') + (picked.has(rowKey(r)) ? ' tsel' : '') + (selKey != null && rowKey(r) === selKey ? ' ttrowsel' : '')} onClickCapture={e => { if (bulk && (e.shiftKey || e.ctrlKey || e.metaKey)) rowClick(r, i, e) }} onClick={e => rowClick(r, i, e)} {...rowProps?.(r)}>
+          {sideHead && <td>{head.td(r)}</td>}{shownCols.map(c => mg === 0 && merge!.cols.includes(c.key) ? null : <td key={c.key} rowSpan={mg > 1 && merge!.cols.includes(c.key) ? mg : undefined} className={[selOn && c === lead ? 'c-leadsel' : '', stick(c) ? 'c-stick' : '', c.num ? 'num' : ''].filter(Boolean).join(' ') || undefined}>
             {inSel && c === lead && <span className="tselbox">{head!.td(r)}</span>}
             {bulk && c === lead && <span className="tselbox"><input type="checkbox" checked={picked.has(rowKey(r))} onChange={() => { flipRow(r); lastIdx.current = i }} aria-label="Chọn dòng" /></span>}
             <div className="tdc" title={c.text?.(r) || undefined}>{c.cell(r)}</div></td>)}
           {rowMenu && <td className="c-menu"><RowMenu items={rowMenu(r)} label={String(lead?.text?.(r) ?? '')} /></td>}</tr></Fragment>
         : <tr key={rowKey(r)} className={[onRow && 'clickrow', selKey != null && rowKey(r) === selKey && 'ttrowsel'].filter(Boolean).join(' ') || undefined} onClick={onRow && (() => onRow(r))} {...rowProps?.(r)}>{head && <td>{head.td(r)}</td>}{shownCols.map(c => <td key={c.key} className={c.num ? 'num' : undefined}><div className="tdc">{c.cell(r)}</div></td>)}
-          {rowMenu && <td className="c-menu"><RowMenu items={rowMenu(r)} label={String(lead?.text?.(r) ?? '')} /></td>}</tr>)}
+          {rowMenu && <td className="c-menu"><RowMenu items={rowMenu(r)} label={String(lead?.text?.(r) ?? '')} /></td>}</tr> })}
         {!shown.length && <tr><td colSpan={shownCols.length + (sideHead ? 1 : 0) + (rowMenu ? 1 : 0)}>{rows.length ? <small className="sub">{qk ? `Không có dòng nào khớp “${q.trim()}”.` : 'Không có dòng nào khớp bộ lọc cột.'}</small> : empty}</td></tr>}</tbody>
       {typeof foot === 'function' ? foot([...(sideHead ? ['_head'] : []), ...shownCols.map(c => c.key)]) : foot}
     </table></div>
@@ -452,12 +464,12 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
           : <ColFilter key={c.key} pin fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />)}
         <span className="tspacer" />
         {!hideF && pins.map(k => { const c = cols.find(x => x.key === k)!; return isRngCol(k) ? rngCtl(c, true) : <ColFilter key={k} pin fewNoSearch label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}
-        {cf && !cards && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Hiện hàng lọc dưới tiêu đề cột'}>{ico(IC.filter)}Lọc theo cột{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
+        {cf && !cards && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Lọc theo cột'} aria-label="Lọc theo cột">{ico(IC.filter)}{!slim && 'Lọc theo cột'}{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
         {!hideF && fcols.length > 0 && <button type="button" className={'tdd' + (nExtra ? ' on' : '')} onClick={() => setDrawer(true)}>{ico(IC.filter)}Bộ lọc{nExtra > 0 && <span className="ttbadge">{nExtra}</span>}</button>}
         {!hideF && <button type="button" className="tsave" disabled={!hasFilter} onClick={e => { setSaveName(''); setPop({ k: 'save', el: e.currentTarget }) }} title={hasFilter ? 'Lưu bộ lọc đang dùng để lần sau chọn lại nhanh' : 'Chọn bộ lọc hoặc gõ từ tìm trước khi lưu'}>Lưu bộ lọc</button>}
         {!hideF && saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}
         <div className="ticons" role="group" aria-label="Tuỳ chỉnh bảng">
-          <button type="button" className={'tsq' + (view.sort ? ' on' : '')} title="Sắp xếp" aria-label="Sắp xếp" aria-expanded={pop?.k === 'sort'} onClick={e => setPop(pop?.k === 'sort' ? null : { k: 'sort', el: e.currentTarget })}>{ico(IC.sort)}</button>
+          {!slim && <button type="button" className={'tsq' + (view.sort ? ' on' : '')} title="Sắp xếp" aria-label="Sắp xếp" aria-expanded={pop?.k === 'sort'} onClick={e => setPop(pop?.k === 'sort' ? null : { k: 'sort', el: e.currentTarget })}>{ico(IC.sort)}</button>}
           {!fitCols && !cards && <button type="button" className={'tsq' + (view.fit ? ' on' : '')} aria-pressed={view.fit} title={view.fit ? 'Bỏ thu gọn cột' : 'Thu gọn cột cho vừa màn hình'} aria-label="Thu gọn cột" onClick={() => setView(v => ({ ...v, fit: !v.fit }))}>{ico(IC.fitc)}</button>}
           {!ph1 && <button type="button" className={'tsq' + (view.dense ? ' on' : '')} aria-pressed={!!view.dense} title={view.dense ? 'Mở rộng dòng' : 'Thu gọn dòng'} aria-label="Thu gọn dòng" onClick={() => setView(v => ({ ...v, dense: !v.dense }))}>{ico(IC.dense)}</button>}
           {!cards && colsMenu(true)}

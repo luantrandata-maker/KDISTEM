@@ -5459,3 +5459,6 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .main .elcards .elcfoot>small{display:inline;margin:0}.main .elcards .coursecard>small{display:block}
 /* Ô đứng cạnh ô có dòng gợi ý bên dưới: không giãn theo chiều cao hàng */
 .formgrid>.field.fstart{align-self:start}
+/* DataTable merge (16/12): ô gộp nhiều dòng canh giữa, vạch đậm hơn giữa các nhóm */
+.ttpro tbody td[rowspan]{vertical-align:middle}
+.ttpro tbody tr.ttmg>td{border-top:1px solid #cbd5e1}

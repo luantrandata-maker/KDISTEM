@@ -1,6 +1,7 @@
 import { Icon } from '../components/Icon'
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useTeach } from '../lib/teach'
 import { supabase } from '../lib/supabase'
 import { FILE_BUCKET, MAX_FILE_MB, fileUrl, openFile, uploadLearningFile } from '../lib/files'
 import { readKitFile, type KitDraft, type KitStep } from '../lib/kitImport'
@@ -90,6 +91,18 @@ export function Viewer({ item }: { item: TopicItem }) {
   </div>
 }
 
+/** Tệp / link bài giảng chiếu trong màn Dạy trên lớp (230): vừa khung, không có dòng link bên dưới */
+export function LectureFile({ item }: { item: TopicItem }) {
+  const [signed, setSigned] = useState<string | null>(null), [ready, setReady] = useState(!item.file_path)
+  useEffect(() => { if (item.file_path) fileUrl(item.file_path).then(u => { setSigned(u); setReady(true) }) }, [item.file_path])
+  if (!ready) return <div className="slide empty">Đang mở tệp…</div>
+  const v = viewSrc(item, signed)
+  if (v) return v.img ? <img className="lvfile" src={v.src} alt={item.title} /> : <iframe className="lvfile" title={item.title} src={v.src} allowFullScreen />
+  const href = item.file_path ? signed : item.url
+  return <div className="slide title"><h2>{item.title}</h2>{href ? <div className="slidebody"><p>Tệp hoặc link này không chiếu được trong trang.</p><p><a href={href} target="_blank" rel="noopener noreferrer" style={{ color: '#fff' }}>Mở ở tab mới ↗</a></p></div>
+    : <div className="slidebody"><p>{item.detail || 'Chưa gắn tệp hoặc link.'}</p></div>}</div>
+}
+
 /** Bảng hoạt động: nhóm theo Buổi (có tổng phút), dài quá thì thu gọn */
 export function Steps({ steps }: { steps: KitStep[] }) {
   const [all, setAll] = useState(steps.length <= STEP_SHOW)
@@ -175,6 +188,8 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   /** Học phần của chủ đề (trang gọi đã có thì truyền vào, không thì tự tải) */
   module?: ProgramModule }) {
   const topicId = topic.id
+  const teach = useTeach()   // chỉ có ở cổng Giáo viên: nút Dạy trên lớp ở mục Bài giảng (230)
+  const teachBtn = (s: { libraryId?: string; itemId?: string }) => teach && !admin && <button type="button" className="tcteach" onClick={e => { e.stopPropagation(); teach({ topicId, topicTitle: topic.title, ...s }) }}>Dạy trên lớp</button>
   // Thông tin chung: bấm ✎ để sửa ngay tại chỗ; lưu xong tải lại chủ đề để phần xem cập nhật (kể cả trang gọi không tải lại)
   const [t, setT] = useState(topic)
   // Trang gọi tải lại danh sách (cùng chủ đề) thì giữ nguyên chế độ sửa; chỉ đổi sang chủ đề khác mới về chế độ xem
@@ -344,6 +359,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
       onClick={() => file && openItem(i)} onKeyDown={e => { if (file && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openItem(i) } }}>
       <span className="tcic" aria-hidden>{icon}</span>
       <span className="tcmain"><b>{i.title}{tag && <i className="tcft">{tag}</i>}</b>{meta && <small className="sub">{meta}</small>}</span>
+      {i.kind === 'lecture' && teachBtn({ itemId: i.id })}
       {file && <span className="tcgo" aria-hidden>↗</span>}
       {menu.length > 0 && <span className="tccm" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><RowMenu label={i.title} items={menu} /></span>}
     </div>
@@ -511,6 +527,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                       onClick={() => il && setShowIl(x)} onKeyDown={e => { if (il && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setShowIl(x) } }}>
                       <span className="tcic" aria-hidden><Icon n="monitor" /></span>
                       <span className="tcmain"><b>{x.title}<i className="tcft">TƯƠNG TÁC</i></b><small className="sub">Bài giảng tương tác KDI{x.status !== 'published' ? ' · chưa ban hành' : ''}</small></span>
+                      {x.status === 'published' && teachBtn({ libraryId: x.id })}
                       {il && <span className="tcgo" aria-hidden>▶</span>}</div></div> })}
                   {showIl && <LessonShow title={showIl.title} ct={showIl.program} lesson={asLesson(showIl.content?.lesson)!} onClose={() => setShowIl(null)} />}</div>
                 : !l.length ? <p className="tcempty">Chưa có {k.label.toLowerCase()}.{ed ? ' Bấm ＋ để thêm.' : ''}{k.key === 'plan' && ed ? ' Có sẵn giáo án Word thì bấm ⋮ → Tách từ giáo án Word để tự lấy hoạt động, vật tư, link học liệu.' : ''}{k.key === 'material' && ed && !planFile ? ' Hoặc tách giáo án Word ở mục Kế hoạch giảng dạy để lấy vật tư tự động.' : ''}</p>

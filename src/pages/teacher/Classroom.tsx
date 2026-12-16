@@ -1,110 +1,149 @@
 import { useEffect, useRef, useState } from 'react'
+import QRCode from 'qrcode'
 import { supabase } from '../../lib/supabase'
-import { TProps, NoTeacher, useMyClasses, handoff } from './common'
-import { SlideView, type Plan } from './Lessons'
-import { ElView } from '../../components/ElView'
+import { TProps, NoTeacher, useMyClasses } from './common'
+import { Icon } from '../../components/Icon'
+import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
+import { TAUGHT_EVENT, useTeach, type TeachStart } from '../../lib/teach'
+import { LectureFile, type TopicItem } from '../topicContents'
+import { loadLivePlans, loadOrgTaught } from '../ppct/org'
+import { itemKey } from '../ppct/school'
+import { schoolYear } from '../department/Governance'
+import { useEscBack } from '../../components/DetailHead'
+import '../../styles/teach.css'
 
-type Session = { id: string; class_id: string; title: string; pin: string; status: string; lesson_plan_id: string | null; current_slide: number; started_at: string }
+type Session = { id: string; class_id: string; title: string; pin: string; status: string; topic_id: string | null; current_slide: number; started_at: string; classes?: { name: string } | null }
 type Student = { id: string; full_name: string }
 type Borrow = { id: string; title: string; items: string | null; item_list: { name: string; qty: number }[]; status: string; on_date: string }
 type TodayEntry = { id: string; subject: string; kind: string; class_id: string; classes: { name: string } | null; period_configs: { name: string; starts_at: string } | null; stem_rooms: { name: string } | null }
 
 const todayWeekday = () => { const d = new Date().getDay(); return d === 0 ? 0 : d + 1 }
 const localDate = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) }
+const SES_COLS = 'id, class_id, title, pin, status, topic_id, current_slide, started_at, classes(name)'
+const loadLive = async (teacherId: string) => ((await supabase.from('class_sessions').select(SES_COLS).eq('teacher_id', teacherId).eq('status', 'live').order('started_at', { ascending: false }).limit(1)).data?.[0] ?? null) as unknown as Session | null
+/** Link trong mã QR: học sinh quét, đăng nhập (nếu chưa) là vào thẳng tiết học */
+export const joinUrl = (pin: string) => `${location.origin}/?pin=${pin}`
 
-// Giáo dục STEM trên lớp: chọn lớp + bài giảng → mở phiên có mã PIN → trình chiếu với công cụ lớp học
-// trial: mở từ trang bài giảng (nút Dạy thử, chốt 16/12): hiện ngay tại chỗ, ← / Esc quay lại bài giảng, chọn sẵn bài
-export function TeacherClassroom({ teacherId, orgId, trial }: TProps & { trial?: { planId: string; title: string; onBack: () => void } }) {
-  const classes = useMyClasses(teacherId)
-  const [plans, setPlans] = useState<Plan[]>([])
-  const [today, setToday] = useState<TodayEntry[]>([])
+// Giáo dục STEM (giáo viên): tiết dạy hôm nay, tiết đang mở, nút Dạy trên lớp
+export function TeacherClassroom({ teacherId }: TProps) {
+  const teach = useTeach()
+  const [today, setToday] = useState<TodayEntry[] | null>(null)
   const [borrows, setBorrows] = useState<Borrow[]>([])
   const [live, setLive] = useState<Session | null>(null)
-  // Từ trình soạn giáo án bấm “Dạy thử” → chọn sẵn giáo án
-  const [pick, setPick] = useState(() => ({ class_id: '', plan_id: trial?.planId ?? handoff.peek('classroom.plan') ?? '', title: '' }))
-  useEffect(() => { handoff.take('classroom.plan') }, [])
-  const [err, setErr] = useState('')
-
-  async function load() {
+  useEffect(() => {
     if (!teacherId) return
-    const [p, t, b, s] = await Promise.all([
-      supabase.from('lesson_plans').select('*').is('draft_of', null).or(`teacher_id.eq.${teacherId},is_template.eq.true,status.eq.published`).order('updated_at', { ascending: false }),
-      supabase.from('timetable_entries').select('id, subject, kind, class_id, classes(name), period_configs(name, starts_at), stem_rooms(name)')
-        .eq('teacher_id', teacherId).eq('weekday', todayWeekday()),
-      supabase.from('borrow_requests').select('id, title, items, item_list, status, on_date').eq('teacher_id', teacherId).eq('on_date', localDate()).in('status', ['approved', 'lent']),
-      supabase.from('class_sessions').select('*').eq('teacher_id', teacherId).eq('status', 'live').order('started_at', { ascending: false }).limit(1),
-    ])
-    setPlans((p.data as Plan[]) ?? [])
-    setToday(((t.data as unknown as TodayEntry[]) ?? []).sort((a, b) => (a.period_configs?.starts_at ?? '').localeCompare(b.period_configs?.starts_at ?? '')))
-    setBorrows((b.data as Borrow[]) ?? [])
-    const cur = (s.data as Session[])?.[0]
-    if (cur) setLive(cur)
-  }
-  useEffect(() => { load() }, [teacherId])
-  useEffect(() => { if (!pick.class_id && classes[0]) setPick(v => ({ ...v, class_id: classes[0].id })) }, [classes.length])
-
-  async function start(e: React.FormEvent) {
-    e.preventDefault()
-    const plan = plans.find(p => p.id === pick.plan_id)
-    const { data, error } = await supabase.rpc('start_class_session', {
-      p_class: pick.class_id, p_title: pick.title || plan?.title || 'Tiết học STEM', p_lesson: null, p_plan: pick.plan_id || null,
-    })
-    if (error) return setErr(error.message)
-    setErr(''); setLive(data as Session)
-  }
-
+    supabase.from('timetable_entries').select('id, subject, kind, class_id, classes(name), period_configs(name, starts_at), stem_rooms(name)').eq('teacher_id', teacherId).eq('weekday', todayWeekday())
+      .then(({ data }) => setToday(((data as unknown as TodayEntry[]) ?? []).sort((a, b) => (a.period_configs?.starts_at ?? '').localeCompare(b.period_configs?.starts_at ?? ''))))
+    supabase.from('borrow_requests').select('id, title, items, item_list, status, on_date').eq('teacher_id', teacherId).eq('on_date', localDate()).in('status', ['approved', 'lent']).then(({ data }) => setBorrows((data as Borrow[]) ?? []))
+    const look = () => { loadLive(teacherId).then(setLive) }
+    look(); window.addEventListener('kdi-teach-closed', look); return () => window.removeEventListener('kdi-teach-closed', look)
+  }, [teacherId])
   if (!teacherId) return <NoTeacher />
-  if (live) return <LiveClass session={live} plan={plans.find(p => p.id === live.lesson_plan_id) ?? null} orgId={orgId} teacherId={teacherId}
-    borrows={borrows} className={classes.find(c => c.id === live.class_id)?.name ?? ''} onEnd={() => { setLive(null); load() }} />
+  return <div className="twocol">
+    <div className="panel">
+      <h3>Tiết dạy hôm nay</h3>
+      {live && <button className="todo hi" type="button" onClick={() => teach?.({ sessionId: live.id })}><span><b>Đang mở: {live.title}</b><br /><small>{live.classes?.name}</small></span><small>Vào tiết</small></button>}
+      {!today ? <small>Đang tải…</small> : today.length === 0 && <small>Hôm nay không có tiết trong thời khoá biểu.</small>}
+      {today?.map(t => (
+        <button key={t.id} className="todo" type="button" onClick={() => teach?.({ classId: t.class_id })}>
+          <span><b>{t.period_configs?.name}</b> · {t.subject}{t.kind === 'stem' && <span className="badge">STEM</span>}<br />
+            <small>{t.classes?.name}{t.stem_rooms ? ` · ${t.stem_rooms.name}` : ''}</small></span>
+          <small>Dạy trên lớp</small>
+        </button>
+      ))}
+      <div className="tools" style={{ marginTop: 10 }}><button type="button" className="primary" onClick={() => teach?.({})}>Dạy trên lớp</button></div>
+    </div>
+    <div className="panel"><h3>Thiết bị mượn hôm nay</h3><BorrowList items={borrows} /></div>
+  </div>
+}
 
-  const myPlans = plans.filter(p => p.teacher_id === teacherId)
-  const others = plans.filter(p => p.teacher_id !== teacherId)
-  if (trial) return <ElView back="Bài giảng" onBack={trial.onBack} title={'Dạy thử · ' + trial.title}
-    actions={<button className="primary" type="submit" form="trialform" disabled={!classes.length}>Mở lớp & lấy mã PIN</button>}>
-    <form id="trialform" className="formgrid g3" onSubmit={start}>
-      <label className="field"><span>Lớp *</span>
-        <select required value={pick.class_id} onChange={e => setPick({ ...pick, class_id: e.target.value })}>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label className="field s2"><span>Tên tiết học</span>
-        <input value={pick.title} onChange={e => setPick({ ...pick, title: e.target.value })} placeholder={trial.title} /></label>
-      {!classes.length && <p className="sub wide">Chưa được phân công lớp nào nên chưa mở lớp được.</p>}
-      {err && <p className="msg wide">{err}</p>}
-    </form>
-  </ElView>
-  return (
-    <>
-      <div className="twocol">
-        <form className="panel formgrid" onSubmit={start}>
-          <h3 style={{ gridColumn: '1 / -1', margin: 0 }}>Bắt đầu tiết học STEM</h3>
+// ===== Màn Dạy trên lớp (230, chốt 16/12): phủ cả cửa sổ, ← quay lại đúng màn đang mở bên dưới =====
+type Opt = { key: string; label: string; group: string }
+export function TeachPage({ start, teacherId, orgId, onClose }: { start: TeachStart; teacherId: string | null; orgId: string | null; onClose: () => void }) {
+  const classes = useMyClasses(teacherId)
+  const [live, setLive] = useState<Session | null>(null)
+  const [other, setOther] = useState<Session | null>(null)   // tiết khác đang mở
+  const [ready, setReady] = useState(false)
+  const [opts, setOpts] = useState<Opt[] | null>(null)
+  const [topic, setTopic] = useState<{ id: string; title: string; grade: number } | null>(null)
+  const [pick, setPick] = useState({ cls: start.classId ?? '', lec: '' })
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const close = () => { window.dispatchEvent(new Event('kdi-teach-closed')); onClose() }
+  useEscBack(close)
+
+  useEffect(() => {
+    if (!teacherId) return setReady(true)
+    ;(async () => {
+      const cur = start.sessionId ? ((await supabase.from('class_sessions').select(SES_COLS).eq('id', start.sessionId).maybeSingle()).data as unknown as Session | null) : await loadLive(teacherId)
+      if (start.sessionId && cur?.status === 'live') setLive(cur); else if (cur?.status === 'live') setOther(cur)
+      setReady(true)
+    })()
+  }, [teacherId, start.sessionId])
+  useEffect(() => { (async () => {
+    if (!teacherId) return
+    const L: Opt[] = []
+    let tid = start.topicId ?? null
+    const plans = supabase.from('lesson_plans').select('id, title, status, teacher_id, topic_id, is_template').is('draft_of', null)
+    if (start.planId) {
+      const { data } = await supabase.from('lesson_plans').select('id, title, topic_id').eq('id', start.planId).maybeSingle()
+      if (data) { L.push({ key: 'plan:' + data.id, label: data.title, group: 'Bài giảng' }); tid = tid ?? data.topic_id }
+    } else if (tid) {
+      const [lib, it, mine] = await Promise.all([
+        supabase.from('library_items').select('id, title').eq('kind', 'lesson').eq('status', 'published').eq('topic_id', tid).order('title'),
+        supabase.from('program_topic_items').select('id, title, file_name').eq('kind', 'lecture').eq('topic_id', tid).order('seq'),
+        plans.eq('topic_id', tid).or(`teacher_id.eq.${teacherId},status.eq.published`).order('updated_at', { ascending: false })])
+      for (const x of (lib.data ?? [])) L.push({ key: 'library:' + x.id, label: x.title, group: 'Bài giảng tương tác của chủ đề' })
+      for (const x of (it.data ?? []) as any[]) L.push({ key: 'item:' + x.id, label: x.title + (x.file_name ? ` (${x.file_name.split('.').pop()})` : ''), group: 'Tệp, link của chủ đề' })
+      for (const x of (mine.data ?? []) as any[]) L.push({ key: 'plan:' + x.id, label: x.title, group: x.teacher_id === teacherId ? 'Bài của tôi' : 'Bài của đồng nghiệp' })
+    } else {
+      const { data } = await plans.or(`teacher_id.eq.${teacherId},is_template.eq.true,status.eq.published`).order('updated_at', { ascending: false })
+      for (const x of (data ?? []) as any[]) L.push({ key: 'plan:' + x.id, label: x.title, group: x.teacher_id === teacherId ? 'Bài của tôi' : 'Kho chung' })
+      L.sort((a, b) => Number(b.group === 'Bài của tôi') - Number(a.group === 'Bài của tôi'))
+    }
+    if (tid) supabase.from('program_topics').select('id, title, grade').eq('id', tid).maybeSingle().then(({ data }) => setTopic(data as typeof topic))
+    setOpts(L)
+    const want = start.libraryId ? 'library:' + start.libraryId : start.itemId ? 'item:' + start.itemId : ''
+    setPick(v => ({ ...v, lec: L.some(o => o.key === want) ? want : start.planId || tid ? L[0]?.key ?? '' : '' }))
+  })() }, [teacherId, start.topicId, start.planId])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Dạy theo chủ đề: chỉ các lớp cùng khối với chủ đề
+  const list = topic && classes.some(c => c.grade === topic.grade) ? classes.filter(c => c.grade === topic.grade) : classes
+  const cls = list.some(c => c.id === pick.cls) ? pick.cls : list[0]?.id ?? ''
+  async function open(e: React.FormEvent) {
+    e.preventDefault()
+    if (other && other.class_id === cls && !confirm(`Lớp ${other.classes?.name ?? ''} đang có tiết "${other.title}". Mở tiết mới thì tiết đó kết thúc. Tiếp tục?`)) return
+    const [k, id] = pick.lec.split(':')
+    setBusy(true); setErr('')
+    const { data, error } = await supabase.rpc('start_class_lesson', { p_class: cls, p_title: '', p_plan: k === 'plan' ? id : null, p_library: k === 'library' ? id : null,
+      p_item: k === 'item' ? id : null, p_topic: topic?.id ?? start.topicId ?? null, p_teacher: teacherId })
+    setBusy(false)
+    if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Máy chủ chưa cập nhật (migration 230). Hãy thử lại sau ít phút.' : error.message)
+    setLive({ ...(data as Session), classes: { name: classes.find(c => c.id === cls)?.name ?? '' } })
+  }
+  const groups = [...new Set((opts ?? []).map(o => o.group))]
+  return <div className="teachwrap" data-teach>
+    {!teacherId ? <><TeachHead title="Dạy trên lớp" onBack={close} /><NoTeacher /></>
+      : live ? <LiveClass session={live} orgId={orgId} teacherId={teacherId} onBack={close} />
+      : <><TeachHead title="Dạy trên lớp" sub={topic?.title} onBack={close} />
+        <form className="panel lvstart" onSubmit={open}>
+          {other && <div className="lvother"><span>Đang mở: <b>{other.title}</b> · {other.classes?.name}</span><button type="button" onClick={() => setLive(other)}>Vào tiết</button></div>}
           <label className="field"><span>Lớp *</span>
-            <select required value={pick.class_id} onChange={e => setPick({ ...pick, class_id: e.target.value })}>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <select required value={cls} onChange={e => setPick({ ...pick, cls: e.target.value })}>{list.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label className="field"><span>Bài giảng</span>
-            <select value={pick.plan_id} onChange={e => setPick({ ...pick, plan_id: e.target.value })}>
-              <option value="">Không dùng bài giảng (chỉ mở lớp)</option>
-              {myPlans.length > 0 && <optgroup label="Bài của tôi">{myPlans.map(p => <option key={p.id} value={p.id}>{p.title}{p.status !== 'published' ? ' (chưa ban hành)' : ''}</option>)}</optgroup>}
-              {others.length > 0 && <optgroup label="Kho mẫu & đồng nghiệp">{others.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</optgroup>}
+            <select value={pick.lec} onChange={e => setPick({ ...pick, lec: e.target.value })} disabled={!opts}>
+              {groups.map(g => <optgroup key={g} label={g}>{opts!.filter(o => o.group === g).map(o => <option key={o.key} value={o.key}>{o.label}</option>)}</optgroup>)}
+              <option value="">{opts ? 'Không dùng bài giảng (chỉ mở lớp)' : 'Đang tải…'}</option>
             </select></label>
-          <label className="field" style={{ gridColumn: '1 / -1' }}><span>Tên tiết học</span>
-            <input value={pick.title} onChange={e => setPick({ ...pick, title: e.target.value })} placeholder="Mặc định: tên bài giảng" /></label>
-          <div className="formactions"><button className="primary" type="submit" disabled={!classes.length}>Mở lớp & lấy mã PIN</button></div>
+          {ready && !classes.length && <p className="sub">Chưa được phân công lớp nào nên chưa mở lớp được.</p>}
           {err && <p className="msg">{err}</p>}
-          <small style={{ gridColumn: '1 / -1' }}>Học sinh vào lớp bằng mã PIN 6 số hiển thị trên màn chiếu. Mỗi lớp chỉ có một phiên mở cùng lúc.</small>
-        </form>
-        <div className="panel">
-          <h3>Tiết dạy hôm nay</h3>
-          {today.length === 0 && <small>Hôm nay bạn không có tiết trong thời khóa biểu.</small>}
-          {today.map(t => (
-            <button key={t.id} className="todo" type="button" onClick={() => setPick({ ...pick, class_id: t.class_id })}>
-              <span><b>{t.period_configs?.name}</b> · {t.subject}{t.kind === 'stem' && <span className="badge">STEM</span>}<br />
-                <small>{t.classes?.name}{t.stem_rooms ? ` · ${t.stem_rooms.name}` : ''}</small></span>
-              <small>Chọn lớp</small>
-            </button>
-          ))}
-          <h3 style={{ marginTop: 14 }}>Thiết bị mượn hôm nay</h3>
-          <BorrowList items={borrows} />
-        </div>
-      </div>
-    </>
-  )
+          <div className="tools"><button className="primary" type="submit" disabled={busy || !cls || !opts}>Mở lớp</button></div>
+        </form></>}
+  </div>
+}
+
+function TeachHead({ title, sub, onBack, children }: { title: string; sub?: string; onBack: () => void; children?: React.ReactNode }) {
+  return <div className="lvhead"><button type="button" className="pdicon" onClick={onBack} title="Quay lại (Esc)" aria-label="Quay lại"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg></button>
+    <h1 title={title}>{title}</h1>{sub && <span className="sub">{sub}</span>}<span className="lvacts">{children}</span></div>
 }
 
 function BorrowList({ items }: { items: Borrow[] }) {
@@ -119,21 +158,32 @@ function BorrowList({ items }: { items: Borrow[] }) {
   )
 }
 
-type Tool = '' | 'random' | 'timer' | 'board' | 'notes' | 'assign' | 'devices'
+type Tool = '' | 'random' | 'timer' | 'board' | 'notes' | 'assign' | 'devices' | 'joined'
+const TOOLS: [Tool, string, string][] = [['random', 'Gọi ngẫu nhiên', 'wheel'], ['timer', 'Hẹn giờ', 'clock'], ['board', 'Bảng trắng', 'pencil'], ['assign', 'Giao bài', 'clipboard'], ['notes', 'Ghi chú', 'fileText'], ['devices', 'Thiết bị', 'wrench']]
+type Mark = { plan_id: string; class_id: string; slot: number; topic_id: string; periods: number; weeks: number }
 
-function LiveClass({ session, plan, className, orgId, teacherId, borrows, onEnd }: {
-  session: Session; plan: Plan | null; className: string; orgId: string | null; teacherId: string; borrows: Borrow[]; onEnd: () => void
-}) {
+function LiveClass({ session, orgId, teacherId, onBack }: { session: Session; orgId: string | null; teacherId: string; onBack: () => void }) {
+  const className = session.classes?.name ?? '', lop = /^lớp\b/i.test(className) ? className : 'lớp ' + className
+  const [content, setContent] = useState<SessionContent | null>(null)
   const [i, setI] = useState(session.current_slide ?? 0)
   const [joined, setJoined] = useState<Student[]>([])
   const [roster, setRoster] = useState<Student[]>([])
+  const [borrows, setBorrows] = useState<Borrow[]>([])
   const [tool, setTool] = useState<Tool>('')
   const [reveal, setReveal] = useState(false)
+  const [qr, setQr] = useState(''), [showQr, setShowQr] = useState(false)
   const [msg, setMsg] = useState('')
+  const [ask, setAsk] = useState<Mark | null | undefined>(undefined)   // undefined: chưa hỏi; null: kết thúc không ghi được Đã dạy
+  const [full, setFull] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
-  const slides = plan?.slides ?? []
+  const pages = deckOf(content)
+  const page = pages[i], cur = page?.slide
 
-  // Điểm danh: học sinh vào lớp bằng PIN (làm mới mỗi 5 giây)
+  useEffect(() => { supabase.rpc('class_session_content', { p_session: session.id }).then(({ data, error }) => { if (error) setMsg(error.message); setContent((data ?? { kind: 'none', title: session.title }) as SessionContent) }) }, [session.id])
+  useEffect(() => { QRCode.toDataURL(joinUrl(session.pin), { margin: 1, width: 480, errorCorrectionLevel: 'M' }).then(setQr) }, [session.pin])
+  useEffect(() => { supabase.from('borrow_requests').select('id, title, items, item_list, status, on_date').eq('teacher_id', teacherId).eq('on_date', localDate()).in('status', ['approved', 'lent']).then(({ data }) => setBorrows((data as Borrow[]) ?? [])) }, [teacherId])
+  useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
+  // Học sinh đã vào lớp (làm mới mỗi 5 giây)
   useEffect(() => {
     supabase.from('students').select('id, full_name').eq('class_id', session.class_id).order('student_code').then(({ data }) => setRoster(data ?? []))
     const tick = () => supabase.from('class_session_attendance').select('students(id, full_name)').eq('session_id', session.id)
@@ -142,72 +192,96 @@ function LiveClass({ session, plan, className, orgId, teacherId, borrows, onEnd 
   }, [session.id])
 
   async function goto(n: number) {
-    const j = Math.max(0, Math.min(slides.length - 1, n)); setI(j); setReveal(false)
-    await supabase.from('class_sessions').update({ current_slide: j }).eq('id', session.id)
+    const j = Math.max(0, Math.min(pages.length - 1, n)); setI(j); setReveal(false)
+    const { error } = await supabase.from('class_sessions').update({ current_slide: j }).eq('id', session.id)
+    if (error) setMsg('Máy học sinh chưa chuyển trang theo: ' + error.message)
   }
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return
+      if ((e.target as HTMLElement).closest('input, textarea, select, .dkbody') || !pages.length) return
       if (e.key === 'ArrowRight' || e.key === 'PageDown') goto(i + 1)
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') goto(i - 1)
     }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
-  }, [i, slides.length])
+  }, [i, pages.length])
 
-  async function end() {
-    if (!confirm('Kết thúc tiết học? Học sinh sẽ không vào lớp bằng mã PIN này được nữa.')) return
+  // Kết thúc tiết: chủ đề có trong phân phối đang dùng của lớp, đã tới tuần, chưa ghi và được quyền ghi thì hỏi luôn Đã dạy
+  async function askEnd() {
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {})
+    let m: Mark | null = null
+    if (session.topic_id && orgId) {
+      const { list } = await loadLivePlans(schoolYear(), orgId)
+      const hit = list.flatMap(b => b.items.filter(it => it.topic_id === session.topic_id).map(it => ({ b, it })))
+      const done = await loadOrgTaught([...new Set(hit.map(h => h.b.plan.id))])
+      for (const { b, it } of hit) {
+        if (done.some(t => t.plan_id === b.plan.id && t.class_id === session.class_id && itemKey(t) === itemKey(it))) continue
+        const { data } = await supabase.rpc('ppct_org_mark_ok', { p_plan: b.plan.id, p_class: session.class_id, p_slot: it.slot, p_topic: it.topic_id, p_insert: true })
+        if (data === true) { m = { plan_id: b.plan.id, class_id: session.class_id, slot: it.slot, topic_id: it.topic_id, periods: it.periods, weeks: it.week_to - it.week_from + 1 }; break }
+      }
+    }
+    setAsk(m)
+  }
+  async function end(mark: boolean) {
+    if (mark && ask) {
+      const { weeks: _, ...row } = ask
+      const { error } = await supabase.from('ppct_org_taught').insert(row)
+      if (error) { setAsk(undefined); return setMsg('Chưa ghi nhận được Đã dạy: ' + error.message) }
+      window.dispatchEvent(new Event(TAUGHT_EVENT))
+    }
     const { error } = await supabase.rpc('end_class_session', { p_session: session.id })
-    if (error) return setMsg(error.message)
-    onEnd()
+    if (error) { setAsk(undefined); return setMsg(error.message) }
+    onBack()
   }
   const fullscreen = () => { const el = stage.current; if (!el) return; document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.() }
-  const cur = slides[i]
+  const pin = <b className="lvpin">{session.pin.slice(0, 3)} {session.pin.slice(3)}</b>
+  const side = cur?.kind === 'question' || (tool && tool !== 'board')
 
-  return (
-    <div className="liveclass">
-      <div className="bar">
-        <span><b>{session.title}</b> · {className} <small>· bắt đầu {new Date(session.started_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</small></span>
-        <span className="tools">
-          <span className="pinbox" title="Học sinh nhập mã này để vào lớp">Mã vào lớp <b>{session.pin}</b></span>
-          <span className="pill active">{joined.length}/{roster.length} đã vào</span>
-          <button onClick={end}>Kết thúc tiết</button>
-        </span>
-      </div>
-      {msg && <p className="msg">{msg}</p>}
-      <div className="stage" ref={stage}>
-        {plan ? <SlideView slide={cur} reveal={reveal} /> : (
-          <div className="slide title"><span className="slidekind">Lớp học STEM</span><h2>{session.title}</h2>
-            <div className="slidebody"><p>Mã vào lớp: <b className="bigpin">{session.pin}</b></p><p>Mở ứng dụng → Giáo dục STEM → nhập mã PIN</p></div></div>
-        )}
+  return <>
+    <TeachHead title={session.title} sub={`${className} · bắt đầu ${new Date(session.started_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`} onBack={onBack}>
+      <button type="button" className="lvcode" onClick={() => setShowQr(true)} title="Hiện mã to và mã QR cho học sinh"><span>Mã vào lớp</span>{pin}</button>
+      <button type="button" className={tool === 'joined' ? 'on' : ''} onClick={() => setTool(tool === 'joined' ? '' : 'joined')}><Icon n="users" /> {joined.length}/{roster.length} đã vào</button>
+      <button type="button" onClick={askEnd}>Kết thúc tiết</button>
+    </TeachHead>
+    {msg && <p className="msg">{msg}</p>}
+    <div className={'lvstage' + (side ? ' hasside' : '')} ref={stage}>
+      <div className="lvmain">
+        {!content ? <div className="slide empty">Đang tải bài giảng…</div>
+          : content.kind === 'item' && content.item ? <LectureFile item={content.item as TopicItem} />
+          : pages.length ? <DeckView page={page} reveal={reveal} n={i + 1} total={pages.length} />
+          : <div className="slide title"><span className="slidekind">Lớp học STEM</span><h2>{session.title}</h2></div>}
         {tool === 'board' && <Whiteboard onClose={() => setTool('')} />}
-        <div className="stagebar">
-          {plan && <>
-            <button onClick={() => goto(i - 1)} disabled={i === 0} aria-label="Slide trước">‹</button>
-            <span>{i + 1}/{slides.length || 1}</span>
-            <button onClick={() => goto(i + 1)} disabled={i >= slides.length - 1} aria-label="Slide sau">›</button>
-            {cur?.kind === 'question' && <button onClick={() => setReveal(!reveal)}>{reveal ? 'Ẩn đáp án' : 'Hiện đáp án'}</button>}
-          </>}
-          <span className="pinsmall">PIN {session.pin}</span>
-          <button onClick={fullscreen}>Toàn màn hình</button>
-        </div>
       </div>
-      <div className="toolbar" role="toolbar" aria-label="Công cụ lớp học">
-        {([['assign', 'Giao bài cả lớp'], ['board', 'Bảng trắng'], ['notes', 'Ghi chú'], ['random', 'Gọi ngẫu nhiên'], ['timer', 'Hẹn giờ'], ['devices', 'Thiết bị']] as [Tool, string][])
-          .map(([k, l]) => <button key={k} className={tool === k ? 'on' : ''} onClick={() => setTool(tool === k ? '' : k)}>{l}</button>)}
+      {side && <aside className="lvside">
+        {cur?.kind === 'question' && <VoteTally sessionId={session.id} slide={cur} reveal={reveal} joined={joined.length} />}
+        {tool && tool !== 'board' && <div className="lvtool"><div className="lvtoolh"><b>{tool === 'joined' ? `Đã vào lớp (${joined.length}/${roster.length})` : TOOLS.find(t => t[0] === tool)?.[1]}</b>
+            <button type="button" className="x" aria-label="Đóng" onClick={() => setTool('')}>×</button></div>
+          {tool === 'random' && <RandomCall pool={joined.length ? joined : roster} fromJoined={joined.length > 0} />}
+          {tool === 'timer' && <Timer preset={cur?.kind === 'task' ? cur.minutes : page?.block?.minutes} />}
+          {tool === 'notes' && <Notes sessionId={session.id} />}
+          {tool === 'devices' && <BorrowList items={borrows} />}
+          {tool === 'assign' && <QuickAssign classId={session.class_id} orgId={orgId} teacherId={teacherId} suggestion={cur?.kind === 'task' ? cur.title : session.title} onDone={m => { setMsg(m); setTool('') }} />}
+          {tool === 'joined' && <div className="lvroster">{roster.map(s => { const on = joined.some(x => x.id === s.id); return <span key={s.id} className={on ? 'on' : ''}>{on ? '✓ ' : ''}{s.full_name}</span> })}{!roster.length && <small className="sub">Lớp chưa có học sinh.</small>}</div>}
+        </div>}
+      </aside>}
+      <div className="lvbar" role="toolbar" aria-label="Công cụ lớp học">
+        <span className="lvtools">{TOOLS.map(([k, l, ic]) => <button type="button" key={k} className={tool === k ? 'on' : ''} aria-pressed={tool === k} title={l} onClick={() => setTool(tool === k ? '' : k)}><Icon n={ic} /> <span>{l}</span></button>)}</span>
+        {pages.length > 0 && <span className="lvnav">
+          <button type="button" onClick={() => goto(i - 1)} disabled={i === 0} aria-label="Trang trước">‹</button><b>{i + 1}/{pages.length}</b>
+          <button type="button" onClick={() => goto(i + 1)} disabled={i >= pages.length - 1} aria-label="Trang sau">›</button>
+          {cur?.kind === 'question' && <button type="button" onClick={() => setReveal(!reveal)}>{reveal ? 'Ẩn đáp án' : 'Hiện đáp án'}</button>}</span>}
+        <span className="lvend">{full && <button type="button" className="lvcode" onClick={() => setShowQr(true)}><span>Mã</span>{pin}</button>}
+          <button type="button" onClick={fullscreen}><Icon n="expand" /> {full ? 'Thu nhỏ' : 'Toàn màn hình'}</button></span>
       </div>
-      {cur?.kind === 'question' && <VoteTally sessionId={session.id} slide={cur} reveal={reveal} joined={joined.length} />}
-      {tool === 'random' && <RandomCall pool={joined.length ? joined : roster} fromJoined={joined.length > 0} />}
-      {tool === 'timer' && <Timer preset={cur?.kind === 'task' ? cur.minutes : undefined} />}
-      {tool === 'notes' && <Notes sessionId={session.id} />}
-      {tool === 'devices' && <div className="panel"><BorrowList items={borrows} /></div>}
-      {tool === 'assign' && <QuickAssign classId={session.class_id} orgId={orgId} teacherId={teacherId} suggestion={cur?.kind === 'task' ? cur.title : session.title} onDone={m => { setMsg(m); setTool('') }} />}
-      <div className="panel">
-        <b>Đã vào lớp ({joined.length})</b>{' '}
-        {joined.length ? joined.map(s => <span className="chip" key={s.id} style={{ paddingRight: 12 }}>{s.full_name}</span>)
-          : <small>Chưa có học sinh nào nhập mã PIN.</small>}
-      </div>
+      {showQr && <div className="lvqr" role="dialog" aria-label="Mã vào lớp" onClick={() => setShowQr(false)}><div>
+        {qr && <img src={qr} alt={'Mã QR vào lớp ' + session.pin} />}<p>{pin}</p><p>Quét mã QR, hoặc mở ứng dụng › Giáo dục STEM › nhập 6 số</p><p className="sub">{joined.length}/{roster.length} đã vào · bấm để đóng</p></div></div>}
     </div>
-  )
+    {ask !== undefined && <div className="lvask" role="dialog" aria-label="Kết thúc tiết"><div className="panel">
+      <h3>Kết thúc tiết học {lop}?</h3>
+      <p>{ask ? <>Ghi nhận <b>Đã dạy</b> chủ đề này cho {lop}?{ask.weeks > 1 && ` Chủ đề dạy trong ${ask.weeks} tuần: còn tiết thì chọn Chưa.`}</> : 'Học sinh không vào được bằng mã này nữa.'}</p>
+      <div className="tools"><button type="button" onClick={() => setAsk(undefined)}>Huỷ</button><span style={{ flex: 1 }} />
+        {ask ? <><button type="button" onClick={() => end(false)}>Chưa, chỉ kết thúc</button><button type="button" className="primary" onClick={() => end(true)}>Đã dạy xong</button></>
+          : <button type="button" className="primary" onClick={() => end(false)}>Kết thúc</button>}</div></div></div>}
+  </>
 }
 
 // Kết quả biểu quyết của học sinh cho slide câu hỏi đang chiếu (làm mới mỗi 3 giây)
@@ -220,7 +294,7 @@ function VoteTally({ sessionId, slide, reveal, joined }: { sessionId: string; sl
   }, [sessionId, slide.id])
   const total = Object.values(tally).reduce((a, b) => a + b, 0)
   return (
-    <div className="panel">
+    <div className="lvvote">
       <b>Biểu quyết: {total}/{joined} học sinh đã trả lời</b>
       <div className="bars" style={{ marginTop: 8 }}>
         {(slide.options ?? []).map((o, i) => {
@@ -252,7 +326,7 @@ function RandomCall({ pool, fromJoined }: { pool: Student[]; fromJoined: boolean
     }, 70)
   }
   return (
-    <div className="panel toolpanel">
+    <div className="toolpanel">
       <div className="bigname" aria-live="polite">{picked?.full_name ?? '—'}</div>
       <div className="tools"><button className="primary" onClick={roll} disabled={rolling || !pool.length}>Gọi ngẫu nhiên</button>
         <small>{fromJoined ? 'Trong số học sinh đã vào lớp' : 'Trong danh sách lớp'} · không lặp lại đến khi gọi hết ({called.length}/{pool.length})</small></div>
@@ -268,7 +342,7 @@ function Timer({ preset }: { preset?: number }) {
   const set = (m: number) => { setTotal(m * 60); setLeft(m * 60); setRun(false) }
   const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0')
   return (
-    <div className="panel toolpanel">
+    <div className="toolpanel">
       <div className={'bigname timer' + (left === 0 ? ' done' : left <= 30 ? ' warn' : '')} aria-live="polite">{mm}:{ss}</div>
       <div className="tools">
         {[1, 3, 5, 10, 15].map(m => <button key={m} className={total === m * 60 ? 'on' : ''} onClick={() => set(m)}>{m} phút</button>)}
@@ -284,7 +358,7 @@ function Notes({ sessionId }: { sessionId: string }) {
   const [text, setText] = useState(() => { try { return localStorage.getItem(key) ?? '' } catch { return '' } })
   useEffect(() => { try { localStorage.setItem(key, text) } catch { /* bỏ qua */ } }, [text])
   return (
-    <div className="panel toolpanel">
+    <div className="toolpanel">
       <textarea rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="Ghi chú riêng cho tiết này (lưu trên máy này)…" aria-label="Ghi chú tiết học" style={{ width: '100%' }} />
     </div>
   )
@@ -304,7 +378,7 @@ function QuickAssign({ classId, orgId, teacherId, suggestion, onDone }: { classI
     onDone(`Đã giao “${f.title}” cho cả lớp.`)
   }
   return (
-    <form className="panel formgrid toolpanel" onSubmit={submit}>
+    <form className="formgrid toolpanel" onSubmit={submit}>
       <label className="field" style={{ gridColumn: '1 / -1' }}><span>Đề bài</span><input required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
       <label className="field"><span>Loại</span><select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>
         <option value="worksheet">Phiếu học tập</option><option value="product">Sản phẩm</option><option value="quiz">Kiểm tra</option><option value="report">Báo cáo</option></select></label>

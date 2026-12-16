@@ -31,7 +31,7 @@ export function TermChip({ mode, years, year, onSelect, onManage }: {
     <button type="button" className={'termchip-btn' + (off ? ' off' : '') + (open ? ' on' : '')} aria-haspopup="listbox" aria-expanded={open}
       title={off ? (mode === 'year' ? 'Đang xem năm học không phải hiện tại' : 'Đang xem học kỳ không phải hiện tại') : undefined}
       onClick={() => setOpen(!open)}>
-      <small>{mode === 'year' ? 'Năm học' : 'Học kỳ'}</small><b>{label}</b>
+      <small>{mode === 'year' ? 'Năm học' : 'Học kỳ'}</small><b>{mode === 'term' && year ? <><span className="termyear">{year.name} · </span>{year.term}</> : label}</b>
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
     {open && <div className="termchip-menu" role="listbox" aria-label={mode === 'year' ? 'Chọn năm học' : 'Chọn học kỳ'}>

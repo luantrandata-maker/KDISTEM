@@ -75,7 +75,7 @@ small{color:var(--muted)}
 
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:800px){
-  .app{grid-template-columns:1fr}.side{position:static;height:auto;max-height:260px}
+  .app{grid-template-columns:minmax(0,1fr)}
   .main{padding:20px 16px}.top .title{display:none}
 }
 
@@ -2932,7 +2932,20 @@ main:has(.pdclose)>.pframe>.pfbody>.distpills{display:none}
 .app.collapsed .side:not(:hover):not(:focus-within) .sidebrand{padding:6px 4px 16px}
 .app.collapsed .side:not(:hover):not(:focus-within) .sidebrand img{width:34px;object-fit:cover;object-position:left}
 .app.collapsed .side:not(:hover):not(:focus-within) button.grouphead{justify-content:center;padding:10px 0}
-@media(max-width:800px){.app.collapsed{grid-template-columns:1fr}.app.collapsed .side{display:none}}
+/* Màn hẹp ≤ 800px (chốt 16/12): menu là ngăn trượt từ trái, mở bằng ☰; thanh trên chỉ còn ☰ · tên trang · chuông · tài khoản */
+@media(max-width:800px){
+.app .side{position:fixed;inset:0 auto 0 0;z-index:130;width:min(300px,86vw);height:100dvh;transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+.app.menuopen .side{transform:none;visibility:visible;transition:transform .2s ease;box-shadow:8px 0 28px rgba(15,23,42,.28)}
+.sideback{position:fixed;inset:0;z-index:129;background:rgba(15,23,42,.5)}
+.app .sidebrand{position:relative;padding-right:48px}
+.side button.sideclose{position:absolute;right:2px;top:0;width:40px;height:40px;padding:0;display:grid;place-items:center;color:#fff}
+.app.narrow :is(.sidefoot,.sidesearch kbd,.crumbhome,.crumbsep,.termchip-btn small,.termyear){display:none}.app.narrow .termchip{margin-right:4px}
+.top .crumb{min-width:0;flex:1 1 auto}.app.narrow .crumbcur{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(16px * var(--fz,1))}
+.app.narrow main:not(:has(.pdclose))>.pagehead>h1,.app.narrow main:not(:has(.pdclose))>.pfcrumb>:is(h1,span){display:none}
+.app.narrow main:not(:has(.pdclose))>.pfcrumb:not(:has(>.pfact>*)){display:none}
+}
+@media(prefers-reduced-motion:reduce){.app .side{transition:none!important}}
+.fzinline{padding:4px 8px 10px;border-bottom:1px solid var(--line);margin-bottom:6px;display:grid;gap:6px}.fzinline .sub{margin:0}
 /* Nhãn ô có kèm liên kết (vd "Thiết lập khung năng lực"): cao bằng nhãn thường để các ô cùng hàng thẳng nhau */
 .field>span.fieldhead .linkbtn{padding:0;margin:0 0 0 4px;border:0;font-size:inherit;line-height:inherit;min-height:0;height:auto;vertical-align:baseline}
 .app.collapsed .side:not(:hover):not(:focus-within) .navgroup:has(button.on)>.grouphead{background:rgba(255,255,255,.14)}

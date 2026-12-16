@@ -117,7 +117,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band, slim }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng kiểu báo cáo (chốt 14/12): tiêu đề cột nền xanh đậm, chữ trắng */
   report?: boolean
@@ -166,6 +166,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   /** Dạng Thẻ (chốt 11/12): vẽ các dòng đã lọc / tìm / sắp xếp thành thẻ thay cho bảng; thanh công cụ (tìm, Lọc theo cột, sắp xếp) giữ nguyên.
    *  Các ô lọc theo cột nằm luôn trên thanh công cụ, cạnh ô tìm (không có nút Lọc theo cột). */
   cards?: (shown: T[]) => ReactNode
+  /** Hàng công cụ gọn một dòng (16/12, vd Phân phối của giáo viên): bỏ nút Sắp xếp, Lọc theo cột chỉ còn biểu tượng */
+  slim?: boolean
   /** Dạng Thẻ: chỉ hiện các ô lọc theo cột có key trong danh sách này ([] = không hiện ô lọc nào). Bỏ trống = hiện hết */
   cardFilters?: string[]
   /** Khung chia đôi (chốt 15/12): chi tiết / form của dòng đang chọn nằm bên phải bảng (`SplitPane`); có `pane` thì bảng thu hẹp bên trái */
@@ -450,12 +452,12 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
           : <ColFilter key={c.key} pin fewNoSearch label={c.label} options={options(c)} value={flt[c.key] ?? []} onChange={v => setFlt(f => ({ ...f, [c.key]: v }))} />)}
         <span className="tspacer" />
         {!hideF && pins.map(k => { const c = cols.find(x => x.key === k)!; return isRngCol(k) ? rngCtl(c, true) : <ColFilter key={k} pin fewNoSearch label={c.label} options={options(c)} value={flt[k] ?? []} onChange={v => setFlt(f => ({ ...f, [k]: v }))} /> })}
-        {cf && !cards && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Hiện hàng lọc dưới tiêu đề cột'}>{ico(IC.filter)}Lọc theo cột{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
+        {cf && !cards && fcols.length > 0 && <button type="button" className={'tdd' + (filterOn || nCol ? ' on' : '')} aria-pressed={filterOn} onClick={() => setFilterOn(!filterOn)} title={filterOn ? 'Ẩn hàng lọc dưới tiêu đề cột' : 'Lọc theo cột'} aria-label="Lọc theo cột">{ico(IC.filter)}{!slim && 'Lọc theo cột'}{filterOn && nCol > 0 && <span className="ttbadge">{nCol}</span>}</button>}
         {!hideF && fcols.length > 0 && <button type="button" className={'tdd' + (nExtra ? ' on' : '')} onClick={() => setDrawer(true)}>{ico(IC.filter)}Bộ lọc{nExtra > 0 && <span className="ttbadge">{nExtra}</span>}</button>}
         {!hideF && <button type="button" className="tsave" disabled={!hasFilter} onClick={e => { setSaveName(''); setPop({ k: 'save', el: e.currentTarget }) }} title={hasFilter ? 'Lưu bộ lọc đang dùng để lần sau chọn lại nhanh' : 'Chọn bộ lọc hoặc gõ từ tìm trước khi lưu'}>Lưu bộ lọc</button>}
         {!hideF && saved.length > 0 && <button type="button" className="tdd" aria-expanded={pop?.k === 'saved'} onClick={e => setPop(pop?.k === 'saved' ? null : { k: 'saved', el: e.currentTarget })}>Bộ lọc đã lưu <span className="ttbadge">{saved.length}</span><span className="tcar" aria-hidden="true" /></button>}
         <div className="ticons" role="group" aria-label="Tuỳ chỉnh bảng">
-          <button type="button" className={'tsq' + (view.sort ? ' on' : '')} title="Sắp xếp" aria-label="Sắp xếp" aria-expanded={pop?.k === 'sort'} onClick={e => setPop(pop?.k === 'sort' ? null : { k: 'sort', el: e.currentTarget })}>{ico(IC.sort)}</button>
+          {!slim && <button type="button" className={'tsq' + (view.sort ? ' on' : '')} title="Sắp xếp" aria-label="Sắp xếp" aria-expanded={pop?.k === 'sort'} onClick={e => setPop(pop?.k === 'sort' ? null : { k: 'sort', el: e.currentTarget })}>{ico(IC.sort)}</button>}
           {!fitCols && !cards && <button type="button" className={'tsq' + (view.fit ? ' on' : '')} aria-pressed={view.fit} title={view.fit ? 'Bỏ thu gọn cột' : 'Thu gọn cột cho vừa màn hình'} aria-label="Thu gọn cột" onClick={() => setView(v => ({ ...v, fit: !v.fit }))}>{ico(IC.fitc)}</button>}
           {!ph1 && <button type="button" className={'tsq' + (view.dense ? ' on' : '')} aria-pressed={!!view.dense} title={view.dense ? 'Mở rộng dòng' : 'Thu gọn dòng'} aria-label="Thu gọn dòng" onClick={() => setView(v => ({ ...v, dense: !v.dense }))}>{ico(IC.dense)}</button>}
           {!cards && colsMenu(true)}

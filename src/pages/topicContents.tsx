@@ -293,6 +293,9 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
   // Nội dung đang hiện: phiên bản cũ đang xem lại > bản nháp (KDI) > bản đang dùng
   const tv: ProgramTopic = snap ? { ...t, ...snap.meta } : drafting && dmeta ? { ...t, ...dmeta, id: t.id } : t
   const shown = snap ? snap.items as unknown as TopicItem[] : items
+  // Trường, Sở chưa đọc được nội dung chủ đề KDI chưa ban hành (224)
+  if (!admin && !t.released) return <div className="pkgnocontent"><b>{t.title}</b><span className="sub">K{t.grade} · {t.periods} tiết</span>
+    <p className="tcverban"><span>Học liệu sẽ có khi KDI ban hành.</span></p></div>
   if (importing) return <div style={{ marginTop: 16 }}>
     <TopicImport topic={tv} items={items} tbl={tbl} toDraft={drafting} onClose={() => setImporting(false)} onDone={k => { setImporting(false); setKind(k); reload(); reloadTopicParts(); onTopicChanged?.() }} />
   </div>

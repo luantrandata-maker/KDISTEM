@@ -1,3 +1,4 @@
+import { fmtDay } from '../ppct/org'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { openFile } from '../../lib/files'
@@ -20,7 +21,7 @@ const PER: Record<string, string> = { product: 'sản phẩm', student: 'học s
 const ext = (n: string | null) => (n ?? '').split('.').pop()!.toLowerCase()
 const form = (i: Row) => i.exam_id ? '📝 Đề' : i.file_path ? ({ docx: '📄 Word', doc: '📄 Word', pptx: '📊 PowerPoint', ppt: '📊 PowerPoint', pdf: '📕 PDF' } as Record<string, string>)[ext(i.file_name)] ?? '📎 Tệp'
   : i.url ? '🔗 Link' : i.content?.steps?.length ? '📋 Các hoạt động' : '—'
-const fmtDate = (s: string | null) => s ? new Date(s).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''
+const fmtDate = fmtDay
 // Chữ để lọc / sắp xếp: đủ ngày tháng năm (dd/mm/yyyy) để bộ lọc nhận ra cột ngày
 const dmy = (s: string | null) => { if (!s) return ''; const d = new Date(s); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}` }
 

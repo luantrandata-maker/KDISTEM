@@ -1,3 +1,4 @@
+import { fmtDay } from '../ppct/org'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable } from '../../components/DataTable'
@@ -57,7 +58,7 @@ function SlowClasses({ s, year, onClose, onBack }: { s: SchoolStatus; year: stri
         { key: 'p', label: 'Kế hoạch', w: '15%', text: c => String(c.planned), cell: c => `${c.planned}/${c.total} tiết` },
         { key: 'l', label: 'Chậm', w: '13%', text: c => String(late(c)), cell: c => late(c) ? <b className="dash-bad">{late(c)} tiết</b> : <span className="pill good">Đúng</span> },
         { key: 'g', label: 'Tiến độ', w: '22%', text: c => String(pct(c.taught, c.total)), cell: c => <Progress pct={c.total ? pct(c.taught, c.total) : null} plan={c.total ? pct(c.planned, c.total) : null} /> },
-        { key: 'a', label: 'Ghi nhận gần nhất', text: c => c.last_at ?? '', cell: c => c.last_at ? `${new Date(c.last_at).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}${c.last_by ? ' · ' + c.last_by : ''}` : <span className="sub">Chưa ghi nhận</span> },
+        { key: 'a', label: 'Ghi nhận gần nhất', text: c => c.last_at ?? '', cell: c => c.last_at ? `${fmtDay(c.last_at)}${c.last_by ? ' · ' + c.last_by : ''}` : <span className="sub">Chưa ghi nhận</span> },
       ]} />
   </Drawer>
 }

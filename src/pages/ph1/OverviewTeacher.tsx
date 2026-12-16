@@ -14,6 +14,7 @@ import { myTeacherId } from '../../lib/persona'
 import { loadMyClassTracks, teachesTrack, type ClassTracks } from '../../lib/myTracks'
 import { liveHas, loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from '../ppct/org'
 import { itemKey } from '../ppct/school'
+import { PPCT_LATE } from '../ppct/TeacherPpct'
 import type { PlanItem } from '../ppct/lib'
 import { SOON_WEEKS, pct } from './status'
 import { GradeTopics, byWeek, weekText, type TopicRow } from './GradeTopics'
@@ -87,10 +88,12 @@ export function Ph1OverviewTeacher({ orgId, teacherId, go }: { orgId: string | n
   const slow = prog.filter(p => toneOf(p) === 'bad')
 
   const openPpct = () => go?.('Phân phối chương trình')
+  // Mở Lịch dạy ở chế độ Trễ kế hoạch: đủ mọi chủ đề chưa ghi nhận, kể cả quá 2 tuần
+  const openLate = () => { try { sessionStorage.setItem(PPCT_LATE, '1') } catch { /* bỏ qua */ } openPpct() }
   const todo: { tone: 'bad' | 'warn'; text: string; act: [string, () => void, boolean?] }[] = []
-  if (unmarked.length) todo.push({ tone: 'bad', act: ['Ghi nhận', openPpct, true],
+  if (unmarked.length) todo.push({ tone: 'bad', act: ['Ghi nhận', openLate, true],
     text: `Ghi nhận đã dạy ${unText}: ${[...new Set(unmarked.map(x => x.c.name))].join(', ')}` })
-  for (const p of slow) todo.push({ tone: 'bad', act: ['Xem phân phối', openPpct], text: `Lớp ${p.c.name} chậm ${p.planned - p.taught} tiết so với kế hoạch` })
+  for (const p of slow) todo.push({ tone: 'bad', act: ['Xem phân phối', openPpct], text: `${/^lớp/i.test(p.c.name) ? '' : 'Lớp '}${p.c.name} chậm ${p.planned - p.taught} tiết so với kế hoạch` })
   if (miss.length) todo.push({ tone: 'warn', act: ['Xem chủ đề', () => setView(miss.length === 1 ? miss[0].topic : 'missing')],
     text: miss.length === 1 ? `Chủ đề ${weekText(miss[0])} chưa ban hành học liệu (KDI đang soạn)` : `${miss.length} chủ đề ${SOON_WEEKS} tuần tới chưa ban hành học liệu (KDI đang soạn)` })
 
@@ -127,7 +130,7 @@ export function Ph1OverviewTeacher({ orgId, teacherId, go }: { orgId: string | n
       { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined,
         sub: T ? (P > D ? `chậm ${pct(P - D, T)}%` : 'đúng tiến độ') : undefined },
       { label: 'Trễ kế hoạch', value: unmarked.reduce((a, x) => a + x.it.periods, 0), unit: 'tiết', tone: unmarked.length ? 'bad' : 'good',
-        sub: unmarked.length ? `${unText} ›` : 'đã ghi nhận đủ', onClick: unmarked.length ? openPpct : undefined },
+        sub: unmarked.length ? `${unText} ›` : 'đã ghi nhận đủ', onClick: unmarked.length ? openLate : undefined },
       { label: 'Học liệu sắp dạy', value: miss.length, unit: 'chủ đề', tone: miss.length ? 'warn' : undefined,
         sub: miss.length ? 'KDI đang soạn ›' : 'đã ban hành đủ', onClick: miss.length ? () => setView(miss.length === 1 ? miss[0].topic : 'missing') : undefined },
     ]} />

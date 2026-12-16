@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { mayLeave } from './leaveGuard'
 
 // Nút Quay lại của trình duyệt / điện thoại đi lùi bên trong ứng dụng thay vì rời ứng dụng.
 //  • Mỗi lần đổi trang (menu, thông báo, đổi giao diện): một mục lịch sử { role, page } — navigatePage().
@@ -17,6 +18,8 @@ let pageListener: ((s: PageState) => void) | null = null
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', e => {
     if (ignore > 0) { ignore--; return }
+    // Back khi đang có thay đổi chưa lưu: không đồng ý bỏ thì ở lại trang (trả lịch sử về chỗ cũ)
+    if (!mayLeave()) { ignore++; history.forward(); return }
     const state = (e.state ?? {}) as PageState
     const level = state.sub ?? 0
     // Đóng các màn con mở sau mục lịch sử đang quay về (trong cùng → ngoài cùng)

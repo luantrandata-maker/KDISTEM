@@ -24,7 +24,7 @@ export const spErr = (m: string) => (/school_package|schema cache|does not exist
   : /row-level|42501|permission|Chỉ quản trị/i.test(m) ? 'Chỉ quản trị nền tảng KDI gán, nâng cấp được gói cho trường.'
   : /Khối đã có gói khác/i.test(m) ? 'Khối đã có gói khác trong năm học này. Mỗi khối chỉ dùng một gói.'
   : /Chỉ gán gói cho trường|Chọn ít nhất một khối|Chọn gói khác|Ngày áp dụng phải sau|đã kết thúc/i.test(m) ? m.replace(/\s*\S*$/, '') + '.'
-  : m)
+  : m.replace(/\s+(?:\d{2}|P0|PG)[0-9A-Z]{3}$/, ''))
 
 /** Ngày hôm nay theo giờ máy, dạng 2026-11-19 */
 export const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }

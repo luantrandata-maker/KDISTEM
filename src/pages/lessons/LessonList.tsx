@@ -1,7 +1,7 @@
 // Danh sách bài giảng theo chủ đề (191, chốt 05/12): một bảng dùng chung cho KDI, Sở / Phòng, trường và kho bài giảng của giáo viên.
 // Bài giảng KDI (library_items kind lesson) và bài giảng giáo viên (lesson_plans) cùng gắn chủ đề; cây Loại CT › Khối theo chủ đề.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { supabase } from '../../lib/supabase'
+import { fetchAll, supabase } from '../../lib/supabase'
 import { DataTable, type Col } from '../../components/DataTable'
 import { groupTable, useGroupSel } from '../../components/GroupTree'
 import { gradeName } from '../../lib/eduLevels'
@@ -30,12 +30,12 @@ export function useLessons(scope: LessonScope, orgId: string | null, teacherId?:
     let off = false
     ;(async () => {
       const [tp, md, pl, li, og] = await Promise.all([
-        supabase.from('program_topics').select('id, title, grade, module_id'),
+        fetchAll(() => supabase.from('program_topics').select('id, title, grade, module_id').order('id')),
         supabase.from('program_modules').select('id, track_code'),
-        supabase.from('lesson_plans').select('id, org_id, teacher_id, title, grades, program, status, is_template, library_item_id, topic_id, draft_of, updated_at, teachers(full_name)')
-          .is('draft_of', null).order('updated_at', { ascending: false }).limit(5000),
+        fetchAll(() => supabase.from('lesson_plans').select('id, org_id, teacher_id, title, grades, program, status, is_template, library_item_id, topic_id, draft_of, updated_at, teachers(full_name)')
+          .is('draft_of', null).order('updated_at', { ascending: false }).order('id')),
         scope === 'kdi' || scope === 'shelf'
-          ? supabase.from('library_items').select('id, title, grades, program, status, topic_id, updated_at').eq('kind', 'lesson').order('updated_at', { ascending: false }).limit(5000)
+          ? fetchAll(() => supabase.from('library_items').select('id, title, grades, program, status, topic_id, updated_at').eq('kind', 'lesson').order('updated_at', { ascending: false }).order('id'))
           : Promise.resolve({ data: [] as any[] }),
         scope === 'kdi' || scope === 'dept' ? supabase.from('organizations').select('id, name') : Promise.resolve({ data: [] as any[] }),
       ])

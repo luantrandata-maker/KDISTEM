@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import type { StemTrack } from '../lib/stemTracks'
 import { gradeName, useEduLevels } from '../lib/eduLevels'
 import { frameErr, type ProgramModule, type ProgramTopic } from '../lib/programFrame'
 import { SubjectMulti, SubjectPicker } from '../components/Pickers'
 import { FormActions } from '../components/Drawer'
-import { useTopicReview } from '../lib/topicReview'
+import { useInputGuard } from '../lib/leaveGuard'
 import { STATUS_LABEL, topicDrafting, topicStatus, type TopicStatus } from '../lib/topicParts'
 import { MAX_PRODUCT_IMAGES, ProductGallery, ProductImagesEdit } from '../components/ProductImages'
 
@@ -28,7 +28,7 @@ export function TopicOverview({ t, module, textbook }: { t: ProgramTopic; module
       <div><small>Sản phẩm</small>{t.product ? <b style={{ whiteSpace: 'pre-line' }}>{t.product}</b> : !t.product_images?.length && none}<ProductGallery paths={t.product_images} /></div>
     </div>
     <div className="tcreq"><small>Yêu cầu cần đạt{req.length ? ` (${req.length})` : ''}</small>
-      {req.length ? <ul>{req.map((x, k) => <li key={k}>{x}</li>)}</ul> : none}</div>
+      {req.length ? <ul>{req.map((x, k) => <li key={k}>{x}</li>)}</ul> : <div>{none}</div>}</div>
     {textbook && t.textbook_ref && <div className="tcreq"><small>Bài SGK liên quan</small><p style={{ whiteSpace: 'pre-line' }}>{t.textbook_ref}</p></div>}
   </div>
 }
@@ -59,8 +59,9 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
       const d = data as Partial<ProgramTopic>, c = contentOf({ ...t, ...d } as TopicDraft)
       setBase(c); setFS(x => ({ ...x, ...c }))
     })
-  }, [t])
-  const { can } = useTopicReview(live == null)   // đang bật duyệt: chỉ người duyệt chọn được Đã ban hành
+  }, [t.id, t.version])   // eslint-disable-line react-hooks/exhaustive-deps -- cùng chủ đề tải lại thì giữ phần đang gõ
+  const box = useRef<HTMLElement>(null)
+  useInputGuard(box, true, true)
   const [seqTouched, setSeqTouched] = useState(false)
   // Thêm mới: đổi học phần / khối thì thứ tự bài tự lấy bài tiếp theo (trừ khi đã gõ tay)
   const setF = (x: TopicDraft) => setFS(!f.id && nextSeq && !seqTouched && (x.module_id !== f.module_id || x.grade !== f.grade) ? { ...x, seq: nextSeq(x.module_id, x.grade) } : x)
@@ -98,7 +99,7 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
     {!f.module_id && <option value="">— Chọn học phần —</option>}
     {modules.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}{onNewModule && <option value="__new">+ Học phần mới…</option>}</select></label>
   // Lưới tối đa 3 cột (CLAUDE.md mục 5). Chưa chọn Loại CT thì khoá các ô khác (fieldset display:contents để vẫn nằm chung lưới)
-  return <section className="panel">
+  return <section className="panel" ref={box}>
     <div className="formgrid g3">
       {/* Thứ tự ô (người dùng chốt): Loại CT, Khối, Học phần / Chủ đề, Mã / Thứ tự, Số tiết, Trạng thái / Môn chủ trì, Phối hợp / Sản phẩm, Phần / SGK / Mục tiêu */}
       {trackPick && <label className={'field' + (modules ? '' : ' s2')}><span>Loại CT *</span><select value={trackPick.value} disabled={!trackPick.onChange} onChange={e => trackPick.onChange?.(e.target.value, f)}>
@@ -113,7 +114,7 @@ export function TopicForm({ t, track, modules, nextSeq, onCancel, onSaved, saveR
         <label className="field"><span>Thứ tự bài</span><input type="number" min={1} max={999} value={f.seq} onChange={e => { setSeqTouched(true); setF({ ...f, seq: Number(e.target.value) }) }} /></label>
         <label className="field"><span>Số tiết</span><input type="number" min={0} max={200} value={f.periods} onChange={e => setF({ ...f, periods: Number(e.target.value) })} /></label>
         <label className="field"><span>Trạng thái</span><select value={topicStatus(f)} onChange={e => { const v = e.target.value as TopicStatus; setF({ ...f, active: v !== 'off', released: v === 'released' ? true : v === 'building' ? false : !!f.released }) }}>
-          {((live != null ? ['released', 'off'] : ['building', 'released', 'off']) as TopicStatus[]).filter(k => live != null || k !== 'released' || can || f.released).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
+          {((live != null ? ['released', 'off'] : ['building', 'released', 'off']) as TopicStatus[]).filter(k => live != null || k !== 'released' || f.released)   /* ban hành lần đầu bằng nút Ban hành, có kiểm tra số phần */.map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select></label>
         <label className="field"><span>Môn chủ trì</span><SubjectPicker value={f.main_subject} onChange={v => setF({ ...f, main_subject: v || null })} emptyLabel="— Không —" /></label>
         <div className="field s2"><span>Môn phối hợp</span>
           <SubjectMulti value={f.subjects} onChange={v => setF({ ...f, subjects: v })} exclude={f.main_subject ? [f.main_subject] : []} ariaLabel="Môn phối hợp" /></div>

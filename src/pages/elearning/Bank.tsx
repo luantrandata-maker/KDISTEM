@@ -66,7 +66,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
   const [sel, setSel] = useState<Set<string>>(new Set())
 
   async function load() {
-    const [q, o, u] = await Promise.all([supabase.from('question_bank').select('*').order('created_at', { ascending: false }).limit(5000),
+    const [q, o, u] = await Promise.all([fetchAll(() => supabase.from('question_bank').select('*').order('created_at', { ascending: false }).order('id')),
       fetchAll(() => supabase.from('organizations').select('id, name, type').order('id')), supabase.auth.getUser()])
     if (q.error) setMsg([errText(q.error.message), true])
     setRows((q.data as Question[]) ?? []); setMe(u.data.user?.id ?? null)

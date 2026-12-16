@@ -4173,6 +4173,9 @@ drop table iso197;
 
 -- ===== 183: Đã dạy theo phân phối của trường + tiến độ dạy (Tổng quan phân hệ 1) =====
 insert into classes (org_id, name, grade) values (pg_temp.oid_('THCS-PH'), 'ISO 183', 6);
+-- 225: bản phân phối chỉ tính khi trường được gán gói đó
+insert into school_packages (org_id, package_id, school_year, to_year, grades, full_package, note)
+  select pg_temp.oid_('THCS-PH'), id, '2026-2027', '2026-2027', '{6}', true, 'ISO-183' from program_packages where code = '2T';
 insert into ppct_org_plans (org_id, package_id, grade, school_year, status, name, live_version)
   values (pg_temp.oid_('THCS-PH'), (select id from program_packages where code = '2T'), 6, '2026-2027', 'approved', 'ISO 183', 1);
 insert into ppct_org_plan_items (plan_id, seq, track_code, slot, topic_id, periods, week_from, week_to)
@@ -4189,12 +4192,14 @@ insert into teachers (org_id, full_name, profile_id) select pg_temp.oid_('THCS-P
 create temp table iso224 as select p.id as plan, c.id as cls, i.topic_id as topic, (select id from teachers where full_name = 'ISO GV 224') as tc
   from ppct_org_plans p join ppct_org_plan_items i on i.plan_id = p.id, classes c where p.name = 'ISO 183' and c.name = 'ISO 183';
 grant select on iso224 to public;
+update ppct_org_versions set items = items || jsonb_build_array((items->0) || '{"slot": 7}') where plan_id = (select plan from iso224);   -- 225: chỉ ghi nhận được vị trí có trong bản đang dùng
 select pg_temp.chk('gv_224', 'ĐD 224: giáo viên không được phân công không ghi nhận được', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select plan, cls, 7, topic, 1 from iso224$q$, 'ERR');
 select pg_temp.chk('gv_224', 'ĐD 224: giáo viên không được phân công không bỏ ghi nhận của người khác', $q$with x as (delete from ppct_org_taught where plan_id = (select plan from iso224) returning 1) select count(*) from x$q$, '0');
 insert into teaching_assignments (org_id, teacher_id, class_id, subject) select pg_temp.oid_('THCS-PH'), tc, cls, 'CT2' from iso224;
 select pg_temp.chk('gv_224', 'ĐD 224: phân công loại chương trình khác thì không ghi nhận được', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select plan, cls, 7, topic, 1 from iso224$q$, 'ERR');
 update teaching_assignments set subject = 'CT1' where teacher_id = (select tc from iso224);
 select pg_temp.chk('gv_224', 'ĐD 224: đúng phân công thì ghi nhận được', $q$with x as (insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select plan, cls, 7, topic, 1 from iso224 returning 1) select count(*) from x$q$, '1');
+update ppct_org_versions set items = items - 1 where plan_id = (select plan from iso224);
 delete from teaching_assignments where teacher_id = (select tc from iso224); delete from teachers where id = (select tc from iso224); drop table iso224;
 select pg_temp.chk('admin_kb', 'Tiến độ 183: trường khác không xem ghi nhận', $q$select count(*) from ppct_org_taught$q$, '0');
 select pg_temp.chk('hs_iso', 'Tiến độ 183: học sinh không ghi nhận được', format($q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) values (%L, %L, %s, %L, %s)$q$, (select id from ppct_org_plans where name = 'ISO 183'), (select id from classes where name = 'ISO 183'), 3, (select topic_id from ppct_org_plan_items i join ppct_org_plans p on p.id = i.plan_id where p.name = 'ISO 183'), 1), 'ERR');
@@ -4226,6 +4231,7 @@ update organizations set level = 'thcs' where code = 'THCS-PH';
 select pg_temp.chk('kdi', 'ND 186: không gán khối ngoài cấp học của trường', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2040-2041', '2040-2041', '{1}', 'ISO-186' from program_packages where code = '1T'$q$, 'ERR*');
 select pg_temp.chk('kdi', 'ND 186: khối đúng cấp gán được', $q$insert into school_packages (org_id, package_id, school_year, to_year, grades, note) select pg_temp.oid_('THCS-PH'), id, '2040-2041', '2040-2041', '{6}', 'ISO-186' from program_packages where code = '1T'$q$, 'rows:1');
 delete from ppct_org_plans where name = 'ISO 183';
+delete from school_packages where note = 'ISO-183';
 delete from classes where name = 'ISO 183';
 
 -- 191: bài giảng gắn chủ đề; bài chép từ bài KDI / nhân bản mang theo chủ đề của bài gốc
@@ -4685,6 +4691,118 @@ delete from school_packages where package_id = (select stem from iso222);
 delete from program_packages where id = (select stem from iso222);
 delete from school_package_log where detail like '%ISO222%';
 delete from training_programs where family_id in (select f from iso222 union select f2 from iso222);
+
+-- ===== 225: Sửa lỗi phân hệ 1 (điều kiện ban hành, vòng đời gói, Đã dạy, rút lại, chống ghi đè) =====
+create temp table iso225 as select pg_temp.oid_('THCS-PH') as ph, school_year_of(current_date) as y,
+  (select id from program_packages where code = '1T') as p1, (select id from program_packages where code = '2T') as p2,
+  (select m.id from program_modules m where m.track_code = 'CT1' limit 1) as md, null::uuid as t, null::uuid as t2, null::uuid as pa, null::uuid as pb, null::uuid as c, null::uuid as c2;
+grant all on iso225 to authenticated;
+delete from school_packages where org_id = (select ph from iso225) and school_year = (select y from iso225) and 9 = any(grades);
+insert into program_topics (module_id, grade, seq, title, periods) select md, 9, 91, 'ISO-225 a', 2 from iso225;
+insert into program_topics (module_id, grade, seq, title, periods) select md, 9, 92, 'ISO-225 b', 2 from iso225;
+update iso225 set t = (select id from program_topics where title = 'ISO-225 a'), t2 = (select id from program_topics where title = 'ISO-225 b');
+-- Điều kiện ban hành
+select pg_temp.chk('kdi', 'PH1 225: chủ đề trống không ban hành được', $q$select topic_publish(t) from iso225$q$, 'ERR 22023');
+select pg_temp.chk('kdi', 'PH1 225: chủ đề trống không đánh dấu ban hành trong form được', $q$update program_topics set released = true where id = (select t from iso225)$q$, 'ERR 22023');
+insert into program_topic_items (topic_id, kind, seq, title) select t, 'plan', 1, 'KH' from iso225;
+select pg_temp.chk('kdi', 'PH1 225: mặc định có 1 phần là ban hành được', $q$select topic_publish(t) from iso225$q$, '1');
+select pg_temp.chk('admin_ph', 'PH1 225: trường không đổi được điều kiện ban hành', $q$select topic_publish_rule_save(2, '{}')$q$, 'ERR');
+select pg_temp.chk('kdi', 'PH1 225: số phần tối thiểu phải từ 1 đến 6', $q$select topic_publish_rule_save(7, '{}')$q$, 'ERR 22023');
+select pg_temp.chk('kdi', 'PH1 225: phần bắt buộc phải đúng danh mục', $q$select topic_publish_rule_save(1, '{abc}')$q$, 'ERR 22023');
+select pg_temp.probe('kdi@iso-test.local', $q$select topic_publish_rule_save(2, '{}')$q$, true);
+select pg_temp.chk('kdi', 'PH1 225: đặt tối thiểu 2 phần thì 1 phần không ban hành được', $q$select topic_publish(t) from iso225$q$, 'ERR 22023');
+select pg_temp.probe('kdi@iso-test.local', $q$select topic_publish_rule_save(1, '{lecture}')$q$, true);
+select pg_temp.chk('kdi', 'PH1 225: thiếu phần bắt buộc thì không ban hành được', $q$select topic_publish(t) from iso225$q$, 'ERR 22023');
+select pg_temp.chk('kdi', 'PH1 225: đọc lại thiết lập', $q$select (topic_review_info()->>'min_parts') || (topic_review_info()->>'required_parts')$q$, '1["lecture"]');
+insert into program_topic_items (topic_id, kind, seq, title) select t, 'lecture', 1, 'BG' from iso225;
+select pg_temp.chk('kdi', 'PH1 225: đủ phần bắt buộc thì ban hành được', $q$select topic_publish(t) from iso225$q$, '1');
+select pg_temp.probe('kdi@iso-test.local', $q$select topic_publish_rule_save(1, '{}')$q$, true);
+-- Phân phối khối 9 theo gói 1T: chủ đề a từ tuần 1, chủ đề b ở tuần 60 (chưa tới)
+insert into school_packages (org_id, package_id, school_year, to_year, grades, full_package, note) select ph, p1, y, y, '{9}', true, 'ISO-225' from iso225;
+insert into classes (org_id, name, grade) select ph, 'ISO 225', 9 from iso225;
+insert into classes (org_id, name, grade) select ph, 'ISO 225 b', 9 from iso225;
+update iso225 set c = (select id from classes where name = 'ISO 225'), c2 = (select id from classes where name = 'ISO 225 b');
+insert into ppct_org_plans (org_id, package_id, grade, school_year, status, name, live_version, approved_at) select ph, p1, 9, y, 'approved', 'ISO 225 cũ', 1, now() - interval '1 day' from iso225;
+update iso225 set pa = (select id from ppct_org_plans where name = 'ISO 225 cũ');
+insert into ppct_org_plan_items (plan_id, seq, track_code, slot, topic_id, periods, week_from, week_to) select pa, 1, 'CT1', 1, t, 2, 1, 1 from iso225 union all select pa, 2, 'CT1', 1, t2, 2, 60, 60 from iso225;
+insert into ppct_org_versions (plan_id, version, items) select pa, 1, (select jsonb_agg(to_jsonb(i) - 'plan_id') from ppct_org_plan_items i where i.plan_id = pa) from iso225;
+-- Giáo viên: chỉ lớp được phân công
+do $$ declare v uuid := (select id from auth.users where email = 'gv_both@iso-test.local'); begin
+  update profiles set org_id = (select ph from iso225) where id = v;
+  insert into teachers (org_id, full_name, profile_id) select ph, 'ISO GV 225', v from iso225 where not exists (select 1 from teachers x where x.org_id = ph and x.profile_id = v);
+  insert into teaching_assignments (org_id, year_id, teacher_id, class_id, subject)
+    select ph, (select id from academic_years a where a.org_id = ph order by is_current desc limit 1), (select id from teachers x where x.org_id = ph and x.profile_id = v limit 1), c, 'CT1' from iso225;
+end $$;
+select pg_temp.chk('gv_both', 'PH1 225: giáo viên ghi Đã dạy lớp được phân công', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c, 1, t, 2 from iso225$q$, 'rows:1');
+select pg_temp.chk('gv_both', 'PH1 225: giáo viên không ghi lớp không được phân công', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c2, 1, t, 2 from iso225$q$, 'ERR');
+select pg_temp.chk('gv_both', 'PH1 225: không ghi Đã dạy chủ đề chưa tới tuần', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c, 1, t2, 2 from iso225$q$, 'ERR');
+select pg_temp.chk('admin_ph', 'PH1 225: ban giám hiệu cũng không ghi trước tuần dạy', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c, 1, t2, 2 from iso225$q$, 'ERR');
+select pg_temp.chk('admin_ph', 'PH1 225: ban giám hiệu ghi được mọi lớp', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c2, 1, t, 2 from iso225$q$, 'rows:1');
+update teaching_assignments set subject = 'CT2' where class_id = (select c from iso225);
+select pg_temp.chk('gv_both', 'PH1 225: phân công loại chương trình khác thì không ghi được', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c, 1, t, 2 from iso225$q$, 'ERR');
+update teaching_assignments set subject = 'CT1' where class_id = (select c from iso225);
+select pg_temp.probe('gv_both@iso-test.local', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c, 1, t, 2 from iso225$q$, true);
+select pg_temp.chk('gv_both', 'PH1 225: giáo viên bỏ ghi nhận của lớp mình', $q$delete from ppct_org_taught where plan_id = (select pa from iso225)$q$, 'rows:1');
+select pg_temp.chk('admin_ph', 'PH1 225: báo đúng giáo viên được phân công ở lớp áp dụng', $q$select ppct_org_teachers(ph, 9, array[c]) || ',' || ppct_org_teachers(ph, 9, array[c2]) from iso225$q$, '1,' || (select count(distinct profile_id) from teachers, iso225 where org_id = ph and profile_id is not null and coalesce(status, 'active') = 'active' and (grade is null or grade = 9)));
+-- Bỏ gán, nâng cấp gói
+select pg_temp.chk('kdi', 'PH1 225: không bỏ gán gói đang có phân phối ban hành', $q$delete from school_packages where note = 'ISO-225'$q$, 'ERR 22023');
+select pg_temp.chk('kdi', 'PH1 225: ngừng chủ đề: đếm trường đang xếp', $q$select topic_used_orgs(t) from iso225$q$, '1');
+select pg_temp.chk('admin_ph', 'PH1 225: trường không đếm được trường khác', $q$select (topic_used_orgs(t) is null)::text from iso225$q$, 'true');
+delete from notifications where title like 'KDI %';
+select pg_temp.probe('kdi@iso-test.local', $q$select school_package_upgrade((select id from school_packages where note = 'ISO-225'), (select p2 from iso225), '{9}', current_date, 'ISO-225 up')::text$q$, true);
+select pg_temp.chk('admin_ph', 'PH1 225: ban giám hiệu nhận thông báo nâng cấp gói', $q$select count(*) from notifications where title = 'KDI đã nâng cấp lên Gói 2T'$q$, '1');
+select pg_temp.chk('admin_ph', 'PH1 225: chưa có bản theo gói mới thì vẫn dùng bản cũ', $q$select (array(select ppct_org_current_ids(y, ph)) @> array[pa])::text from iso225$q$, 'true');
+insert into ppct_org_plans (org_id, package_id, grade, school_year, status, name, live_version, approved_at) select ph, p2, 9, y, 'approved', 'ISO 225 mới', 1, now() from iso225;
+update iso225 set pb = (select id from ppct_org_plans where name = 'ISO 225 mới');
+insert into ppct_org_plan_items (plan_id, seq, track_code, slot, topic_id, periods, week_from, week_to) select pb, 1, 'CT1', 1, t, 2, 1, 1 from iso225;
+insert into ppct_org_versions (plan_id, version, items) select pb, 1, (select jsonb_agg(to_jsonb(i) - 'plan_id') from ppct_org_plan_items i where i.plan_id = pb) from iso225;
+select pg_temp.chk('admin_ph', 'PH1 225: có bản theo gói mới thì chỉ tính bản mới', $q$select (array(select ppct_org_current_ids(y, ph)) @> array[pb] and not array(select ppct_org_current_ids(y, ph)) @> array[pa])::text from iso225$q$, 'true');
+select pg_temp.chk('admin_ph', 'PH1 225: mỗi lớp chỉ đếm một lần, đã dạy không cộng sang gói mới', $q$select count(*) || ',' || sum(taught) from ph1_progress_classes((select y from iso225)) where class_id = (select c from iso225)$q$, '1,0');
+select pg_temp.chk('admin_ph', 'PH1 225: ghi nhận theo gói cũ còn trong lịch sử', $q$select count(*) from ppct_org_taught where plan_id = (select pa from iso225)$q$, '1');
+select pg_temp.chk('gv_both', 'PH1 225: không ghi thêm vào bản đã thay', $q$insert into ppct_org_taught (plan_id, class_id, slot, topic_id, periods) select pa, c, 2, t, 2 from iso225$q$, 'ERR');
+select pg_temp.chk('admin_kb', 'PH1 225: trường khác không thấy bản đang dùng', $q$select count(*) from iso225, ppct_org_current_ids(y, ph)$q$, '0');
+-- Học liệu chủ đề chưa ban hành / ngừng dùng (7)
+update program_topics set released = true where id = (select t from iso225);
+select pg_temp.chk('admin_ph', 'PH1 225: trường đọc được học liệu chủ đề đã ban hành', $q$select count(*) from program_topic_items where topic_id = (select t from iso225)$q$, '2');
+update program_topics set active = false where id = (select t from iso225);
+select pg_temp.chk('admin_ph', 'PH1 225: chủ đề ngừng dùng thì trường không đọc học liệu', $q$select count(*) from program_topic_items where topic_id = (select t from iso225)$q$, '0');
+update program_topics set active = true where id = (select t from iso225);
+insert into program_topic_items (topic_id, kind, seq, title) select t2, 'plan', 1, 'KH đang soạn' from iso225;
+select pg_temp.chk('admin_ph', 'PH1 225: chủ đề chưa ban hành (có trong phân phối) thì trường không đọc học liệu', $q$select count(*) from program_topic_items where topic_id = (select t2 from iso225)$q$, '0');
+-- Học sinh: chỉ Phiếu học tập, Bài giảng của chủ đề trong phân phối đang dùng của lớp mình (8)
+do $$ declare v uuid := pg_temp.mk('hs_225', 'THCS-PH', 'student'); begin
+  insert into students (org_id, full_name, class_id, profile_id) select ph, 'ISO HS 225', c, v from iso225;
+end $$;
+insert into program_topic_items (topic_id, kind, seq, title, file_path) select t, 'worksheet', 1, 'PHT', 'x/program-topics/iso225-pht.pdf' from iso225;
+insert into program_topic_items (topic_id, kind, seq, title, file_path) select t, 'test', 1, 'KT', 'x/program-topics/iso225-kt.pdf' from iso225;
+insert into program_topic_items (topic_id, kind, seq, title) select t2, 'worksheet', 1, 'PHT đang soạn' from iso225;
+select pg_temp.chk('hs_225', 'PH1 225: học sinh chỉ đọc phiếu học tập, bài giảng', $q$select string_agg(kind::text, ',' order by kind::text) from program_topic_items where topic_id in (select t from iso225 union select t2 from iso225)$q$, 'lecture,worksheet');
+select pg_temp.chk('hs_225', 'PH1 225: học sinh mở được tệp phiếu, không mở được tệp bài kiểm tra', $q$select learning_file_readable('x/program-topics/iso225-pht.pdf') || ',' || learning_file_readable('x/program-topics/iso225-kt.pdf')$q$, 'true,false');
+select pg_temp.chk('hs_225', 'PH1 225: học sinh không đọc phiên bản chủ đề (có kế hoạch, bài kiểm tra)', $q$select count(*) from program_topic_versions$q$, '0');
+select pg_temp.chk('hs_225', 'PH1 225: học sinh không sửa được học liệu', $q$with x as (update program_topic_items set title = 'x' where topic_id = (select t from iso225) returning 1) select count(*) from x$q$, '0');
+select pg_temp.chk('hs_kb', 'PH1 225: học sinh trường khác không đọc', $q$select count(*) from program_topic_items where topic_id = (select t from iso225)$q$, '0');
+select pg_temp.chk('ph_ph', 'PH1 225: phụ huynh không đọc học liệu chủ đề', $q$select count(*) from program_topic_items$q$, '0');
+update ppct_org_versions set meta = coalesce(meta, '{}'::jsonb) || jsonb_build_object('classes', jsonb_build_array((select c2 from iso225))) where plan_id = (select pb from iso225);
+select pg_temp.chk('hs_225', 'PH1 225: lớp không áp dụng phân phối thì học sinh không đọc', $q$select count(*) from program_topic_items where topic_id = (select t from iso225)$q$, '0');
+update ppct_org_versions set meta = meta - 'classes' where plan_id = (select pb from iso225);
+delete from students where full_name = 'ISO HS 225';
+-- Rút lại, chống ghi đè
+update ppct_org_plans set status = 'draft' where id = (select pb from iso225);
+select pg_temp.chk('admin_ph', 'PH1 225: lưu khi người khác vừa sửa thì báo, không ghi đè', $q$select ppct_org_save(pb, '{"name":"x"}'::jsonb, null, now() - interval '1 hour') from iso225$q$, 'ERR 22023');
+select pg_temp.chk('admin_ph', 'PH1 225: lưu đúng bản đang mở thì được', $q$select ppct_org_save(pb, '{"name":"x"}'::jsonb, null, (select updated_at from ppct_org_plans where id = pb)) from iso225$q$, 'draft');
+update ppct_org_plans set status = 'pending', submitted_by = (select id from auth.users where email = 'admin_ph@iso-test.local') where id = (select pb from iso225);
+select pg_temp.chk('mixed', 'PH1 225: không phải người gửi thì không rút lại được', $q$select ppct_org_withdraw(pb) from iso225$q$, 'ERR');
+select pg_temp.chk('admin_ph', 'PH1 225: người gửi rút lại được', $q$with x as (select ppct_org_withdraw(pb) from iso225) select count(*) from x$q$, '1');
+-- Dọn
+delete from teaching_assignments where class_id in (select c from iso225);
+delete from ppct_org_plans where name like 'ISO 225%' or id in (select pb from iso225);
+delete from classes where name like 'ISO 225%';
+delete from school_packages where note like 'ISO-225%';
+delete from school_package_log where org_id = (select ph from iso225) and (detail like '%Gói 1T%' or detail like '%Gói 2T%') and at > now() - interval '1 hour';
+delete from teachers where full_name = 'ISO GV 225';
+delete from program_topics where title like 'ISO-225%';
+update topic_review_settings set min_parts = 1, required_parts = '{}';
+drop table iso225;
 
 -- ===== Dọn dẹp + kết quả =====
 select pg_temp.cleanup();

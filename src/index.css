@@ -4861,7 +4861,11 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .libbar .libq{width:calc(220px * var(--fz,1));min-width:90px;flex:0 1 auto;height:calc(32px * var(--fz,1))}
 .libgrp{border-top:3px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px 12px;margin-bottom:8px}
 .libgrp>h3{margin:0 0 8px;font-size:calc(14px * var(--fz,1));display:flex;align-items:center;gap:8px}
+/* Học liệu của trường, giáo viên (17/12): một hàng công cụ, thiếu chỗ thì xuống dòng; thẻ của tuần này viền màu chủ đạo */
+.libbar.libone{flex-wrap:wrap}.libbar.libone .libq{width:calc(190px * var(--fz,1));margin:0}.libbar.libone .libend{flex:0 1 auto;flex-wrap:wrap}
+.main button.libcard.now{border-color:var(--primary)}.lib3 .libtop{align-items:center}.lib3 .libtop>:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(12px * var(--fz,1))}
 .libcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(230px * var(--fz,1)),1fr));gap:8px}
+.libcards.lib3{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(290px * var(--fz,1))),1fr))}
 .main button.libcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;height:auto;min-height:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-weight:400;white-space:normal}
 .main button.libcard:hover{border-color:var(--primary);box-shadow:0 1px 4px rgba(15,23,42,.08)}
 .libcard .libct{font-size:calc(13px * var(--fz,1));line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

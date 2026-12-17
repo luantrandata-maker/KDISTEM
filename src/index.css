@@ -5613,3 +5613,10 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .top .crumb .crumbtab{color:var(--muted);font-size:calc(17px * var(--fz,1));font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .app.narrow .top .crumb .crumbtab{display:none}
 .top .crumb .crumbtab:hover{color:var(--primary)}
+
+/* Ngăn học phần × khối (chốt 17/12): kéo ⠿ đổi thứ tự bài; đi xuống thì vạch dưới dòng thả, dòng nhóm HP nhận thả = lên đầu nhóm */
+.fcdrag{display:inline-flex;align-items:center;gap:2px}
+.main .fcdrag .sldrag{display:inline-grid;place-items:center;width:18px;cursor:grab;color:var(--muted);font-size:calc(15px * var(--fz,1));user-select:none}
+.main .fcdrag .sldrag:active{cursor:grabbing}
+.slt tr.slover.dn td{box-shadow:inset 0 -2px 0 var(--primary)}
+.fcdraghint{position:sticky;top:0;z-index:3;margin:0 0 6px;padding:4px 10px;border-radius:6px;background:color-mix(in srgb,var(--primary) 10%,#fff);color:var(--primary);font-size:calc(12.5px * var(--fz,1));font-weight:600}

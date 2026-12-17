@@ -88,6 +88,20 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
     reload()
   }
   const moveTopic = (list: ProgramTopic[]) => (from: string, to: string) => reorder('program_topics', 'seq', list, from, to, (t: ProgramTopic) => t.seq)
+  // Ngăn học phần × khối (chốt 17/12): kéo ⠿ đổi Thứ tự bài; kéo sang nhóm khác (HP1, HP2, Dùng chung) thì đổi luôn Phần. Lưu ngay, đánh lại số cả ô.
+  async function moveInCell(list: ProgramTopic[], from: string, to: string, split: boolean) {
+    const r = moveCell(list, from, to, split); if (!r) return
+    const old = new Map(list.map(t => [t.id, t]))
+    const res = await Promise.all(r.next.map((t, k) => {
+      const o = old.get(t.id)!, patch: Record<string, unknown> = {}
+      if (o.seq !== k + 1) patch.seq = k + 1
+      if ((o.part ?? null) !== (t.part ?? null)) patch.part = t.part ?? null
+      return Object.keys(patch).length ? supabase.from('program_topics').update(patch).eq('id', t.id) : null
+    }))
+    const e = res.find(x => x?.error)?.error
+    setMsg(e ? frameErr(e.message + ' ' + (e.code ?? '')) : '')
+    reload()
+  }
   const flat = track?.use_modules === false
   // Loại không chia học phần: chủ đề nằm trong học phần ẩn (học phần đầu tiên của loại; chưa có thì tạo "CHUNG")
   async function hiddenModule(code = track!.code): Promise<string | null> {
@@ -204,6 +218,7 @@ export function ProgramFrame({ trackCode, noAdd, addRef, startMode }: { trackCod
     <FrameTree tracks={active} all={all} single={!!trackCode} startMode={startMode} modules={modules} topics={topics} sel={sel} onSel={setSel} actions={acts} busy={!!drawer}
       onAdd={canAdd ? addTopic : undefined}
       rowMenu={admin ? t => [{ label: 'Sửa', onClick: () => { setMsg(''); setEditTopic(t) } }, { label: 'Xoá', danger: true, onClick: () => delTopic(t) }] : undefined}
+      onMoveTopic={admin ? moveInCell : undefined}
       onOpen={t => { setMsg(''); setViewId(t.id) }} />
     {drawer}
   </>
@@ -220,12 +235,16 @@ const has = (n: FNode, sel: string): boolean => !!sel && sel.startsWith(n.key + 
 
 /** Khung chương trình dạng cây: trái là cây (đếm số chủ đề, dòng nhỏ là số tiết), phải là bảng chủ đề của mục đang chọn.
  *  Cả khung vừa một màn hình; cây và bảng cuộn riêng bên trong. */
-function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel, onOpen, actions, rowMenu, busy, onAdd, onEditMod }: {
+function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel, onOpen, actions, rowMenu, busy, onAdd, onEditMod, onMoveTopic }: {
   tracks: StemTrack[]; all: boolean; single?: boolean; startMode?: 'list' | 'grid'; modules: ProgramModule[]; topics: ProgramTopic[]; sel: string; onSel: (k: string) => void
   onOpen: (t: ProgramTopic) => void; actions?: React.ReactNode; rowMenu?: (t: ProgramTopic) => RowAction[]
   /** Đang mở ngăn khác (xem / sửa chủ đề): tạm ẩn ngăn chủ đề của ô, đóng ngăn kia thì hiện lại */
   busy?: boolean; onAdd?: () => void; onEditMod?: () => void
+  /** KDI: kéo ⠿ trong ngăn ô học phần × khối */
+  onMoveTopic?: (list: ProgramTopic[], from: string, to: string, split: boolean) => void
 }) {
+  const [drag, setDrag] = useState<string | null>(null)
+  const [over, setOver] = useState<string | null>(null)
   const [open, setOpen] = useState<Record<string, boolean>>({})
   // Mặc định là Tổng hợp; chỉ nhớ khi người dùng đã chọn Danh sách
   const [mode, setModeS] = useState<'list' | 'grid'>(() => { if (startMode) return startMode; try { return localStorage.getItem('frame-mode') === 'list' ? 'list' : 'grid' } catch { return 'grid' } })
@@ -332,8 +351,23 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
       const [tc, a, b] = cell.split('/'), tr = trOf(tc), m = b !== undefined ? modOf.get(a) : undefined, g = Number(b ?? a)
       const list = ts.filter(r => r.key === cell).sort((x, y) => (x.t.part || 3) - (y.t.part || 3) || x.t.seq - y.t.seq)
       const hp = [1, 2].map(p => list.filter(r => r.t.part === p).length)
+      const isSplit = split.has(cell), lt = list.map(r => r.t)
+      // Kéo ⠿ (KDI, không kéo khi đang tìm vì danh sách thiếu dòng): thả lên dòng = vào chỗ dòng đó, thả lên dòng nhóm = lên đầu nhóm
+      const canMove = !!onMoveTopic && !fq && list.length > 1
+      const endDrag = () => { setDrag(null); setOver(null) }
+      const dropOn = (to: string) => ({
+        onDragOver: (e: React.DragEvent) => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== to) setOver(to) },
+        onDrop: (e: React.DragEvent) => { e.preventDefault(); const f = drag; endDrag(); if (f && f !== to) onMoveTopic!(lt, f, to, isSplit) } })
+      const sim = drag && over ? moveCell(lt, drag, over, isSplit) : null
+      const simAt = sim ? sim.next.findIndex(t => t.id === drag) : -1, moved = sim && drag ? lt.find(t => t.id === drag) : undefined
+      const hint = sim && moved ? `${isSplit && (moved.part ?? 0) !== (sim.part ?? 0) ? `Chuyển sang ${sim.part ? 'HP' + sim.part : 'Dùng chung'} · ` : ''}bài ${simAt + 1}` : ''
+      const down = (to: string) => { const i = lt.findIndex(t => t.id === drag), j = lt.findIndex(t => t.id === to); return i >= 0 && j > i }
       const ccols: Col<R>[] = [
-        { key: 'seq', label: '#', thClass: 'fc-no', text: r => String(r.t.seq), cell: r => <span className="sub">{r.t.seq}</span> },
+        { key: 'seq', label: '#', thClass: 'fc-no', text: r => String(r.t.seq), cell: r => canMove
+          ? <span className="fcdrag"><span className="sldrag" draggable title="Kéo để đổi thứ tự" aria-label={`Kéo ${r.t.title} để đổi thứ tự`} onClick={e => e.stopPropagation()}
+            onDragStart={e => { setDrag(r.t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.t.id); const tr = (e.target as HTMLElement).closest('tr'); if (tr) e.dataTransfer.setDragImage(tr, 20, 16) }}
+            onDragEnd={endDrag}>⠿</span><span className="sub">{r.t.seq}</span></span>
+          : <span className="sub">{r.t.seq}</span> },
         { key: 'title', label: 'Chủ đề/ Dự án', fixed: true, text: r => r.t.title, cell: r => <b>{r.t.title}</b> },
         { key: 'periods', label: 'Số tiết', thClass: 'fc-per', text: r => String(r.t.periods), cell: r => r.t.periods },
         { key: 'parts', label: 'Nội dung', thClass: 'fc-parts', text: r => partsText(parts, r.t.id), cell: r => <PartsCell m={parts} topicId={r.t.id} /> },
@@ -343,13 +377,16 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
       const partKey = (r: R) => r.t.part || 0
       const partGroup = split.has(cell) ? (r: R, prev: R | undefined, span: number, shown: R[]) => prev && partKey(prev) === partKey(r) ? null : (() => {
         const l = shown.filter(x => partKey(x) === partKey(r))
-        return <tr className="grprow"><td colSpan={span}><b>{r.t.part ? `Học phần ${r.t.part} (HP${r.t.part})` : 'Dùng chung'}</b> <small className="sub">· {l.length} chủ đề · {tiet(l)} tiết</small></td></tr> })() : undefined
+        const to = 'part:' + partKey(r)
+        return <tr className={'grprow' + (drag && over === to ? ' slover dn' : '')} {...(canMove ? dropOn(to) : {})}><td colSpan={span}><b>{r.t.part ? `Học phần ${r.t.part} (HP${r.t.part})` : 'Dùng chung'}</b> <small className="sub">· {l.length} chủ đề · {tiet(l)} tiết</small></td></tr> })() : undefined
       side = <Drawer onClose={() => setCell(null)} title={<>{tr && chip(tr.code)} {m ? m.name : tr?.name} · {gradeName(g)}</>}
         actions={<span className="frside-acts">
           {onAdd && <button type="button" className="primary" onClick={onAdd}>+ Thêm chủ đề/ dự án</button>}
         </span>}>
         <p className="sub" style={{ marginTop: 0 }}>{m && tr ? tr.name + ' · ' : ''}{list.length} chủ đề · {tiet(list)} tiết{hp[0] + hp[1] ? ` · HP1 ${hp[0]} chủ đề, HP2 ${hp[1]} chủ đề` : ''}{list.length > 0 && parts ? <> · <b>đủ 6 phần: {fullCount(parts, list.map(r => r.t.id))}/{list.length} chủ đề</b></> : null}</p>
-        <DataTable id="frame-cell-v4" pro noTools noFoot groupRows={partGroup} rows={list} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
+        {hint && <p className="fcdraghint" role="status">Thả để: {hint}</p>}
+        <DataTable id="frame-cell-v4" pro noTools noFoot groupRows={partGroup} rows={list}
+          rowProps={canMove ? r => ({ ...dropOn(r.t.id), className: 'clickrow' + (drag === r.t.id ? ' sldragging' : drag && over === r.t.id ? ' slover' + (down(r.t.id) ? ' dn' : '') : '') }) : undefined} rowKey={r => r.t.id} cols={ccols} noun="chủ đề" onRow={r => onOpen(r.t)} className="slt frcelltbl"
           rowMenu={rowMenu ? r => rowMenu(r.t) : undefined} empty={<span className="sub">Chưa có chủ đề.</span>} />
       </Drawer>
     }
@@ -395,6 +432,24 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
     </nav> })} /></div>
 }
 const flatTitle = (t?: StemTrack) => t?.use_modules === false ? 'Khối' : 'Học phần › Khối'
+
+/** Kéo một chủ đề trong ô học phần × khối (list theo thứ tự đang hiện: phần rồi thứ tự bài).
+ *  to = id dòng thả vào (đi xuống: nằm sau dòng đó; đi lên: nằm trước), hoặc 'part:k' = dòng nhóm phần k (0 = Dùng chung): lên đầu nhóm.
+ *  Ô chia HP1 / HP2 thì chủ đề nhận phần của chỗ thả. Trả về thứ tự mới (đánh lại số từ 1). */
+export function moveCell(list: ProgramTopic[], from: string, to: string, split: boolean): { next: ProgramTopic[]; part: number | null } | null {
+  const i = list.findIndex(t => t.id === from); if (i < 0) return null
+  const x = list[i], rest = list.filter(t => t.id !== from)
+  let at: number, part = x.part ?? null
+  if (to.startsWith('part:')) {
+    const k = Number(to.slice(5)); at = rest.findIndex(t => (t.part || 0) === k); if (at < 0) return null
+    if (split) part = k || null
+  } else {
+    const j = list.findIndex(t => t.id === to); if (j < 0 || j === i) return null
+    at = j; if (split) part = list[j].part ?? null
+  }
+  const next = [...rest]; next.splice(at, 0, { ...x, part })
+  return { next, part }
+}
 
 /** Chủ đề của một học phần trong một bảng: nhóm theo khối, trong khối nhóm theo phần HP1 / HP2 (160); chủ đề không ghi phần là "Dùng chung" */
 function ModuleTopicTable({ ts, grades, admin, onOpen, moveTopic }: {

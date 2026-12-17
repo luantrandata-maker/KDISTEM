@@ -20,7 +20,7 @@ export const FAQ: Faq[] = [
   { id: 'password', cat: 'Tài khoản', q: 'Đổi mật khẩu', keys: 'đổi mật khẩu password',
     a: 'Bấm vào tên của bạn ở góc trên bên phải → **Đổi mật khẩu**. Tài khoản do trường cấp nên đổi mật khẩu ngay ở lần đăng nhập đầu.' },
   { id: 'reset-student', cat: 'Tài khoản', q: 'Cấp / đặt lại tài khoản cho học sinh, giáo viên không có email', portals: ['school_admin', 'platform'], keys: 'tài khoản mã cấp tài khoản đặt lại mật khẩu học sinh in phiếu',
-    a: 'Vào **"Tài khoản"** → tab **Học sinh** (hoặc **Giáo viên**, **Phụ huynh**) → chọn lớp, tick những người cần cấp → **Tạo tài khoản** rồi in phiếu. Quên mật khẩu: bấm vào tên người đó → **Đặt lại mật khẩu**, mật khẩu mới chỉ hiện một lần để in.' },
+    a: 'Vào **"Tài khoản"** → tab **Học sinh** (hoặc **Cán bộ, giáo viên**, **Phụ huynh**) → chọn lớp, tick những người cần cấp → **Tạo tài khoản** rồi in phiếu. Quên mật khẩu: bấm vào tên người đó → **Đặt lại mật khẩu**, mật khẩu mới chỉ hiện một lần để in.' },
   { id: 'mfa', cat: 'Tài khoản', q: 'Yêu cầu xác thực 2 lớp (mã 6 số)', keys: '2fa xác thực hai lớp otp mã 6 số authenticator',
     a: 'Một số vai trò quản trị bắt buộc xác thực 2 lớp. Cài ứng dụng Google Authenticator hoặc Microsoft Authenticator, quét mã QR hệ thống hiện ra, rồi nhập mã 6 số. Mất điện thoại: gửi yêu cầu hỗ trợ để KDI đặt lại.' },
   { id: 'portal', cat: 'Bắt đầu', q: 'Chuyển giữa các vai trò / đơn vị (ví dụ vừa là giáo viên vừa là quản trị)', keys: 'chuyển vai trò cổng đơn vị trường khác chế độ xem',

@@ -90,7 +90,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
 }
 
 // Site xem thử chỉ phân hệ 1 (biến build VITE_ONLY_PH1=1, đặt ở Worker xem thử, không đặt ở site chính):
-// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu"; ẩn cả Tổ chức & quy trình (Quy trình phê duyệt).
+// menu mọi cổng chỉ còn các mục của nhóm "Chương trình & học liệu"; kèm vài mục cần để thiết lập và dạy thử (MORE).
 // Duyệt PPCT, học liệu làm ngay tại trang của nó nên không cần Hộp phê duyệt.
 // Cổng không có mục nào của phân hệ 1 (phụ huynh, giám khảo) giữ nguyên menu.
 export const ONLY_PH1 = import.meta.env.VITE_ONLY_PH1 === '1'
@@ -100,14 +100,16 @@ if (ONLY_PH1) {
   // để chạy demo; giáo viên chỉ thấy phân phối, học liệu của lớp được phân công. Phụ huynh không cần cho phân hệ 1.
   // 17/12: thêm Tài khoản (cấp tài khoản học sinh, giáo viên để vào lớp thật); Giáo viên thêm Giáo dục STEM (tiết đang mở),
   // Bài tập, Chấm bài; Học sinh thêm Tổng quan, Chủ đề, Giáo dục STEM (nhập mã vào lớp), Bài tập (giao, nộp, chấm phiếu học tập, 231).
+  // KDI thêm Cây tổ chức (tạo trường), Quy trình phê duyệt; Trường thêm Năm học & học kỳ (lịch để tạo phân phối).
   const MORE: Partial<Record<RoleKey, string[]>> = {
-    school_admin: ['Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh', 'Tài khoản'],
+    platform: ['Cây tổ chức', 'Quy trình phê duyệt'],
+    school_admin: ['Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh', 'Tài khoản', 'Năm học & học kỳ'],
     teacher: ['Giáo dục STEM', 'Bài tập', 'Chấm bài'], student: ['Tổng quan', 'Chủ đề', 'Giáo dục STEM', 'Bài tập'],
   }
   const keepOf = (r: RoleKey) => new Set([...keep, ...(MORE[r] ?? [])])
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keepOf(r).has(i)) })).filter(g => g.items.length)
-    if (r === 'teacher') gs.sort((a, b) => Number(b.title === 'Chương trình & học liệu') - Number(a.title === 'Chương trình & học liệu'))   // vào cổng là mở Tổng quan phân hệ 1
+    if (r === 'teacher' || r === 'platform') gs.sort((a, b) => Number(b.title.includes('Chương trình & học liệu')) - Number(a.title.includes('Chương trình & học liệu')))   // vào cổng là mở Tổng quan phân hệ 1
     if (gs.length) NAV[r] = gs
   })
   // Site chỉ phân hệ 1: cổng Giáo viên không còn Tổng quan chung nên gọi gọn là Tổng quan (như cổng KDI)

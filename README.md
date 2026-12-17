@@ -24,7 +24,7 @@ Chạy lần lượt các file trong `supabase/migrations/` theo số thứ tự
 - Máy chủ email mặc định của Supabase chỉ gửi vài thư mỗi giờ. Khi mời nhiều người, cấu hình SMTP riêng (Authentication → Emails → SMTP Settings). Nếu thư không gửi được, lời mời vẫn có hiệu lực khi người đó tự đăng ký bằng đúng email.
 - Có thể Việt hoá mẫu thư "Magic Link" và "Confirm signup" ở Authentication → Emails → Templates.
 
-## Phân hệ 1 hiện tại: Chương trình & học liệu (từ migration 176 tới 232)
+## Phân hệ 1 hiện tại: Chương trình & học liệu (từ migration 176 tới 234)
 
 Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối › Học phần › Chủ đề → Gói STEM → Gán gói cho trường → Phân phối theo trường**. Các mục README về PPCT theo tiết (057), chương trình giáo dục CT1–CT5 (058), định mức vật tư (059) mô tả mô hình cũ, phần lớn màn đã ẩn khỏi menu phân hệ 1. Khi hai chỗ khác nhau, mục này đúng.
 
@@ -40,6 +40,7 @@ Phân hệ 1 đã chuyển sang mô hình **Loại chương trình › Khối �
 | 7. Dạy, ghi nhận Đã dạy | Giáo viên | Lịch dạy STEM của tôi | `ppct_org_taught` (183), chỉ tính lớp áp dụng của phiên bản đang dùng (215). Phân công giảng dạy ghi **loại chương trình** (mã loại trong cột `subject`, chốt 15/12) thì giáo viên chỉ thấy và chỉ bấm Đã dạy chủ đề thuộc loại đó ở lớp đó (Lịch dạy, Tổng quan giáo viên, Học liệu; `lib/myTracks.ts`); phân công ghi môn hoặc lịch STEM ở Thời khoá biểu = cả lớp. **Chưa nối với điểm danh phân hệ 4**, đã chốt làm sau (xem `docs/viec-de-sau.md`) Giáo viên chỉ ghi nhận cho lớp, loại chương trình được phân công và chủ đề đã tới tuần dạy; nút *Trễ kế hoạch* ghi nhận nhiều chủ đề một lần (225). |
 | 7b. Học sinh xem học liệu (228) | Học sinh | Chủ đề, Tổng quan | `my_student_topics()`: chủ đề trong phân phối đang dùng của lớp. Bài giảng (cả bài tương tác KDI, `my_topic_lessons`, 232), Phiếu học tập mở từ tuần bắt đầu của chủ đề (`my_student_topic_ids`); phiếu tải về được, bài giảng chỉ xem |
 | 7c. Giao, nộp, chấm phiếu học tập (231) | Giáo viên, Học sinh | Học liệu › chủ đề › Phiếu học tập (Giao cho lớp); Chủ đề, Bài tập của học sinh; Chấm bài | `assignments.topic_item_id` + `source` (bản chụp phiếu lúc giao, máy chủ tự ghi), `submissions.files` (ảnh / PDF, tối đa 10), kho riêng `submission-files` (`submission_file_readable` / `_writable`). Nộp trễ vẫn nhận; đóng bài thì khoá; `status = 'returned'` = trả lại để làm lại |
+| 7d. Giao bài kiểm tra của chủ đề (234) | Giáo viên, Học sinh | Học liệu › chủ đề › Bài kiểm tra (Giao cho lớp); Chủ đề, Bài tập của học sinh; Chấm bài | `assignments.exam_id` + thời gian, số lần, xem đáp án; lượt làm ở `exam_attempts.assignment_id` (`assignment_exam_start`, `exam_submit`), máy chủ chấm và ghi `submissions`; đề dạng tệp nộp và chấm như phiếu học tập |
 | 8. Theo dõi | KDI, Sở / Phòng, trường | Tổng quan chương trình | Cần hỗ trợ: chờ duyệt quá 5 ngày, chậm hơn kế hoạch trên 8%, chủ đề 4 tuần tới chưa ban hành học liệu (theo trạng thái chủ đề, không theo số phần), còn 3 tuần vào năm học chưa tạo phân phối |
 
 Sở / Phòng chỉ xem. Việc đã bàn chưa làm: `docs/viec-de-sau.md`.
@@ -369,7 +370,7 @@ Thiết lập một lần cho project Supabase hiện tại (đã chạy tay mig
 
 ### Site xem thử chỉ phân hệ 1
 - Tạo thêm một Worker trên Cloudflare (vd `lms-demo`), kết nối cùng repo, nhánh build `main`, deploy command `npx wrangler deploy --name lms-demo`.
-- Biến môi trường: `VITE_ONLY_PH1=1` (menu mọi cổng chỉ còn *Chương trình & học liệu*; cổng Trường giữ thêm *Giáo viên, Phân công giảng dạy, Lớp học, Học sinh, Tài khoản* để tạo dữ liệu và cấp tài khoản demo; Giáo viên thêm *Giáo dục STEM, Bài tập, Chấm bài*; Học sinh có *Tổng quan, Chủ đề, Giáo dục STEM, Bài tập, E-learning & luyện thi*; ẩn cả *Tổ chức & quy trình*; duyệt PPCT và học liệu làm ngay tại trang của nó), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (cùng CSDL với site chính).
+- Biến môi trường: `VITE_ONLY_PH1=1` (menu mọi cổng chỉ còn *Chương trình & học liệu*; cổng Trường giữ thêm *Giáo viên, Phân công giảng dạy, Lớp học, Học sinh, Tài khoản, Năm học & học kỳ* để tạo dữ liệu và cấp tài khoản demo; KDI thêm *Cây tổ chức, Quy trình phê duyệt*; Giáo viên thêm *Giáo dục STEM, Bài tập, Chấm bài*; Học sinh có *Tổng quan, Chủ đề, Giáo dục STEM, Bài tập, E-learning & luyện thi*; duyệt PPCT và học liệu làm ngay tại trang của nó), `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (cùng CSDL với site chính).
 - Dùng chung CSDL nên site xem thử phải build từ `main` như site chính: CI chạy migration mới lên CSDL mỗi lần merge, một bản giao diện cũ đứng yên có thể lỗi với CSDL mới. Muốn chốt cố định một phiên bản thì cần CSDL riêng cho site xem thử.
 - Thêm địa chỉ `lms-demo…workers.dev` vào Supabase → Authentication → URL Configuration (Redirect URLs).
 

@@ -2858,8 +2858,10 @@ body.ttdragging{cursor:col-resize;user-select:none}
 main:has(.pdclose)>.segmented:not(.pdtabs),main:has(.pdclose)>.tabbed>.segmented:not(.pdtabs){display:none}
 
 /* Đầu trang "một khung" (PageFrame): đường dẫn nhỏ, khung trắng gồm tiêu đề + tab + nút, rồi nội dung */
-main:has(>.pframe):not(:has(.pdclose))>.pagehead>h1{display:none}
-main:has(>.pframe):not(:has(.pdclose))>.pagehead:not(:has(>:not(h1))){display:none}
+main:not(:has(.pdclose))>.pagehead>h1{display:none}
+main:not(:has(.pdclose))>.pagehead:not(:has(>:not(h1))){display:none}
+/* Màn cũ: tên trang chỉ ở thanh trên cùng (17/12); khối đầu tiên sát lên, không hở */
+main:not([data-ui="std"]):not(:has(.pdclose))>.pagehead:not(:has(>:not(h1)))+*{margin-top:0}
 .pfcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:calc(13px * var(--fz,1));color:var(--muted);margin:0 0 10px}
 .pfcrumb>span+h1::before{content:'/';margin-right:6px;color:var(--line-strong,#c9d1dd)}
 .pfcrumb b{color:var(--text);font-weight:600}

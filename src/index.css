@@ -5607,3 +5607,9 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .ecmenu{margin-left:auto}.ecwho{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ecwho svg{vertical-align:-2px}.ecunit .progdot{display:none}
 /* Thông tin chung dạng nhãn + giá trị (chốt 17/12): giá trị chữ thường, không đậm; nhãn nhỏ xám đã đủ phân biệt */
 .main[data-ui="std"] :is(.tccards b,.tcreq b,.spinfo dd,.infostrip b,.pvi>div){font-weight:400}
+
+/* Thanh trên khi mở chi tiết từ một tab (chốt 17/12, cách B): "Tên màn › Tên tab", tên tab chữ thường màu nhạt, bấm để về danh sách */
+.top .crumb .crumbsep{color:var(--muted);font-size:calc(17px * var(--fz,1))}
+.top .crumb .crumbtab{color:var(--muted);font-size:calc(17px * var(--fz,1));font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.app.narrow .top .crumb .crumbtab{display:none}
+.top .crumb .crumbtab:hover{color:var(--primary)}

@@ -692,6 +692,19 @@ function Shell({ session }: { session: Session }) {
   // Màn hẹp: menu ẩn sẵn, nút ☰ mở ngăn trượt từ trái (menuOpen, không nhớ); dải biểu tượng chỉ dùng ở màn rộng
   const narrow = useNarrow()
   const [menuOpen, setMenuOpen] = useState(false)
+  // Tên tab đang mở khi trang đang ở chi tiết (có nút ← .pdclose), để thanh trên ghi "Tên màn › Tên tab" (chốt 17/12)
+  const [detailTab, setDetailTab] = useState('')
+  useEffect(() => {
+    const main = document.querySelector('main.main'); if (!main) return
+    const read = () => {
+      const tab = main.querySelector(':scope > .pframe > .pfhead [role="tab"][aria-selected="true"]')
+      setDetailTab(main.querySelector('.pdclose') && tab ? (tab.firstChild?.textContent ?? tab.textContent ?? '').trim() : '')
+    }
+    read()
+    const ob = new MutationObserver(read)
+    ob.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected'] })
+    return () => ob.disconnect()
+  }, [page])
   const toggleRef = useRef<HTMLButtonElement>(null), closeRef = useRef<HTMLButtonElement>(null)
   const closeMenu = () => { setMenuOpen(false); setTimeout(() => toggleRef.current?.focus(), 0) }
   useEffect(() => { if (!narrow) setMenuOpen(false) }, [narrow])
@@ -972,11 +985,13 @@ function Shell({ session }: { session: Session }) {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
           {/* Thanh trên (chốt 17/12): chỉ tên màn, không nút nhà, không tên phân hệ (đã có ở menu trái); rê chuột thấy phân hệ.
-              Đang mở chi tiết thì bấm tên màn để quay về danh sách. */}
+              Đang mở chi tiết từ một tab thì ghi thêm "› tên tab" (chốt 17/12, cách B); bấm tên màn hoặc tên tab để quay về danh sách. */}
           {(() => {
             const g = groups.find(x => x.items.includes(page))
+            const back = () => (document.querySelector('main .pdclose') as HTMLElement | null)?.click()
             return <nav className="crumb" aria-label="Vị trí" title={g ? (g.section ?? g.label) + ' › ' + lab(page) : undefined}>
-              <b className="crumbcur" onClick={() => (document.querySelector('main .pdclose') as HTMLElement | null)?.click()}>{lab(page)}</b>
+              <b className="crumbcur" onClick={back}>{lab(page)}</b>
+              {detailTab && <><span className="crumbsep" aria-hidden="true">›</span><span className="crumbtab" onClick={back}>{detailTab}</span></>}
             </nav>
           })()}
           <span className="topgap" />

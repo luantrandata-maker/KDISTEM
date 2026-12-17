@@ -217,7 +217,7 @@ Thứ tự gợi ý cho một trường mới: **Giáo viên** (Nhập Excel) �
 
 ## Tài khoản học sinh, giáo viên không cần email (từ migration 037)
 
-Trường · Quản trị → **Tài khoản** → tab *Học sinh* (hoặc *Giáo viên*, *Phụ huynh*): chọn lớp, tick HS hoặc GV chưa có tài khoản → **Tạo tài khoản** → **In phiếu tài khoản** (2 phiếu một hàng, khổ A4) hoặc **Tải Excel**. Mật khẩu chỉ hiện một lần.
+Trường · Quản trị → **Tài khoản** → tab *Học sinh* (hoặc *Cán bộ, giáo viên*, *Phụ huynh*): chọn lớp, tick HS hoặc GV chưa có tài khoản → **Tạo tài khoản** → **In phiếu tài khoản** (2 phiếu một hàng, khổ A4) hoặc **Tải Excel**. Mật khẩu chỉ hiện một lần.
 - Tên đăng nhập: HS `<mã trường>.<mã HS>` (vd `thcsph.hs0012`), GV `<mã trường>.gv1, .gv2…` — chỉ chữ thường, số, dấu chấm. Trường phải có mã đơn vị; HS phải có mã HS.
 - Ô đăng nhập nhận email **hoặc** tên đăng nhập. Lần đầu đăng nhập (và sau khi trường đặt lại mật khẩu) phải đặt mật khẩu mới.
 - Quên mật khẩu: quản trị trường bấm **Đặt lại mật khẩu** (có ghi nhật ký). "Quên mật khẩu" qua email không dùng cho tài khoản mã.
@@ -227,7 +227,7 @@ Trường · Quản trị → **Tài khoản** → tab *Học sinh* (hoặc *Gi�
 ## Phân quyền (từ migration 012)
 
 - **Đọc**: nhân sự đọc dữ liệu trong phạm vi tổ chức (Sở đọc được các trường trực thuộc). Học sinh chỉ đọc danh mục cơ bản và dữ liệu của lớp mình.
-- **Ghi**: theo ma trận Xem / Chi tiết / Tạo / Sửa / Xoá (`has_perm(module, action)`). Hiệu trưởng và QTV CNTT có toàn quyền trong trường.
+- **Ghi**: theo ma trận Xem / Chi tiết / Tạo / Sửa / Xoá (`has_perm(module, action)`). Hiệu trưởng và Quản trị trường có toàn quyền trong trường.
 - **Vai trò tuỳ chỉnh** (migration 014): quản trị bấm *Thêm vai trò*, đặt tên, chọn giao diện (Quản trị trường hoặc Giáo viên), sao chép quyền từ vai trò có sẵn rồi chỉnh. Vai trò tuỳ chỉnh chỉ thuộc trường tạo ra nó.
 - Ma trận mặc định (`role_permissions`) dùng chung, chỉ sửa bằng SQL. Mỗi trường tự chỉnh trong mục *Vai trò và phân quyền*, lưu vào `org_role_permissions` và chỉ áp dụng cho trường đó.
 - Giáo viên tự gửi đăng ký dạy STEM, phiếu mượn, báo hỏng thiết bị, điểm danh tập huấn của chính mình (từ 026: chỉ đánh "có mặt", chỉ trong giờ buổi tập huấn ±15 phút; đánh vắng/sửa buổi đã qua do người có quyền sửa Tập huấn hoặc đơn vị tổ chức); giao bài, chấm bài, mở phiên lớp (PIN) cho lớp mình dạy.
@@ -333,7 +333,7 @@ Quản trị nền tảng → Lõi → **Cơ sở triển khai**: mỗi trườn
 - **Phân hệ bán = 5 phân hệ của menu** (`service_modules`): PH1 Đào tạo & đánh giá năng lực nhà giáo (`training`), PH2 Chương trình & học liệu (`library`, `packages`, `curriculum`), PH3 Vật tư, thiết bị dạy & học (`stem_rooms`, `equipment`, `warranty`), PH4 Vận hành giảng dạy & đánh giá người học (`timetable`, `edu_plan`, `stem_registrations`, `stem_assign`), PH5 Hệ thống quản lý vận hành (`governance` — KPI & xếp hạng, báo cáo Bộ ở cổng Sở).
 - Gói cũ được chuyển tự động, **không đơn vị nào mất chức năng đang dùng**: Phòng STEM → PH3; KH GD & TKB → PH4 + PH2 (vì có phân phối chương trình); Gói STEM, Học liệu → PH2; Tập huấn → PH1. **Phê duyệt** thành phần lõi (xuyên suốt, không khoá theo gói). Bản cũ lưu ở `service_plans_legacy`. Gói sau chuyển: Cơ bản = PH3, Tiêu chuẩn = PH2–PH4, Toàn diện = PH1–PH4; thêm Sở – Điều hành (PH2–PH5), Sở – Toàn diện (PH1–PH5).
 - **Tổng quan → Phân hệ & mức sử dụng** (`platform_module_usage`, `platform_module_usage_detail`): mỗi phân hệ — số gói, hợp đồng hiệu lực, trường được bật / đang dùng thật (có lượt dùng 28 ngày), số lượt, chức năng đã có màn / còn khung; bấm vào xem từng trường (đang dùng · bật nhưng chưa dùng · chưa mua), xuất Excel.
-- **Lõi → Vai trò & quyền mặc định**: ma trận vai trò (Hiệu trưởng, QTV CNTT, Nhân viên văn phòng, Giáo viên) × chức năng, nhóm theo Lõi và PH1–PH4; quản trị nền tảng sửa trên giao diện (trước chỉ sửa bằng SQL), mỗi thay đổi ghi nhật ký; cột *Trường chỉnh riêng* cho biết bao nhiêu trường đang dùng quyền riêng (không bị ảnh hưởng).
+- **Lõi → Vai trò & quyền mặc định**: ma trận vai trò (Hiệu trưởng, Quản trị trường, Nhân viên văn phòng, Giáo viên) × chức năng, nhóm theo Lõi và PH1–PH4; quản trị nền tảng sửa trên giao diện (trước chỉ sửa bằng SQL), mỗi thay đổi ghi nhật ký; cột *Trường chỉnh riêng* cho biết bao nhiêu trường đang dùng quyền riêng (không bị ảnh hưởng).
 
 ## Kiểm thử cách ly dữ liệu
 

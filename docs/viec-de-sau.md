@@ -111,7 +111,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 ## Tài khoản: đặt lại mật khẩu (ghi ngày 17/12/2026)
 
 **Hiện trạng**
-- Tài khoản **mã** (không email): chỉ người có quyền quản lý tài khoản của trường (quản trị trường, hoặc vai trò được chỉnh sửa Tài khoản) bấm **Đặt lại mật khẩu** ở *Tài khoản › Học sinh / Giáo viên / Phụ huynh* (`CodeAccounts.tsx` → hàm máy chủ `school-accounts`, `account_reset_target`). Mật khẩu mới hiện một lần, lần đăng nhập sau phải đổi.
+- Tài khoản **mã** (không email): chỉ người có quyền quản lý tài khoản của trường (quản trị trường, hoặc vai trò được chỉnh sửa Tài khoản) bấm **Đặt lại mật khẩu** ở *Tài khoản*, bấm vào tên người đó (`Accounts.tsx` → hàm máy chủ `school-accounts`, `account_reset_target`). Mật khẩu mới hiện một lần, lần đăng nhập sau phải đổi.
 - Tài khoản **email**: người dùng tự làm bằng "Quên mật khẩu?" ở màn đăng nhập. Trường không đặt lại được, `account_reset_target` chặn để trường không chiếm được tài khoản gắn với email riêng.
 
 **Việc cần làm (đã đề nghị, chưa chốt)**

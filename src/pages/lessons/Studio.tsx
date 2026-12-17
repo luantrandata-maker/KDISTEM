@@ -25,7 +25,7 @@ import { useStemTracks, trackLabel } from '../../lib/stemTracks'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { TProps, NoTeacher, Tabs, handoff, useMyClasses } from '../teacher/common'
-import { SlideView, SlideStudio, newSlide, ago } from '../teacher/Lessons'
+import { SlideView, SlideStudio, ago } from '../teacher/Lessons'
 import { useProgramOptions, unitTree, progLabel } from '../library/common'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 import { asLesson, emptyLesson, lessonStats, LessonEditor, LessonOutline, LessonPlayer, LessonShow, type ILesson } from '../../lib/lessonBlocks'
@@ -179,7 +179,7 @@ function NewPlan({ teacherId, orgId, templates, onCancel, onCreated }: {
     const { data, error } = await supabase.from('lesson_plans').insert({
       org_id: orgId, teacher_id: teacherId, is_template: !teacherId, status: 'draft', title: f.title.trim(), subject: f.subject || null, grades: f.grades || null,
       periods: PLAN_MODE ? Number(f.periods) || null : null, template_id: PLAN_MODE ? t?.id ?? null : null, doc: Object.fromEntries((t?.sections ?? []).map(s => [s.key, ''])),
-      steps: [], slides: [{ ...newSlide('title'), title: f.title.trim() }], program: f.program || null, topic_id: f.topic_id, lesson: emptyLesson(f.program || null),
+      steps: [], slides: [], program: f.program || null, topic_id: f.topic_id, lesson: emptyLesson(f.program || null),
     }).select('id').single()
     if (error || !data) return setErr('Không tạo được bài giảng: ' + errText(error?.message ?? ''))
     onCreated((data as { id: string }).id)
@@ -424,7 +424,6 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
         {PLAN_MODE && tab === 'doc' && <DocTab p={p} upd={upd} ro={ro} tpl={tpl} />}
         {PLAN_MODE && tab === 'steps' && <StepsTab p={p} upd={upd} ro={ro} tpl={tpl} att={att} teacherId={teacherId} go={go} />}
         {tab === 'slides' && <>
-          {!ro && <p className="sub">Slide dùng để trình chiếu trên lớp (Giáo dục STEM) và cho học sinh xem theo thời gian thực.</p>}
           <SlideStudio slides={p.slides} onChange={s => upd({ slides: s })} readOnly={ro} orgId={orgId} title={p.title} />
         </>}
         {PLAN_MODE && tab === 'res' && <ResTab p={p} upd={upd} ro={ro} att={att} />}

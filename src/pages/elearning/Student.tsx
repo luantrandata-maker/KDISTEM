@@ -5,8 +5,11 @@ import { Tabs } from '../teacher/common'
 import { PageFrame } from '../../components/PageFrame'
 import { md } from '../ai'
 import { openFile } from '../../lib/files'
-import { courseMeta, errText, groupLessons, letter, type Course, type Exam, type Lesson, type Topic } from './common'
+import { courseGrades, courseSubjects, errText, groupLessons, letter, type Course, type Exam, type Lesson, type Topic } from './common'
 import { CourseViewer, Due } from './CourseViewer'
+import { useAudience } from './audience'
+import { CourseCard } from '../../components/ContentCard'
+import { useUnitName } from '../../components/OrgScope'
 
 // Học sinh: E-learning & luyện thi — khoá học, đề luyện (có giờ), lịch sử và xem lại bài.
 type Paper = { attempt: string; deadline: string | null; title: string; questions: { id: string; stem: string; options: string[]; kind: string }[]; answers: Record<string, number[]> | null }
@@ -18,7 +21,7 @@ const KEY = (a: string) => 'exam.answers.' + a
 /** Đề đang làm / vừa nộp: điểm cần đạt, số lượt (217) và bài trong khoá (nếu mở từ khoá học) */
 type Meta = { examId: string; pass_pct: number; max_attempts: number; tries: number; lesson: Lesson | null }
 
-export default function StudentElearning({ studentId }: { studentId: string | null }) {
+export default function StudentElearning({ studentId, orgId }: { studentId: string | null; orgId?: string | null }) {
   const [tab, setTab] = useState<'course' | 'exam' | 'hist'>('course')
   const [paper, setPaper] = useState<Paper | null>(null)
   const [result, setResult] = useState<Result | null>(null)
@@ -58,19 +61,21 @@ export default function StudentElearning({ studentId }: { studentId: string | nu
   if (result) return frame(<ResultView r={result} meta={meta} onBack={() => { setResult(null); setMeta(null) }} onRetry={meta && (!meta.max_attempts || meta.tries + 1 < meta.max_attempts) ? () => start(meta.examId, meta.lesson) : undefined} />)
   return frame(<>
     {err && <p className="msg">{err}</p>}
-    {tab === 'course' ? <CourseList studentId={studentId} onExam={start} open={open} setOpen={setOpen} lesson={lesson} setLesson={setLesson} examKey={examKey} />
-      : tab === 'exam' ? <ExamList studentId={studentId} onStart={id => start(id)} /> : <History onReview={review} />}
+    {tab === 'course' ? <CourseList studentId={studentId} orgId={orgId} onExam={start} open={open} setOpen={setOpen} lesson={lesson} setLesson={setLesson} examKey={examKey} />
+      : tab === 'exam' ? <ExamList studentId={studentId} onStart={id => start(id)} /> : <History studentId={studentId} onReview={review} />}
   </>, !open)
 }
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0)
 
 function ExamList({ studentId, onStart }: { studentId: string; onStart: (id: string) => void }) {
-  const [rows, setRows] = useState<Exam[] | null>(null)
+  const [all, setAll] = useState<Exam[] | null>(null)
+  const forMe = useAudience(studentId)
   const [mine, setMine] = useState<Hist[]>([])
   useEffect(() => {
-    supabase.from('practice_exams').select('*').neq('status', 'draft').order('opens_at', { ascending: false }).then(({ data }) => setRows((data as Exam[]) ?? []))
-    supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status').order('started_at', { ascending: false }).then(({ data }) => setMine((data as Hist[]) ?? []))
-  }, [])
+    supabase.from('practice_exams').select('*').neq('status', 'draft').order('opens_at', { ascending: false }).then(({ data }) => setAll((data as Exam[]) ?? []))
+    supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status').eq('student_id', studentId).order('started_at', { ascending: false }).then(({ data }) => setMine((data as Hist[]) ?? []))
+  }, [studentId])
+  const rows = all && forMe && all.filter(forMe)
   if (!rows) return <p className="sub">Đang tải…</p>
   const now = Date.now()
   return <>
@@ -219,9 +224,9 @@ function ResultView({ r, meta, onBack, onRetry }: { r: Result; meta: Meta | null
   )
 }
 
-function History({ onReview }: { onReview: (a: string) => void }) {
+function History({ studentId, onReview }: { studentId: string; onReview: (a: string) => void }) {
   const [rows, setRows] = useState<Hist[] | null>(null)
-  useEffect(() => { supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status, practice_exams(title)').eq('status', 'submitted').order('submitted_at', { ascending: false }).then(({ data }) => setRows((data as any[]) ?? [])) }, [])
+  useEffect(() => { supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status, practice_exams(title)').eq('student_id', studentId).eq('status', 'submitted').order('submitted_at', { ascending: false }).then(({ data }) => setRows((data as any[]) ?? [])) }, [studentId])
   if (!rows) return <p className="sub">Đang tải…</p>
   return <div className="wrap"><table className="systable"><thead><tr><th>Đề</th><th className="num">Điểm</th><th>Nộp lúc</th><th /></tr></thead><tbody>
     {rows.map(h => <tr key={h.id}><td>{h.practice_exams?.title}</td><td className="num"><b>{h.score}</b> <small>({h.correct}/{h.total})</small></td><td>{h.submitted_at && new Date(h.submitted_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
@@ -231,9 +236,10 @@ function History({ onReview }: { onReview: (a: string) => void }) {
 }
 
 // Khoá học của em (chốt 15/12): thẻ "Học tiếp" ở đầu (bài chưa học của khoá học gần nhất), các khoá dạng thẻ có tiến độ
-function CourseList({ studentId, onExam, open, setOpen, lesson, setLesson, examKey }: { studentId: string; onExam: (id: string, from: Lesson | null) => void
+function CourseList({ studentId, orgId, onExam, open, setOpen, lesson, setLesson, examKey }: { studentId: string; orgId?: string | null; onExam: (id: string, from: Lesson | null) => void
   open: string | null; setOpen: (id: string | null) => void; lesson: Lesson | null; setLesson: (l: Lesson | null) => void; examKey: number }) {
-  const [courses, setCourses] = useState<Course[] | null>(null)
+  const [all, setCourses] = useState<Course[] | null>(null)
+  const forMe = useAudience(studentId), unitName = useUnitName()
   const [lessons, setLessons] = useState<Lesson[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
   const [done, setDone] = useState<Map<string, string>>(new Map())
@@ -245,11 +251,12 @@ function CourseList({ studentId, onExam, open, setOpen, lesson, setLesson, examK
     setCourses((c.data as Course[]) ?? []); setLessons((l.data as Lesson[]) ?? []); setTopics((t.data as Topic[]) ?? [])
     setDone(new Map(((p.data as any[]) ?? []).map(x => [x.lesson_id, x.done_at])))
   }
-  useEffect(() => { load() }, [examKey])
+  useEffect(() => { load() }, [examKey, studentId])
   async function mark(l: Lesson, on: boolean) {
     if (on) { if (done.has(l.id)) return; setDone(d => new Map(d).set(l.id, new Date().toISOString())); await supabase.from('course_progress').upsert({ lesson_id: l.id, student_id: studentId }, { ignoreDuplicates: true }) }
     else { setDone(d => { const n = new Map(d); n.delete(l.id); return n }); await supabase.from('course_progress').delete().eq('lesson_id', l.id).eq('student_id', studentId) }
   }
+  const courses = all && forMe && all.filter(forMe)
   if (!courses) return <p className="sub">Đang tải…</p>
   const doneSet = new Set(done.keys())
   const c = courses.find(x => x.id === open)
@@ -277,12 +284,10 @@ function CourseList({ studentId, onExam, open, setOpen, lesson, setLesson, examK
       </button>}
       {courses.length > 0 && <Tabs value={tab} onChange={setSt} items={[['doing', 'Đang học', cnt('doing')], ['new', 'Được giao, chưa bắt đầu', cnt('new')], ['done', 'Đã hoàn thành', cnt('done')]]} />}
       <div className="coursegrid">
-        {info.filter(x => x.state === tab).map(({ c: x, ls, n }) => <button key={x.id} className="panel coursecard pick" onClick={() => setOpen(x.id)}>
-          {x.cover_url ? <img src={x.cover_url} alt="" loading="lazy" /> : <span className="elcover"><Icon n="book" size={28} /></span>}
-          <b>{x.title}</b><small>{[...courseMeta(x), `${ls.length} bài`].filter(Boolean).join(' · ')}</small>
-          <div className="progress"><i style={{ width: pct(n, ls.length) + '%' }} /></div>
-          <small>{n ? `${pct(n, ls.length)}% · ${n}/${ls.length} bài` : 'Chưa bắt đầu'} <Due c={x} finished={!!ls.length && n >= ls.length} /></small>
-        </button>)}
+        {info.filter(x => x.state === tab).map(({ c: x, ls, n }) => <CourseCard key={x.id} title={x.title} cover={x.cover_url} subjects={courseSubjects(x)} grades={courseGrades(x)} lessons={ls.length}
+          unit={unitName(x.org_id)} mine={x.org_id === orgId} onOpen={() => setOpen(x.id)} foot={<span className="elfoot">
+            <span className="progress"><i style={{ width: pct(n, ls.length) + '%' }} /></span>
+            <small>{n ? `${pct(n, ls.length)}% · ${n}/${ls.length} bài` : 'Chưa bắt đầu'} <Due c={x} finished={!!ls.length && n >= ls.length} /></small></span>} />)}
         {!courses.length && <p className="sub">Chưa có khoá học nào dành cho em.</p>}
       </div>
     </div>

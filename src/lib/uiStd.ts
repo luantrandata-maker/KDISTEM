@@ -30,5 +30,8 @@ export const LEGACY_PAGES = new Set<string>([
   "Vật tư tiêu hao",
 ])
 
+// Màn đã soát riêng cho một cổng, trong khi cổng khác còn dùng màn cũ trùng tên (cổng Học sinh: chốt 17/12)
+const STD_IN: Record<string, Set<string>> = { student: new Set(['Tổng quan', 'Bài tập', 'Giáo dục STEM']) }
+
 /** true = trang dùng giao diện chuẩn (main có data-ui="std"). ph: '1' | '2' | undefined (phân hệ của trang). */
-export const isStdPage = (page: string, ph?: string) => ph === '1' || (!!page && !LEGACY_PAGES.has(page))
+export const isStdPage = (page: string, ph?: string, role?: string) => ph === '1' || (!!role && !!STD_IN[role]?.has(page)) || (!!page && !LEGACY_PAGES.has(page))

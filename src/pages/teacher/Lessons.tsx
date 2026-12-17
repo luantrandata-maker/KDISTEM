@@ -79,7 +79,7 @@ const isImage = (url: string) => /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url)
 export function SlideView({ slide, reveal, hideOptions, onEdit, onImage, imgBusy, n, total, thumb }: { slide: Slide | undefined; reveal?: boolean; hideOptions?: boolean
   onEdit?: (p: Partial<Slide>) => void; onImage?: (f: File) => void; imgBusy?: boolean; n?: number; total?: number; thumb?: boolean }) {
   const [drag, setDrag] = useState(false)
-  if (!slide) return <div className="slide empty">Bài giảng chưa có slide.</div>
+  if (!slide) return <div className="slide empty">{onEdit ? 'Chưa có slide. Bấm “+ Thêm slide” để bắt đầu.' : 'Bài giảng chưa có slide.'}</div>
   if (slide.kind === 'activity') return <ActivitySlide slide={slide} n={n} total={total} thumb={thumb} />
   const ed = !!onEdit
   const opts = slide.options ?? []
@@ -396,7 +396,7 @@ export function SlideStudio({ slides, onChange, readOnly, orgId, title }: { slid
     const j = sel + d; if (j < 0 || j >= slides.length) return
     const next = [...slides]; [next[sel], next[j]] = [next[j], next[sel]]; onChange(next); setSel(j)
   }
-  const del = () => { if (slides.length <= 1) return; onChange(slides.filter((_, i) => i !== sel)); setSel(Math.max(0, sel - 1)) }
+  const del = () => { onChange(slides.filter((_, i) => i !== sel)); setSel(Math.max(0, sel - 1)) }
   const dup = () => { if (!cur) return; onChange([...slides.slice(0, sel + 1), { ...JSON.parse(JSON.stringify(cur)), id: uid() }, ...slides.slice(sel + 1)]); setSel(sel + 1) }
   // Ảnh tải lên gắn vào slide đang chọn (lấy lại slide theo id vì danh sách có thể đổi trong lúc tải)
   const putImage = async (f: File) => { const id = cur?.id; const url = await img.upload(f); if (!url || !id) return
@@ -421,7 +421,7 @@ export function SlideStudio({ slides, onChange, readOnly, orgId, title }: { slid
             {cur.kind === 'task' && <label className="inl">Thời gian <input type="number" min={1} max={90} value={cur.minutes ?? 10} onChange={e => setSlide({ minutes: Number(e.target.value) || 1 })} style={{ width: 64 }} /> phút</label>}
             <button onClick={() => move(-1)} disabled={sel === 0} aria-label="Đưa lên">↑</button>
             <button onClick={() => move(1)} disabled={sel === slides.length - 1} aria-label="Đưa xuống">↓</button>
-            <button onClick={del} disabled={slides.length <= 1}>Xoá slide</button>
+            <button onClick={del}>Xoá slide</button>
             <button type="button" className={brandOpen ? 'on' : ''} aria-pressed={brandOpen} onClick={() => setBrandOpen(!brandOpen)}>🎨 Nhận diện</button>
           </>}
           <button className="primary" style={{ marginLeft: 'auto' }} disabled={!slides.length} onClick={() => setShow(true)}>▶ Trình chiếu</button>

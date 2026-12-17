@@ -4912,6 +4912,26 @@ select pg_temp.chk('hs_225', 'HS 228: chủ đề chưa tới tuần thì không
 select pg_temp.chk('hs_225', 'HS 228: chủ đề chưa tới tuần thì không mở được tệp', $q$select learning_file_readable('x/program-topics/iso225-pht.pdf')::text$q$, 'false');
 update ppct_org_versions set items = (select items from iso228) where plan_id = (select pb from iso225);
 drop table iso228;
+-- 232: bài giảng tương tác của chủ đề tới học sinh
+insert into library_items (owner_org_id, kind, title, status, scope, topic_id, content)
+  select public.platform_org_id(), 'lesson', 'ISO 232', 'published', 'public', t,
+         '{"slides":[{"id":"s1","kind":"question","title":"Q","options":["a","b"],"answer":1}],"lesson":{"phases":[{"key":"k","title":"P","minutes":5,"hint":"gv","blocks":[{"id":"b1","type":"quiz","q":"Q","options":["a","b"],"answer":1,"explain":"x"},{"id":"b2","type":"text","text":"T"}]}]}}'::jsonb from iso225;
+select pg_temp.chk('hs_225', 'HS 232: đọc được bài giảng tương tác của chủ đề đang mở', $q$select string_agg(title, ',') from my_topic_lessons((select t from iso225))$q$, 'ISO 232');
+select pg_temp.chk('hs_225', 'HS 232: không nhận đáp án, giải thích, gợi ý giáo viên', $q$select (lesson::text ~ '"(answer|explain|hint)"' or slides::text ~ '"answer"') || ':' || jsonb_array_length(lesson->'phases'->0->'blocks') from my_topic_lessons((select t from iso225))$q$, 'false:2');
+select pg_temp.chk('hs_225', 'HS 232: số bài giảng tính cả bài tương tác', $q$select lectures::text from my_student_topics() where topic_id = (select t from iso225)$q$, '2');
+select pg_temp.chk('hs_225', 'HS 232: vẫn không đọc thẳng kho học liệu', $q$select count(*) from library_items where title = 'ISO 232'$q$, '0');
+select pg_temp.chk('hs_kb', 'HS 232: học sinh trường khác không đọc được', format('select count(*) from my_topic_lessons((select t from iso225), %L)', (select id from students where full_name = 'ISO HS 225')), '0');
+select pg_temp.chk('kdi', 'HS 232: KDI xem thử theo học sinh', format('select count(*) from my_topic_lessons((select t from iso225), %L)', (select id from students where full_name = 'ISO HS 225')), '1');
+select pg_temp.chk('admin_kb', 'HS 232: quản trị trường khác không xem thử được', format('select count(*) from my_topic_lessons((select t from iso225), %L)', (select id from students where full_name = 'ISO HS 225')), '0');
+select pg_temp.chk('gv_ph2', 'HS 232: giáo viên không xem theo học sinh', format('select count(*) from my_topic_lessons((select t from iso225), %L)', (select id from students where full_name = 'ISO HS 225')), '0');
+create temp table iso232 as select items from ppct_org_versions where plan_id = (select pb from iso225);
+update ppct_org_versions set items = (select jsonb_agg(x || '{"week_from":60,"week_to":60}') from jsonb_array_elements(items) x) where plan_id = (select pb from iso225);
+select pg_temp.chk('hs_225', 'HS 232: chủ đề chưa tới tuần thì chưa đọc được', $q$select count(*) from my_topic_lessons((select t from iso225))$q$, '0');
+update ppct_org_versions set items = (select items from iso232) where plan_id = (select pb from iso225);
+drop table iso232;
+update library_items set status = 'draft' where title = 'ISO 232';
+select pg_temp.chk('hs_225', 'HS 232: bài chưa ban hành thì không đọc được', $q$select count(*) from my_topic_lessons((select t from iso225))$q$, '0');
+delete from library_items where title = 'ISO 232';
 -- 230: Dạy trên lớp từ bài giảng của chủ đề
 create temp table iso230 as select (select id from program_topic_items where topic_id = i.t and kind = 'lecture' order by seq limit 1) as it from iso225 i;
 grant select on iso230 to public;

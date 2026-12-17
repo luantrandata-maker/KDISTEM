@@ -28,11 +28,12 @@ export function ElView({ back, onBack, title, sub, actions, children }: { back?:
  *  Đã gõ gì mà rời trang (menu, ←, Esc, Back) thì tự hỏi trước (leaveGuard).
  *  guard = false: trang tự theo dõi thay đổi bằng useLeaveGuard (vd lưu xong vẫn ở lại form).
  *  form: id của <form> để nút Lưu gửi form đó; hoặc onSave: gọi thẳng hàm lưu. */
-export function HeadSave({ onCancel, onSave, form, guard = true }: { onCancel: () => void; onSave?: () => void; form?: string; guard?: boolean }) {
+export function HeadSave({ onCancel, onSave, form, guard = true, label = 'Lưu' }: { onCancel: () => void; onSave?: () => void; form?: string; guard?: boolean
+  /** Chữ nút chính khi bấm là gửi đi ngay, vd 'Gửi lời mời' */ label?: string }) {
   const ref = useRef<HTMLButtonElement>(null)
   useInputGuard(ref, guard)
   return <>
     <button type="button" ref={ref} onClick={onCancel}>Huỷ</button>
-    <button type={form ? 'submit' : 'button'} form={form} className="primary" onClick={onSave}>Lưu</button>
+    <button type={form ? 'submit' : 'button'} form={form} className="primary" onClick={onSave}>{label}</button>
   </>
 }

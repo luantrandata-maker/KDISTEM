@@ -74,7 +74,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Con của tôi', items: ['Tổng quan', 'Lịch học', 'Chuyên cần của con', 'Bài tập & điểm', 'Năng lực của con', 'Dự án STEM', 'Sự kiện', 'Khảo sát', 'Cài đặt & đồng ý', 'Ứng dụng di động'] },
   ],
   student: [
-    { title: 'Học tập', items: ['Tổng quan', 'Bài tập', 'Học trước & tự học', 'Lịch học', 'Chuyên cần', 'Năng lực của em', 'Giáo dục STEM', 'Chủ đề', 'E-learning & luyện thi', 'Dự án STEM', 'Sự kiện', 'Khảo sát'] },
+    { title: 'Học tập', items: ['Tổng quan', 'Chủ đề', 'Bài tập', 'Giáo dục STEM', 'E-learning & luyện thi', 'Học trước & tự học', 'Lịch học', 'Chuyên cần', 'Năng lực của em', 'Dự án STEM', 'Sự kiện', 'Khảo sát'] },
   ],
   department: [
     { title: 'Tổng quan', items: ['Dashboard toàn Sở', 'Danh sách Trường', 'Hộp phê duyệt', 'Trợ lý AI'] },

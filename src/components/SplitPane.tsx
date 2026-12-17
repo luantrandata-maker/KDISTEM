@@ -24,8 +24,8 @@ export function SplitPane({ title, extra, actions, onClose: close0, children }: 
 }
 
 /** Form trong khung phải: Huỷ · Lưu trên đầu khung (không có nút ở cuối form) */
-export function SplitForm({ title, onCancel, onSave, err, children }: { title: ReactNode; onCancel: () => void; onSave: () => void; err?: string | null; children: ReactNode }) {
-  return <SplitPane title={title} onClose={onCancel} actions={<HeadSave onCancel={onCancel} onSave={onSave} />}>
+export function SplitForm({ title, onCancel, onSave, err, saveLabel, children }: { title: ReactNode; onCancel: () => void; onSave: () => void; err?: string | null; saveLabel?: string; children: ReactNode }) {
+  return <SplitPane title={title} onClose={onCancel} actions={<HeadSave onCancel={onCancel} onSave={onSave} label={saveLabel} />}>
     {err && <p className="msg" role="status">{err}</p>}
     <form className="formgrid g3" onSubmit={e => { e.preventDefault(); onSave() }}>{children}<button type="submit" hidden /></form>
   </SplitPane>

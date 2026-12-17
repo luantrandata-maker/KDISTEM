@@ -5,7 +5,7 @@ import ImportExcel from '../components/ImportExcel'
 import { Icon } from '../components/Icon'
 
 // Phụ huynh của học sinh (migration 048): danh sách theo lớp, thêm / nhập Excel, xuất Excel.
-// Tài khoản phụ huynh: Tài khoản → Tài khoản mã → Phụ huynh (tên đăng nhập <mã trường>.ph<SĐT>).
+// Tài khoản phụ huynh: Tài khoản › Phụ huynh (tên đăng nhập <mã trường>.ph<SĐT>).
 type G = { id: string; student_id: string; full_name: string; relation: string; phone: string | null; email: string | null; profile_id: string | null; receive_alerts: boolean; note: string | null }
 type S = { id: string; full_name: string; student_code: string | null; class_id: string | null; classes: { name: string } | null }
 const REL: Record<string, string> = { mother: 'Mẹ', father: 'Bố', guardian: 'Người giám hộ', other: 'Khác' }
@@ -88,10 +88,10 @@ export default function Guardians({ orgId, go }: { orgId: string | null; go?: (p
         <span className="tools">
           <ImportExcel columns={COLS} template="mau-phu-huynh" sample={[['HS0012', 'Nguyễn Minh An', 'Trần Thị Hoa', 'Mẹ', '0912345678', '']]} onRecords={importRows} onMessage={(m, e) => setMsg([m, !!e])} />
           <button onClick={excel}>Xuất Excel</button>
-          {go && <button onClick={() => go('Tài khoản')} title="Tài khoản → Tài khoản mã → Phụ huynh">Tạo tài khoản phụ huynh</button>}
+          {go && <button onClick={() => go('Tài khoản')} title="Tài khoản › Phụ huynh">Tạo tài khoản phụ huynh</button>}
         </span>
       </div>
-      <p className="sub">Phụ huynh đăng nhập bằng <b>tên đăng nhập theo số điện thoại</b> (tạo ở Tài khoản → Tài khoản mã → Phụ huynh). Một số điện thoại dùng chung cho các con học cùng trường. Phụ huynh chỉ xem được dữ liệu của con mình.</p>
+      <p className="sub">Phụ huynh đăng nhập bằng <b>tên đăng nhập theo số điện thoại</b> (tạo ở Tài khoản › Phụ huynh). Một số điện thoại dùng chung cho các con học cùng trường. Phụ huynh chỉ xem được dữ liệu của con mình.</p>
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
       {form && (
         <form className="panel formgrid" onSubmit={save}>

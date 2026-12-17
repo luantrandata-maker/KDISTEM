@@ -16,7 +16,7 @@ import '../../styles/ppct.css'
 type Overview = {
   id: string; class_id: string; class_name: string; topic_id: string | null; title: string; kind: string; subject: string | null
   instructions: string | null; max_score: number; group_mode: boolean; due_at: string | null; status: string; topic_item_id: string | null
-  target_count: number; submitted_count: number; graded_count: number; late_count: number; returned_count: number; source: { topic: string | null } | null
+  target_count: number; submitted_count: number; graded_count: number; late_count: number; returned_count: number; source: { topic: string | null; questions?: number | null } | null; exam_id: string | null; opens_at: string | null
 }
 type Topic = { id: string; class_id: string; title: string }
 type Form = {
@@ -110,7 +110,7 @@ export function TeacherAssignments({ teacherId, orgId }: TProps) {
     <DataTable fit tidy id="teacher-assignments" rows={shown} rowKey={r => r.id} cols={cols} noun="bài tập" onRow={r => setOpen(r.id)}
       left={<>{(clsOpts.length > 1 || cls.length > 0) && <ColFilter pin fewNoSearch label="Lớp" options={clsOpts} value={cls} onChange={setCls} />}
         {(kindOpts.length > 1 || kind.length > 0) && <ColFilter pin fewNoSearch label="Loại bài" options={kindOpts} value={kind} onChange={setKind} />}</>}
-      empty={!classes.length && !rows.length ? 'Bạn chưa được phân công lớp nào nên chưa thể giao bài.' : !rows.length ? 'Chưa giao bài nào. Bấm + Tạo bài, hoặc giao phiếu học tập ở Học liệu › chủ đề.'
+      empty={!classes.length && !rows.length ? 'Bạn chưa được phân công lớp nào nên chưa thể giao bài.' : !rows.length ? 'Chưa giao bài nào. Bấm + Tạo bài, hoặc giao phiếu học tập, bài kiểm tra ở Học liệu › chủ đề.'
         : inTab.length ? 'Không có bài nào khớp bộ lọc.' : 'Không có bài nào trong mục này.'} />
   </PageFrame>
 }
@@ -122,10 +122,11 @@ const dueText = (r: Overview) => !r.due_at ? 'Không hạn' : r.status !== 'open
 /** Xem một bài đã giao: hướng dẫn, phiếu, tiêu chí bên trái; thông tin và tình hình nộp bên phải */
 function Detail({ r, noGroups, onBack, onEdit, onGrade, onGroups, onChanged, onDeleted }: { r: Overview; noGroups: boolean
   onBack: () => void; onEdit: () => void; onGrade: () => void; onGroups?: () => void; onChanged: () => void; onDeleted: () => void }) {
-  const [rubric, setRubric] = useState<Rubric | null>(null)
+  const [more, setMore] = useState<{ rubric: Rubric | null; duration_min: number | null; max_attempts: number | null } | null>(null)
+  const rubric = more?.rubric
   const [err, setErr] = useState('')
-  // Tiêu chí không có trong view assignment_overview
-  useEffect(() => { let off = false; supabase.from('assignments').select('rubric').eq('id', r.id).maybeSingle().then(({ data }) => { if (!off) setRubric((data as { rubric: Rubric | null } | null)?.rubric ?? null) }); return () => { off = true } }, [r.id])
+  // Tiêu chí, cách làm trên máy (234) không có trong view assignment_overview
+  useEffect(() => { let off = false; supabase.from('assignments').select('rubric, duration_min, max_attempts').eq('id', r.id).maybeSingle().then(({ data }) => { if (!off) setMore(data as typeof more) }); return () => { off = true } }, [r.id])
   const setStatus = async (status: string) => {
     const { data, error } = await supabase.from('assignments').update({ status }).eq('id', r.id).select('id')
     if (error || !data?.length) return 'Không đổi được trạng thái bài.'
@@ -152,7 +153,7 @@ function Detail({ r, noGroups, onBack, onEdit, onGrade, onGroups, onChanged, onD
     <div className="pdsub pdgrid">
       <div className="pdmain">
         <div className="panel pdcard"><h4>Hướng dẫn</h4>{r.instructions ? <div className="wktext">{r.instructions}</div> : <small className="sub">—</small>}</div>
-        {r.source && <div className="panel pdcard"><SheetCard s={r.source as never} id={r.topic_item_id!} /></div>}
+        {r.source && !r.exam_id && <div className="panel pdcard"><SheetCard s={r.source as never} id={r.topic_item_id!} /></div>}
         {rubric && <div className="panel pdcard"><RubricView rubric={rubric} /></div>}
       </div>
       <div className="pdside">
@@ -163,8 +164,11 @@ function Detail({ r, noGroups, onBack, onEdit, onGrade, onGroups, onChanged, onD
         <div className="panel pdcard"><h4>Thông tin chung</h4>
           <dl className="pddl sm"><dt>Lớp</dt><dd>{r.class_name}</dd><dt>Loại bài</dt><dd>{KIND_LABEL[r.kind] ?? r.kind}</dd>
             {r.source?.topic && <><dt>Chủ đề</dt><dd>{r.source.topic}</dd></>}{r.subject && <><dt>Môn</dt><dd>{r.subject}</dd></>}
-            <dt>Hạn nộp</dt><dd>{r.due_at ? fmtDateTime(r.due_at) : 'Không hạn'}{r.status === 'open' && dueLabel(r.due_at).tone === 'bad' && <span className="due bad"> · {dueText(r).toLowerCase()}</span>}</dd>
-            <dt>Hình thức nộp</dt><dd>{r.group_mode ? 'Theo nhóm' : 'Cá nhân'}</dd><dt>Thang điểm</dt><dd>{fmtScore(r.max_score)}</dd></dl></div>
+            {r.opens_at && new Date(r.opens_at).getTime() > Date.now() && <><dt>Mở lúc</dt><dd>{fmtDateTime(r.opens_at)}</dd></>}
+            <dt>{r.exam_id ? 'Hạn làm' : 'Hạn nộp'}</dt><dd>{r.due_at ? fmtDateTime(r.due_at) : 'Không hạn'}{r.status === 'open' && dueLabel(r.due_at).tone === 'bad' && <span className="due bad"> · {dueText(r).toLowerCase()}</span>}</dd>
+            {r.exam_id ? <><dt>Cách làm</dt><dd>{['Làm trên máy', r.source?.questions && `${r.source.questions} câu`].filter(Boolean).join(' · ')}</dd>
+              {more && <><dt>Thời gian làm</dt><dd>{more.duration_min ? `${more.duration_min} phút` : 'Không giới hạn'}</dd><dt>Số lần làm</dt><dd>{more.max_attempts || 'Không giới hạn'}</dd></>}</>
+              : <><dt>Hình thức nộp</dt><dd>{r.group_mode ? 'Theo nhóm' : 'Cá nhân'}</dd></>}<dt>Thang điểm</dt><dd>{fmtScore(r.max_score)}</dd></dl></div>
       </div>
     </div>
   </ElView>
@@ -218,19 +222,19 @@ function AssignForm({ r, classes, topics, groups, teacherId, orgId, firstClass, 
         <label className="field s2"><span>Tên bài *</span><input maxLength={200} value={f.title} onChange={e => set({ title: e.target.value })} /></label>
         <label className="field"><span>Loại bài</span><select value={f.kind} disabled={!!r?.source} onChange={e => set({ kind: e.target.value, ...(e.target.value === 'product' && !hasWork ? { group_mode: true } : {}) })}>
           {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="field"><span>Lớp *</span><select value={f.class_id} disabled={lockCls} title={hasWork ? whyWork : r?.source ? 'Phiếu học tập giao riêng cho từng lớp; giao lớp khác ở Học liệu' : undefined} onChange={e => set({ class_id: e.target.value, topic_id: '' })}>
+        <label className="field"><span>Lớp *</span><select value={f.class_id} disabled={lockCls} title={hasWork ? whyWork : r?.source ? 'Bài lấy từ học liệu giao riêng cho từng lớp; giao lớp khác ở Học liệu' : undefined} onChange={e => set({ class_id: e.target.value, topic_id: '' })}>
           {clsList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        <label className="field"><span>Hạn nộp</span><input type="datetime-local" value={f.due_at} onChange={e => set({ due_at: e.target.value })} /></label>
+        <label className="field"><span>{r?.exam_id ? 'Hạn làm' : 'Hạn nộp'}</span><input type="datetime-local" value={f.due_at} onChange={e => set({ due_at: e.target.value })} /></label>
         <label className="field"><span>Thang điểm</span><input inputMode="decimal" value={f.max_score} disabled={graded} title={graded ? 'Đã có bài chấm điểm nên không đổi được' : undefined} onChange={e => set({ max_score: e.target.value })} /></label>
-        <div className="field"><span>Hình thức nộp</span><span className="segmented" role="group" aria-label="Hình thức nộp" title={hasWork ? whyWork : undefined}>{([[false, 'Cá nhân'], [true, 'Theo nhóm']] as const).map(([v, l]) =>
+        {!r?.exam_id && <div className="field"><span>Hình thức nộp</span><span className="segmented" role="group" aria-label="Hình thức nộp" title={hasWork ? whyWork : undefined}>{([[false, 'Cá nhân'], [true, 'Theo nhóm']] as const).map(([v, l]) =>
           <button key={l} type="button" disabled={hasWork} className={f.group_mode === v ? 'on' : ''} aria-pressed={f.group_mode === v} onClick={() => set({ group_mode: v })}>{l}</button>)}</span>
-          {f.group_mode && !groups[f.class_id] && <small className="sub">Lớp chưa chia nhóm. Lưu xong sẽ mở phần Chia nhóm.</small>}</div>
+          {f.group_mode && !groups[f.class_id] && <small className="sub">Lớp chưa chia nhóm. Lưu xong sẽ mở phần Chia nhóm.</small>}</div>}
         <label className="field"><span>Môn</span><input value={f.subject} onChange={e => set({ subject: e.target.value })} list="as-subjects" /></label>
         <datalist id="as-subjects">{[...new Set(classes.flatMap(c => c.subjects))].map(s => <option key={s} value={s} />)}</datalist>
         {!r?.source && (tps.length > 0 || f.topic_id) && <label className="field"><span>Chủ đề</span><select value={f.topic_id} onChange={e => set({ topic_id: e.target.value })}>
           <option value="">Không gắn chủ đề</option>{tps.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
         <label className="field wide"><span>Hướng dẫn</span><textarea rows={4} value={f.instructions} onChange={e => set({ instructions: e.target.value })} /></label>
-        {!ready ? <p className="sub wide">Đang tải…</p> : graded ? f.rubric && <div className="wide"><RubricView rubric={f.rubric} /></div> : <RubricField value={f.rubric} onChange={rb => set({ rubric: rb })} orgId={orgId} />}
+        {!ready ? <p className="sub wide">Đang tải…</p> : graded ? f.rubric && <div className="wide"><RubricView rubric={f.rubric} /></div> : !r?.exam_id && <RubricField value={f.rubric} onChange={rb => set({ rubric: rb })} orgId={orgId} />}
       </div>
     </section>
   </ElView>

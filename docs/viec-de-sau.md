@@ -92,9 +92,12 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 - [x] (16/12, 225) Học sinh chỉ đọc Phiếu học tập, Bài giảng của chủ đề lớp mình.
 - [x] (16/12, 228) Màn học sinh hiện Phiếu học tập, Bài giảng của chủ đề đang học, mở từ tuần bắt đầu.
-- [ ] Học sinh nộp phiếu học tập ngay ở chủ đề; bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) chưa hiện ở màn Chủ đề của học sinh.
+- [x] (17/12, 231) Giáo viên giao phiếu học tập của chủ đề cho lớp; học sinh chụp ảnh / PDF nộp ngay ở chủ đề; chấm, trả lại để làm lại.
+- [ ] Phiếu học tập điền trực tiếp trên màn hình (hiện chụp ảnh / PDF); trả lời bằng cách vẽ, ghi lên ảnh bài nộp khi chấm.
+- [ ] Xen slide riêng của giáo viên vào học liệu KDI (hình P1-1, P1-2 ngày 16/12, vẽ lại cho khớp Dạy trên lớp 230).
+- [ ] Bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) chưa hiện ở màn Chủ đề của học sinh.
 - [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
-- [ ] Học liệu chủ đề nối sang E-learning (giao phiếu, đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
+- [ ] Học liệu chủ đề nối sang E-learning (đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
 - [x] (16/12) Điện thoại (390px): mọi mục menu của 6 vai trò không còn tràn ngang cả trang; Lịch học của học sinh xem theo ngày.
 - [ ] Gói của trường, Tổng quan trường: màn 1024 còn tràn ngang.
 - [ ] Gói JS tải đầu khoảng 2 MB (630 kB nén), tách nhỏ để mở nhanh hơn.

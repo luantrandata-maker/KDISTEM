@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { KIND_LABEL, dueLabel, handoff } from '../teacher/common'
 import { SProps, NoStudent, useMe, useTopics, vnDate } from './common'
-import { useMyWork } from './Assignments'
+import { needsWork, useMyWork } from './Assignments'
 import { TopicCard } from './Topics'
 import { askStemTopic, isNow, StemTopicCard, useStemTopics } from './StemTopics'
 import { useSelfStudy } from './SelfStudy'
@@ -34,7 +34,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
   const active = t.topics.filter(x => x.status === 'active').sort((a, b) => t.progress(b.id) - t.progress(a.id))
   const hero = active.find(x => t.progress(x.id) < 100) ?? active[0]
   const next = hero ? t.nextLesson(hero.id) : undefined
-  const todo = work.assigns.filter(a => a.status === 'open' && !work.subOf(a))
+  const todo = work.assigns.filter(a => needsWork(a, work.subOf(a)))
   const stemToday = t.lessons.filter(l => l.scheduled_on === localISO())
   const first = (me?.full_name ?? '').split(' ').slice(-2).join(' ')
 
@@ -85,7 +85,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
             const d = dueLabel(a.due_at)
             return (
               <button key={a.id} className={'todo' + (d.tone === 'bad' ? ' hi' : '')} onClick={() => { handoff.set('student.assignment', a.id); go?.('Bài tập') }}>
-                <span><b>{a.title}</b><br /><small>{KIND_LABEL[a.kind]} · {a.subject}</small></span><small className={'due ' + d.tone}>{d.text.split(' · ')[0]}</small>
+                <span><b>{a.title}</b><br /><small>{[KIND_LABEL[a.kind], a.subject].filter(Boolean).join(' · ')}{work.subOf(a)?.status === 'returned' && ' · Thầy cô trả lại'}</small></span><small className={'due ' + d.tone}>{d.text.split(' · ')[0]}</small>
               </button>
             )
           })}

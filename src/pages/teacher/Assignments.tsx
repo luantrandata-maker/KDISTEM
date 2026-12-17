@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { TProps, NoTeacher, KIND_LABEL, useMyClasses, dueLabel, fmtDateTime, handoff, Tabs } from './common'
-import { type Rubric, RubricField, RubricGrader, RubricSummary, rubricProblem } from './rubric'
+import { type Rubric, RubricField, rubricProblem } from './rubric'
+import { DataTable, type Col } from '../../components/DataTable'
+import { useBackClose } from '../../lib/history'
+import { GradeBoard } from './GradeBoard'
+import { removeWorkFiles, type WorkFile } from '../../lib/workFiles'
+import '../../styles/ppct.css'
 import { Icon } from '../../components/Icon'
 
 type Overview = {
   id: string; class_id: string; class_name: string; topic_id: string | null; title: string; kind: string; subject: string | null
   instructions: string | null; max_score: number; group_mode: boolean; due_at: string | null; status: string
-  target_count: number; submitted_count: number; graded_count: number; late_count: number
+  target_count: number; submitted_count: number; graded_count: number; late_count: number; source: { topic: string | null } | null
 }
 type Topic = { id: string; class_id: string; title: string }
 type Form = {
@@ -100,6 +105,9 @@ export function TeacherAssignments({ teacherId, orgId, go }: TProps) {
   }
   async function remove(r: Overview) {
     if (!confirm(`Xoá đề “${r.title}”?${r.submitted_count ? `\n${r.submitted_count} bài nộp cũng sẽ bị xoá.` : ''}`)) return
+    // Gỡ ảnh / tệp đã nộp trước: xoá bài rồi thì không còn quyền mở thư mục đó
+    const { data: fs } = await supabase.from('submissions').select('files').eq('assignment_id', r.id)
+    await removeWorkFiles(((fs ?? []) as { files: WorkFile[] | null }[]).flatMap(x => (x.files ?? []).map(f => f.path)))
     const { error } = await supabase.from('assignments').delete().eq('id', r.id)
     if (error) setErr(error.message); load()
   }
@@ -110,6 +118,10 @@ export function TeacherAssignments({ teacherId, orgId, go }: TProps) {
     const { class_id, n } = grouping
     const { data: st } = await supabase.from('students').select('id').eq('class_id', class_id).order('student_code')
     if (!st?.length) return setErr('Lớp chưa có học sinh.')
+    // Chia lại xoá nhóm cũ, kéo theo bài đã nộp của nhóm: hỏi trước, gỡ luôn tệp
+    const { data: old } = await supabase.from('submissions').select('files, student_groups!inner(class_id)').eq('student_groups.class_id', class_id)
+    if (old?.length && !confirm(`Lớp đang có ${old.length} bài nộp theo nhóm. Chia lại nhóm sẽ xoá các bài đó và điểm đã chấm. Tiếp tục?`)) return
+    await removeWorkFiles(((old ?? []) as unknown as { files: WorkFile[] | null }[]).flatMap(x => (x.files ?? []).map(f => f.path)))
     await supabase.from('student_groups').delete().eq('class_id', class_id)
     const { data: gs, error } = await supabase.from('student_groups')
       .insert(Array.from({ length: n }, (_, i) => ({ org_id: orgId, class_id, name: `Nhóm ${i + 1}` }))).select('id, name')
@@ -198,7 +210,7 @@ export function TeacherAssignments({ teacherId, orgId, go }: TProps) {
               return (
                 <tr key={r.id}>
                   <td><b>{r.title}</b> <span className={'kind ' + r.kind}>{KIND_LABEL[r.kind]}</span>
-                    {r.group_mode && <><br /><small>Nộp theo nhóm</small></>}</td>
+                    {(r.source || r.group_mode) && <><br /><small>{[r.source?.topic, r.group_mode && 'Nộp theo nhóm'].filter(Boolean).join(' · ')}</small></>}</td>
                   <td className="nowrap">{r.class_name}</td>
                   <td className={'due ' + (r.status === 'open' ? due.tone : '')}>{due.text}</td>
                   <td>{r.submitted_count}/{r.target_count}{r.late_count > 0 && <><br /><small className="due bad">{r.late_count} trễ</small></>}</td>
@@ -226,150 +238,40 @@ export function TeacherAssignments({ teacherId, orgId, go }: TProps) {
   )
 }
 
-type Sub = {
-  id: string; assignment_id: string; student_id: string | null; group_id: string | null; content: string | null; attachment_url: string | null
-  submitted_at: string; status: string; score: number | null; feedback: string | null; graded_at: string | null
-  assignments: { id: string; title: string; kind: string; class_id: string; due_at: string | null; max_score: number; rubric: Rubric | null; classes: { name: string } | null } | null
-  rubric_scores: (number | null)[] | null
-  students: { full_name: string; student_code: string | null } | null
-  student_groups: { name: string; student_group_members: { students: { full_name: string } | null }[] } | null
-}
-type GTab = 'todo' | 'late' | 'done'
+type GRow = { id: string; title: string; class_name: string; kind: string; group_mode: boolean; due_at: string | null; status: string; target_count: number
+  submitted_count: number; graded_count: number; late_count: number; returned_count: number; source: { topic: string | null } | null }
+const waitOf = (r: GRow) => r.submitted_count - r.graded_count
+const ST_LABEL: Record<string, string> = { open: 'Đang mở', closed: 'Đã đóng' }
 
+// Chấm bài (231, chốt 17/12): mỗi dòng một bài của một lớp, bài còn chờ chấm lên đầu; bấm dòng mở màn chấm (GradeBoard)
 export function TeacherGrading({ teacherId }: TProps) {
-  const [subs, setSubs] = useState<Sub[]>([])
-  const [assigns, setAssigns] = useState<{ id: string; title: string; class_id: string; group_mode: boolean; class_name: string }[]>([])
-  const [tab, setTab] = useState<GTab>('todo')
-  const [aid, setAid] = useState(() => handoff.take('grading.assignment') ?? '')
-  const [q, setQ] = useState('')
-  const [open, setOpen] = useState<{ id: string; score: string; feedback: string; levels: (number | null)[] } | null>(null)
-  const [missing, setMissing] = useState<string[]>([])
+  const [rows, setRows] = useState<GRow[] | null>(null)
+  const [open, setOpen] = useState<string | null>(() => handoff.take('grading.assignment'))
+  const [only, setOnly] = useState(false)
   const [err, setErr] = useState('')
-
-  async function load() {
-    if (!teacherId) return
-    const [s, a] = await Promise.all([
-      supabase.from('submissions')
-        .select('*, assignments!inner(id, title, kind, class_id, due_at, max_score, rubric, teacher_id, classes(name)), students(full_name, student_code), student_groups(name, student_group_members(students(full_name)))')
-        .eq('assignments.teacher_id', teacherId).order('submitted_at', { ascending: true }),
-      supabase.from('assignment_overview').select('id, title, class_id, group_mode, class_name').eq('teacher_id', teacherId).order('created_at', { ascending: false }),
-    ])
-    if (s.error) setErr(s.error.message)
-    setSubs((s.data as unknown as Sub[]) ?? []); setAssigns((a.data as any[]) ?? [])
-  }
-  useEffect(() => { load() }, [teacherId])
-
-  // Ai chưa nộp đề đang chọn
   useEffect(() => {
-    const a = assigns.find(x => x.id === aid)
-    if (!a) return setMissing([])
-    const done = subs.filter(s => s.assignment_id === aid)
-    ;(a.group_mode
-      ? supabase.from('student_groups').select('id, name').eq('class_id', a.class_id).order('name')
-          .then(({ data }) => (data ?? []).filter(g => !done.some(s => s.group_id === g.id)).map(g => g.name))
-      : supabase.from('students').select('id, full_name').eq('class_id', a.class_id).order('student_code')
-          .then(({ data }) => (data ?? []).filter(st => !done.some(s => s.student_id === st.id)).map(st => st.full_name))
-    ).then(setMissing)
-  }, [aid, assigns, subs])
-
-  const isLate = (s: Sub) => !!s.assignments?.due_at && new Date(s.submitted_at) > new Date(s.assignments.due_at)
-  const who = (s: Sub) => s.students?.full_name ?? s.student_groups?.name ?? '—'
-  const base = useMemo(() => subs.filter(s => (!aid || s.assignment_id === aid)
-    && (!q || who(s).toLowerCase().includes(q.toLowerCase()) || s.assignments?.title.toLowerCase().includes(q.toLowerCase()))), [subs, aid, q])
-  const lists: Record<GTab, Sub[]> = {
-    todo: base.filter(s => s.status !== 'graded'),
-    late: base.filter(isLate),
-    done: base.filter(s => s.status === 'graded'),
-  }
-  const shown = lists[tab]
-
-  async function save(e: React.FormEvent, next: boolean) {
-    e.preventDefault()
-    if (!open) return
-    const sub = subs.find(s => s.id === open.id)
-    const max = sub?.assignments?.max_score ?? 10
-    const rb = sub?.assignments?.rubric
-    let patch: Record<string, unknown>
-    if (rb) {   // chấm theo tiêu chí: CSDL tính điểm từ mức đạt
-      if (open.levels.length !== rb.criteria.length || open.levels.some(l => !l)) return setErr(`Chọn mức cho đủ ${rb.criteria.length} tiêu chí.`)
-      patch = { rubric_scores: open.levels, feedback: open.feedback.trim() || null }
-    } else {
-      const score = Number(open.score.replace(',', '.'))
-      if (open.score === '' || Number.isNaN(score) || score < 0 || score > max) return setErr(`Điểm phải từ 0 đến ${max}.`)
-      patch = { score, feedback: open.feedback.trim() || null }
-    }
-    const { error } = await supabase.from('submissions').update(patch).eq('id', open.id)
-    if (error) return setErr('Không lưu được: ' + error.message)
-    setErr('')
-    const queue = lists.todo.filter(s => s.id !== open.id)
-    await load()
-    if (next && queue[0]) setOpen({ id: queue[0].id, score: '', feedback: '', levels: [] }); else setOpen(null)
-  }
-
+    if (!teacherId || open) return
+    supabase.from('assignment_overview').select('id, title, class_name, kind, group_mode, due_at, status, target_count, submitted_count, graded_count, late_count, returned_count, source')
+      .eq('teacher_id', teacherId).neq('status', 'draft').order('due_at', { ascending: false, nullsFirst: false })
+      .then(({ data, error }) => { if (error) setErr('Chưa tải được danh sách. Hãy tải lại trang.'); setRows(((data ?? []) as GRow[]).sort((a, b) => Number(waitOf(b) > 0) - Number(waitOf(a) > 0))) })
+  }, [teacherId, open])
+  useBackClose(!!open, () => setOpen(null))
   if (!teacherId) return <NoTeacher />
-  const cur = open && subs.find(s => s.id === open.id)
-  return (
-    <>
-      <div className="bar">
-        <Tabs<GTab> value={tab} onChange={setTab} items={[['todo', 'Cần chấm', lists.todo.length], ['late', 'Nộp trễ', lists.late.length], ['done', 'Đã chấm', lists.done.length]]} />
-        <span className="tools">
-          <input className="search" style={{ margin: 0 }} placeholder="Tìm học sinh, nhóm, đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
-          <select value={aid} onChange={e => setAid(e.target.value)} aria-label="Lọc đề">
-            <option value="">Tất cả đề</option>{assigns.map(a => <option key={a.id} value={a.id}>{a.class_name} · {a.title}</option>)}</select>
-        </span>
-      </div>
-      {err && <p className="msg">{err}</p>}
-      {aid && subs.some(s => s.assignment_id === aid && s.assignments?.rubric) && <RubricSummary key={aid + lists.done.length} assignmentId={aid} />}
-      {aid && missing.length > 0 && (
-        <p className="sub">Chưa nộp ({missing.length}): {missing.join(', ')}</p>
-      )}
-
-      {cur && open && (
-        <form className={'panel gradebox' + (cur.assignments?.rubric ? ' wide' : '')} onSubmit={e => save(e, false)}>
-          <div>
-            <small>{cur.assignments?.classes?.name} · {cur.assignments?.title}</small>
-            <h3>{who(cur)}{cur.student_groups && <small> · {cur.student_groups.student_group_members.map(m => m.students?.full_name).filter(Boolean).join(', ')}</small>}</h3>
-            <small>Nộp lúc {fmtDateTime(cur.submitted_at)}{isLate(cur) && <b className="due bad"> · nộp trễ</b>}</small>
-            <div className="answer">{cur.content || <i>Không có nội dung văn bản.</i>}</div>
-            {cur.attachment_url && <a href={cur.attachment_url} target="_blank" rel="noreferrer">Mở tệp đính kèm ↗</a>}
-          </div>
-          <div className="formgrid">
-            {cur.assignments?.rubric
-              ? <div style={{ gridColumn: '1 / -1' }}><RubricGrader rubric={cur.assignments.rubric} max={cur.assignments.max_score} levels={open.levels}
-                  onChange={l => setOpen({ ...open, levels: l })} /></div>
-              : <label className="field"><span>Điểm (/{cur.assignments?.max_score ?? 10}) *</span>
-                  <input autoFocus inputMode="decimal" value={open.score} onChange={e => setOpen({ ...open, score: e.target.value })} /></label>}
-            <label className="field" style={{ gridColumn: '1 / -1' }}><span>Nhận xét</span>
-              <textarea rows={3} value={open.feedback} onChange={e => setOpen({ ...open, feedback: e.target.value })} placeholder="Điểm mạnh, cần cải thiện…" /></label>
-            <div className="formactions">
-              <button className="primary" type="submit">Lưu điểm</button>{' '}
-              <button type="button" onClick={e => save(e, true)}>Lưu & chấm bài tiếp</button>{' '}
-              <button type="button" onClick={() => setOpen(null)}>Đóng</button>
-            </div>
-          </div>
-        </form>
-      )}
-
-      <div className="wrap">
-        <table>
-          <thead><tr><th>Học sinh / nhóm</th><th>Đề bài</th><th>Lớp</th><th>Nộp lúc</th><th>Điểm</th><th></th></tr></thead>
-          <tbody>
-            {shown.map(s => (
-              <tr key={s.id}>
-                <td><b>{who(s)}</b>{s.group_id && <small> · Nhóm</small>}</td>
-                <td>{s.assignments?.title} <span className={'kind ' + s.assignments?.kind}>{KIND_LABEL[s.assignments?.kind ?? '']}</span></td>
-                <td>{s.assignments?.classes?.name}</td>
-                <td className="nowrap">{fmtDateTime(s.submitted_at)}{isLate(s) && <><br /><small className="due bad">Nộp trễ</small></>}</td>
-                <td>{s.score != null ? <b>{s.score}/{s.assignments?.max_score}</b> : '—'}</td>
-                <td><button className={s.status !== 'graded' ? 'primary' : ''}
-                  onClick={() => setOpen({ id: s.id, score: s.score != null ? String(s.score) : '', feedback: s.feedback ?? '', levels: s.rubric_scores ?? [] })}>
-                  {s.status === 'graded' ? 'Sửa điểm' : 'Chấm bài'}</button></td>
-              </tr>
-            ))}
-            {shown.length === 0 && <tr><td colSpan={6}>{tab === 'todo' ? 'Không còn bài nào cần chấm.' : 'Không có bài nào.'}</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </>
-  )
+  if (open) return <GradeBoard key={open} id={open} back="Chấm bài" onBack={() => setOpen(null)} />
+  if (err) return <p className="msg" role="alert">{err}</p>
+  if (!rows) return <p className="sub">Đang tải…</p>
+  const wait = rows.filter(r => waitOf(r) > 0)
+  const cols: Col<GRow>[] = [
+    { key: 'title', label: 'Bài', fixed: true, text: r => r.title, cell: r => r.title },
+    { key: 'cls', label: 'Lớp', text: r => r.class_name, cell: r => r.class_name },
+    { key: 'wait', label: 'Chờ chấm', num: true, text: r => waitOf(r) ? 'Còn bài chờ chấm' : 'Đã chấm hết', cell: r => waitOf(r) ? <b>{waitOf(r)}</b> : '—' },
+    { key: 'sub', label: 'Đã nộp', num: true, cell: r => `${r.submitted_count}/${r.target_count}` },
+    { key: 'topic', label: 'Chủ đề', text: r => r.source?.topic ?? '—', cell: r => r.source?.topic ?? '—' },
+    { key: 'kind', label: 'Loại', text: r => KIND_LABEL[r.kind], cell: r => KIND_LABEL[r.kind] + (r.group_mode ? ' · nhóm' : '') },
+    { key: 'late', label: 'Nộp trễ', num: true, text: r => r.late_count ? 'Có nộp trễ' : 'Không', cell: r => r.late_count || '—' },
+    { key: 'due', label: 'Hạn nộp', text: r => r.due_at ? dueLabel(r.due_at).text : 'Không hạn', cell: r => r.due_at ? fmtDateTime(r.due_at) : '—' },
+    { key: 'st', label: 'Trạng thái', text: r => ST_LABEL[r.status], cell: r => <span className={'pill ' + (r.status === 'open' ? 'good' : '')}>{ST_LABEL[r.status]}</span> },
+  ]
+  return <DataTable fit id="teacher-grading" rows={only ? wait : rows} rowKey={r => r.id} cols={cols} noun="bài" onRow={r => setOpen(r.id)} empty={only ? 'Không còn bài nào chờ chấm.' : 'Chưa giao bài nào. Giao phiếu học tập ở Học liệu › chủ đề, hoặc tạo bài ở màn Bài tập.'}
+    left={(only || wait.length > 0) && <button type="button" className={'pp-late' + (only ? ' on' : '')} aria-pressed={only} onClick={() => setOnly(v => !v)}>Còn bài chờ chấm ({wait.length})</button>} />
 }

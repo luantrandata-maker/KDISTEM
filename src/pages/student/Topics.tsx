@@ -22,7 +22,7 @@ export function StudentTopics(p: SProps) {
   useEffect(() => { if (me?.class_id) supabase.from('class_topics').select('id').eq('class_id', me.class_id).limit(1).then(({ data }) => setOld(!!data?.length)) }, [me?.class_id])
   if (!p.studentId) return <NoStudent />
   return <PageFrame tabs={old || tab ? ['Chương trình STEM', 'Thầy cô giao'] : undefined} value={tab} onTab={setTab}>
-    {tab ? <GivenTopics {...p} /> : <StemTopics studentId={p.studentId} />}
+    {tab ? <GivenTopics {...p} /> : <StemTopics studentId={p.studentId} orgId={p.orgId} />}
   </PageFrame>
 }
 
@@ -135,7 +135,7 @@ function TopicDetail({ topic, t, me, orgId, go, onBack }: {
             return (
               <div className="workrow" key={a.id}>
                 <div><b>{a.title}</b><br /><small><span className={'kind ' + a.kind}>{KIND_LABEL[a.kind]}</span> {dueLabel(a.due_at).text}</small></div>
-                {s?.status === 'graded' ? <span className="pill active">{s.score}/{a.max_score}</span> : s ? <span className="pill maintenance">Đã nộp</span> : null}
+                {s?.status === 'graded' ? <span className="pill active">{s.score}/{a.max_score}</span> : s?.status === 'returned' ? <span className="pill warn">Trả lại</span> : s ? <span className="pill maintenance">Đã nộp</span> : null}
                 <button className={!s ? 'primary' : ''} onClick={() => { handoff.set('student.assignment', a.id); go?.('Bài tập') }}>{s ? 'Xem' : 'Làm bài →'}</button>
               </div>
             )

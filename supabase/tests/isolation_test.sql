@@ -4925,6 +4925,58 @@ insert into class_session_attendance (org_id, session_id, student_id) select s.o
 select pg_temp.chk('hs_225', 'Lớp 230: đã vào lớp thì đọc được, không nhận tệp', $q$select (c->>'kind') || ':' || (c ? 'item') from class_session_content((select id from class_sessions where title = 'ISO 230')) c$q$, 'item:false');
 delete from class_sessions where title = 'ISO 230' or class_id = (select c from iso225);
 drop table iso230;
+-- 231: giao, nộp, chấm phiếu học tập
+delete from notifications where title like '%ISO 231%';
+select pg_temp.chk('gv_both', 'Phiếu 231: giáo viên giao phiếu cho lớp mình, máy chủ chụp nội dung phiếu', $q$with x as (insert into assignments (org_id, teacher_id, class_id, title, topic_item_id, source)
+  select ph, my_teacher_id(), c, 'ISO 231 thử', (select id from program_topic_items where topic_id = t and kind = 'worksheet' limit 1), '{"file_path":"gia"}' from iso225 returning source) select source->>'file_path' from x$q$, 'x/program-topics/iso225-pht.pdf');
+select pg_temp.chk('gv_both', 'Phiếu 231: không giao kế hoạch giảng dạy như phiếu', $q$insert into assignments (org_id, teacher_id, class_id, title, topic_item_id) select ph, my_teacher_id(), c, 'ISO 231 KH', (select id from program_topic_items where topic_id = t and kind = 'plan' limit 1) from iso225$q$, 'ERR 22023');
+select pg_temp.chk('gv_both', 'Phiếu 231: không giao cho lớp không dạy', $q$insert into assignments (org_id, teacher_id, class_id, title, topic_item_id) select ph, my_teacher_id(), c2, 'ISO 231 x', (select id from program_topic_items where topic_id = t and kind = 'worksheet' limit 1) from iso225$q$, 'ERR');
+create temp table iso231 (a uuid, s uuid, st uuid, p text);
+grant select on iso231 to public;
+insert into assignments (org_id, teacher_id, class_id, title, due_at, topic_item_id) select ph, (select id from teachers x where x.org_id = ph and x.profile_id = (select id from auth.users where email = 'gv_both@iso-test.local') limit 1), c, 'ISO 231',
+  now() - interval '1 hour', (select id from program_topic_items where topic_id = t and kind = 'worksheet' limit 1) from iso225;
+insert into iso231 select a.id, null, st.id, a.org_id || '/' || a.id || '/' || st.id || '/a1-bai.jpg' from assignments a, students st where a.title = 'ISO 231' and st.full_name = 'ISO HS 225';
+select pg_temp.chk('gv_both', 'Phiếu 231: một phiếu không giao hai lần cho cùng lớp', $q$insert into assignments (org_id, teacher_id, class_id, title, topic_item_id) select org_id, teacher_id, class_id, 'ISO 231 lặp', topic_item_id from assignments where id = (select a from iso231)$q$, 'ERR 23505');
+select pg_temp.chk('hs_225', 'Phiếu 231: học sinh tải ảnh vào thư mục của mình, quá hạn vẫn được', $q$insert into storage.objects (bucket_id, name) select 'submission-files', p from iso231$q$, 'rows:1');
+select pg_temp.chk('hs_225', 'Phiếu 231: học sinh không tải vào thư mục người khác', $q$insert into storage.objects (bucket_id, name) select 'submission-files', replace(p, st::text, gen_random_uuid()::text) from iso231$q$, 'ERR');
+select pg_temp.chk('hs_kb', 'Phiếu 231: học sinh trường khác không tải vào được', $q$insert into storage.objects (bucket_id, name) select 'submission-files', p from iso231$q$, 'ERR');
+select pg_temp.chk('gv_both', 'Phiếu 231: giáo viên không tải tệp thay học sinh', $q$insert into storage.objects (bucket_id, name) select 'submission-files', p from iso231$q$, 'ERR');
+insert into storage.objects (bucket_id, name) select 'submission-files', p from iso231;
+select pg_temp.chk('gv_both', 'Phiếu 231: tệp chưa nộp thì giáo viên chưa thấy', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '0');
+select pg_temp.chk('hs_225', 'Phiếu 231: không nộp tệp ngoài thư mục của mình', $q$insert into submissions (org_id, assignment_id, student_id, files) select (select ph from iso225), a, st, '[{"path":"x/khac.jpg"}]' from iso231$q$, 'ERR 22023');
+select pg_temp.chk('hs_225', 'Phiếu 231: tối đa 10 tệp', $q$insert into submissions (org_id, assignment_id, student_id, files) select (select ph from iso225), a, st, (select jsonb_agg(z.x) from (select jsonb_build_object('path', p) as x from generate_series(1, 11)) z) from iso231$q$, 'ERR 22023');
+select pg_temp.probe('hs_225@iso-test.local', $q$insert into submissions (org_id, assignment_id, student_id, files, score, status) select (select ph from iso225), a, st, jsonb_build_array(jsonb_build_object('path', p, 'name', 'bai.jpg')), 10, 'graded' from iso231$q$, true);
+update iso231 set s = (select id from submissions where assignment_id = a);
+select pg_temp.chk('hs_225', 'Phiếu 231: nộp xong ở trạng thái Đã nộp, không tự cho điểm', $q$select status || ':' || (score is null) || ':' || jsonb_array_length(files) from submissions where id = (select s from iso231)$q$, 'submitted:true:1');
+select pg_temp.chk('gv_both', 'Phiếu 231: giáo viên của lớp mở được tệp đã nộp, thấy Nộp trễ', $q$select (select count(*) from storage.objects where bucket_id = 'submission-files') || ':' || (select submitted_count || ':' || late_count from assignment_overview where id = (select a from iso231))$q$, '1:1:1');
+select pg_temp.chk('admin_ph', 'Phiếu 231: Ban giám hiệu mở được', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '1');
+select pg_temp.chk('gv_ph2', 'Phiếu 231: giáo viên không dạy lớp không đọc được bài nộp, điểm', $q$select count(*) from submissions where id = (select s from iso231)$q$, '0');
+select pg_temp.chk('so_hy', 'Phiếu 231: Sở không đọc bài nộp, vẫn thấy số đã nộp', $q$select (select count(*) from submissions where id = (select s from iso231)) || ':' || (select submitted_count from assignment_overview where id = (select a from iso231))$q$, '0:1');
+select pg_temp.chk('admin_kb', 'Phiếu 231: trường khác không đếm được bài nộp', $q$select submitted from assignment_counts((select a from iso231))$q$, '0');
+select pg_temp.chk('admin_ph', 'Phiếu 231: Ban giám hiệu đọc được bài nộp', $q$select count(*) from submissions where id = (select s from iso231)$q$, '1');
+select pg_temp.chk('gv_ph2', 'Phiếu 231: giáo viên không dạy lớp không mở được', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '0');
+select pg_temp.chk('ph_ph', 'Phiếu 231: phụ huynh không mở được kho bài nộp', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '0');
+select pg_temp.chk('so_hy', 'Phiếu 231: Sở không mở được', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '0');
+select pg_temp.chk('kdi', 'Phiếu 231: KDI không mở được', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '0');
+select pg_temp.chk('admin_kb', 'Phiếu 231: trường khác không mở được', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '0');
+select pg_temp.chk('hs_kb', 'Phiếu 231: học sinh khác không mở được', $q$select count(*) from storage.objects where bucket_id = 'submission-files'$q$, '0');
+select pg_temp.chk('hs_kb', 'Phiếu 231: học sinh trường khác không mở được tệp phiếu đã giao', $q$select learning_file_readable('x/program-topics/iso225-pht.pdf')::text$q$, 'false');
+select pg_temp.probe('gv_both@iso-test.local', $q$update submissions set score = 8.5, feedback = 'Tốt' where id = (select s from iso231)$q$, true);
+select pg_temp.chk('hs_225', 'Phiếu 231: đã chấm thì không sửa bài, không gỡ tệp', $q$with x as (update submissions set content = 'sửa' where id = (select s from iso231) returning 1), y as (delete from storage.objects where bucket_id = 'submission-files' returning 1) select (select count(*) from x) || ':' || (select count(*) from y)$q$, '0:0');
+select pg_temp.probe('gv_both@iso-test.local', $q$update submissions set status = 'returned', feedback = 'Chụp lại trang 2' where id = (select s from iso231)$q$, true);
+select pg_temp.chk('hs_225', 'Phiếu 231: trả lại thì xoá điểm, giữ nhận xét, học sinh nhận thông báo', $q$select status || ':' || (score is null) || ':' || feedback || ':' || (select count(*) from notifications where title = 'Thầy cô trả bài để làm lại: ISO 231') from submissions where id = (select s from iso231)$q$, 'returned:true:Chụp lại trang 2:1');
+select pg_temp.chk('gv_both', 'Phiếu 231: bài trả lại không tính là đã nộp', $q$select submitted_count || ':' || returned_count from assignment_overview where id = (select a from iso231)$q$, '0:1');
+update assignments set due_at = now() + interval '1 second' where title = 'ISO 231';
+select pg_temp.chk('hs_225', 'Phiếu 231: nộp lại sau khi trả thì giữ lần nộp đầu', $q$with x as (update submissions set content = 'làm lại' where id = (select s from iso231) returning status, resubmitted_at is not null as r, submitted_at) select x.status || ':' || x.r || ':' || (x.submitted_at = (select submitted_at from submissions where id = (select s from iso231))) from x$q$, 'submitted:true:true');
+update assignments set status = 'closed' where title = 'ISO 231';
+select pg_temp.chk('hs_225', 'Phiếu 231: đóng bài thì không nộp lại được', $q$update submissions set content = 'x' where id = (select s from iso231)$q$, 'ERR 22023');
+select pg_temp.chk('hs_225', 'Phiếu 231: đóng bài thì không tải thêm tệp', $q$insert into storage.objects (bucket_id, name) select 'submission-files', p || '2' from iso231$q$, 'ERR');
+select pg_temp.chk('gv_both', 'Phiếu 231: giáo viên gỡ được tệp của lớp mình (khi xoá bài)', $q$with y as (delete from storage.objects where bucket_id = 'submission-files' returning 1) select count(*) from y$q$, '1');
+select pg_temp.chk('admin_ph', 'Phiếu 231: xoá dữ liệu học sinh thì không còn tệp nộp', $q$with x as (select student_erase((select st from iso231), 'ISO')) select count(*) from x$q$, '1');
+delete from storage.objects where bucket_id = 'submission-files';
+delete from assignments where title like 'ISO 231%';
+delete from notifications where title like '%ISO 231%';
+drop table iso231;
 delete from students where full_name = 'ISO HS 225';
 -- Rút lại, chống ghi đè
 update ppct_org_plans set status = 'draft' where id = (select pb from iso225);

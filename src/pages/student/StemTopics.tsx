@@ -10,7 +10,12 @@ import { useBackClose } from '../../lib/history'
 import { embedUrl } from '../elearning/common'
 import { openFile } from '../../lib/files'
 import { Viewer, type TopicItem } from '../topicContents'
-import { Tabs, handoff } from '../teacher/common'
+import { Tabs, dueLabel, fmtDM, handoff } from '../teacher/common'
+import { mayLeave } from '../../lib/leaveGuard'
+import { useMe } from './common'
+import { needsWork, useMyWork, type Assign, type Sub } from './Assignments'
+import { SubmitWork } from './SubmitWork'
+import { fmtScore } from '../../lib/workFiles'
 
 export type StemTopic = { topic_id: string; title: string; track_code: string; week_from: number; week_to: number; week_now: number; opens_on: string | null
   is_open: boolean; taught: boolean; teachers: string | null; lectures: number; worksheets: number }
@@ -62,7 +67,7 @@ export function StemTopicCard({ t, onOpen }: { t: StemTopic; onOpen: (kind?: Kin
   </section>
 }
 
-export function StemTopics({ studentId }: { studentId: string }) {
+export function StemTopics({ studentId, orgId }: { studentId: string; orgId: string | null }) {
   const { rows, err, now } = useStemTopics(studentId)
   const [pre] = useState(takeStemTopic)
   const [open, setOpen] = useState<{ key: string; kind?: Kind } | null>(pre ? { key: pre[0], kind: pre[1] ?? undefined } : null)
@@ -73,7 +78,7 @@ export function StemTopics({ studentId }: { studentId: string }) {
   if (err) return <p className="msg" role="alert">{err}</p>
   if (!rows) return <p className="sub">Đang tải…</p>
   const cur = open && rows.find(t => keyOf(t) === open.key && t.is_open)
-  if (cur) return <StemTopicDetail key={open!.key} t={cur} start={open!.kind} onBack={() => setOpen(null)} />
+  if (cur) return <StemTopicDetail key={open!.key} t={cur} studentId={studentId} orgId={orgId} start={open!.kind} onBack={() => setOpen(null)} />
   if (!rows.length) return <p className="sub">Lớp em chưa có chủ đề STEM trong năm học này.</p>
 
   const w = now + off, last = Math.max(...rows.map(t => t.week_to))
@@ -103,7 +108,16 @@ export function StemTopics({ studentId }: { studentId: string }) {
 const tagOf = (i: TopicItem) => { if (!i.file_path) return i.url ? (embedUrl(i.url) ? 'Video' : 'Liên kết') : 'Bài đọc'
   const k = fileKind(i.file_name ?? i.file_path); return k === 'pdf' ? 'PDF' : k === 'image' ? 'Hình ảnh' : k === 'video' ? 'Video' : /\.pptx?$/i.test(i.file_name ?? i.file_path) ? 'PowerPoint' : /\.docx?$/i.test(i.file_name ?? i.file_path) ? 'Word' : 'Tệp' }
 
-function StemTopicDetail({ t, start, onBack }: { t: StemTopic; start?: Kind; onBack: () => void }) {
+/** Nhãn bài giao của một phiếu trong danh sách: hạn nộp, Đã nộp, điểm */
+function workTag(a?: Assign, s?: Sub): [string, string] | null {
+  if (!a) return null
+  if (s?.status === 'graded') return [`${fmtScore(s.score ?? 0)}/${fmtScore(a.max_score)}`, 'good']
+  if (s?.status === 'returned') return ['Làm lại', 'warn']
+  if (s) return ['Đã nộp', 'info']
+  return a.status === 'open' ? ['Cần nộp', 'warn'] : ['Đã đóng', '']
+}
+
+function StemTopicDetail({ t, studentId, orgId, start, onBack }: { t: StemTopic; studentId: string; orgId: string | null; start?: Kind; onBack: () => void }) {
   const [items, setItems] = useState<TopicItem[] | null>(null)
   const [err, setErr] = useState('')
   const [kind, setKind] = useState<Kind>(start ?? (t.lectures || !t.worksheets ? 'lecture' : 'worksheet'))
@@ -112,24 +126,29 @@ function StemTopicDetail({ t, start, onBack }: { t: StemTopic; start?: Kind; onB
     .then(({ data, error }) => { if (error) setErr('Chưa tải được học liệu. Em tải lại trang giúp nhé.'); setItems((data ?? []) as TopicItem[]) }) }, [t.topic_id])
   const list = (items ?? []).filter(i => i.kind === kind)
   const cur = list.find(i => i.id === sel) ?? list[0]
+  // Phiếu thầy cô đã giao cho lớp (231): xem theo bản lúc giao, nộp bài ngay tại đây
+  const me = useMe(studentId), work = useMyWork(me)
+  const given = cur?.kind === 'worksheet' ? work.assigns.find(a => a.topic_item_id === cur.id) : undefined
+  const pick = (id: string | null) => { if (mayLeave()) setSel(id) }
   const [label, tone] = state(t)
   return <ElView back="Chủ đề" onBack={onBack} title={<>{t.title} <span className={'pill ' + tone}>{label}</span></>} sub={<><TrackName code={t.track_code} /> · {weeks(t)}{t.teachers && ` · ${t.teachers}`}</>}>
     <section className="panel">
-      <Tabs<Kind> value={kind} onChange={k => { setKind(k); setSel(null) }} items={[['lecture', 'Bài giảng', items ? items.filter(i => i.kind === 'lecture').length : t.lectures], ['worksheet', 'Phiếu học tập', items ? items.filter(i => i.kind === 'worksheet').length : t.worksheets]]} />
+      <Tabs<Kind> value={kind} onChange={k => { if (mayLeave()) { setKind(k); setSel(null) } }} items={[['lecture', 'Bài giảng', items ? items.filter(i => i.kind === 'lecture').length : t.lectures], ['worksheet', 'Phiếu học tập', items ? items.filter(i => i.kind === 'worksheet').length : t.worksheets]]} />
       {err ? <p className="msg" role="alert">{err}</p> : !items ? <p className="sub">Đang tải…</p>
         : !cur ? <p className="sub">{kind === 'lecture' ? 'Chủ đề chưa có bài giảng.' : 'Chủ đề chưa có phiếu học tập.'}</p>
         : <div className={'stview' + (sel ? ' picked' : '')}>
-          <div className="stlist" role="list">{list.map(i => <button key={i.id} type="button" role="listitem" className={'stitem' + (i === cur ? ' on' : '')} aria-current={i === cur} onClick={() => setSel(i.id)}>
-            <Icon n={tagOf(i) === 'Video' ? 'film' : tagOf(i) === 'Hình ảnh' ? 'image' : 'fileText'} size={18} /><span><b>{i.title}</b><small className="sub">{tagOf(i)}</small></span></button>)}</div>
-          <div className="stbody"><button type="button" className="ghostbtn stback" onClick={() => setSel(null)}>← Danh sách</button><ItemView key={cur.id} i={cur} /></div>
+          <div className="stlist" role="list">{list.map(i => { const a = i.kind === 'worksheet' ? work.assigns.find(x => x.topic_item_id === i.id) : undefined, tag = workTag(a, a && work.subOf(a)); return <button key={i.id} type="button" role="listitem" className={'stitem' + (i === cur ? ' on' : '')} aria-current={i === cur} onClick={() => pick(i.id)}>
+            <Icon n={tagOf(i) === 'Video' ? 'film' : tagOf(i) === 'Hình ảnh' ? 'image' : 'fileText'} size={18} /><span><b>{i.title}</b><small className="sub">{tagOf(i)}{a?.due_at && ` · Hạn ${fmtDM(new Date(a.due_at))}`}</small></span>{tag && <span className={'pill ' + tag[1]}>{tag[0]}</span>}</button> })}</div>
+          <div className="stbody"><button type="button" className="ghostbtn stback" onClick={() => pick(null)}>← Danh sách</button>
+            {given?.source && me ? <><SheetCard key={cur.id} s={given.source} id={cur.id} due={given.due_at} note={given.instructions} done={!needsWork(given, work.subOf(given))} /><SubmitWork key={'w' + cur.id} a={given} sub={work.subOf(given)} me={me} orgId={orgId} onDone={work.reload} /></>
+              : <ItemView key={cur.id} i={cur} />}</div>
         </div>}
     </section>
   </ElView>
 }
 
 /** Nội dung một mục: PDF, ảnh, video mở trong trang; Word / PowerPoint xem qua Office Online như màn của giáo viên; liên kết nhúng được thì nhúng */
-function ItemView({ i }: { i: TopicItem }) {
-  const dl = i.kind === 'worksheet'
+function ItemView({ i, dl = i.kind === 'worksheet' }: { i: TopicItem; dl?: boolean }) {
   const name = i.file_name ?? i.file_path ?? ''
   const office = !!i.file_path && fileKind(name) === 'office'
   return <div className="stitemview">
@@ -141,4 +160,22 @@ function ItemView({ i }: { i: TopicItem }) {
     {i.content?.parts?.map((x, k) => <section key={k}>{x.title && <h4>{x.title}</h4>}<p className="stdetail">{x.body}</p></section>)}
     {!i.file_path && !i.url && !i.detail && !i.content?.parts?.length && <p className="sub">Mục này chưa có nội dung.</p>}
   </div>
+}
+
+/** Nội dung phiếu chụp lúc giao (assignments.source, 231) */
+export type SheetSource = Pick<TopicItem, 'title' | 'detail' | 'url' | 'file_path' | 'file_name' | 'content'> & { topic_id: string; topic: string | null }
+
+/** Thẻ phiếu đã giao: Xem mở nội dung ngay dưới thẻ, Tải về để in */
+export function SheetCard({ s, id, due, note, done }: { s: SheetSource; id: string; due?: string | null; note?: string | null; done?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const i = { ...s, id, kind: 'worksheet', seq: 1, material_group_id: null, qty: null, unit: null, per: null, exam_id: null } as TopicItem
+  const d = done && due ? { text: `Hạn ${fmtDM(new Date(due))}`, tone: '' } : dueLabel(due ?? null)
+  return <section className="wkbox wksheet">
+    <div className="wkhead"><span className="wkft">{tagOf(i)}</span><h4>{s.title}</h4></div>
+    {note && <p className="stdetail">{note}</p>}
+    <div className="wkadd"><button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)}>{open ? 'Thu gọn' : 'Xem'}</button>
+      {s.file_path && <button type="button" onClick={() => openFile(s.file_path!)}><Icon n="download" size={15} /> Tải về</button>}
+      {due && <span className={'sub due ' + d.tone}>{d.text}{d.tone === 'bad' && ' · vẫn nộp được'}</span>}</div>
+    {open && <ItemView i={i} dl={false} />}
+  </section>
 }

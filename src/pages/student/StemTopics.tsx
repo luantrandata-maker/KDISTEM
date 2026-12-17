@@ -16,10 +16,15 @@ import { useMe } from './common'
 import { needsWork, useMyWork, type Assign, type Sub } from './Assignments'
 import { SubmitWork } from './SubmitWork'
 import { fmtScore } from '../../lib/workFiles'
+import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
+import '../../styles/teach.css'
 
 export type StemTopic = { topic_id: string; title: string; track_code: string; week_from: number; week_to: number; week_now: number; opens_on: string | null
   is_open: boolean; taught: boolean; teachers: string | null; lectures: number; worksheets: number }
 type Kind = 'lecture' | 'worksheet'
+
+/** Mục trong danh sách: học liệu của chủ đề, hoặc bài giảng tương tác (232, my_topic_lessons) có sẵn các trang ở `deck` */
+type Item = TopicItem & { deck?: SessionContent }
 
 /** null = đang tải */
 export function useStemTopics(studentId: string | null) {
@@ -105,7 +110,8 @@ export function StemTopics({ studentId, orgId }: { studentId: string; orgId: str
   </>
 }
 
-const tagOf = (i: TopicItem) => { if (!i.file_path) return i.url ? (embedUrl(i.url) ? 'Video' : 'Liên kết') : 'Bài đọc'
+const tagOf = (i: Item) => { if (i.deck) return 'Bài tương tác'
+  if (!i.file_path) return i.url ? (embedUrl(i.url) ? 'Video' : 'Liên kết') : 'Bài đọc'
   const k = fileKind(i.file_name ?? i.file_path); return k === 'pdf' ? 'PDF' : k === 'image' ? 'Hình ảnh' : k === 'video' ? 'Video' : /\.pptx?$/i.test(i.file_name ?? i.file_path) ? 'PowerPoint' : /\.docx?$/i.test(i.file_name ?? i.file_path) ? 'Word' : 'Tệp' }
 
 /** Nhãn bài giao của một phiếu trong danh sách: hạn nộp, Đã nộp, điểm */
@@ -118,12 +124,19 @@ function workTag(a?: Assign, s?: Sub): [string, string] | null {
 }
 
 function StemTopicDetail({ t, studentId, orgId, start, onBack }: { t: StemTopic; studentId: string; orgId: string | null; start?: Kind; onBack: () => void }) {
-  const [items, setItems] = useState<TopicItem[] | null>(null)
+  const [items, setItems] = useState<Item[] | null>(null)
   const [err, setErr] = useState('')
   const [kind, setKind] = useState<Kind>(start ?? (t.lectures || !t.worksheets ? 'lecture' : 'worksheet'))
   const [sel, setSel] = useState<string | null>(null)   // null: màn rộng xem mục đầu, điện thoại xem danh sách
-  useEffect(() => { supabase.from('program_topic_items').select('*').eq('topic_id', t.topic_id).in('kind', ['lecture', 'worksheet']).order('seq')
-    .then(({ data, error }) => { if (error) setErr('Chưa tải được học liệu. Em tải lại trang giúp nhé.'); setItems((data ?? []) as TopicItem[]) }) }, [t.topic_id])
+  useEffect(() => { let off = false
+    Promise.all([supabase.from('program_topic_items').select('*').eq('topic_id', t.topic_id).in('kind', ['lecture', 'worksheet']).order('seq'),
+      supabase.rpc('my_topic_lessons', { p_topic: t.topic_id, p_student: studentId })]).then(([a, b]) => { if (off) return
+      if (a.error || b.error) setErr('Chưa tải được học liệu. Em tải lại trang giúp nhé.')
+      // Bài giảng tương tác đứng trước tệp / link, như mục Bài giảng của giáo viên
+      const decks = ((b.data ?? []) as { id: string; title: string; program: string | null; slides: any; lesson: unknown }[])
+        .map(x => ({ id: x.id, kind: 'lecture', title: x.title, deck: { kind: 'library', title: x.title, program: x.program, slides: x.slides, lesson: x.lesson } }) as unknown as Item)
+      setItems([...decks, ...((a.data ?? []) as Item[])]) })
+    return () => { off = true } }, [t.topic_id, studentId])
   const list = (items ?? []).filter(i => i.kind === kind)
   const cur = list.find(i => i.id === sel) ?? list[0]
   // Phiếu thầy cô đã giao cho lớp (231): xem theo bản lúc giao, nộp bài ngay tại đây
@@ -138,13 +151,33 @@ function StemTopicDetail({ t, studentId, orgId, start, onBack }: { t: StemTopic;
         : !cur ? <p className="sub">{kind === 'lecture' ? 'Chủ đề chưa có bài giảng.' : 'Chủ đề chưa có phiếu học tập.'}</p>
         : <div className={'stview' + (sel ? ' picked' : '')}>
           <div className="stlist" role="list">{list.map(i => { const a = i.kind === 'worksheet' ? work.assigns.find(x => x.topic_item_id === i.id) : undefined, tag = workTag(a, a && work.subOf(a)); return <button key={i.id} type="button" role="listitem" className={'stitem' + (i === cur ? ' on' : '')} aria-current={i === cur} onClick={() => pick(i.id)}>
-            <Icon n={tagOf(i) === 'Video' ? 'film' : tagOf(i) === 'Hình ảnh' ? 'image' : 'fileText'} size={18} /><span><b>{i.title}</b><small className="sub">{tagOf(i)}{a?.due_at && ` · Hạn ${fmtDM(new Date(a.due_at))}`}</small></span>{tag && <span className={'pill ' + tag[1]}>{tag[0]}</span>}</button> })}</div>
+            <Icon n={i.deck ? 'layers' : tagOf(i) === 'Video' ? 'film' : tagOf(i) === 'Hình ảnh' ? 'image' : 'fileText'} size={18} /><span><b>{i.title}</b><small className="sub">{tagOf(i)}{a?.due_at && ` · Hạn ${fmtDM(new Date(a.due_at))}`}</small></span>{tag && <span className={'pill ' + tag[1]}>{tag[0]}</span>}</button> })}</div>
           <div className="stbody"><button type="button" className="ghostbtn stback" onClick={() => pick(null)}>← Danh sách</button>
             {given?.source && me ? <><SheetCard key={cur.id} s={given.source} id={cur.id} due={given.due_at} note={given.instructions} done={!needsWork(given, work.subOf(given))} /><SubmitWork key={'w' + cur.id} a={given} sub={work.subOf(given)} me={me} orgId={orgId} onDone={work.reload} /></>
-              : <ItemView key={cur.id} i={cur} />}</div>
+              : cur.deck ? <LessonDeck key={cur.id} c={cur.deck} /> : <ItemView key={cur.id} i={cur} />}</div>
         </div>}
     </section>
   </ElView>
+}
+
+/** Bài giảng tương tác: xem từng trang, ← → chuyển trang. Câu hỏi hiện phương án, không kèm đáp án (trả lời ở lớp) */
+function LessonDeck({ c }: { c: SessionContent }) {
+  const [n, setN] = useState(0)
+  const pages = deckOf(c), i = Math.min(n, pages.length - 1)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable], .draglist')) return
+      if (e.key === 'ArrowRight') setN(x => Math.min(pages.length - 1, x + 1)); else if (e.key === 'ArrowLeft') setN(x => Math.max(0, x - 1)) }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [pages.length])
+  if (!pages.length) return <p className="sub">Bài giảng này chưa có nội dung.</p>
+  return <div className="stdeck">
+    <DeckView key={pages[i].id} page={pages[i]} n={i + 1} total={pages.length} />
+    <div className="stdecknav">
+      <button type="button" disabled={i === 0} onClick={() => setN(i - 1)}><Icon n="chevLeft" size={16} /> Trang trước</button>
+      <span className="sub" aria-live="polite">{i + 1}/{pages.length}</span>
+      <button type="button" className="primary" disabled={i === pages.length - 1} onClick={() => setN(i + 1)}>Trang sau <Icon n="chevRight" size={16} /></button>
+    </div>
+  </div>
 }
 
 /** Nội dung một mục: PDF, ảnh, video mở trong trang; Word / PowerPoint xem qua Office Online như màn của giáo viên; liên kết nhúng được thì nhúng */

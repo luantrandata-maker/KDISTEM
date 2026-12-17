@@ -96,7 +96,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Phiếu học tập điền trực tiếp trên màn hình (hiện chụp ảnh / PDF); trả lời bằng cách vẽ, ghi lên ảnh bài nộp khi chấm.
 - Xen slide riêng của giáo viên vào học liệu KDI (hình P1-1, P1-2 ngày 16/12): **không làm** (chốt 17/12). Giáo viên cần điều chỉnh thì lấy bài đó về soạn thêm: Bài giảng › Kho chung › bấm bài KDI, chép thành bài của mình rồi sửa.
 - [ ] Khi giáo viên cần: lấy về soạn thêm cả bài giảng KDI dạng tệp PowerPoint / PDF, link (hiện chỉ chép được bài giảng tương tác).
-- [ ] Bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) chưa hiện ở màn Chủ đề của học sinh.
+- [x] (17/12, 232) Bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) hiện ở màn Chủ đề của học sinh.
 - [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
 - [ ] Học liệu chủ đề nối sang E-learning (đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
 - [x] (16/12) Điện thoại (390px): mọi mục menu của 6 vai trò không còn tràn ngang cả trang; Lịch học của học sinh xem theo ngày.
@@ -111,7 +111,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 ## Tài khoản: đặt lại mật khẩu (ghi ngày 17/12/2026)
 
 **Hiện trạng**
-- Tài khoản **mã** (không email): chỉ người có quyền quản lý tài khoản của trường (quản trị trường, hoặc vai trò được chỉnh sửa Tài khoản) bấm **Đặt lại mật khẩu** ở *Tài khoản › Tài khoản học sinh, giáo viên* (`CodeAccounts.tsx` → hàm máy chủ `school-accounts`, `account_reset_target`). Mật khẩu mới hiện một lần, lần đăng nhập sau phải đổi.
+- Tài khoản **mã** (không email): chỉ người có quyền quản lý tài khoản của trường (quản trị trường, hoặc vai trò được chỉnh sửa Tài khoản) bấm **Đặt lại mật khẩu** ở *Tài khoản › Học sinh / Giáo viên / Phụ huynh* (`CodeAccounts.tsx` → hàm máy chủ `school-accounts`, `account_reset_target`). Mật khẩu mới hiện một lần, lần đăng nhập sau phải đổi.
 - Tài khoản **email**: người dùng tự làm bằng "Quên mật khẩu?" ở màn đăng nhập. Trường không đặt lại được, `account_reset_target` chặn để trường không chiếm được tài khoản gắn với email riêng.
 
 **Việc cần làm (đã đề nghị, chưa chốt)**

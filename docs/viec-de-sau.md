@@ -94,7 +94,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (16/12, 228) Màn học sinh hiện Phiếu học tập, Bài giảng của chủ đề đang học, mở từ tuần bắt đầu.
 - [x] (17/12, 231) Giáo viên giao phiếu học tập của chủ đề cho lớp; học sinh chụp ảnh / PDF nộp ngay ở chủ đề; chấm, trả lại để làm lại.
 - [ ] Phiếu học tập điền trực tiếp trên màn hình (hiện chụp ảnh / PDF); trả lời bằng cách vẽ, ghi lên ảnh bài nộp khi chấm.
-- [ ] Xen slide riêng của giáo viên vào học liệu KDI (hình P1-1, P1-2 ngày 16/12, vẽ lại cho khớp Dạy trên lớp 230).
+- Xen slide riêng của giáo viên vào học liệu KDI (hình P1-1, P1-2 ngày 16/12): **không làm** (chốt 17/12). Giáo viên cần điều chỉnh thì lấy bài đó về soạn thêm: Bài giảng › Kho chung › bấm bài KDI, chép thành bài của mình rồi sửa.
+- [ ] Khi giáo viên cần: lấy về soạn thêm cả bài giảng KDI dạng tệp PowerPoint / PDF, link (hiện chỉ chép được bài giảng tương tác).
 - [ ] Bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) chưa hiện ở màn Chủ đề của học sinh.
 - [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
 - [ ] Học liệu chủ đề nối sang E-learning (đề của chủ đề cho lớp) và mục Chủ đề của học sinh.

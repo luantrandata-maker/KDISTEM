@@ -7,13 +7,16 @@ export type MyClass = { id: string; name: string; grade: number; subjects: strin
 export const NoTeacher = () => <p className="sub">Chưa có hồ sơ giáo viên để xem. Quản trị trường thêm giáo viên ở mục Giáo viên, rồi liên kết với tài khoản ở mục Tài khoản.</p>
 
 export const KIND_LABEL: Record<string, string> = {
-  worksheet: 'Phiếu HT', product: 'Sản phẩm', quiz: 'Kiểm tra', report: 'Báo cáo', homework: 'Bài về nhà', self_review: 'Tự đánh giá',
+  worksheet: 'Phiếu học tập', product: 'Sản phẩm', quiz: 'Kiểm tra', report: 'Báo cáo', homework: 'Bài về nhà', self_review: 'Tự đánh giá',
 }
 export { TRACK_COLOR as PROGRAM_COLOR } from '../../lib/stemTracks'
 
 // Lớp giáo viên được phân công dạy (gộp các môn)
-export function useMyClasses(teacherId: string | null) {
+export const useMyClasses = (teacherId: string | null) => useMyClassesQ(teacherId)[0]
+/** Kèm cờ đã tải xong (phân biệt "đang tải" với "chưa được phân công lớp nào") */
+export function useMyClassesQ(teacherId: string | null): [MyClass[], boolean] {
   const [classes, setClasses] = useState<MyClass[]>([])
+  const [ready, setReady] = useState(false)
   useEffect(() => {
     if (!teacherId) return
     supabase.from('teaching_assignments').select('subject, classes(id, name, grade)').eq('teacher_id', teacherId).then(({ data }) => {
@@ -23,10 +26,10 @@ export function useMyClasses(teacherId: string | null) {
         const c = m.get(r.classes.id) ?? { ...r.classes, subjects: [] }
         c.subjects.push(r.subject); m.set(c.id, c)
       })
-      setClasses([...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi')))
+      setClasses([...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'))); setReady(true)
     })
   }, [teacherId])
-  return classes
+  return [classes, ready]
 }
 
 const DAY = 86400000

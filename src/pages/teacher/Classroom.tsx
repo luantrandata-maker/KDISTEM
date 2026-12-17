@@ -2,21 +2,29 @@ import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { supabase } from '../../lib/supabase'
 import { ONLY_PH1 } from '../../lib/nav'
-import { TProps, NoTeacher, useMyClasses } from './common'
+import { type TProps, NoTeacher, fmtDateTime, fmtHM, useMyClasses } from './common'
 import { Icon } from '../../components/Icon'
 import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
 import { TAUGHT_EVENT, useTeach, type TeachStart } from '../../lib/teach'
 import { LectureFile, type TopicItem } from '../topicContents'
-import { loadLivePlans, loadOrgTaught } from '../ppct/org'
+import { liveHas, loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from '../ppct/org'
+import type { PlanItem } from '../ppct/lib'
+import { loadFrame, type ProgramTopic } from '../../lib/programFrame'
+import { loadMyClassTracks, teachesTrack } from '../../lib/myTracks'
+import { teachState } from '../../lib/teachState'
+import { PubPill } from '../../lib/topicParts'
+import { TrackName } from '../../components/TrackName'
+import { PageFrame } from '../../components/PageFrame'
 import { itemKey } from '../ppct/school'
 import { schoolYear } from '../department/Governance'
 import { useEscBack } from '../../components/DetailHead'
+import '../../styles/ppct.css'
 import '../../styles/teach.css'
 
 type Session = { id: string; class_id: string; title: string; pin: string; status: string; topic_id: string | null; current_slide: number; started_at: string; classes?: { name: string } | null }
 type Student = { id: string; full_name: string }
 type Borrow = { id: string; title: string; items: string | null; item_list: { name: string; qty: number }[]; status: string; on_date: string }
-type TodayEntry = { id: string; subject: string; kind: string; class_id: string; classes: { name: string } | null; period_configs: { name: string; starts_at: string } | null; stem_rooms: { name: string } | null }
+type TodayEntry = { id: string; year_id: string | null; subject: string; kind: string; class_id: string; classes: { name: string } | null; period_configs: { name: string; starts_at: string } | null; stem_rooms: { name: string } | null }
 
 const todayWeekday = () => { const d = new Date().getDay(); return d === 0 ? 0 : d + 1 }
 const localDate = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) }
@@ -25,37 +33,78 @@ const loadLive = async (teacherId: string) => ((await supabase.from('class_sessi
 /** Link trong mã QR: học sinh quét, đăng nhập (nếu chưa) là vào thẳng tiết học */
 export const joinUrl = (pin: string) => `${location.origin}/?pin=${pin}`
 
-// Giáo dục STEM (giáo viên): tiết dạy hôm nay, tiết đang mở, nút Dạy trên lớp
-export function TeacherClassroom({ teacherId }: TProps) {
+type Week = { it: PlanItem; b: LivePlan; classes: { id: string; name: string }[] }
+/** Chủ đề dạy trong tuần này của các lớp được phân công, theo phân phối đang dùng của trường (cùng cách tính với Phân phối của tôi) */
+function useMyWeek(teacherId: string | null, orgId: string | null) {
+  const [d, setD] = useState<{ now: number; rows: Week[]; taught: OrgTaught[]; topics: Map<string, ProgramTopic> } | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    if (!teacherId || !orgId) return
+    let off = false
+    ;(async () => {
+      const y = schoolYear()
+      const [plans, w1, mine, cls, frame] = await Promise.all([loadLivePlans(y, orgId), orgWeek1(orgId, y), loadMyClassTracks(teacherId),
+        supabase.from('classes').select('id, name, grade').eq('org_id', orgId).order('name'), loadFrame()])
+      const now = Math.floor((Date.now() - (w1 ?? new Date(`${y.slice(0, 4)}-09-05T00:00:00`)).getTime()) / (7 * 86400000)) + 1
+      const mineCls = ((cls.data ?? []) as { id: string; name: string; grade: number }[]).filter(c => mine.has(c.id))
+      const rows = plans.list.flatMap(b => b.items.filter(it => it.week_from <= now && it.week_to >= now)
+        .map(it => ({ it, b, classes: mineCls.filter(c => c.grade === b.plan.grade && liveHas(b, c) && teachesTrack(mine, c.id, it.track_code)) }))).filter(r => r.classes.length)
+      const taught = await loadOrgTaught(plans.list.map(b => b.plan.id))
+      if (off) return
+      if (plans.error) setErr('Chưa tải được phân phối chương trình. Hãy tải lại trang.')
+      setD({ now, rows, taught, topics: new Map(frame.topics.map(t => [t.id, t])) })
+    })()
+    return () => { off = true }
+  }, [teacherId, orgId])
+  useEffect(() => { const f = () => { if (d) loadOrgTaught([...new Set(d.rows.map(r => r.b.plan.id))]).then(taught => setD(x => x && { ...x, taught })) }
+    window.addEventListener(TAUGHT_EVENT, f); return () => window.removeEventListener(TAUGHT_EVENT, f) }, [d])
+  return { d, err }
+}
+
+// Giáo dục STEM (giáo viên, giao diện chuẩn 17/12): tiết đang mở → chủ đề tuần này, nút Dạy ở từng lớp → thời khoá biểu hôm nay (khi có)
+export function TeacherClassroom({ teacherId, orgId, go, year }: TProps & { year?: { id: string } | null }) {
   const teach = useTeach()
-  const [today, setToday] = useState<TodayEntry[] | null>(null)
+  const [today, setToday] = useState<TodayEntry[]>([])
   const [borrows, setBorrows] = useState<Borrow[]>([])
-  const [live, setLive] = useState<Session | null>(null)
+  const [live, setLive] = useState<Session[]>([])
+  const { d, err } = useMyWeek(teacherId, orgId)
   useEffect(() => {
     if (!teacherId) return
-    supabase.from('timetable_entries').select('id, subject, kind, class_id, classes(name), period_configs(name, starts_at), stem_rooms(name)').eq('teacher_id', teacherId).eq('weekday', todayWeekday())
-      .then(({ data }) => setToday(((data as unknown as TodayEntry[]) ?? []).sort((a, b) => (a.period_configs?.starts_at ?? '').localeCompare(b.period_configs?.starts_at ?? ''))))
-    supabase.from('borrow_requests').select('id, title, items, item_list, status, on_date').eq('teacher_id', teacherId).eq('on_date', localDate()).in('status', ['approved', 'lent']).then(({ data }) => setBorrows((data as Borrow[]) ?? []))
-    const look = () => { loadLive(teacherId).then(setLive) }
+    supabase.from('timetable_entries').select('id, subject, kind, class_id, year_id, classes(name), period_configs(name, starts_at), stem_rooms(name)').eq('teacher_id', teacherId).eq('weekday', todayWeekday())
+      .then(({ data }) => setToday(((data as unknown as TodayEntry[]) ?? []).filter(x => !year || !x.year_id || x.year_id === year.id).sort((a, b) => (a.period_configs?.starts_at ?? '').localeCompare(b.period_configs?.starts_at ?? ''))))
+    if (!ONLY_PH1) supabase.from('borrow_requests').select('id, title, items, item_list, status, on_date').eq('teacher_id', teacherId).eq('on_date', localDate()).in('status', ['approved', 'lent']).then(({ data }) => setBorrows((data as Borrow[]) ?? []))
+    const look = () => { supabase.from('class_sessions').select(SES_COLS).eq('teacher_id', teacherId).eq('status', 'live').order('started_at', { ascending: false }).then(({ data }) => setLive((data ?? []) as unknown as Session[])) }
     look(); window.addEventListener('kdi-teach-closed', look); return () => window.removeEventListener('kdi-teach-closed', look)
-  }, [teacherId])
-  if (!teacherId) return <NoTeacher />
-  return <div className="twocol">
+  }, [teacherId, year?.id])
+  if (!teacherId) return <PageFrame><NoTeacher /></PageFrame>
+  const liveOf = (cls: string, topic?: string) => live.find(l => l.class_id === cls && (!topic || l.topic_id === topic))
+  const since = (iso: string) => { const x = new Date(iso); return x.toDateString() === new Date().toDateString() ? `mở lúc ${fmtHM(x)}` : `mở từ ${fmtDateTime(iso)}` }
+  return <div className="sthome">
+    {live.map(l => <div key={l.id} className="panel stlive"><span className="pill good">Đang có tiết</span><span className="tcliveinfo"><b>{l.title}</b><span className="sub">{l.classes?.name} · {since(l.started_at)}</span></span>
+      <span className="tccode" title="Mã học sinh nhập để vào lớp">Mã <b>{l.pin.slice(0, 3)} {l.pin.slice(3)}</b></span>
+      <button type="button" className="primary" onClick={() => teach?.({ sessionId: l.id })}>Vào tiết</button></div>)}
     <div className="panel">
-      <h3>Tiết dạy hôm nay</h3>
-      {live && <button className="todo hi" type="button" onClick={() => teach?.({ sessionId: live.id })}><span><b>Đang mở: {live.title}</b><br /><small>{live.classes?.name}</small></span><small>Vào tiết</small></button>}
-      {!today ? <small>Đang tải…</small> : today.length === 0 && <small>Hôm nay không có tiết trong thời khoá biểu.</small>}
-      {today?.map(t => (
-        <button key={t.id} className="todo" type="button" onClick={() => teach?.({ classId: t.class_id })}>
-          <span><b>{t.period_configs?.name}</b> · {t.subject}{t.kind === 'stem' && <span className="badge">STEM</span>}<br />
-            <small>{t.classes?.name}{t.stem_rooms ? ` · ${t.stem_rooms.name}` : ''}</small></span>
-          <small>Dạy trên lớp</small>
-        </button>
-      ))}
-      <div className="tools" style={{ marginTop: 10 }}><button type="button" className="primary" onClick={() => teach?.({})}>Dạy trên lớp</button></div>
+      <div className="bar"><h3>Tuần này dạy gì{d && d.now > 0 && ` · Tuần ${d.now}`}</h3><span className="tools"><button type="button" className="linkbtn" onClick={() => go?.('Phân phối chương trình')}>Phân phối chương trình ›</button>
+        <button type="button" className="primary" onClick={() => teach?.({})}>Dạy trên lớp</button></span></div>
+      {err ? <p className="msg" role="alert">{err}</p> : !d ? <p className="sub">Đang tải…</p>
+        : !d.rows.length ? <p className="sub">Tuần này chưa có chủ đề nào trong phân phối của các lớp bạn dạy. Bấm Dạy trên lớp để mở lớp với bài giảng của bạn.</p>
+        : <div className="pp-tgrid">{d.rows.map(r => { const t = d.topics.get(r.it.topic_id)
+          return <section key={r.b.plan.id + itemKey(r.it)} className="panel pp-tcard">
+            <small className="sub"><TrackName code={r.it.track_code} /></small>
+            <div className="pp-tnrow"><b className="pp-tname" title={t?.title}>{t?.title ?? '(chủ đề)'}</b>{t && !t.released && <PubPill t={t} />}</div>
+            <span className="sub">{r.it.week_from === r.it.week_to ? `Tuần ${r.it.week_from}` : `Tuần ${r.it.week_from}–${r.it.week_to}`} · {r.it.periods} tiết</span>
+            <div className="pp-tcls">{r.classes.map(c => { const done = d.taught.some(x => x.plan_id === r.b.plan.id && x.class_id === c.id && itemKey(x) === itemKey(r.it)), [st, tone] = teachState(done, r.it.week_from, r.it.week_to, d.now), on = liveOf(c.id, r.it.topic_id)
+              return <div key={c.id} className="pp-tcl"><b>{c.name}</b><span className={'pp-pill ' + tone}>{st}</span><span className="pp-tact">
+                {on ? <button type="button" className="pp-sm" onClick={() => teach?.({ sessionId: on.id })}>Vào tiết</button>
+                  : t?.released && !done && <button type="button" className="pp-sm" title="Mở lớp và chiếu bài giảng của chủ đề" onClick={() => teach?.({ topicId: t.id, topicTitle: t.title, classId: c.id })}>Dạy</button>}</span></div> })}</div>
+          </section> })}</div>}
     </div>
+    {today.length > 0 && <div className="panel"><div className="bar"><h3>Thời khoá biểu hôm nay</h3></div>
+      <div className="aslist">{today.map(t => { const on = liveOf(t.class_id); return <button key={t.id} type="button" className="asrow" onClick={() => teach?.(on ? { sessionId: on.id } : { classId: t.class_id })}>
+        <span className="asname"><b>{[t.period_configs?.name, t.classes?.name].filter(Boolean).join(' · ')}</b><small>{[t.subject, t.stem_rooms?.name].filter(Boolean).join(' · ')}</small></span>
+        <span className="asdue">{t.period_configs?.starts_at?.slice(0, 5)}</span>{on ? <span className="pill good">Đang có tiết</span> : t.kind === 'stem' ? <span className="pill info">STEM</span> : <span />}<span className="asgo" aria-hidden="true">›</span></button> })}</div></div>}
     {/* Mượn thiết bị thuộc phân hệ 3: site xem thử chỉ phân hệ 1 không có */}
-    {!ONLY_PH1 && <div className="panel"><h3>Thiết bị mượn hôm nay</h3><BorrowList items={borrows} /></div>}
+    {!ONLY_PH1 && borrows.length > 0 && <div className="panel"><div className="bar"><h3>Thiết bị mượn hôm nay</h3></div><BorrowList items={borrows} /></div>}
   </div>
 }
 

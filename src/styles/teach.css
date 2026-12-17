@@ -38,3 +38,7 @@
 .studentlive .slide{aspect-ratio:auto;min-height:52vh;max-height:none}
 /* Nút Dạy trên lớp ở mục Bài giảng của chủ đề */
 .main .tcteach{flex:none;height:calc(28px * var(--fz,1));padding:0 10px;font-size:calc(12.5px * var(--fz,1))}
+/* Màn Giáo dục STEM của giáo viên (17/12): dải Đang có tiết */
+.tcliveinfo{flex:1 1 calc(200px * var(--fz,1));min-width:0;display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap}.main .tcliveinfo .sub{margin:0}.main .stlive .tcliveinfo b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tccode{color:var(--muted);white-space:nowrap;font-size:calc(13px * var(--fz,1))}.main .stlive .tccode b{font-size:calc(17px * var(--fz,1));letter-spacing:1px;color:var(--primary);margin-left:4px}
+.sthome .bar .tools{margin:0;align-items:center}.main .sthome .pp-tcard{min-height:0}.main .sthome .pp-tcard .sub{margin:0}.sthome .pp-tcl>b{white-space:nowrap}.sthome .pp-tgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(300px * var(--fz,1))),1fr));margin:0}

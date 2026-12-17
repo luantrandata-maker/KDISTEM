@@ -103,3 +103,17 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 - [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Báo cáo đào tạo, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM, Đào tạo của tôi; học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
 - [ ] Lịch học của học sinh trên điện thoại: cột ngày quá hẹp, nên có dạng xem theo ngày.
+
+## Tài khoản: đặt lại mật khẩu (ghi ngày 17/12/2026)
+
+**Hiện trạng**
+- Tài khoản **mã** (không email): chỉ người có quyền quản lý tài khoản của trường (quản trị trường, hoặc vai trò được chỉnh sửa Tài khoản) bấm **Đặt lại mật khẩu** ở *Tài khoản › Tài khoản học sinh, giáo viên* (`CodeAccounts.tsx` → hàm máy chủ `school-accounts`, `account_reset_target`). Mật khẩu mới hiện một lần, lần đăng nhập sau phải đổi.
+- Tài khoản **email**: người dùng tự làm bằng "Quên mật khẩu?" ở màn đăng nhập. Trường không đặt lại được, `account_reset_target` chặn để trường không chiếm được tài khoản gắn với email riêng.
+
+**Việc cần làm (đã đề nghị, chưa chốt)**
+- [ ] Nút **Gửi thư đặt lại mật khẩu** ở dòng tài khoản email: thư gửi tới email của người đó (`resetPasswordForEmail`), trường không thấy mật khẩu. Giữ nguyên chặn ở `account_reset_target`.
+- [ ] **Giáo viên chủ nhiệm** đặt lại mật khẩu tài khoản mã của học sinh **lớp mình** (`classes.homeroom_teacher_id`): thêm điều kiện ở `account_reset_target` (chỉ `student`, chỉ lớp mình), vẫn ghi nhật ký, thêm phép thử quyền, thêm chỗ bấm ở cổng Giáo viên.
+- [ ] Người dùng mất luôn hộp thư: chưa có cách xử lý trên giao diện, KDI phải làm trong trang quản trị Supabase.
+
+**Trước khi nhiều trường dùng thật**
+- [ ] Kiểm tra đã cài máy chủ thư riêng (SMTP) ở Supabase chưa: máy chủ thư mặc định chỉ gửi vài thư mỗi giờ (README, *Cấu hình Supabase cho đăng nhập và lời mời*).

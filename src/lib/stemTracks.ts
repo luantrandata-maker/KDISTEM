@@ -42,7 +42,7 @@ export const weekModeOf = (t?: StemTrack): WeekMode => t?.week_mode ?? (t?.schoo
 
 export const STEM_LEVELS: [StemLevel, string][] = [['mamnon', 'Mầm non'], ['tieuhoc', 'Tiểu học'], ['thcs', 'THCS'], ['thpt', 'THPT'], ['thpt_nghe', 'THPT Nghề']]
 export const STEM_LEVEL_NAME = Object.fromEntries(STEM_LEVELS) as Record<StemLevel, string>
-export const EDU_ACTIVITIES: [EduActivity, string][] = [['', 'Chưa chọn'], ['chinh_khoa', 'Chính khóa'], ['tang_cuong', 'Tăng cường'], ['theo_nhu_cau', 'Theo nhu cầu']]
+export const EDU_ACTIVITIES: [EduActivity, string][] = [['', 'Chưa chọn'], ['chinh_khoa', 'Chính khoá'], ['tang_cuong', 'Tăng cường'], ['theo_nhu_cau', 'Theo nhu cầu']]
 export const EDU_ACTIVITY_NAME = Object.fromEntries(EDU_ACTIVITIES) as Record<EduActivity, string>
 export const SCHEDULE_MODES: [ScheduleMode, string][] = [
   ['subject', 'Dạy trong tiết môn học (thay bài SGK)'], ['timetable', 'Xếp vào thời khóa biểu (tiết riêng)'], ['register', 'Học sinh đăng ký, xếp lớp riêng']]

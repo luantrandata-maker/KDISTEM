@@ -5510,6 +5510,42 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .main .stitem{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:7px;height:auto;width:100%;white-space:normal}.main .stitem.on{background:#e8f0fe}
 .stitem>svg{flex:none}.stitem>span{display:grid;min-width:0}.stitem b{font-weight:600}.stdetail{white-space:pre-wrap;margin:8px 0 0}.main .stback{display:none}
 @media (max-width:760px){.stview{grid-template-columns:minmax(0,1fr)}.stview:not(.picked) .stbody,.stview.picked .stlist{display:none}.main .stview.picked .stback{display:inline-flex;margin-bottom:8px}.main .stitem,.main .stitem.on{background:var(--surface);border:1px solid var(--line)}.sttools input{width:100%}}
+/* Giao, nộp, chấm phiếu học tập (231). Khung bài làm của học sinh */
+.wkbox{display:grid;gap:10px;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--surface);min-width:0;font-size:calc(13.5px * var(--fz,1))}.wkbox+.wkbox{margin-top:8px}
+.wkbox>*{margin:0;min-width:0}.main .wkbox .sub{margin:0}.wkhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wkhead h4{margin:0;flex:1;min-width:0;font-size:calc(14.5px * var(--fz,1))}
+.wkft{flex:none;background:#eef2f7;border-radius:5px;padding:5px 7px;font-size:calc(11px * var(--fz,1));font-weight:600;color:var(--muted)}
+.wkadd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.wkadd button{display:inline-flex;align-items:center;gap:6px}.wksheet .due{margin-left:auto}
+.wkthumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.wkthumb{position:relative;min-width:0}
+.wkthumb>a{display:block;height:130px;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--soft)}.wkthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.wkthumb>a{text-decoration:none}.wkpdf{display:grid;place-content:center;justify-items:center;gap:6px;height:100%;padding:8px;color:var(--muted)}.wkpdf small{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;text-align:center}
+.main .wkx{position:absolute;top:4px;right:4px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(20,31,50,.82);color:#fff;display:grid;place-items:center}
+.wkno{position:absolute;top:6px;right:6px;min-width:20px;padding:0 6px;border-radius:999px;background:rgba(20,31,50,.82);color:#fff;font:600 calc(12px * var(--fz,1))/20px inherit;font-style:normal;text-align:center}
+.wkbox textarea,.wkbox input[type=url]{width:100%;box-sizing:border-box}.main .wkgo{width:100%;justify-content:center;min-height:40px}
+.wkscore{font-size:calc(34px * var(--fz,1));font-weight:700;color:var(--primary);line-height:1}.wkscore small{font-size:calc(15px * var(--fz,1));color:var(--muted);font-weight:600}.wkfb{background:var(--soft);border-radius:6px;padding:8px 10px}
+.wktext{white-space:pre-wrap;background:var(--soft);border-radius:6px;padding:8px 10px;overflow-wrap:anywhere}.stitem>.pill{flex:none;margin-left:auto}
+/* Màn chấm: danh sách học sinh · bài nộp · điểm; có tiêu chí thì phần chấm xuống dưới bài nộp */
+.gbgrid{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr) minmax(210px,270px);gap:12px;align-items:start;margin-top:8px;font-size:calc(13.5px * var(--fz,1))}
+.gbgrid.rub{grid-template-columns:minmax(200px,260px) minmax(0,1fr)}.gbgrid.rub .gbform{grid-column:2}.gbgrid.rub .gblist{grid-row:1/3}
+.gblist,.gbwork{border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0}.gblist{padding:4px;max-height:calc(100vh - 190px);overflow:auto}
+.main .gblist>button{display:flex;align-items:center;gap:8px;width:100%;height:auto;min-height:calc(38px * var(--fz,1));border:0;background:none;text-align:left;padding:5px 8px;border-radius:6px}.main .gblist>button:hover{background:var(--soft)}.main .gblist>button.on{background:#e8f0fe}
+.gblist span{flex:1;min-width:0;display:grid}.gblist b,.gblist small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.main .gblist small{font-weight:400;margin:0;display:block}.gblist .pill{flex:none;font-style:normal;margin:0}
+.gbwork{padding:10px 12px;display:grid;gap:8px}.gbinfo{display:flex;gap:8px;align-items:center}.main .gbwork .sub{margin:0}.gbnone{min-height:240px;display:grid;place-items:center}
+.gbview{border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#eef2f7;display:flex;flex-direction:column}.gbbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.gbtools{display:flex;gap:6px}.main .gbtools button{display:inline-flex;align-items:center;justify-content:center;gap:5px}.main .gbtools .iconbtn{padding:0}.gbload{padding:24px}
+.gbimg{height:calc(100vh - 300px);min-height:320px;container-type:size;overflow:auto;display:grid;place-items:center}.gbview:fullscreen .gbimg{height:auto;flex:1}
+.gbimg img{max-width:100cqw;max-height:100cqh;object-fit:contain;cursor:zoom-in;display:block}.gbimg img[data-turn="90"],.gbimg img[data-turn="270"]{max-width:100cqh;max-height:100cqw}
+.gbimg img[data-turn="90"]{transform:rotate(90deg)}.gbimg img[data-turn="180"]{transform:rotate(180deg)}.gbimg img[data-turn="270"]{transform:rotate(270deg)}
+.gbimg.big{place-items:start}.gbimg.big img{max-width:none;max-height:none;width:200cqw;cursor:zoom-out}.gbimg.big img[data-turn="90"],.gbimg.big img[data-turn="270"]{margin:auto}
+.gbform{display:grid;gap:10px;min-width:0}.gbform .field{margin:0}.gbform textarea{width:100%;box-sizing:border-box}.gbscore{display:flex;align-items:center;gap:8px}.main .gbscore input{width:90px;height:calc(40px * var(--fz,1));font-size:calc(20px * var(--fz,1));font-weight:700}
+.gbacts{display:grid;gap:8px}.gbgrid.rub .gbacts{display:flex}.main .gbacts button{min-height:calc(36px * var(--fz,1));justify-content:center}.main .gbform .sub,.gbform .msg{margin:0}
+@media (max-width:1000px){.gbgrid,.gbgrid.rub{grid-template-columns:minmax(0,1fr)}.gbgrid.rub .gbform,.gbgrid.rub .gblist{grid-column:auto;grid-row:auto}.gblist{max-height:210px}.gbimg{height:60vh}.gbform{order:3}}
+/* Phiếu học tập của chủ đề ở cổng Giáo viên: bảng phiếu đã giao */
+.shrow .pill{margin:0 0 0 6px}.shwrap{font-size:calc(13px * var(--fz,1))}.shrow{display:grid;grid-template-columns:minmax(0,1fr) 120px 150px 100px 118px;gap:10px;align-items:center;padding:6px 10px;min-height:calc(34px * var(--fz,1));box-sizing:border-box}
+.shhead{background:#e9eef5;font-weight:600;border-radius:5px}.shitem{border-bottom:1px solid var(--line)}.shname{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}.shname .linkbtn{text-align:left;white-space:normal;font-weight:600}.shname .tcft{margin:0}.shact{text-align:right}.main .shwrap .sub{margin:0}.main .shwrap .tcdetail{padding:0 10px 8px}
+.shform{display:grid;gap:12px;max-width:560px}.shform>*{margin:0}.shform .field{margin:0}.shform .segmented{margin:0;width:fit-content}.shform textarea,.shform input{width:100%;box-sizing:border-box}.shpick{display:flex;align-items:center;gap:8px}.shbtns{display:flex;justify-content:flex-end;gap:8px}
+.main .shform .segmented button.on{background:var(--primary);color:#fff}
+.tcsecs{container-type:inline-size}
+@container (max-width:640px){.shrow.shhead{display:none}.shrow{display:flex;flex-wrap:wrap;gap:4px 14px;min-height:0}.shname{flex:1 1 calc(100% - 130px)}.shact{flex:none}.shrow:has(>.shact:empty)>.shname{flex-basis:100%}.shact:empty,.shname:empty,.shrow.none>[data-l]{display:none}.shrow>[data-l]{order:2}.shname+[data-l]{min-width:70px}.shrow>[data-l="Hạn nộp"]:not(:empty)::before{content:"Hạn ";color:var(--muted)}.shrow>[data-l="Đã nộp"]::before{content:"Đã nộp ";color:var(--muted)}}
 /* BarRows có nút › mở chi tiết (16/12): thêm một cột cuối */
 .dash-bars.more{grid-template-columns:max-content minmax(60px,1fr) max-content max-content max-content}
 .dash-bars.more>.dash-br{grid-column:1/-2}

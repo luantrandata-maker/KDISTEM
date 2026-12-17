@@ -18,8 +18,10 @@ export function fileKind(name: string): FileKind {
   return 'other'
 }
 
-export function FileViewer({ path, name, allowDownload, onDone, onPdf }: {
-  path: string; name: string; allowDownload: boolean
+export function FileViewer({ path, src, name, allowDownload, onDone, onPdf }: {
+  path: string
+  /** Liên kết đã ký sẵn của tệp ở kho khác (vd. bài nộp, 231); không có thì mở từ learning-files */
+  src?: string; name: string; allowDownload: boolean
   /** Đã xem hết: PDF tới trang cuối, ảnh khi mở, video xem tới cuối */
   onDone?: () => void
   onPdf?: (s: PdfState) => void
@@ -32,6 +34,7 @@ export function FileViewer({ path, name, allowDownload, onDone, onPdf }: {
   useEffect(() => {
     setUrl(null); setErr(''); setPdf(null); sent.current = false
     if (kind === 'office' || kind === 'other') return
+    if (src) { setUrl(src); return }
     fileUrl(path).then(u => (u ? setUrl(u) : setErr('Không mở được tệp (không có quyền hoặc tệp đã bị xoá).')))
   }, [path])
   useEffect(() => { if (kind === 'image' && url) done() }, [url])

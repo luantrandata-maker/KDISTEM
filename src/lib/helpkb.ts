@@ -41,7 +41,7 @@ export const FAQ: Faq[] = [
   { id: 'attendance-missing', cat: 'Giảng dạy', q: 'Không thấy tiết dạy để điểm danh', portals: ['teacher', 'school_admin'], keys: 'không thấy tiết thời khoá biểu buổi dạy trống',
     a: 'Tiết dạy được sinh từ **Thời khóa biểu** của trường. Nếu trống: kiểm tra đúng ngày / học kỳ, ngày đó có phải ngày nghỉ, và quản trị trường đã xếp thời khoá biểu, phân công giảng dạy cho bạn chưa.' },
   { id: 'assignment', cat: 'Giảng dạy', q: 'Giao bài tập và chấm bài', portals: ['teacher'], keys: 'bài tập giao bài chấm bài nộp bài',
-    a: 'Vào **"Bài tập"** → tạo bài, chọn lớp, hạn nộp, (tuỳ chọn) mẫu tiêu chí. Học sinh nộp trong cổng học sinh. Chấm ở **"Chấm bài"**; chấm theo tiêu chí có gắn năng lực sẽ tự cập nhật **"Năng lực học sinh"**.' },
+    a: 'Vào **"Bài tập"** → tạo bài, chọn lớp, hạn nộp, (tuỳ chọn) mẫu tiêu chí. Phiếu học tập của KDI: mở chủ đề ở **"Học liệu"** → mục Phiếu học tập → **Giao cho lớp**. Học sinh chụp ảnh hoặc chọn PDF để nộp trong cổng học sinh. Chấm ở **"Chấm bài"**; chấm theo tiêu chí có gắn năng lực sẽ tự cập nhật **"Năng lực học sinh"**.' },
   { id: 'competency', cat: 'Giảng dạy', q: 'Xem năng lực học sinh theo lớp', portals: ['teacher', 'school_admin'], keys: 'năng lực m1 m4 đánh giá',
     a: 'Vào **"Năng lực học sinh"**, chọn **Khối** rồi **Lớp**. Mức M1–M4 là trung bình các bài đã chấm theo tiêu chí có gắn năng lực; bấm tên học sinh để xem hồ sơ. Có nút Xuất Excel.' },
   { id: 'elearning', cat: 'Giảng dạy', q: 'Tạo đề luyện / khoá học e-learning', portals: ['teacher', 'school_admin', 'department', 'platform'], keys: 'đề luyện luyện thi e-learning khoá học ngân hàng câu hỏi trắc nghiệm',

@@ -89,8 +89,15 @@ Deno.serve(async req => {
   }
   if (body.action === 'erase') {
     if (kind !== 'student' || !body.id) return json({ error: 'Chỉ xoá dữ liệu học sinh' }, 400)
+    // 231: ảnh / tệp bài nộp của học sinh; đọc danh sách trước vì student_erase xoá luôn danh sách này
+    const { data: subs } = await admin.from('submissions').select('files').eq('student_id', body.id)
     const { data: uid, error } = await asUser.rpc('student_erase', { p_student: body.id, p_reason: body.reason ?? '' })
     if (error) return json({ error: error.message, code: error.code }, error.code === '42501' ? 403 : 400)
+    const paths = ((subs ?? []) as { files: { path: string }[] | null }[]).flatMap(x => (x.files ?? []).map(f => f.path))
+    if (paths.length) {
+      const { error: fe } = await admin.storage.from('submission-files').remove(paths)
+      if (fe) console.error('Chưa xoá được tệp bài nộp', body.id, fe.message)   // không ai mở được nữa vì bài nộp đã gỡ danh sách tệp
+    }
     if (!uid) return json({ ok: true, account: false })
     const { data: dom } = await admin.rpc('login_domain')
     const { error: ue } = await admin.auth.admin.updateUserById(uid as string, {

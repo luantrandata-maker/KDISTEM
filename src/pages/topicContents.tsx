@@ -2,6 +2,7 @@ import { Icon } from '../components/Icon'
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTeach } from '../lib/teach'
+import { SheetAssign } from './teacher/SheetAssign'
 import { supabase } from '../lib/supabase'
 import { FILE_BUCKET, MAX_FILE_MB, fileUrl, openFile, uploadLearningFile } from '../lib/files'
 import { readKitFile, type KitDraft, type KitStep } from '../lib/kitImport'
@@ -345,10 +346,13 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     if (l.length === 1) return l[0].title
     return `${l.length} bản`
   }
+  const fileTag = (i: TopicItem) => i.file_path ? FTAG[ext(i.file_name ?? i.file_path)] ?? ext(i.file_name ?? i.file_path).toUpperCase() : i.url ? 'LINK' : ''
+  const partList = (i: TopicItem) => !!i.content?.parts?.length && <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>{i.content.parts.map((x, k) => <section key={k}>
+    {x.title && <h4 style={{ margin: '0 0 4px' }}>{x.title}</h4>}<p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{x.body}</p></section>)}</div>
   const itemCard = (i: TopicItem) => {
     const file = !!(i.file_path || i.url)
     const icon = i.exam_id ? '📝' : i.file_path ? ({ docx: '📄', doc: '📄', pptx: '📊', ppt: '📊', pdf: '📕' } as Record<string, string>)[ext(i.file_name)] ?? '📎' : i.url ? '🔗' : '📋'
-    const tag = i.file_path ? FTAG[ext(i.file_name ?? i.file_path)] ?? ext(i.file_name ?? i.file_path).toUpperCase() : i.url ? 'LINK' : ''
+    const tag = fileTag(i)
     const meta = [i.exam_id ? 'Đề có sẵn' : '', i.file_name, !i.file_name && i.url ? i.url.replace(/^https?:\/\//, '') : '', i.content?.slides?.length ? `${i.content.slides.length} slide` : '', i.content?.parts?.length ? `${i.content.parts.length} phần` : ''].filter(Boolean).join(' · ')
       || (!file && !i.detail && !i.content?.steps?.length && i.kind !== 'material' ? 'Chưa gắn tệp hoặc link' : '')   // 16/12: mục chỉ có tên thì báo rõ, không để người xem tưởng bấm được
     const menu = !ed ? [] : [...(i.file_path ? [{ label: 'Tải về', onClick: () => openFile(i.file_path!) }] : []),
@@ -368,8 +372,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
         : <>{card}{i.detail && <p className="sub tcdetail">{i.detail}</p>}</>}
       {i.exam_id && <ExamView id={i.exam_id} />}
       {!plan && !!i.content?.steps?.length && <StepList steps={i.content.steps} />}
-      {!!i.content?.parts?.length && <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>{i.content.parts.map((x, k) => <section key={k}>
-        {x.title && <h4 style={{ margin: '0 0 4px' }}>{x.title}</h4>}<p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{x.body}</p></section>)}</div>}
+      {partList(i)}
       {!!i.content?.slides?.length && !i.file_path && <ol className="sub" style={{ paddingLeft: 20 }}>{i.content.slides.map((s, k) => <li key={k}>{s}</li>)}</ol>}
     </div>
   }
@@ -532,6 +535,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                   {showIl && <LessonShow title={showIl.title} ct={showIl.program} lesson={asLesson(showIl.content?.lesson)!} onClose={() => setShowIl(null)} />}</div>
                 : !l.length ? <p className="tcempty">Chưa có {k.label.toLowerCase()}.{ed ? ' Bấm ＋ để thêm.' : ''}{k.key === 'plan' && ed ? ' Có sẵn giáo án Word thì bấm ⋮ → Tách từ giáo án Word để tự lấy hoạt động, vật tư, link học liệu.' : ''}{k.key === 'material' && ed && !planFile ? ' Hoặc tách giáo án Word ở mục Kế hoạch giảng dạy để lấy vật tư tự động.' : ''}</p>
                 : k.key === 'material' ? materialTable(l)
+                : k.key === 'worksheet' && teach && !admin ? <SheetAssign items={l} grade={t.grade} track={mod?.track_code} tag={fileTag} onOpen={openItem} extra={partList} />
                 : <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}</div>}
             </section> })}
         </div>

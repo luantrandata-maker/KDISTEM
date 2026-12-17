@@ -4397,9 +4397,10 @@ table.colfit :is(th,td),table.colfit :is(th,td) *{white-space:normal!important;o
 
 /* Đầu trang gọn: thấp 46px, nút nhỏ, tên và vai trò tài khoản trên một dòng */
 .top{height:46px;gap:10px;padding:0 16px}
-.top .crumb{font-size:calc(13px * var(--fz,1));gap:6px}
-.top .crumb b{font-size:calc(15px * var(--fz,1))}
-.top .crumbhome{padding:4px}
+/* Tên trang trên thanh trên cùng (chốt cách hiện 17/12): tên nhóm 14px, tên trang 17px, thẳng chân chữ */
+.top .crumb{font-size:calc(14px * var(--fz,1));gap:6px;align-items:baseline}
+.top .crumb b{font-size:calc(17px * var(--fz,1))}.top .crumb .crumbmid{flex-shrink:99}   /* hẹp thì tên nhóm co trước, giữ đủ tên trang */
+.top .crumbhome{padding:4px;align-self:center}
 .top .user{gap:6px}
 .top .user .bellbtn{width:30px;height:30px}
 .top .user .bellbtn svg{width:16px;height:16px}

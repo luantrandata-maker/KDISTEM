@@ -816,6 +816,18 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
   const flatTopics = (t: StemTrack, g: number) => topics.filter(x => x.module_id === flatMod(t)?.id && x.grade === g && x.active !== false).sort((a, b) => a.seq - b.seq)
   // Chủ đề chọn được ở một khối: loại chỉ có chủ đề lấy theo khối; loại có học phần lấy theo các học phần đã chọn
   const pickTopics = (t: StemTrack, g: number) => flat(t) ? flatTopics(t, g) : [...new Map(Array.from({ length: nSl(t) }, (_, i) => tps(t.code, g, i + 1)).flat().map(x => [x.id, x])).values()]
+  // Nhóm trong ô chọn chủ đề: theo vị trí học phần (HP1, HP2…); chỉ một nhóm thì không ghi tiêu đề
+  const pickGroups = (t: StemTrack, g: number): { key: string; label: string; list: ProgramTopic[] }[] => {
+    if (flat(t)) return [{ key: 'all', label: '', list: flatTopics(t, g) }]
+    const sl = Array.from({ length: nSl(t) }, (_, i) => ({ i: i + 1, list: tps(t.code, g, i + 1) })).filter(x => x.list.length)
+    const cnt = new Map<string, number>(); sl.forEach(x => x.list.forEach(y => cnt.set(y.id, (cnt.get(y.id) ?? 0) + 1)))
+    const modName = (i: number) => modules.find(m => m.id === draft[dk(t.code, g, i)])?.name ?? ''
+    const out = sl.map(x => ({ key: 'hp' + x.i, label: `Học phần ${x.i} (HP${x.i}) · ${modName(x.i)}`, list: x.list.filter(y => cnt.get(y.id) === 1) }))
+    const shared = [...new Map(sl.flatMap(x => x.list).filter(y => (cnt.get(y.id) ?? 0) > 1).map(y => [y.id, y])).values()].sort((a, b) => a.seq - b.seq)
+    if (shared.length) out.push({ key: 'chung', label: 'Dùng chung (cả HP1 và HP2)', list: shared })
+    const groups = out.filter(x => x.list.length)
+    return groups.length > 1 ? groups : [{ key: 'all', label: '', list: groups[0]?.list ?? [] }]
+  }
   const flatOn = (t: StemTrack, g: number) => pickTopics(t, g).filter(x => !skip.has(x.id))
   const flipTopic = (id: string) => { const s = new Set(skip); if (s.has(id)) s.delete(id); else s.add(id); setSkip(s) }
   const setAll = (t: StemTrack, g: number, on: boolean) => { const s = new Set(skip); pickTopics(t, g).forEach(x => on ? s.delete(x.id) : s.add(x.id)); setSkip(s) }
@@ -978,8 +990,12 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
         <div className="pkfbar"><span className="sub">Đang chọn</span><b className={on.length < all.length ? 'pkfwarn' : undefined}>{on.length} / {all.length}</b>
           <span className="sub">· {on.reduce((x, t) => x + (t.periods || 0), 0)} tiết</span>
           <span style={{ marginLeft: 'auto' }} /><button type="button" onClick={() => setAll(pick.t, pick.g, true)}>Chọn hết</button><button type="button" onClick={() => setAll(pick.t, pick.g, false)}>Bỏ hết</button></div>
-        <div className="pkftopics">{all.map(x => <label key={x.id} className={'pkftp' + (skip.has(x.id) ? '' : ' on')}>
-          <input type="checkbox" checked={!skip.has(x.id)} onChange={() => flipTopic(x.id)} /><span className="sub pkfseq">{x.seq}</span><span className="pkfname">{x.title}</span><span className="sub">{x.periods} tiết</span></label>)}</div>
+        {/* Chia theo học phần như Khung chương trình (17/12): mỗi vị trí học phần một nhóm; chủ đề dùng chung ở nhiều vị trí vào nhóm "Dùng chung" */}
+        {pickGroups(pick.t, pick.g).map(gr => { const n = gr.list.filter(x => !skip.has(x.id))
+          return <div key={gr.key} className="pkfgrp">
+            {gr.label && <div className="pkfgh"><b>{gr.label}</b><span className="sub">· {n.length}/{gr.list.length} chủ đề · {n.reduce((x, t) => x + (t.periods || 0), 0)} tiết</span></div>}
+            <div className="pkftopics">{gr.list.map(x => <label key={x.id} className={'pkftp' + (skip.has(x.id) ? '' : ' on')}>
+              <input type="checkbox" checked={!skip.has(x.id)} onChange={() => flipTopic(x.id)} /><span className="sub pkfseq">{x.seq}</span><span className="pkfname">{x.title}</span><span className="sub">{x.periods} tiết</span></label>)}</div></div> })}
         <p className="sub">Chủ đề bỏ tick sẽ không có trong gói. Bấm Lưu ở form để lưu.</p>
       </Drawer> })()}
     {(() => { const btns = <>

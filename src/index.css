@@ -3994,6 +3994,12 @@ span.lsdact{padding:2px 8px;border-radius:999px;border:1px solid #ddd6fe;white-s
 .pkftp.on { border-color: #bfdbfe; background: #f8fbff; }
 .pkftp:not(.on) .pkfname { color: #94a3b8; text-decoration: line-through; }
 .pkfseq { width: 22px; text-align: right; }
+/* Ô chọn chủ đề của gói (17/12): bỏ lề dưới của .sub để số thứ tự, số tiết thẳng hàng tên; nhóm theo học phần */
+.pkfbar .sub,.pkftp .sub,.pkfgh .sub{margin:0}
+.pkfbar{align-items:baseline}
+.pkfgrp+.pkfgrp{margin-top:14px}
+.drawerbody .pkftopics+p.sub,.drawerbody .pkfgrp+p.sub{margin:10px 0 0}
+.pkfgh{display:flex;align-items:baseline;gap:6px;margin:0 0 6px;padding:6px 10px;border-radius:6px;background:var(--soft,#f4f6fa);font-size:calc(13px * var(--fz,1))}
 .pkfname { flex: 1; }
 
 /* Gói STEM dạng bảng: phân bổ chương trình (hàng = khối, nhóm cột = loại CT) */

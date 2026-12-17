@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { ONLY_PH1 } from '../../lib/nav'
 import { KIND_LABEL, dueLabel, handoff } from '../teacher/common'
 import { SProps, NoStudent, useMe, useTopics, vnDate } from './common'
 import { needsWork, useMyWork } from './Assignments'
@@ -53,6 +54,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
         {stem.rows!.some(x => isNow(x)) ? <div className="stgrid">{stem.rows!.filter(x => isNow(x)).map(x => <StemTopicCard key={x.topic_id + x.week_from + x.track_code} t={x} onOpen={k => { askStemTopic(x, k); go?.('Chủ đề') }} />)}</div>
           : <small>Tuần này lớp em không có chủ đề STEM.</small>}
       </div>}
+      {ONLY_PH1 && stem.rows?.length === 0 && <div className="panel"><small>{stem.err || 'Lớp em chưa có chủ đề STEM trong năm học này.'}</small></div>}
       {hero && (
         <div className="panel herotopic">
           <div>
@@ -67,8 +69,9 @@ export function StudentHome({ studentId, go, year }: SProps) {
           </div>
         </div>
       )}
-      <div className="twocol">
-        <div className="panel">
+      {/* Site xem thử chỉ phân hệ 1: không có Lịch học, Học trước & tự học nên ẩn hai thẻ này */}
+      <div className={ONLY_PH1 ? undefined : 'twocol'}>
+        {!ONLY_PH1 && <div className="panel">
           <div className="bar"><h3>Hôm nay</h3><button className="linkbtn" onClick={() => go?.('Lịch học')}>Lịch học ›</button></div>
           {today.map(s => (
             <div className="roomrow" key={s.id}>
@@ -78,7 +81,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
           ))}
           {stemToday.map(l => <div className="roomrow" key={l.id}><span><b>{l.title}</b><span className="badge">Chủ đề STEM</span><br /><small>{l.stem_rooms?.name}</small></span><small>{l.minutes} phút</small></div>)}
           {today.length + stemToday.length === 0 && <small>Hôm nay không có tiết học.</small>}
-        </div>
+        </div>}
         <div className="panel">
           <div className="bar"><h3>Bài tập cần làm · {todo.length}</h3><button className="linkbtn" onClick={() => go?.('Bài tập')}>Xem tất cả ›</button></div>
           {todo.slice(0, 5).map(a => {
@@ -91,7 +94,7 @@ export function StudentHome({ studentId, go, year }: SProps) {
           })}
           {todo.length === 0 && <small>Em đã hoàn thành tất cả bài tập.</small>}
         </div>
-        {ss.items.length > 0 && <div className="panel">
+        {!ONLY_PH1 && ss.items.length > 0 && <div className="panel">
           <div className="bar"><h3>Học trước & tự học · {ss.todo.length}</h3><button className="linkbtn" onClick={() => go?.('Học trước & tự học')}>Xem tất cả ›</button></div>
           {ss.todo.slice(0, 5).map(i => {
             const d = dueLabel(i.due_at)

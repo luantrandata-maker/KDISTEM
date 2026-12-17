@@ -28,8 +28,8 @@ type EditForm = { acc: string; roles: string[]; link: string }
 type State = 'code' | 'mail' | 'wait' | 'none' | 'miss'
 type Row = { id: string; name: string; login: string; roles: string[]; rank: number; state: State; person?: Person; acc?: Acc; inv?: Invite }
 
-// Vai trò của cơ quan quản lý / nhà cung cấp: không gán trong trường
-const AUTHORITY = ['ministry', 'province', 'department', 'district', 'provider']
+// Vai trò của KDI, cơ quan quản lý, nhà cung cấp: không gán trong trường (máy chủ cũng chặn, role_fits_org)
+const AUTHORITY = ['platform_admin', 'ministry', 'province', 'department', 'district', 'provider']
 // Thứ tự trong bảng và ô lọc Vai trò: lãnh đạo, quản trị trước, giáo viên sau
 const ORDER = ['principal', 'it_admin', 'office_staff', '*', 'subject_lead', 'teacher', 'judge', 'student', 'parent']
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/

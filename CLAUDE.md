@@ -16,7 +16,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 
 ## 1. Khung trang
 - Mỗi trang dùng `PageFrame` / `FramedTabs`: thanh trên cùng chỉ ghi tên màn (chốt 17/12: không nút nhà, không tên phân hệ, không thêm "›" khi mở chi tiết; đang mở chi tiết thì bấm tên màn để về danh sách), một khung trắng chứa hàng tab + nội dung. Không tự vẽ tiêu đề trang, không thêm dòng mô tả / hướng dẫn dưới tiêu đề.
-- **Tên trang chỉ ở thanh trên cùng** (chốt 17/12): tên nhóm 14px xám, tên trang 17px đậm, thẳng chân chữ; điện thoại 16px, chỉ tên trang. Màn cũ cũng đã ẩn tiêu đề lớn (CSS `main>.pagehead>h1`); trang chi tiết (có nút ←) vẫn hiện tên của nó.
+- **Tên trang chỉ ở thanh trên cùng** (chốt 17/12): chỉ tên trang, 17px đậm (điện thoại 16px); tên nhóm không hiện nữa (17/12), rê chuột vào tên trang thấy "nhóm › trang". Màn cũ cũng đã ẩn tiêu đề lớn (CSS `main>.pagehead>h1`); trang chi tiết (có nút ←) vẫn hiện tên của nó.
 - Nhiều màn con trong một mục → tab (`FramedTabs`, hoặc `TabbedPages actsInRow` cho tab con). Tab con thẳng hàng tab cha. Hàng tab con (`subtabsrow`) cao cố định bằng hàng có nút, nên đổi tab có / không có nút bên phải thì nội dung không nhảy.
 - Bảng / thẻ trong khung trang cách mép khung 12px, bảng có viền bo riêng (chốt 15/12, CSS chung `.pfbody>.ttpro>.ttfill`).
 - Khoảng cách gọn: lề trang đều 6px (trên, trái, phải, dưới; chốt 11/12), khoảng giữa các khối 8px, thanh công cụ cao 32px. Không thêm `style={{ margin… }}` riêng lẻ, dùng class có sẵn.

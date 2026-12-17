@@ -98,7 +98,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Khi giáo viên cần: lấy về soạn thêm cả bài giảng KDI dạng tệp PowerPoint / PDF, link (hiện chỉ chép được bài giảng tương tác).
 - [x] (17/12, 232) Bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) hiện ở màn Chủ đề của học sinh.
 - [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
-- [ ] Học liệu chủ đề nối sang E-learning (đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
+- [x] (17/12, 234) Giáo viên giao Bài kiểm tra của chủ đề cho lớp: đề có sẵn làm trên máy, máy chấm; đề dạng tệp nộp ảnh / PDF.
+- [ ] Ngân hàng câu hỏi có câu tự luận (hiện chỉ trắc nghiệm, đúng / sai) để đề làm trên máy có phần tự luận giáo viên chấm.
 - [x] (16/12) Điện thoại (390px): mọi mục menu của 6 vai trò không còn tràn ngang cả trang; Lịch học của học sinh xem theo ngày.
 - [ ] Gói của trường, Tổng quan trường: màn 1024 còn tràn ngang.
 - [ ] Gói JS tải đầu khoảng 2 MB (630 kB nén), tách nhỏ để mở nhanh hơn.

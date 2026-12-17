@@ -5567,6 +5567,12 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .main .shform .segmented button.on{background:var(--primary);color:#fff}
 .tcsecs{container-type:inline-size}
 @container (max-width:640px){.shrow.shhead{display:none}.shrow{display:flex;flex-wrap:wrap;gap:4px 14px;min-height:0}.shname{flex:1 1 calc(100% - 130px)}.shact{flex:none}.shrow:has(>.shact:empty)>.shname{flex-basis:100%}.shact:empty,.shname:empty,.shrow.none>[data-l]{display:none}.shrow>[data-l]{order:2}.shname+[data-l]{min-width:70px}.shrow>[data-l="Hạn nộp"]:not(:empty)::before{content:"Hạn ";color:var(--muted)}.shrow>[data-l="Đã nộp"]::before{content:"Đã nộp ";color:var(--muted)}}
+/* Bài kiểm tra của chủ đề (234): giao, làm trên máy, xem bài làm */
+.shwrap.test .shrow{grid-template-columns:minmax(0,1fr) 110px 130px 70px 100px 118px}.shexam{padding:0 10px 8px}.shexam>summary{cursor:pointer;color:var(--primary);font-weight:500}.shtwo{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}.shform select{width:100%}
+@container (max-width:640px){.shwrap.test .shrow>[data-l="Điểm TB"]::before{content:"Điểm TB ";color:var(--muted)}}
+.testwrap{position:fixed;inset:0;z-index:90;background:var(--bg);overflow:auto;padding:12px}.testwrap>*{margin:0 auto;max-width:1100px}.testwrap .elx-head{top:0}
+.twtries{display:grid;gap:4px}.twtries>div{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}.twtries .linkbtn{margin-left:auto}
+.gbtries{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}.main .gbtries button{display:grid;text-align:left;height:auto;padding:5px 10px}.main .gbtries button.on{background:#e8effa;border-color:var(--primary)}
 /* BarRows có nút › mở chi tiết (16/12): thêm một cột cuối */
 .dash-bars.more{grid-template-columns:max-content minmax(60px,1fr) max-content max-content max-content}
 .dash-bars.more>.dash-br{grid-column:1/-2}

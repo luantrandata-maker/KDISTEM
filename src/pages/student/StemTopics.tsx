@@ -15,13 +15,14 @@ import { mayLeave } from '../../lib/leaveGuard'
 import { useMe } from './common'
 import { needsWork, useMyWork, type Assign, type Sub } from './Assignments'
 import { SubmitWork } from './SubmitWork'
+import { TestWork } from './TestWork'
 import { fmtScore } from '../../lib/workFiles'
 import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
 import '../../styles/teach.css'
 
 export type StemTopic = { topic_id: string; title: string; track_code: string; week_from: number; week_to: number; week_now: number; opens_on: string | null
   is_open: boolean; taught: boolean; teachers: string | null; lectures: number; worksheets: number }
-type Kind = 'lecture' | 'worksheet'
+type Kind = 'lecture' | 'worksheet' | 'test'
 
 /** Mục trong danh sách: học liệu của chủ đề, hoặc bài giảng tương tác (232, my_topic_lessons) có sẵn các trang ở `deck` */
 type Item = TopicItem & { deck?: SessionContent }
@@ -111,6 +112,7 @@ export function StemTopics({ studentId, orgId }: { studentId: string; orgId: str
 }
 
 const tagOf = (i: Item) => { if (i.deck) return 'Bài tương tác'
+  if (i.exam_id) return 'Làm trên máy'
   if (!i.file_path) return i.url ? (embedUrl(i.url) ? 'Video' : 'Liên kết') : 'Bài đọc'
   const k = fileKind(i.file_name ?? i.file_path); return k === 'pdf' ? 'PDF' : k === 'image' ? 'Hình ảnh' : k === 'video' ? 'Video' : /\.pptx?$/i.test(i.file_name ?? i.file_path) ? 'PowerPoint' : /\.docx?$/i.test(i.file_name ?? i.file_path) ? 'Word' : 'Tệp' }
 
@@ -120,7 +122,7 @@ function workTag(a?: Assign, s?: Sub): [string, string] | null {
   if (s?.status === 'graded') return [`${fmtScore(s.score ?? 0)}/${fmtScore(a.max_score)}`, 'good']
   if (s?.status === 'returned') return ['Làm lại', 'warn']
   if (s) return ['Đã nộp', 'info']
-  return a.status === 'open' ? ['Cần nộp', 'warn'] : ['Đã đóng', '']
+  return a.status === 'open' ? [a.exam_id ? 'Cần làm' : 'Cần nộp', 'warn'] : ['Đã đóng', '']
 }
 
 function StemTopicDetail({ t, studentId, orgId, start, onBack }: { t: StemTopic; studentId: string; orgId: string | null; start?: Kind; onBack: () => void }) {
@@ -137,23 +139,27 @@ function StemTopicDetail({ t, studentId, orgId, start, onBack }: { t: StemTopic;
         .map(x => ({ id: x.id, kind: 'lecture', title: x.title, deck: { kind: 'library', title: x.title, program: x.program, slides: x.slides, lesson: x.lesson } }) as unknown as Item)
       setItems([...decks, ...((a.data ?? []) as Item[])]) })
     return () => { off = true } }, [t.topic_id, studentId])
-  const list = (items ?? []).filter(i => i.kind === kind)
+  const me = useMe(studentId), work = useMyWork(me)
+  // Bài kiểm tra (234): chỉ thấy khi thầy cô đã giao, lấy từ bài được giao chứ không từ học liệu
+  const tests = work.assigns.filter(a => a.source?.kind === 'test' && a.source.topic_id === t.topic_id)
+  const list: Item[] = kind === 'test' ? tests.map(a => ({ ...a.source, id: a.topic_item_id, kind: 'test', title: a.title, exam_id: a.exam_id }) as unknown as Item) : (items ?? []).filter(i => i.kind === kind)
   const cur = list.find(i => i.id === sel) ?? list[0]
   // Phiếu thầy cô đã giao cho lớp (231): xem theo bản lúc giao, nộp bài ngay tại đây
-  const me = useMe(studentId), work = useMyWork(me)
-  const given = cur?.kind === 'worksheet' ? work.assigns.find(a => a.topic_item_id === cur.id) : undefined
+  const given = cur && cur.kind !== 'lecture' ? work.assigns.find(a => a.topic_item_id === cur.id) : undefined
   const pick = (id: string | null) => { if (mayLeave()) setSel(id) }
   const [label, tone] = state(t)
   return <ElView back="Chủ đề" onBack={onBack} title={<>{t.title} <span className={'pill ' + tone}>{label}</span></>} sub={<><TrackName code={t.track_code} /> · {weeks(t)}{t.teachers && ` · ${t.teachers}`}</>}>
     <section className="panel">
-      <Tabs<Kind> value={kind} onChange={k => { if (mayLeave()) { setKind(k); setSel(null) } }} items={[['lecture', 'Bài giảng', items ? items.filter(i => i.kind === 'lecture').length : t.lectures], ['worksheet', 'Phiếu học tập', items ? items.filter(i => i.kind === 'worksheet').length : t.worksheets]]} />
+      <Tabs<Kind> value={kind} onChange={k => { if (mayLeave()) { setKind(k); setSel(null) } }} items={[['lecture', 'Bài giảng', items ? items.filter(i => i.kind === 'lecture').length : t.lectures], ['worksheet', 'Phiếu học tập', items ? items.filter(i => i.kind === 'worksheet').length : t.worksheets],
+        ...(tests.length || kind === 'test' ? [['test', 'Bài kiểm tra', tests.length] as [Kind, string, number]] : [])]} />
       {err ? <p className="msg" role="alert">{err}</p> : !items ? <p className="sub">Đang tải…</p>
-        : !cur ? <p className="sub">{kind === 'lecture' ? 'Chủ đề chưa có bài giảng.' : 'Chủ đề chưa có phiếu học tập.'}</p>
+        : !cur ? <p className="sub">{kind === 'lecture' ? 'Chủ đề chưa có bài giảng.' : kind === 'test' ? 'Thầy cô chưa giao bài kiểm tra.' : 'Chủ đề chưa có phiếu học tập.'}</p>
         : <div className={'stview' + (sel ? ' picked' : '')}>
-          <div className="stlist" role="list">{list.map(i => { const a = i.kind === 'worksheet' ? work.assigns.find(x => x.topic_item_id === i.id) : undefined, tag = workTag(a, a && work.subOf(a)); return <button key={i.id} type="button" role="listitem" className={'stitem' + (i === cur ? ' on' : '')} aria-current={i === cur} onClick={() => pick(i.id)}>
+          <div className="stlist" role="list">{list.map(i => { const a = i.kind !== 'lecture' ? work.assigns.find(x => x.topic_item_id === i.id) : undefined, tag = workTag(a, a && work.subOf(a)); return <button key={i.id} type="button" role="listitem" className={'stitem' + (i === cur ? ' on' : '')} aria-current={i === cur} onClick={() => pick(i.id)}>
             <Icon n={i.deck ? 'layers' : tagOf(i) === 'Video' ? 'film' : tagOf(i) === 'Hình ảnh' ? 'image' : 'fileText'} size={18} /><span><b>{i.title}</b><small className="sub">{tagOf(i)}{a?.due_at && ` · Hạn ${fmtDM(new Date(a.due_at))}`}</small></span>{tag && <span className={'pill ' + tag[1]}>{tag[0]}</span>}</button> })}</div>
           <div className="stbody"><button type="button" className="ghostbtn stback" onClick={() => pick(null)}>← Danh sách</button>
-            {given?.source && me ? <><SheetCard key={cur.id} s={given.source} id={cur.id} due={given.due_at} note={given.instructions} done={!needsWork(given, work.subOf(given))} /><SubmitWork key={'w' + cur.id} a={given} sub={work.subOf(given)} me={me} orgId={orgId} onDone={work.reload} /></>
+            {given?.exam_id && me ? <>{given.instructions && <div className="answer">{given.instructions}</div>}<TestWork key={'t' + cur.id} a={given} sub={work.subOf(given)} me={me} onDone={work.reload} /></>
+              : given?.source && me ? <><SheetCard key={cur.id} s={given.source} id={cur.id} due={given.due_at} note={given.instructions} done={!needsWork(given, work.subOf(given))} /><SubmitWork key={'w' + cur.id} a={given} sub={work.subOf(given)} me={me} orgId={orgId} onDone={work.reload} /></>
               : cur.deck ? <LessonDeck key={cur.id} c={cur.deck} /> : <ItemView key={cur.id} i={cur} />}</div>
         </div>}
     </section>
@@ -196,7 +202,7 @@ function ItemView({ i, dl = i.kind === 'worksheet' }: { i: TopicItem; dl?: boole
 }
 
 /** Nội dung phiếu chụp lúc giao (assignments.source, 231) */
-export type SheetSource = Pick<TopicItem, 'title' | 'detail' | 'url' | 'file_path' | 'file_name' | 'content'> & { topic_id: string; topic: string | null }
+export type SheetSource = Pick<TopicItem, 'title' | 'detail' | 'url' | 'file_path' | 'file_name' | 'content'> & { topic_id: string; topic: string | null; kind?: 'worksheet' | 'test'; questions?: number | null }
 
 /** Thẻ phiếu đã giao: Xem mở nội dung ngay dưới thẻ, Tải về để in */
 export function SheetCard({ s, id, due, note, done }: { s: SheetSource; id: string; due?: string | null; note?: string | null; done?: boolean }) {

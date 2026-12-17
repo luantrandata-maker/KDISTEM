@@ -1,3 +1,5 @@
+import { Icon } from './components/Icon'
+import { useNarrow } from './lib/narrow'
 import { useEffect, useRef, useState, lazy, Suspense, type ComponentType } from 'react'
 import { FramedTabs, PageFrame } from './components/PageFrame'
 import type { Session } from '@supabase/supabase-js'
@@ -687,7 +689,22 @@ function Shell({ session }: { session: Session }) {
   const [again, setAgain] = useState(0)   // bấm lại mục menu đang mở
   const [tabReq, setTabReq] = useState<{ tab: string; sub?: string; n: number } | null>(null)
   // Thu gọn menu thành dải biểu tượng; rê chuột vào dải thì menu bung ra đè lên nội dung (nhớ theo trình duyệt)
-  const [collapsed, setCollapsedS] = useState(() => { try { return localStorage.getItem('menu.rail') === '1' } catch { return false } })
+  // Màn hẹp: menu ẩn sẵn, nút ☰ mở ngăn trượt từ trái (menuOpen, không nhớ); dải biểu tượng chỉ dùng ở màn rộng
+  const narrow = useNarrow()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null), closeRef = useRef<HTMLButtonElement>(null)
+  const closeMenu = () => { setMenuOpen(false); setTimeout(() => toggleRef.current?.focus(), 0) }
+  useEffect(() => { if (!narrow) setMenuOpen(false) }, [narrow])
+  useEffect(() => {
+    if (!menuOpen) return
+    closeRef.current?.focus()
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu() } }
+    document.addEventListener('keydown', esc, true)   // đóng menu trước, không để Esc đóng luôn trang chi tiết bên dưới
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', esc, true); document.body.style.overflow = '' }
+  }, [menuOpen])
+  const [rail, setCollapsedS] = useState(() => { try { return localStorage.getItem('menu.rail') === '1' } catch { return false } })
+  const collapsed = rail && !narrow
   const setCollapsed = (v: boolean) => { setCollapsedS(v); setFly(null); try { localStorage.setItem('menu.rail', v ? '1' : '0') } catch { /* bỏ qua */ } }
   // Menu thu gọn: rê chuột vào biểu tượng phân hệ thì hiện khung nổi liệt kê các mục con, bấm được như menu thường
   const [fly, setFly] = useState<{ key: string; top: number } | null>(null)
@@ -806,6 +823,7 @@ function Shell({ session }: { session: Session }) {
   // Tất cả lần đổi trang đi qua show() để ghi vào lịch sử trình duyệt
   // Đang có thay đổi chưa lưu thì hỏi trước; bấm lại mục đang mở thì về màn đầu của mục đó (đóng trang chi tiết)
   const show = (r: RoleKey, p0: string) => { if (!mayLeave()) return
+    setMenuOpen(false)
     let p = renamedPage(p0); const al = PAGE_TAB[p]; if (r === role && p === page) setAgain(n => n + 1)
     if (al && NAV[r].some(g => g.items.includes(al[0]))) { p = al[0]; setTabReq(t => ({ tab: al[1], sub: al[2], n: (t?.n ?? 0) + 1 })) } else setTabReq(null)
     navigatePage(r, p); setRole(r); setPage(p) }
@@ -871,16 +889,18 @@ function Shell({ session }: { session: Session }) {
   const email = (session.user.user_metadata?.login as string | undefined) ?? session.user.email ?? ''
 
   return (
-    <div className={'app' + (collapsed ? ' collapsed' : '')}>
-      <nav className="side" aria-label="Menu chính">
+    <div className={'app' + (collapsed ? ' collapsed' : '') + (narrow ? ' narrow' : '') + (menuOpen ? ' menuopen' : '')}>
+      {menuOpen && <div className="sideback" onClick={closeMenu} aria-hidden="true" />}
+      <nav className="side" id="sidemenu" aria-label="Menu chính">
         {/* Logo, tên hệ thống và ô tìm chức năng đứng yên khi cuộn menu */}
         <div className="sidetop"><div className="sidebrand">
           {brand?.logo_dark ? <img src={brand.logo_dark} alt={brand.display_name ?? 'Logo'} /> : brand?.logo ? <img src={brand.logo} alt={brand.display_name ?? 'Logo'} className="onchip" /> : <img src={logoWhite} alt="KDI education" className="kdilogo" />}
           <b>{role === 'platform' ? appTitle : ROLE_LABEL[role]}</b>
+          {narrow && <button type="button" className="sideclose" ref={closeRef} aria-label="Đóng menu" onClick={closeMenu}><Icon n="x" size={20} /></button>}
         </div>
         <div className="sidesearch">
           <MenuSearch entries={groups.flatMap(g => g.items.map(item => ({ item, label: lab(item), group: g.section ? `${g.section} › ${g.label}` : g.label })))} onGo={i => show(role, i)}
-            beforeFocus={() => { if (collapsed) setCollapsed(false) }} />
+            beforeFocus={() => { if (narrow) setMenuOpen(true); else if (collapsed) setCollapsed(false) }} />
           <button type="button" className="sidesearchmini" aria-label="Tìm chức năng (Ctrl K)" title="Tìm chức năng (Ctrl K)"
             onClick={() => { setCollapsed(false); setTimeout(() => (document.querySelector('.sidesearch input') as HTMLInputElement | null)?.focus(), 60) }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
@@ -948,8 +968,8 @@ function Shell({ session }: { session: Session }) {
       })()}
       <div className="content">
         <header className="top">
-          <button className="toggle" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Mở menu' : 'Ẩn menu'} title={collapsed ? 'Mở menu' : 'Ẩn menu'} aria-expanded={!collapsed}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
+          <button className="toggle" ref={toggleRef} onClick={() => setMenuOpen(true)} aria-label="Mở menu" title="Mở menu" aria-expanded={menuOpen} aria-controls="sidemenu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
           {(() => {
             const g = groups.find(x => x.items.includes(page))
@@ -965,9 +985,9 @@ function Shell({ session }: { session: Session }) {
           {(() => { const m = yearMode(role, page); return m && <TermChip mode={m} years={yrs.years} year={yrs.year} onSelect={yrs.select}
             onManage={role === 'school_admin' && access.canView('periods') ? () => show(role, 'Năm học & học kỳ') : undefined} /> })()}
           <div className="user">
-            <FontSize />
+            {!narrow && <FontSize />}
             <Bell open={openFrom} portals={views} orgId={access.profile.org_id} />
-            <UserMenu name={access.profile.full_name} email={email}
+            <UserMenu extra={narrow && <FontSize inline />} name={access.profile.full_name} email={email}
               roleLabel={access.roles.map(r => r.name).join(', ') || ROLE_LABEL[role]}
               orgs={access.orgs} views={views.map(v => ({ key: v, label: ROLE_LABEL[v] }))} view={role} onView={k => changeRole(k as RoleKey)} home={home}
               cast={home ? { teachers: teachers.map(t => ({ id: t.id, label: t.full_name })), students: students.map(x => ({ id: x.id, label: `${x.full_name}${x.classes?.name ? ` · ${x.classes.name}` : ''}` })),

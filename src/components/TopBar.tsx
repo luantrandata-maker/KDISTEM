@@ -59,7 +59,8 @@ export function MenuSearch({ entries, onGo, beforeFocus }: { entries: { item: st
 
 // ================= Menu tài khoản =================
 type View = { key: string; label: string }
-export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, acting, home, cast, onPassword, onSignOut }: {
+export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, acting, home, cast, extra, onPassword, onSignOut }: {
+  extra?: React.ReactNode   // mục thêm ở đầu menu (màn hẹp: cỡ chữ)
   name: string; email: string; roleLabel: string; orgs: MyOrg[]
   home?: string | null   // đơn vị KDI: có thì hiện "Xem với vai trò" (Quản trị KDI · Sở · Trường) thay chế độ xem cũ
   views: View[]; view: string; onView: (k: string) => void
@@ -186,6 +187,7 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
             <small>{roleLabel}{active ? ` · ${active.name}` : ''}</small>
             <small>{email}</small>
           </div>
+          {extra}
           {home && <div className="usersec">
             {/* Xem như (chốt 10/12/2026): KDI ở trên; chọn trường đang test rồi bấm một thẻ là chuyển ngay */}
             <small className="ushead">KDI</small>

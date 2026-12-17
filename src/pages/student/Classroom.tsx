@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
 import '../../styles/teach.css'
+import { PageFrame } from '../../components/PageFrame'
 import { SProps, NoStudent, useMe } from './common'
 
 type Session = { id: string; title: string; status: string; current_slide: number; started_at: string; teachers: { full_name: string } | null }
 
-// Phòng học STEM của học sinh: nhập PIN → xem slide thầy cô đang chiếu → trả lời câu hỏi (biểu quyết)
+// Vào lớp học của học sinh (menu "Vào lớp học", mã trang Giáo dục STEM): nhập PIN → xem slide thầy cô đang chiếu → trả lời câu hỏi (biểu quyết)
 export function StudentClassroom({ studentId, orgId }: SProps) {
   const me = useMe(studentId)
   const [pin, setPin] = useState('')
@@ -56,7 +57,7 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
       : await supabase.rpc('join_class_session', { p_pin: pin.replace(/\D/g, '') })
     setBusy(false)
     if (error) return setErr(error.message)
-    if (!data) return setErr('Mã PIN không đúng, dành cho lớp khác hoặc tiết học đã kết thúc')
+    if (!data) return setErr('Mã không đúng, dành cho lớp khác hoặc tiết học đã kết thúc')
     try { sessionStorage.setItem('stem.session', data as string) } catch { /* bỏ qua */ }
     setSid(data as string); setPin('')
   }
@@ -79,29 +80,31 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
     if (error) { setErr('Chưa gửi được câu trả lời: ' + error.message); setMine({ ...mine, [slideId]: prev }) }
   }
 
-  if (!studentId) return <NoStudent />
+  if (!studentId) return <PageFrame><NoStudent /></PageFrame>
   if (!sid || !s) {
     return (
-      <div className="pinjoin">
+      <PageFrame><div className="pinjoin">
         <div className="panel">
-          <h2>Phòng học STEM</h2>
-          <p className="sub">Quét mã QR trên màn chiếu, hoặc nhập mã 6 số của thầy cô.</p>
-          {liveTitle && <p className="livehint">{/^lớp /i.test(me?.class_name ?? '') ? '' : 'Lớp '}{me?.class_name} đang có tiết: <b>{liveTitle}</b></p>}
+          <h2>Nhập mã vào lớp</h2>
+          <p className="sub">Mã 6 số trên màn chiếu, hoặc quét mã QR</p>
           <form onSubmit={e => join(e, pin)} className="pinform">
+            {/* Một ô nhập thật phủ lên sáu ô hiển thị: gõ, dán, bàn phím số và mã tự điền đều chạy như ô thường */}
+            <label className="codebox"><span aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i === Math.min(pin.length, 5) ? 'cur' : ''}>{pin[i] ?? ''}</i>)}</span>
             <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code"
-              placeholder="••••••" aria-label="Mã PIN 6 số" autoFocus />
+              aria-label="Mã vào lớp, 6 số" autoFocus /></label>
             <button className="primary" type="submit" disabled={pin.length !== 6 || busy}>{busy ? 'Đang vào…' : 'Vào lớp'}</button>
           </form>
-          {err && <p className="msg">{err}</p>}
+          {err && <p className="msg" role="alert">{err}</p>}
+          {liveTitle && <p className="pinlive"><span className="pill good">Đang có tiết</span> <b>{liveTitle}</b> <span className="sub">· {/^lớp /i.test(me?.class_name ?? '') ? '' : 'Lớp '}{me?.class_name}</span></p>}
         </div>
-      </div>
+      </div></PageFrame>
     )
   }
 
   const pages = deckOf(content), page = pages[s.current_slide], slide = page?.slide
   const ended = s.status !== 'live'
   return (
-    <div className="studentlive">
+    <PageFrame><div className="studentlive">
       <div className="bar">
         <span><b>{s.title}</b> <small>· {s.teachers?.full_name}</small></span>
         <span className="tools">{peek && <span className="pill warn">Xem thử: không ghi có mặt và câu trả lời</span>}{ended ? <span className="pill inactive">Tiết học đã kết thúc</span> : <span className="pill active">● Đang học</span>}
@@ -131,6 +134,6 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
         <div className="panel"><h3>Em đã vào lớp</h3><p className="sub">Hãy theo dõi màn chiếu của thầy cô.</p></div>
       )}
       {err && <p className="msg">{err}</p>}
-    </div>
+    </div></PageFrame>
   )
 }

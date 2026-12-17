@@ -858,7 +858,7 @@ function Shell({ session }: { session: Session }) {
   const ph = inGroup(t => t.includes('Chương trình & học liệu')) ? '1'
     : inGroup(t => t.includes('Đào tạo & đánh giá năng lực nhà giáo') || t === 'Đào tạo giáo viên') ? '2' : undefined
   // Giao diện chuẩn (CLAUDE.md): phân hệ 1 và mọi trang mới; màn cũ phân hệ 2–5 giữ nguyên (lib/uiStd.ts)
-  const std = isStdPage(page, ph)
+  const std = isStdPage(page, ph, role)
   const groups = NAV[role]
     .map(g => ({ ...g, label: menu.groups[g.title] || g.title,
       items: orderItems(g.items, menu.order[g.title]).filter(i => roleOk(i) && (inPlan(i) || locked.has(i)) && (i === 'Thiết lập chung' || !menu.hidden.includes(i))) }))

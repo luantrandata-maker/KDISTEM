@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { ONLY_PH1 } from './nav'
 
 // Một dòng academic_years = một học kỳ của một năm học (vd 2026-2027 · HK I).
 export type Year = { id: string; name: string; term: string; starts_on: string | null; ends_on: string | null; is_current: boolean }
@@ -48,7 +49,8 @@ export function yearMode(role: string, page: string): 'year' | 'term' | null {
   if (role === 'department' || role === 'platform' || role === 'parent') return null
   if (YEAR_PAGES.has(page)) return 'year'
   if (TERM_PAGES.has(page)) return 'term'
-  if (page === 'Tổng quan' && (role === 'teacher' || role === 'student')) return 'term'
+  // Site chỉ phân hệ 1 không có Lịch học: Tổng quan học sinh không có gì theo học kỳ nên ẩn nút (17/12)
+  if (page === 'Tổng quan' && (role === 'teacher' || (role === 'student' && !ONLY_PH1))) return 'term'
   if (page === 'Điểm danh' && role === 'student') return 'term'
   return null
 }

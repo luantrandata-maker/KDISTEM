@@ -17,6 +17,7 @@ export const LABEL: Partial<Record<RoleKey | '*', Record<string, string>>> = {
   // ví dụ: department: { 'Dashboard toàn Sở': 'Tổng quan toàn Sở' },
   '*': { 'Chương trình CT1–CT5': 'Chương trình CT1–CT4', 'Bài giảng': 'Bài giảng & kho hoạt động' },   // 147: còn 4 loại chương trình. 08/12: mục Bài giảng gồm cả Kho hoạt động
   school_admin: { 'Quản lý Phòng STEM': 'Quản lý phòng', 'Năm học & học kỳ': 'Năm học & ngày nghỉ', 'Kế hoạch đào tạo': 'Đợt đào tạo' },   // 056: phòng STEM, phòng học, kho
+  student: { 'Giáo dục STEM': 'Vào lớp học' },   // 17/12: học sinh vào màn này để nhập mã tiết đang mở; cổng Giáo viên giữ Giáo dục STEM
   department: { 'Kế hoạch đào tạo': 'Đợt đào tạo' },   // 13/12 (PR D): menu đào tạo Đợt · Kết quả & chứng chỉ · Báo cáo
   platform: { 'Theo dõi chương trình CT1–CT5 (Môn học)': 'Theo dõi Chương trình/Môn học', 'Tổng quan chương trình': 'Tổng quan',
     'Chương trình đào tạo': 'Gói đào tạo', 'Kế hoạch & lịch đào tạo': 'Đợt đào tạo' },   // 13/12 (PR B): menu đào tạo 3 mục chính Gói · Đợt · Báo cáo; giữ khoá trang cũ để liên kết cũ vẫn mở   // 183: mục Tổng quan đầu phân hệ 1. Theo dõi…: theo video demo Phân hệ 2 (23/10). Tạm thời mở từ nút góc phải trang Chương trình giáo dục (không có trong menu)

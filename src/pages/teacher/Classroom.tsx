@@ -275,7 +275,7 @@ function LiveClass({ session, orgId, teacherId, onBack }: { session: Session; or
           <button type="button" onClick={fullscreen}><Icon n="expand" /> {full ? 'Thu nhỏ' : 'Toàn màn hình'}</button></span>
       </div>
       {showQr && <div className="lvqr" role="dialog" aria-label="Mã vào lớp" onClick={() => setShowQr(false)}><div>
-        {qr && <img src={qr} alt={'Mã QR vào lớp ' + session.pin} />}<p>{pin}</p><p>Quét mã QR, hoặc mở ứng dụng › Giáo dục STEM › nhập 6 số</p><p className="sub">{joined.length}/{roster.length} đã vào · bấm để đóng</p></div></div>}
+        {qr && <img src={qr} alt={'Mã QR vào lớp ' + session.pin} />}<p>{pin}</p><p>Quét mã QR, hoặc mở ứng dụng › Vào lớp học › nhập 6 số</p><p className="sub">{joined.length}/{roster.length} đã vào · bấm để đóng</p></div></div>}
     </div>
     {ask !== undefined && <div className="lvask" role="dialog" aria-label="Kết thúc tiết"><div className="panel">
       <h3>Kết thúc tiết học {lop}?</h3>

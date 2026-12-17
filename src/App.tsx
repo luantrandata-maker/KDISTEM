@@ -971,13 +971,12 @@ function Shell({ session }: { session: Session }) {
           <button className="toggle" ref={toggleRef} onClick={() => setMenuOpen(true)} aria-label="Mở menu" title="Mở menu" aria-expanded={menuOpen} aria-controls="sidemenu">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
+          {/* Thanh trên (chốt 17/12): chỉ tên màn, không nút nhà, không tên phân hệ (đã có ở menu trái); rê chuột thấy phân hệ.
+              Đang mở chi tiết thì bấm tên màn để quay về danh sách. */}
           {(() => {
             const g = groups.find(x => x.items.includes(page))
-            return <nav className="crumb" aria-label="Vị trí">
-              <button type="button" className="crumbhome" aria-label="Trang đầu" title="Trang đầu" onClick={() => groups[0]?.items[0] && show(role, groups[0].items[0])}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10" /></svg></button>
-              {g && <><span className="crumbsep">/</span><span className="crumbmid">{g.section ?? g.label}</span></>}
-              <span className="crumbsep">/</span><b className="crumbcur" onClick={() => (document.querySelector('main .pdclose') as HTMLElement | null)?.click()}>{lab(page)}</b>
+            return <nav className="crumb" aria-label="Vị trí" title={g ? (g.section ?? g.label) + ' › ' + lab(page) : undefined}>
+              <b className="crumbcur" onClick={() => (document.querySelector('main .pdclose') as HTMLElement | null)?.click()}>{lab(page)}</b>
             </nav>
           })()}
           <span className="topgap" />

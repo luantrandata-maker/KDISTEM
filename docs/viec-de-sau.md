@@ -95,7 +95,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Học sinh nộp phiếu học tập ngay ở chủ đề; bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) chưa hiện ở màn Chủ đề của học sinh.
 - [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
 - [ ] Học liệu chủ đề nối sang E-learning (giao phiếu, đề của chủ đề cho lớp) và mục Chủ đề của học sinh.
-- [ ] Gói của trường, Tổng quan trường: màn 1024 và điện thoại còn tràn ngang.
+- [x] (16/12) Điện thoại (390px): mọi mục menu của 6 vai trò không còn tràn ngang cả trang; Lịch học của học sinh xem theo ngày.
+- [ ] Gói của trường, Tổng quan trường: màn 1024 còn tràn ngang.
 - [ ] Gói JS tải đầu khoảng 2 MB (630 kB nén), tách nhỏ để mở nhanh hơn.
 
 ## Điện thoại (ghi ngày 16/12/2026, sau menu ngăn trượt)

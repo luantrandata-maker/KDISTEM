@@ -110,6 +110,26 @@ small{color:var(--muted)}
 .rolelist{display:grid;gap:4px;margin:0}.rolelist button{text-align:left;border:0;background:none}
 .main .rolelist button.on{background:var(--soft);font-weight:600}
 td input[type=checkbox],th input[type=checkbox]{width:14px;height:14px;margin:0;vertical-align:middle;accent-color:var(--primary);cursor:pointer}
+/* Màn hẹp: không màn nào tràn ngang cả trang (16/12). Hàng tab, bảng rộng tự cuộn trong khung của nó; các khối xếp dọc */
+.daypick{display:none}
+@media(max-width:800px){
+.main .segmented{max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.main .segmented::-webkit-scrollbar{display:none}.main .segmented>button{flex:none;white-space:nowrap}
+main.main>table,main.main .pfbody>table,main.main .panel>table{display:block;max-width:100%;overflow-x:auto}
+.main .bar>*,.main .tools,.main .tools>*,.main .pickfield>*{min-width:0;max-width:100%}.main .tools{flex-wrap:wrap}
+.main .wrap{max-width:100%;overflow-x:auto;position:relative}
+.main .dash,.main .dash>*,.main .dash-card{min-width:0}.main .dash-bars{grid-template-columns:minmax(0,1.4fr) minmax(40px,1fr) max-content max-content;gap:7px 8px}.main .dash-bars.more{grid-template-columns:minmax(0,1.4fr) minmax(40px,1fr) max-content max-content max-content}
+.main .dash-bars>.dash-legend{min-width:0}.main .dash-bl{min-width:0;white-space:normal;overflow-wrap:anywhere}.main .dash-card>h4{flex-wrap:wrap}.main .dash-tv{white-space:normal}.main .dash-todo li{flex-wrap:wrap}.main .dash-todo li>span{flex:1 1 200px}
+.main .dash-issues{display:flex;flex-wrap:wrap;gap:4px;min-width:0}.main .elview,.main .elview>*{min-width:0;max-width:100%}
+.main button.tstemrow{grid-template-columns:calc(48px * var(--fz,1)) minmax(0,1fr) auto;gap:4px 10px}.main .tstemrow>*{min-width:0}.main .tstemrow>:nth-child(n+4){grid-column:2/-1;justify-self:start}
+.main .dn-weekwrap{flex-wrap:wrap}.pinjoin{grid-template-columns:minmax(0,1fr)}.pinform{grid-template-columns:minmax(0,1fr)}.pinform input{width:100%;min-width:0;letter-spacing:6px}
+.rolelist{min-width:0}.rolelist button{white-space:normal;height:auto}
+.main .dash-row{grid-template-columns:minmax(0,1fr)!important}.main .dash-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.main .rolegrid{grid-template-columns:minmax(0,1fr)}.main .tablewrap{max-width:100%;overflow-x:auto}.main .covwrap{grid-template-columns:minmax(0,1fr)}.main .covgrp{flex-wrap:wrap;min-width:0;max-width:100%}.main .covgrid,.main .covgrid>*{min-width:0}.main .pfhead>.pftabs{min-width:0;max-width:100%}
+.daypick{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}.main .daypick button{display:grid;justify-items:center;height:auto;padding:5px 0;line-height:1.3}.main .daypick button.today b{color:var(--primary)}.main .daypick button.on{background:var(--primary);border-color:var(--primary);color:#fff}.main .daypick button.on :is(b,small){color:#fff}
+.weektkb,.weektkb tbody{display:block}.weektkb thead{display:none}.weektkb tr{display:grid;grid-template-columns:96px minmax(0,1fr)}.weektkb td{min-width:0}.weektkb tr>td.break:first-child{grid-column:1/-1;width:auto}.weektkb td.today{background:none}
+.weektkb tr>td:nth-child(n+2):not([colspan]){display:none}
+.weektkb.day0 tr>td:nth-child(2),.weektkb.day1 tr>td:nth-child(3),.weektkb.day2 tr>td:nth-child(4),.weektkb.day3 tr>td:nth-child(5),.weektkb.day4 tr>td:nth-child(6),.weektkb.day5 tr>td:nth-child(7){display:block!important}
+}
 @media(max-width:800px){.rolegrid{grid-template-columns:1fr}.barrow{grid-template-columns:120px 1fr 28px}}
 
 /* Gói STEM */

@@ -90,7 +90,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Khung trượt phải (`Drawer`) chỉ dùng cho xem nhanh trong một màn phức tạp; mở ở cỡ thu gọn, có nút ⤢ toàn màn hình, không phủ menu trái.
 - Thêm / sửa mở **trang riêng** (`ElView` + `HeadSave`), hoặc ở khung phải với màn dùng khung chia đôi; không mở form ngay dưới bảng, không hộp thoại cho form dài.
 - Mặc định **chỉ xem**; muốn sửa bấm ✎ rồi mới thành form.
-- Thông tin chung ở đầu trang chi tiết: nhãn + giá trị xếp lưới, không đóng khung từng ô.
+- Thông tin chung ở đầu trang chi tiết: nhãn + giá trị xếp lưới, không đóng khung từng ô; giá trị chữ thường, không đậm (chốt 17/12, CSS `.tccards b`, `.spinfo dd`).
 - Form dạng lưới **tối đa 3 cột** (`formgrid g3`; ô rộng dùng `s2` = 2 cột, `wide` = cả hàng). Mỗi hàng một nhóm thông tin, ô quan trọng (tên) lên đầu. Không chia form thành nhiều khung con; form dài có cột phụ thì dùng `pdgrid` (một khối chính + một thẻ phụ).
 
 ## 6. Kiểu chữ và màu

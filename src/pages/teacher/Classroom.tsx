@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { supabase } from '../../lib/supabase'
+import { ONLY_PH1 } from '../../lib/nav'
 import { TProps, NoTeacher, useMyClasses } from './common'
 import { Icon } from '../../components/Icon'
 import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
@@ -53,7 +54,8 @@ export function TeacherClassroom({ teacherId }: TProps) {
       ))}
       <div className="tools" style={{ marginTop: 10 }}><button type="button" className="primary" onClick={() => teach?.({})}>Dạy trên lớp</button></div>
     </div>
-    <div className="panel"><h3>Thiết bị mượn hôm nay</h3><BorrowList items={borrows} /></div>
+    {/* Mượn thiết bị thuộc phân hệ 3: site xem thử chỉ phân hệ 1 không có */}
+    {!ONLY_PH1 && <div className="panel"><h3>Thiết bị mượn hôm nay</h3><BorrowList items={borrows} /></div>}
   </div>
 }
 

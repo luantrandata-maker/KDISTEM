@@ -97,9 +97,16 @@ if (ONLY_PH1) {
   const keep = new Set(Object.values(NAV).flat().filter(g => g.title.includes('Chương trình & học liệu')).flatMap(g => g.items))
   // Cổng Trường giữ thêm Giáo viên, Phân công giảng dạy, Lớp học, Học sinh (15/12): trường tự tạo / nhập Excel giáo viên, lớp
   // để chạy demo; giáo viên chỉ thấy phân phối, học liệu của lớp được phân công. Phụ huynh không cần cho phân hệ 1.
-  const keepOf = (r: RoleKey) => r === 'school_admin' ? new Set([...keep, 'Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh']) : keep
+  // 17/12: thêm Tài khoản (cấp tài khoản học sinh, giáo viên để vào lớp thật); Giáo viên thêm Giáo dục STEM (tiết đang mở),
+  // Bài tập, Chấm bài; Học sinh thêm Tổng quan, Chủ đề, Giáo dục STEM (nhập mã vào lớp), Bài tập (giao, nộp, chấm phiếu học tập, 231).
+  const MORE: Partial<Record<RoleKey, string[]>> = {
+    school_admin: ['Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh', 'Tài khoản'],
+    teacher: ['Giáo dục STEM', 'Bài tập', 'Chấm bài'], student: ['Tổng quan', 'Chủ đề', 'Giáo dục STEM', 'Bài tập'],
+  }
+  const keepOf = (r: RoleKey) => new Set([...keep, ...(MORE[r] ?? [])])
   ;(Object.keys(NAV) as RoleKey[]).forEach(r => {
     const gs = NAV[r].map(g => ({ ...g, items: g.items.filter(i => keepOf(r).has(i)) })).filter(g => g.items.length)
+    if (r === 'teacher') gs.sort((a, b) => Number(b.title === 'Chương trình & học liệu') - Number(a.title === 'Chương trình & học liệu'))   // vào cổng là mở Tổng quan phân hệ 1
     if (gs.length) NAV[r] = gs
   })
   // Site chỉ phân hệ 1: cổng Giáo viên không còn Tổng quan chung nên gọi gọn là Tổng quan (như cổng KDI)

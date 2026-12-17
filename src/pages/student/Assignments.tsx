@@ -57,7 +57,7 @@ function bucketOf(due: string | null): Bucket {
   return 'later'
 }
 type T = 'todo' | 'done' | 'graded'
-const kindOf = (a: Assign) => a.kind === 'worksheet' ? 'Phiếu học tập' : KIND_LABEL[a.kind]   // chỗ rộng nên ghi đủ, không "Phiếu HT"
+const kindOf = (a: Assign) => KIND_LABEL[a.kind]
 const topicOf = (a: Assign) => a.source?.topic ?? a.subject ?? ''
 
 /** Một bài tập: cả dòng bấm được (dùng ở Bài tập và Tổng quan) */

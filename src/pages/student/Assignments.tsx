@@ -8,6 +8,7 @@ import { useBackClose } from '../../lib/history'
 import { SProps, NoStudent, useMe, type Me } from './common'
 import { RubricView, type Rubric } from '../teacher/rubric'
 import { SubmitWork } from './SubmitWork'
+import { TestWork } from './TestWork'
 import { SheetCard, type SheetSource } from './StemTopics'
 import { fmtScore, type WorkFile } from '../../lib/workFiles'
 
@@ -16,9 +17,11 @@ export type Assign = {
   opens_at: string; due_at: string | null; status: string; topic_id: string | null; teachers: { full_name: string } | null; rubric?: Rubric | null
   /** Phiếu học tập của chủ đề (231): mã phiếu + nội dung chụp lúc giao */
   topic_item_id: string | null; source: SheetSource | null
+  /** Bài kiểm tra làm trên máy (234): đề và cách làm đặt lúc giao */
+  exam_id?: string | null; duration_min?: number | null; max_attempts?: number | null; show_answers?: string | null
 }
 export type Sub = { id: string; assignment_id: string; student_id: string | null; group_id: string | null; content: string | null; attachment_url: string | null
-  submitted_at: string; status: string; score: number | null; feedback: string | null; rubric_scores?: (number | null)[] | null; files: WorkFile[] | null; resubmitted_at: string | null }
+  submitted_at: string; status: string; score: number | null; feedback: string | null; rubric_scores?: (number | null)[] | null; files: WorkFile[] | null; resubmitted_at: string | null; redo_from?: string | null }
 /** Học sinh còn phải làm: bài đang mở mà chưa nộp, hoặc thầy cô trả lại */
 export const needsWork = (a: Assign, s?: Sub) => a.status === 'open' && (!s || s.status === 'returned')
 
@@ -32,9 +35,9 @@ export function useMyWork(me: Me | null) {
     if (!me.class_id) return setLoaded(true)
     const gids = me.groups.map(g => g.id)
     const [a, s] = await Promise.all([
-      supabase.from('assignments').select('id, title, kind, subject, instructions, max_score, group_mode, opens_at, due_at, status, topic_id, rubric, topic_item_id, source, teachers(full_name)')
+      supabase.from('assignments').select('id, title, kind, subject, instructions, max_score, group_mode, opens_at, due_at, status, topic_id, rubric, topic_item_id, source, exam_id, duration_min, max_attempts, show_answers, teachers(full_name)')
         .eq('class_id', me.class_id).neq('status', 'draft').order('due_at', { ascending: true, nullsFirst: false }),
-      supabase.from('submissions').select('id, assignment_id, student_id, group_id, content, attachment_url, submitted_at, status, score, feedback, rubric_scores, files, resubmitted_at')
+      supabase.from('submissions').select('id, assignment_id, student_id, group_id, content, attachment_url, submitted_at, status, score, feedback, rubric_scores, files, resubmitted_at, redo_from')
         .or([`student_id.eq.${me.id}`, ...(gids.length ? [`group_id.in.(${gids.join(',')})`] : [])].join(',')),
     ])
     setAssigns((a.data as unknown as Assign[]) ?? []); setSubs((s.data as Sub[]) ?? []); setLoaded(true)
@@ -63,7 +66,7 @@ const topicOf = (a: Assign) => a.source?.topic ?? a.subject ?? ''
 /** Một bài tập: cả dòng bấm được (dùng ở Bài tập và Tổng quan) */
 export function AssignRow({ a, s, onOpen }: { a: Assign; s?: Sub; onOpen: () => void }) {
   const todo = needsWork(a, s), d = dueLabel(a.due_at), late = todo && !!a.due_at && new Date(a.due_at).getTime() < Date.now()
-  const [st, tone] = s?.status === 'graded' ? [`${fmtScore(s.score ?? 0)}/${fmtScore(a.max_score)}`, 'good'] : s?.status === 'returned' ? ['Làm lại', 'warn'] : s ? ['Đã nộp', 'info'] : ['Chưa nộp', late ? 'warn' : '']
+  const [st, tone] = s?.status === 'graded' ? [`${fmtScore(s.score ?? 0)}/${fmtScore(a.max_score)}`, 'good'] : s?.status === 'returned' ? ['Làm lại', 'warn'] : s ? ['Đã nộp', 'info'] : [a.exam_id ? 'Chưa làm' : 'Chưa nộp', late ? 'warn' : '']
   return <button type="button" className="asrow" onClick={onOpen}>
     <span className="asname"><b>{a.title}</b><small>{[kindOf(a), topicOf(a), a.group_mode && 'Bài nhóm'].filter(Boolean).join(' · ')}</small></span>
     <span className={'asdue' + (late ? ' bad' : '')}>{!a.due_at ? 'Không có hạn' : todo && d.tone ? d.text.split(' · ')[0] : `Hạn ${fmtDM(new Date(a.due_at))}`}</span>
@@ -87,9 +90,10 @@ export function StudentAssignments({ studentId, orgId }: SProps) {
     sub={[kindOf(cur), topicOf(cur), cur.teachers?.full_name, needsWork(cur, subOf(cur)) ? dueLabel(cur.due_at).text : cur.due_at && `Hạn ${fmtDM(new Date(cur.due_at))}`, cur.group_mode && me.groups[0] && `Nộp chung ${me.groups[0].name}`].filter(Boolean).join(' · ')}>
     <div className="asview">
       {cur.instructions && <div className="answer">{cur.instructions}</div>}
-      {cur.source && <SheetCard key={cur.id} s={cur.source} id={cur.topic_item_id!} />}
+      {cur.source && !cur.exam_id && <SheetCard key={cur.id} s={cur.source} id={cur.topic_item_id!} />}
       {cur.rubric && <RubricView rubric={cur.rubric} levels={subOf(cur)?.status === 'graded' ? subOf(cur)!.rubric_scores : null} />}
-      <SubmitWork key={'w' + cur.id} a={cur} sub={subOf(cur)} me={me} orgId={orgId} link onDone={reload} />
+      {cur.exam_id ? <TestWork key={'t' + cur.id} a={cur} sub={subOf(cur)} me={me} onDone={reload} />
+        : <SubmitWork key={'w' + cur.id} a={cur} sub={subOf(cur)} me={me} orgId={orgId} link onDone={reload} />}
     </div>
   </ElView></PageFrame>
 

@@ -12,11 +12,11 @@ import { CourseCard } from '../../components/ContentCard'
 import { useUnitName } from '../../components/OrgScope'
 
 // Học sinh: E-learning & luyện thi — khoá học, đề luyện (có giờ), lịch sử và xem lại bài.
-type Paper = { attempt: string; deadline: string | null; title: string; questions: { id: string; stem: string; options: string[]; kind: string }[]; answers: Record<string, number[]> | null }
-type Result = { attempt: string; exam: string; score: number | null; correct: number | null; total: number | null; late: boolean; revealed: boolean; submitted_at: string | null
+export type Paper = { attempt: string; deadline: string | null; title: string; questions: { id: string; stem: string; options: string[]; kind: string }[]; answers: Record<string, number[]> | null }
+export type Result = { attempt: string; exam: string; score: number | null; correct: number | null; total: number | null; late: boolean; revealed: boolean; submitted_at: string | null
   answers: Record<string, number[]> | null; questions: { id: string; stem: string; options: string[]; kind: string; answer?: number[]; explain?: string | null }[] }
 type Hist = { id: string; exam_id: string; score: number | null; correct: number | null; total: number | null; submitted_at: string | null; status: string; practice_exams: { title: string } | null }
-const KEY = (a: string) => 'exam.answers.' + a
+export const EXAM_KEY = (a: string) => 'exam.answers.' + a
 
 /** Đề đang làm / vừa nộp: điểm cần đạt, số lượt (217) và bài trong khoá (nếu mở từ khoá học) */
 type Meta = { examId: string; pass_pct: number; max_attempts: number; tries: number; lesson: Lesson | null }
@@ -35,7 +35,7 @@ export default function StudentElearning({ studentId, orgId }: { studentId: stri
     setErr(''); setResult(null)
     const [{ data, error }, e, t] = await Promise.all([supabase.rpc('exam_start', { p_exam: examId }),
       supabase.from('practice_exams').select('pass_pct, max_attempts').eq('id', examId).maybeSingle(),
-      supabase.from('exam_attempts').select('id', { count: 'exact', head: true }).eq('exam_id', examId).eq('student_id', studentId ?? '').eq('status', 'submitted')])
+      supabase.from('exam_attempts').select('id', { count: 'exact', head: true }).eq('exam_id', examId).eq('student_id', studentId ?? '').is('assignment_id', null).eq('status', 'submitted')])
     // KDI / quản trị "Xem như học sinh" không phải học sinh thật: máy chủ từ chối làm bài (061), báo rõ thay vì lỗi thô (16/12)
     if (error) return setErr(/Chỉ học sinh/.test(error.message) ? 'Đây là chế độ xem thử: chỉ tài khoản học sinh mới làm được đề luyện.' : errText(error.message))
     setMeta({ examId, pass_pct: Number((e.data as any)?.pass_pct ?? 0), max_attempts: Number((e.data as any)?.max_attempts ?? 0), tries: t.count ?? 0, lesson: from })
@@ -73,7 +73,7 @@ function ExamList({ studentId, onStart }: { studentId: string; onStart: (id: str
   const [mine, setMine] = useState<Hist[]>([])
   useEffect(() => {
     supabase.from('practice_exams').select('*').neq('status', 'draft').order('opens_at', { ascending: false }).then(({ data }) => setAll((data as Exam[]) ?? []))
-    supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status').eq('student_id', studentId).order('started_at', { ascending: false }).then(({ data }) => setMine((data as Hist[]) ?? []))
+    supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status').eq('student_id', studentId).is('assignment_id', null).order('started_at', { ascending: false }).then(({ data }) => setMine((data as Hist[]) ?? []))
   }, [studentId])
   const rows = all && forMe && all.filter(forMe)
   if (!rows) return <p className="sub">Đang tải…</p>
@@ -130,9 +130,9 @@ function MyReview({ studentId, exams, onStart }: { studentId: string; exams: Exa
 }
 
 // Làm đề từng câu (chốt 15/12): câu hỏi ở giữa, bảng số câu bên phải (đã trả lời / đang xem / đánh dấu xem lại), Nộp bài ở bảng số câu
-function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | null; onDone: (r: Result) => void; onExit: () => void }) {
+export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | null; onDone: (r: Result) => void; onExit: () => void }) {
   const [ans, setAns] = useState<Record<string, number[]>>(() => {
-    try { return JSON.parse(localStorage.getItem(KEY(paper.attempt)) ?? 'null') ?? paper.answers ?? {} } catch { return paper.answers ?? {} }
+    try { return JSON.parse(localStorage.getItem(EXAM_KEY(paper.attempt)) ?? 'null') ?? paper.answers ?? {} } catch { return paper.answers ?? {} }
   })
   const [left, setLeft] = useState<number | null>(paper.deadline ? +new Date(paper.deadline) - Date.now() : null)
   const [busy, setBusy] = useState(false)
@@ -140,7 +140,7 @@ function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | 
   const [i, setI] = useState(0)
   const [flag, setFlag] = useState<Set<string>>(new Set())
   const sent = useRef(false)
-  useEffect(() => { try { localStorage.setItem(KEY(paper.attempt), JSON.stringify(ans)) } catch { /* bỏ qua */ } }, [ans])
+  useEffect(() => { try { localStorage.setItem(EXAM_KEY(paper.attempt), JSON.stringify(ans)) } catch { /* bỏ qua */ } }, [ans])
   async function submit(auto = false) {
     if (sent.current) return
     if (!auto && paper.questions.some(q => !ans[q.id]?.length) && !confirm('Còn câu chưa trả lời. Nộp bài?')) return
@@ -148,7 +148,7 @@ function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | 
     const { data, error } = await supabase.rpc('exam_submit', { p_attempt: paper.attempt, p_answers: ans })
     setBusy(false)
     if (error) { sent.current = false; return setErr(/Failed to fetch|network/i.test(error.message) ? 'Mất mạng — bài làm vẫn lưu trên máy, bấm Nộp bài lại khi có mạng.' : errText(error.message)) }
-    try { localStorage.removeItem(KEY(paper.attempt)) } catch { /* bỏ qua */ }
+    try { localStorage.removeItem(EXAM_KEY(paper.attempt)) } catch { /* bỏ qua */ }
     onDone(data as Result)
   }
   useEffect(() => {
@@ -196,7 +196,21 @@ function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | 
   )
 }
 
-function ResultView({ r, meta, onBack, onRetry }: { r: Result; meta: Meta | null; onBack: () => void; onRetry?: () => void }) {
+/** Từng câu của bài đã nộp: phương án đã chọn, đúng / sai và đáp án khi được xem */
+export function ResultPaper({ r }: { r: Result }) {
+  return <ol className="paper">{r.questions.map(q => {
+    const mine = r.answers?.[q.id] ?? [], right = q.answer ?? []
+    const ok = r.revealed && mine.length === right.length && mine.every(x => right.includes(x))
+    return <li key={q.id} className={r.revealed ? (ok ? 'qok' : 'qbad') : ''}>
+      <p className="stem">{r.revealed && <span className={'pill ' + (ok ? 'active' : 'inactive')}>{ok ? 'Đúng' : 'Chưa đúng'}</span>} {q.stem}</p>
+      <div className="choices">{q.options.map((o, k) => <label key={k} className={(mine.includes(k) ? 'on ' : '') + (r.revealed && right.includes(k) ? 'right' : '')}>
+        <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} checked={mine.includes(k)} readOnly disabled /><b>{letter(k)}</b><span>{o}</span></label>)}</div>
+      {r.revealed && q.explain && <p className="sub"><Icon n="bulb" /> {q.explain}</p>}
+    </li>
+  })}</ol>
+}
+
+export function ResultView({ r, meta, onBack, onRetry }: { r: Result; meta: Meta | null; onBack: () => void; onRetry?: () => void }) {
   const p = r.total ? pct(r.correct ?? 0, r.total) : 0, need = meta?.pass_pct ?? 0, ok = p >= need
   const left = meta?.max_attempts ? meta.max_attempts - meta.tries - 1 : null
   return (
@@ -209,24 +223,15 @@ function ResultView({ r, meta, onBack, onRetry }: { r: Result; meta: Meta | null
           <small>{need ? `Cần đạt ${need}%. ` : ''}{ok ? (meta.lesson ? 'Bài này đã tính là học xong.' : '') : left === 0 ? 'Em đã hết lượt làm, nhờ thầy cô mở thêm.' : left !== null ? `Em còn ${left} lượt.` : 'Em làm lại được.'}</small></div>
         <span className="tools">{onRetry && !ok && <button type="button" onClick={onRetry}>Làm lại</button>}{meta.lesson && <button type="button" className="primary" onClick={onBack}>Học tiếp ›</button>}</span>
       </div>}
-      <p>Đúng <b>{r.correct}</b>/{r.total} câu.{!r.revealed && ' Thầy cô chưa cho xem đáp án của đề này.'}</p>
-      <ol className="paper">{r.questions.map(q => {
-        const mine = r.answers?.[q.id] ?? [], right = q.answer ?? []
-        const ok = r.revealed && mine.length === right.length && mine.every(x => right.includes(x))
-        return <li key={q.id} className={r.revealed ? (ok ? 'qok' : 'qbad') : ''}>
-          <p className="stem">{r.revealed && <span className={'pill ' + (ok ? 'active' : 'inactive')}>{ok ? 'Đúng' : 'Chưa đúng'}</span>} {q.stem}</p>
-          <div className="choices">{q.options.map((o, k) => <label key={k} className={(mine.includes(k) ? 'on ' : '') + (r.revealed && right.includes(k) ? 'right' : '')}>
-            <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} checked={mine.includes(k)} readOnly disabled /><b>{letter(k)}</b><span>{o}</span></label>)}</div>
-          {r.revealed && q.explain && <p className="sub"><Icon n="bulb" /> {q.explain}</p>}
-        </li>
-      })}</ol>
+      <p>Đúng <b>{r.correct}</b>/{r.total} câu.{!r.revealed && ' Thầy cô chưa cho xem đáp án của bài này.'}</p>
+      <ResultPaper r={r} />
     </div>
   )
 }
 
 function History({ studentId, onReview }: { studentId: string; onReview: (a: string) => void }) {
   const [rows, setRows] = useState<Hist[] | null>(null)
-  useEffect(() => { supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status, practice_exams(title)').eq('student_id', studentId).eq('status', 'submitted').order('submitted_at', { ascending: false }).then(({ data }) => setRows((data as any[]) ?? [])) }, [studentId])
+  useEffect(() => { supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status, practice_exams(title)').eq('student_id', studentId).is('assignment_id', null).eq('status', 'submitted').order('submitted_at', { ascending: false }).then(({ data }) => setRows((data as any[]) ?? [])) }, [studentId])
   if (!rows) return <p className="sub">Đang tải…</p>
   return <div className="wrap"><table className="systable"><thead><tr><th>Đề</th><th className="num">Điểm</th><th>Nộp lúc</th><th /></tr></thead><tbody>
     {rows.map(h => <tr key={h.id}><td>{h.practice_exams?.title}</td><td className="num"><b>{h.score}</b> <small>({h.correct}/{h.total})</small></td><td>{h.submitted_at && new Date(h.submitted_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>

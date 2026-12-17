@@ -346,7 +346,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
     if (l.length === 1) return l[0].title
     return `${l.length} bản`
   }
-  const fileTag = (i: TopicItem) => i.file_path ? FTAG[ext(i.file_name ?? i.file_path)] ?? ext(i.file_name ?? i.file_path).toUpperCase() : i.url ? 'LINK' : ''
+  const fileTag = (i: TopicItem) => i.exam_id ? 'LÀM TRÊN MÁY' : i.file_path ? FTAG[ext(i.file_name ?? i.file_path)] ?? ext(i.file_name ?? i.file_path).toUpperCase() : i.url ? 'LINK' : ''
   const partList = (i: TopicItem) => !!i.content?.parts?.length && <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>{i.content.parts.map((x, k) => <section key={k}>
     {x.title && <h4 style={{ margin: '0 0 4px' }}>{x.title}</h4>}<p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{x.body}</p></section>)}</div>
   const itemCard = (i: TopicItem) => {
@@ -535,7 +535,7 @@ export function TopicContents({ topic, admin, onTopicChanged, module }: { topic:
                   {showIl && <LessonShow title={showIl.title} ct={showIl.program} lesson={asLesson(showIl.content?.lesson)!} onClose={() => setShowIl(null)} />}</div>
                 : !l.length ? <p className="tcempty">Chưa có {k.label.toLowerCase()}.{ed ? ' Bấm ＋ để thêm.' : ''}{k.key === 'plan' && ed ? ' Có sẵn giáo án Word thì bấm ⋮ → Tách từ giáo án Word để tự lấy hoạt động, vật tư, link học liệu.' : ''}{k.key === 'material' && ed && !planFile ? ' Hoặc tách giáo án Word ở mục Kế hoạch giảng dạy để lấy vật tư tự động.' : ''}</p>
                 : k.key === 'material' ? materialTable(l)
-                : k.key === 'worksheet' && teach && !admin ? <SheetAssign items={l} grade={t.grade} track={mod?.track_code} tag={fileTag} onOpen={openItem} extra={partList} />
+                : (k.key === 'worksheet' || k.key === 'test') && teach && !admin ? <SheetAssign test={k.key === 'test'} items={l} grade={t.grade} track={mod?.track_code} tag={fileTag} onOpen={openItem} extra={i => <>{partList(i)}{i.exam_id && <details className="shexam"><summary>Xem câu hỏi</summary><ExamView id={i.exam_id} /></details>}</>} />
                 : <div className={ask && here ? 'tcdim' : undefined}>{l.map(itemCard)}</div>}
             </section> })}
         </div>

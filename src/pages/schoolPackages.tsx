@@ -104,7 +104,7 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
   const [msg, setMsg] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [prov, setProv] = useState('')
-  const [fPkg, setFPkg] = useState('')
+  const [fPkg, setFPkg] = useState<string[]>([])   // lọc Gói chọn nhiều (chốt 18/12, trước là <select> một gói)
   const [openOrg, setOpenOrg] = useState<string | null>(pre?.org ?? null)
   const [edit, setEdit] = useState<string | null>(null)        // bản gán đang sửa phạm vi
   const [assign, setAssign] = useState<string | boolean>(false) // true = gán mới; org_id = thêm gói cho khối khác của trường đó
@@ -396,11 +396,11 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
 
   return <>
     {msg && <p className="msg" role="status">{msg}</p>}
-    <DataTable id="school-packages-v3" className="spfit" tree={provTree} rows={used.filter(r => !fPkg || r.sps.some(x => spState(x) !== 'ended' && x.package_id === fPkg))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
+    <DataTable id="school-packages-v3" className="spfit" tree={provTree} rows={used.filter(r => !fPkg.length || r.sps.some(x => spState(x) !== 'ended' && fPkg.includes(pkgName(x.package_id))))} rowKey={r => r.org_id} noun="trường" onRow={r => { setOpenOrg(r.org_id); setEdit(null) }}
       empty={loaded ? (used.length ? 'Không có trường nào khớp bộ lọc.' : `Chưa có trường nào được gán gói trong năm học ${yearLabel(year)}.`) : 'Đang tải…'}
       left={<>{yearSel}
-        <select aria-label="Gói" value={fPkg} onChange={e => setFPkg(e.target.value)}><option value="">Tất cả gói</option>
-          {packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></>}
+        <ColFilter pin label="Gói" value={fPkg} onChange={setFPkg} fewNoSearch
+          options={packages.map(p => [p.name, used.filter(r => r.sps.some(x => spState(x) !== 'ended' && x.package_id === p.id)).length] as [string, number])} /></>}
       right={<HeadAction><button type="button" style={{ order: -1 }} onClick={() => setCmp([])}>⇄ So sánh gói trường</button>
         {admin && <button type="button" className="primary" onClick={() => setAssign(true)}>+ Thêm gói cho trường</button>}</HeadAction>}
       cols={[

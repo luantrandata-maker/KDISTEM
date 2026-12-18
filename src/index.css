@@ -4666,7 +4666,7 @@ main.main[data-ui="std"] :is(table.ttreport,.dash table.ttable)>tfoot>tr.tttot>t
 .main .pkgcardsrow>button.pkgcardtgl svg{width:16px;height:16px}
 
 /* Phân hệ 1: thu gọn khoảng cách quanh khung, hàng tab, hàng công cụ (v319) */
-main.main[data-ui="std"]{padding:8px!important}   /* lề trang đều 8px (chốt 18/12, trước 6px), bằng khoảng giữa các khối */
+main.main[data-ui="std"]{padding:10px!important}   /* lề trang đều 10px (chốt 18/12): khung trắng cách menu trái và thanh trên cùng 10 */
 main.main[data-ui="std"]>.pframe>.pfhead{padding:0 8px!important}
 main.main[data-ui="std"]>.pframe>.pfbody .ttprotools,main.main[data-ui="std"] .frgridbar{padding:5px 8px!important}
 
@@ -5816,3 +5816,25 @@ main.main[data-ui="std"] .pfbody>.subtabsrow.libtabs.libkinds{min-height:calc(38
 .top .crumb b{font-size:calc(20px * var(--fz,1))}
 .top .crumb :is(.crumbsep,.crumbtab){font-size:calc(18px * var(--fz,1))}
 .app.narrow .top .crumb b{font-size:calc(16px * var(--fz,1))}
+
+/* Kích thước chuẩn trong khung trang (chốt 18/12, lưới 4/8px như Atlassian, Material):
+   lề trang 8 · mọi khoảng trong khung 12 (trái, phải; trên và dưới hàng công cụ bằng nhau) · hàng tab 44 · hàng tab con 40, sát hàng tab
+   (không khoảng hở giữa hai hàng) · ô / nút 32 · bảng chính viền bo, cách mép 12 (cả bảng bọc trong .fwtree như Học liệu). */
+main.main[data-ui="std"]>.pframe>.pfhead{padding:0 12px!important;min-height:calc(44px * var(--fz,1))}
+main.main[data-ui="std"] .pfhead>.pfact button{height:calc(32px * var(--fz,1))}
+main.main[data-ui="std"]>.pframe>.pfbody>.ttpro>:is(.ttprotools,.tttools),main.main[data-ui="std"]>.pframe>.pfbody>.fwtree>.ttpro>:is(.ttprotools,.tttools){padding:8px 12px!important}
+/* trang không có hàng tab: hàng công cụ cách mép trên khung 12 */
+main.main[data-ui="std"]>.pframe:has(>.pfhead>.pftabs:empty):not(:has(>.pfbody>.subtabsrow))>.pfbody>.ttpro>:is(.ttprotools,.tttools),main.main[data-ui="std"]>.pframe:has(>.pfhead>.pftabs:empty):not(:has(>.pfbody>.subtabsrow))>.pfbody>.fwtree>.ttpro>:is(.ttprotools,.tttools){padding-top:12px!important}
+main.main[data-ui="std"]>.pframe>.pfbody>.fwtree>.ttpro>.ttfill{margin:0 12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+main.main[data-ui="std"]>.pframe>.pfbody>.ttpro>.ttfoot,main.main[data-ui="std"]>.pframe>.pfbody>.fwtree>.ttpro>.ttfoot{padding:8px 12px;border-top:0}
+main.main[data-ui="std"]>.pframe>.pfbody>.subtabsrow{padding:0 12px!important}
+main.main[data-ui="std"]>.pframe>.pfbody>.subtabsrow.libtabs{margin:0!important}
+main.main[data-ui="std"]>.pframe>.pfbody>.subtabsrow.libtabs.libkinds{height:calc(40px * var(--fz,1));min-height:0}
+/* Phần thân khung (không phải bảng chính, không phải trang chi tiết): đều 12px như hàng tab, hàng công cụ (chốt 18/12, trước 14px 18px 18px) */
+main.main[data-ui="std"]:not(:has(.pdclose))>.pframe>.pfbody:not(:has(>:is(.ttpro,.fwtree))){padding:12px}
+/* Cây bên trái bảng (chốt 18/12): mục cây cách viền bảng 8px, cách vạch chia 8px, hai bên bằng nhau. */
+main.main[data-ui="std"] .ttfill .ttaside{padding:0 8px 8px!important}
+main.main[data-ui="std"] .ttfill .ttaside>.gtree{padding:0!important}
+main.main[data-ui="std"] .ttfill .ttaside .gthead{margin:0 -8px 8px!important;padding:0 8px 0 10px!important}
+/* Ô chọn trên hàng công cụ cao 32 như ô tìm, nút (chốt 18/12) */
+main.main[data-ui="std"] .ttprotools select{height:calc(32px * var(--fz,1));min-height:0;padding-top:0;padding-bottom:0}

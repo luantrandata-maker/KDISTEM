@@ -52,7 +52,9 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
   }, [id])
 
   const slides = item?.content.slides ?? []
-  const il = item?.content.mode === 'interactive' ? asLesson(item.content.lesson) : null
+  // Bài có thể có cả khối tương tác và slide (chốt 18/12): hiện cả hai
+  const il0 = item ? asLesson(item.content.lesson) : null
+  const il = il0 && lessonStats(il0).blocks > 0 ? il0 : null
   const st = il ? lessonStats(il) : null
   const acts = slides.map((s, k) => s.kind === 'activity' ? k : -1).filter(k => k >= 0)
   const nActs = il ? allBlocks(il).filter(b => b.ref || b.type === 'activity').length : acts.length
@@ -98,14 +100,14 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
   // Chuyển trạng thái một lần bấm (08/12): Nháp → Phát hành; có bản sửa → Phát hành bản sửa; đang phát hành → Thu hồi
   const reload = () => loadItem(item.id).then(r => { if (r.item) setItem(r.item) })
   const pubSteps: StatusStep[] = item.status !== 'published' || pending
-    ? [{ label: pending ? 'Phát hành bản sửa' : 'Phát hành', run: async () => { setErr(''); const e = await publishLibItem(item); if (e) return e; if (e === undefined) reload() } }]
+    ? [{ label: pending ? 'Ban hành bản sửa' : 'Ban hành', run: async () => { setErr(''); const e = await publishLibItem(item); if (e) return e; if (e === undefined) reload() } }]
     : [{ label: 'Thu hồi', tone: 'stop', confirm: `Thu hồi “${item.title}”? Đơn vị nhận không thấy bài này nữa; bản các trường đã dùng vẫn giữ nguyên.`,
         run: async () => { const { error } = await supabase.rpc('library_unpublish', { p_item: item.id }); if (error) return error.message; reload() } }]
 
   return <div className="lsd">
     {/* Đầu trang chuẩn (191, vòng 2): ← tên bài · trạng thái; Trình chiếu là nút chính, ✎ sửa ở cuối; thao tác phụ trong ⋯ */}
     <DetailHead back="Danh sách" onBack={onBack} title={item.title}
-      extra={<><StatusChip s={item.status} />{item.status === 'published' && <span className="gpill">v{item.version}</span>}{pending && <span className="gpill warn">Có bản sửa chưa phát hành</span>}</>}
+      extra={<><StatusChip s={item.status} />{item.status === 'published' && <span className="gpill">v{item.version}</span>}{pending && <span className="gpill warn">Có bản sửa chưa ban hành</span>}</>}
       sub={[item.topic_id ? topicName(item.topic_id) : 'Chưa gắn chủ đề', item.grades && 'Khối ' + item.grades].filter(Boolean).join(' · ')}
       actions={<><ActionBar items={[
         { key: 'show', label: 'Trình chiếu', disabled: !canShow, onClick: () => setPlay('show') },
@@ -123,8 +125,8 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
           <p style={{ marginTop: 0 }}><b>Bài giảng tương tác</b> · {st!.blocks} khối nội dung · {st!.interactive} khối tương tác · khoảng {st!.minutes} phút
             {nActs > 0 && <> · <span className="lsdact">{nActs} hoạt động</span></>}</p>
           <LessonOutline lesson={il} ct={item.program} />
-        </div>
-        : slides.length > 0 ? <>
+        </div> : null}
+        {slides.length > 0 ? <>
           <div className="lsdstage"><SlideView slide={slides[i]} reveal n={i + 1} total={slides.length} /></div>
           <div className="lsdnav">
             <button type="button" disabled={i === 0} onClick={() => go(i - 1)}>‹ Trước</button>
@@ -138,7 +140,7 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
               <div className="slmini" aria-hidden><SlideView slide={s} n={k + 1} total={slides.length} thumb /></div>
               <small>{k + 1}{s.kind === 'activity' ? '' : ''}</small></button></li>)}</ol>
         </>
-        : <div className="panel"><p className="sub" style={{ margin: 0 }}>Bài giảng chưa có slide.{file ? ' Nội dung nằm trong tệp đính kèm (xem ở cột bên phải).' : ' Bấm ✎ để soạn.'}</p></div>}
+        : !il && <div className="panel"><p className="sub" style={{ margin: 0 }}>Bài giảng chưa có slide.{file ? ' Nội dung nằm trong tệp đính kèm (xem ở cột bên phải).' : ' Bấm ✎ để soạn.'}</p></div>}
       </div>
 
       {side && <div className="pdside">
@@ -146,7 +148,7 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
           <dl className="pddl sm">
             <dt>Môn · khối</dt><dd>{[item.subject, item.grades && 'Khối ' + item.grades].filter(Boolean).join(' · ') || '—'}</dd>
             <dt>Chủ đề</dt><dd>{item.topic_id ? topicName(item.topic_id) : <span className="pill warn">Chưa gắn chủ đề</span>}</dd>
-            <dt>Thời lượng</dt><dd>{il ? `khoảng ${st!.minutes} phút · ${st!.blocks} khối` : `${slides.length} slide`}{nActs > 0 ? ` · ${nActs} hoạt động` : ''}</dd>
+            <dt>Thời lượng</dt><dd>{[il && `khoảng ${st!.minutes} phút · ${st!.blocks} khối`, (slides.length || !il) && `${slides.length} slide`].filter(Boolean).join(' · ')}{nActs > 0 ? ` · ${nActs} hoạt động` : ''}</dd>
             <dt>Người soạn</dt><dd>{item.owner_name ?? 'KDI'}</dd>
             <dt>Cập nhật</dt><dd>{new Date(item.updated_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</dd>
             {item.summary && <><dt>Mô tả</dt><dd>{item.summary}</dd></>}

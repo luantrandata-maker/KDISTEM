@@ -26,6 +26,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { TProps, NoTeacher, Tabs, handoff, useMyClasses } from '../teacher/common'
 import { SlideView, SlideStudio, ago } from '../teacher/Lessons'
+import { SlidesEditor } from '../library/common'
 import { useProgramOptions, unitTree, progLabel } from '../library/common'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 import { asLesson, emptyLesson, lessonStats, LessonEditor, LessonOutline, LessonPlayer, LessonShow, type ILesson } from '../../lib/lessonBlocks'
@@ -424,7 +425,9 @@ function Editor({ id, teacherId, orgId, go, templates, reviewRequired, onClose, 
         {PLAN_MODE && tab === 'doc' && <DocTab p={p} upd={upd} ro={ro} tpl={tpl} />}
         {PLAN_MODE && tab === 'steps' && <StepsTab p={p} upd={upd} ro={ro} tpl={tpl} att={att} teacherId={teacherId} go={go} />}
         {tab === 'slides' && <>
-          <SlideStudio slides={p.slides} onChange={s => upd({ slides: s })} readOnly={ro} orgId={orgId} title={p.title} />
+          {/* Soạn: trình soạn slide chung với KDI (chốt 18/12); chỉ xem: danh sách + trình chiếu */}
+          {ro ? <SlideStudio slides={p.slides} onChange={s => upd({ slides: s })} readOnly orgId={orgId} title={p.title} />
+            : <SlidesEditor slides={p.slides} onChange={s => upd({ slides: s })} orgId={orgId} title={p.title} lesson={[p.title]} grades={p.grades} />}
         </>}
         {PLAN_MODE && tab === 'res' && <ResTab p={p} upd={upd} ro={ro} att={att} />}
         {PLAN_MODE && tab === 'mat' && <MatTab p={p} upd={upd} ro={ro} norms={att.norms} norm={norm} items={items} classes={classes} dirty={dirty} say={say} onSaved={() => save(true)} />}

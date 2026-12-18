@@ -10,6 +10,7 @@ import QRCode from 'qrcode'
 import { supabase } from '../../lib/supabase'
 import { useAllMode, useOrgName } from '../../components/OrgScope'
 import { ElView } from '../../components/ElView'
+import { ActionBar } from '../../components/ActionBar'
 import { TrainerPick } from './Trainers'
 import { MultiSelect } from '../../components/MultiSelect'
 import { Chip } from '../dist/Editor'
@@ -388,13 +389,16 @@ function AutoSchedule({ plans, initial, onBack, onDone }: { plans: Plan[]; initi
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
       {onHol.length > 0 && <p className="warnline" style={{ margin: 0 }}>⚠ {onHol.length} buổi rơi vào ngày nghỉ: {[...new Set(onHol.map(x => `${x.day.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} (${hol.holName(dayKey(x.day))})`))].join('; ')}. Đổi ngày bắt đầu hoặc sửa ngày từng buổi sau khi xếp.</p>}
       <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Xem trước</h3><small className="sub">{p?.plan_code} · {todo.length} buổi mới · {done.size} nội dung đã có buổi</small></div>
-      {!units ? <p className="sub">Đang tải…</p> : <div className="wrap"><table className="libtable">
-        <thead><tr><th style={{ width: 40 }}>#</th><th>Nội dung đào tạo</th><th>Ngày</th><th>Giờ</th><th>Hình thức</th><th>Giảng viên</th></tr></thead>
-        <tbody>{preview.map((x, k) => <tr key={x.u.id}><td>{k + 1}</td><td style={{ whiteSpace: 'normal' }}>{x.u.title}<br /><small className="sub">{num(Number(x.u.hours))} giờ</small></td>
-          <td>{x.day.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' })}{hol.holName(dayKey(x.day)) && <><br /><small className="holwarn">⚠ Nghỉ: {hol.holName(dayKey(x.day))}</small></>}</td><td>{x.from}–{x.to}</td>
-          <td>{x.u.mode ? MODE[x.u.mode] : p?.mode === 'online' ? 'Trực tuyến' : 'Trực tiếp'}</td><td>{(x.u as Unit & { trainer: string | null }).trainer || '—'}</td></tr>)}
-          {!preview.length && <tr><td colSpan={6}><small className="sub">{units.length ? 'Tất cả nội dung đã có buổi.' : 'Kế hoạch chưa có nội dung đào tạo (kế hoạch cũ hoặc chưa chọn chương trình). Dùng "Thêm buổi".'}</small></td></tr>}</tbody>
-      </table></div>}
+      {!units ? <p className="sub">Đang tải…</p> : <DataTable id="sched-preview" simple noTools fitCols className="ttwrap" rows={preview} rowKey={x => x.u.id}
+        empty={units.length ? 'Tất cả nội dung đã có buổi.' : 'Kế hoạch chưa có nội dung đào tạo (kế hoạch cũ hoặc chưa chọn chương trình). Dùng "Thêm buổi".'}
+        cols={[
+          { key: 'k', label: '#', num: true, text: x => String(preview.indexOf(x) + 1), cell: x => preview.indexOf(x) + 1 },
+          { key: 'u', label: 'Nội dung đào tạo', fixed: true, text: x => x.u.title, cell: x => <>{x.u.title} <small className="sub">· {num(Number(x.u.hours))} giờ</small></> },
+          { key: 'd', label: 'Ngày', text: x => dayKey(x.day), cell: x => <>{x.day.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' })}{hol.holName(dayKey(x.day)) && <small className="holwarn"> · Nghỉ: {hol.holName(dayKey(x.day))}</small>}</> },
+          { key: 'h', label: 'Giờ', text: x => x.from, cell: x => `${x.from}–${x.to}` },
+          { key: 'm', label: 'Hình thức', text: x => x.u.mode ?? '', cell: x => x.u.mode ? MODE[x.u.mode] : p?.mode === 'online' ? 'Trực tuyến' : 'Trực tiếp' },
+          { key: 't', label: 'Giảng viên', text: x => (x.u as Unit & { trainer: string | null }).trainer ?? '', cell: x => (x.u as Unit & { trainer: string | null }).trainer || '—' },
+        ]} />}
     </section>
   </ElView>
 }
@@ -593,7 +597,7 @@ export function SessionDetail({ id, plan, can, onBack, onMsg }: { id: string; pl
         && run(supabase.rpc('training_session_close', { p_session: id, p_close: true }), 'Đã chốt điểm danh.')}>Chốt điểm danh</button>}
       {closed && <button type="button" onClick={() => run(supabase.rpc('training_session_close', { p_session: id, p_close: false }), 'Đã mở lại điểm danh.')}>Mở lại điểm danh</button>}
       {!closed && st !== 'toclose' && <button type="button" onClick={() => run(supabase.rpc('training_session_remind', { p_session: id }), d => Number(d) ? `Đã gửi nhắc lịch cho ${d} nhà giáo.` : 'Vừa gửi nhắc lịch, hoặc chưa nhà giáo nào có tài khoản.')}>Gửi nhắc lịch</button>}
-      <button type="button" className="danger" onClick={del}>Xoá buổi</button>
+      <ActionBar items={[{ key: 'del', label: 'Xoá buổi', icon: 'trash', kind: 'danger', onClick: del }]} />
     </>}>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {conf.size > 0 && <p className="warnline">{conf.size} nhà giáo bị trùng lịch (xem cột Ghi chú).</p>}
@@ -637,22 +641,20 @@ export function SessionDetail({ id, plan, can, onBack, onMsg }: { id: string; pl
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
       <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Điểm danh</h3>
         <small className="sub">{rows.length} nhà giáo · {present} có mặt · {absent} vắng{pend ? ` · ${pend} xin vắng chờ duyệt` : ''}{closed ? ' · đã chốt' : ''}</small></div>
-      <div className="wrap"><table className="libtable">
-        <thead><tr><th>Nhà giáo</th><th>Trường</th><th style={{ width: 150 }}>Điểm danh</th><th>Xin vắng</th><th>Ghi chú</th></tr></thead>
-        <tbody>{sorted.map(a => <tr key={a.teacher_id}>
-          <td><b>{a.teachers?.full_name ?? '—'}</b>{a.teachers?.subject && <><br /><small className="sub">{a.teachers.subject}</small></>}</td>
-          <td>{a.teachers?.organizations?.name ?? '—'}</td>
-          <td>{can && !closed ? <select value={a.present == null ? '' : a.present ? '1' : '0'} aria-label={`Điểm danh ${a.teachers?.full_name ?? ''}`} onChange={e => mark(a, e.target.value)}>
+      <DataTable id="sess-att" simple noTools fitCols className="ttwrap" rows={sorted} rowKey={a => a.teacher_id}
+        empty="Chưa có nhà giáo. Nhà giáo được trường chọn trong kế hoạch sẽ tự có tên ở đây." cols={[
+        { key: 'n', label: 'Nhà giáo', fixed: true, text: a => a.teachers?.full_name ?? '', cell: a => <><b>{a.teachers?.full_name ?? '—'}</b>{a.teachers?.subject && <small className="sub"> · {a.teachers.subject}</small>}</> },
+        { key: 'o', label: 'Trường', text: a => a.teachers?.organizations?.name ?? '', cell: a => a.teachers?.organizations?.name ?? '—' },
+        { key: 'p', label: 'Điểm danh', text: a => a.present == null ? 'Chưa ghi' : a.present ? 'Có mặt' : 'Vắng', cell: a => <>
+          {can && !closed ? <select value={a.present == null ? '' : a.present ? '1' : '0'} aria-label={`Điểm danh ${a.teachers?.full_name ?? ''}`} onChange={e => mark(a, e.target.value)}>
             <option value="">Chưa ghi</option><option value="1">Có mặt</option><option value="0">Vắng</option></select>
             : a.present == null ? '—' : a.present ? <Chip tone="good">Có mặt</Chip> : <Chip tone={a.excuse_status === 'approved' ? 'warn' : 'bad'}>{a.excuse_status === 'approved' ? 'Vắng có phép' : 'Vắng'}</Chip>}
-            {a.checked_in_at && <><br /><small className="sub">{hm(a.checked_in_at)} · {ckPhase(a.checked_in_at, s)}{how(a) ? ` · ${how(a)}` : ''}</small></>}</td>
-          <td style={{ whiteSpace: 'normal' }}>{a.excuse_status ? <>{a.excuse_status === 'pending' ? <Chip tone="warn">Chờ duyệt</Chip> : a.excuse_status === 'approved' ? <Chip tone="good">Đã duyệt</Chip> : <Chip tone="bad">Từ chối</Chip>}
-            {a.excuse_reason && <><br /><small className="sub">{a.excuse_reason}</small></>}
-            {can && a.excuse_status === 'pending' && <div className="tools" style={{ marginTop: 4 }}><button type="button" className="primary" onClick={() => review(a, true)}>Duyệt</button><button type="button" onClick={() => review(a, false)}>Từ chối</button></div>}</> : '—'}</td>
-          <td style={{ whiteSpace: 'normal' }}>{conf.get(a.teacher_id)?.map((c, k) => <small key={k} className="warnline" style={{ display: 'block' }}>{c}</small>) ?? '—'}</td>
-        </tr>)}
-          {!rows.length && <tr><td colSpan={5}><small className="sub">Chưa có nhà giáo. Nhà giáo được trường chọn trong kế hoạch sẽ tự có tên ở đây.</small></td></tr>}</tbody>
-      </table></div>
+          {a.checked_in_at && <small className="sub"> {hm(a.checked_in_at)} · {ckPhase(a.checked_in_at, s)}{how(a) ? ` · ${how(a)}` : ''}</small>}</> },
+        { key: 'x', label: 'Xin vắng', text: a => a.excuse_status ?? '', cell: a => a.excuse_status ? <>{a.excuse_status === 'pending' ? <Chip tone="warn">Chờ duyệt</Chip> : a.excuse_status === 'approved' ? <Chip tone="good">Đã duyệt</Chip> : <Chip tone="bad">Từ chối</Chip>}
+            {a.excuse_reason && <small className="sub"> {a.excuse_reason}</small>}
+            {can && a.excuse_status === 'pending' && <span className="tools"><button type="button" className="primary" onClick={() => review(a, true)}>Duyệt</button><button type="button" onClick={() => review(a, false)}>Từ chối</button></span>}</> : '—' },
+        { key: 'c', label: 'Ghi chú', text: a => (conf.get(a.teacher_id) ?? []).join(' '), cell: a => conf.get(a.teacher_id)?.map((c, k) => <small key={k} className="warnline" style={{ display: 'block' }}>{c}</small>) ?? '—' },
+      ]} />
     </section>
   </ElView>
 }

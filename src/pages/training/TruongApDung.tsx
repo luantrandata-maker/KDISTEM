@@ -2,6 +2,7 @@
 // • Mỗi dòng = một trường × một gói đào tạo: nguồn (đi kèm gói STEM / gán riêng), thời hạn, bản đang giữ ("v1 · Có v2 ›"), trạng thái.
 // • KDI: + Gán gói (nhiều trường một lần), Chuyển lên vn (từng trường hoặc chọn nhiều dòng), Gia hạn, Ngừng dùng ⇄ Dùng lại, bỏ gán riêng.
 //   Gói đi kèm gói STEM: thời hạn và ngừng theo gói STEM của trường, không sửa ở đây.
+// • 237 (chốt 18/12): gán riêng có Số hợp đồng / phụ lục, Ngày kích hoạt (trước ngày này: Chưa kích hoạt, chưa dùng được), Số suất giáo viên (cột Suất GV đã dùng / tổng; vượt chỉ cảnh báo khi gán trường vào đợt).
 // • Trường, Sở (`view`): chỉ xem; trường không có cột Trường, Tỉnh.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchAll, supabase } from '../../lib/supabase'
@@ -17,7 +18,8 @@ import { currentYear, shiftYear, yearLabel } from '../../lib/schoolPackages'
 type Stem = { name: string; from_year: string; to_year: string; live: boolean; pending: boolean }
 export type SchoolTraining = { id: string; org_id: string; org_name: string; level: string | null; province_name: string | null; family_id: string; title: string
   program_id: string; version_no: number; latest_id: string | null; latest_no: number | null; from_year: string | null; to_year: string | null
-  stop_reason: string | null; stopped_on: string | null; note: string; stem: Stem[]; state: 'live' | 'pending' | 'expired' | 'stopped'; created_at: string }
+  stop_reason: string | null; stopped_on: string | null; note: string; stem: Stem[]; state: 'live' | 'pending' | 'expired' | 'stopped'; created_at: string
+  contract_no: string | null; activated_on: string | null; seats: number | null; seats_used: number | null }
 
 export const loadSchoolTraining = () => fetchAll<SchoolTraining>(() => supabase.rpc('school_training_list') as any)
   .then(({ data, error }) => ({ rows: data ?? [], error: error?.message ?? '' }))
@@ -34,6 +36,10 @@ const span = (r: SchoolTraining): [string | null, string | null] => {
   const xs = [...(r.from_year && r.to_year ? [[r.from_year, r.to_year]] : []), ...(stemOn(r).length ? stemOn(r) : r.to_year ? [] : r.stem.slice(0, 1)).map(s => [s.from_year, s.to_year])]
   return xs.length ? [xs.map(x => x[0]).sort()[0], xs.map(x => x[1]).sort().reverse()[0]] : [null, null]
 }
+/** 237: gán riêng chưa tới ngày kích hoạt */
+const notActive = (r: SchoolTraining) => r.state === 'pending' && !!r.activated_on && r.activated_on > new Date().toISOString().slice(0, 10)
+const stLabel = (r: SchoolTraining): [string, string] => notActive(r) ? ['Chưa kích hoạt', 'warn'] : STATE[r.state]
+const seatText = (r: SchoolTraining) => r.seats ? `${r.seats_used ?? 0}/${r.seats}` : '—'
 const hasNew = (r: SchoolTraining) => !!r.latest_no && r.latest_no > r.version_no
 
 export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {}) {
@@ -73,7 +79,9 @@ export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {})
     { key: 'term', label: 'Thời hạn', text: r => term(...span(r)), cell: r => term(...span(r)) },
     { key: 'ver', label: 'Phiên bản', text: r => `v${r.version_no}`, values: r => hasNew(r) ? [`v${r.version_no}`, 'Có bản mới'] : [`v${r.version_no}`],
       cell: r => <>v{r.version_no}{hasNew(r) && <> <span className="pill warn">Có v{r.latest_no} ›</span></>}</> },
-    { key: 'st', label: 'Trạng thái', text: r => STATE[r.state][0], vfirst: Object.values(STATE).map(x => x[0]), cell: r => <span className={'pill ' + STATE[r.state][1]}>{STATE[r.state][0]}</span> },
+    { key: 'seat', label: 'Suất GV', num: true, text: r => seatText(r), cell: r => r.seats && (r.seats_used ?? 0) > r.seats ? <b className="due bad" title="Vượt số suất">{seatText(r)}</b> : seatText(r) },
+    { key: 'st', label: 'Trạng thái', text: r => stLabel(r)[0], vfirst: [...Object.values(STATE).map(x => x[0]), 'Chưa kích hoạt'], cell: r => <span className={'pill ' + stLabel(r)[1]}>{stLabel(r)[0]}</span> },
+    { key: 'hd', label: 'Số hợp đồng', off: true, text: r => r.contract_no ?? '', cell: r => r.contract_no ?? '—' },
     { key: 'at', label: 'Ngày gán', off: true, text: r => day(r.created_at), cell: r => day(r.created_at) },
   ]
   return <>
@@ -112,7 +120,7 @@ function Detail({ r, admin, view, msg, onBack, onUpgrade, onDone }: { r: SchoolT
       if (!confirm(`Bỏ gán riêng ${r.title} của ${r.org_name}?${r.stem.length ? '\n\nGói vẫn đi kèm gói STEM của trường.' : '\n\nDùng khi gán nhầm. Muốn giữ lịch sử thì bấm Ngừng dùng.'}`)) return
       await run('school_training_unassign', { p_id: r.id }, 'Đã bỏ gán riêng.'); if (!r.stem.length) onBack() } },
   ]
-  const [pill, cls] = STATE[r.state]
+  const [pill, cls] = stLabel(r)
   return <>
     <DetailHead back="Trường áp dụng" onBack={onBack} title={view === 'school' ? r.title : r.org_name} sub={view === 'school' ? undefined : r.title}
       extra={<><small className="pdver">v{r.version_no}</small><span className={'pill ' + cls}>{pill}</span></>} actions={<ActionBar items={acts} />} />
@@ -132,6 +140,9 @@ function Detail({ r, admin, view, msg, onBack, onUpgrade, onDone }: { r: SchoolT
         <dt>Gói đào tạo</dt><dd>{r.title}</dd>
         {view !== 'school' && <><dt>Tỉnh, thành phố</dt><dd>{r.province_name ?? '—'}</dd></>}
         <dt>Gán riêng</dt><dd>{own ? term(r.from_year, r.to_year) : '—'}</dd>
+        {own && view !== 'school' && <><dt>Số hợp đồng / phụ lục</dt><dd>{r.contract_no ?? '—'}</dd></>}
+        {own && r.activated_on && <><dt>Ngày kích hoạt</dt><dd>{day(r.activated_on)}{notActive(r) ? ' (chưa tới ngày)' : ''}</dd></>}
+        {own && <><dt>Suất giáo viên</dt><dd>{r.seats ? `${r.seats_used ?? 0}/${r.seats} đã dùng` : 'Không giới hạn'}</dd></>}
         <dt>Kèm gói STEM</dt><dd>{r.stem.length ? r.stem.map((s, i) => <div key={i}>{s.name} · {term(s.from_year, s.to_year)}{s.live ? '' : s.pending ? ' (sắp áp dụng)' : ' (hết hiệu lực)'}</div>) : '—'}</dd>
         {r.stop_reason && <><dt>Đã ngừng</dt><dd>{day(r.stopped_on)} · {r.stop_reason}</dd></>}
         <dt>Ngày gán</dt><dd>{day(r.created_at)}</dd>
@@ -169,6 +180,9 @@ function AssignForm({ rows, onBack, onSaved }: { rows: SchoolTraining[]; onBack:
   const [from, setFrom] = useState(currentYear())
   const [years, setYears] = useState(1)
   const [note, setNote] = useState('')
+  const [contract, setContract] = useState('')
+  const [act, setAct] = useState('')          // ngày kích hoạt: trống = dùng ngay
+  const [seats, setSeats] = useState('')      // số suất giáo viên: trống = không giới hạn
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const saveRef = useRef(false)
@@ -184,8 +198,11 @@ function AssignForm({ rows, onBack, onSaved }: { rows: SchoolTraining[]; onBack:
     if (!fam) return setErr('Chọn gói đào tạo.')
     if (!orgs.length) return setErr('Chọn ít nhất một trường.')
     if (have.length && !confirm(`${have.length} trường đã được gán riêng gói này (${have.slice(0, 3).map(r => r.org_name).join(', ')}${have.length > 3 ? '…' : ''}). Thay thời hạn cũ bằng ${term(from, to)}?`)) return
+    const n = seats.trim() === '' ? null : Math.round(Number(seats))
+    if (n !== null && !(n >= 1)) return setErr('Số suất giáo viên phải lớn hơn 0, hoặc để trống.')
     saveRef.current = true; setBusy(true); setErr('')
-    const { data, error } = await supabase.rpc('school_training_assign', { p_family: fam, p_orgs: orgs, p_from: from, p_to: to, p_note: note })
+    const { data, error } = await supabase.rpc('school_training_assign', { p_family: fam, p_orgs: orgs, p_from: from, p_to: to, p_note: note,
+      p_contract: contract.trim() || null, p_activate: act || null, p_seats: n })
     saveRef.current = false; setBusy(false)
     if (error) return setErr(errText(error.message))
     onSaved(`Đã gán ${pkgs.find(p => p.family_id === fam)?.title ?? 'gói'} cho ${data} trường.`)
@@ -194,11 +211,15 @@ function AssignForm({ rows, onBack, onSaved }: { rows: SchoolTraining[]; onBack:
     <section className="panel"><div className="formgrid g3">
       <label className="field s2"><span>Gói đào tạo *</span><select value={fam} onChange={e => setFam(e.target.value)}>
         <option value="">— Chọn gói —</option>{pkgs.map(p => <option key={p.family_id} value={p.family_id}>{p.title} (v{p.version_no})</option>)}</select></label>
+      <label className="field"><span>Số hợp đồng / phụ lục</span><input maxLength={100} value={contract} onChange={e => setContract(e.target.value)} placeholder="Không bắt buộc" /></label>
       <div className="field wide"><span>Trường *{orgs.length ? ` (đã chọn ${orgs.length})` : ''}</span><SchoolPicker options={schools} value={orgs} onChange={setOrgs} /></div>
       <label className="field"><span>Năm học bắt đầu</span><select value={from} onChange={e => setFrom(e.target.value)}>{[-1, 0, 1, 2].map(k => shiftYear(currentYear(), k)).map(y => <option key={y} value={y}>{yearLabel(y)}</option>)}</select></label>
       <label className="field"><span>Thời hạn</span><select value={years} onChange={e => setYears(Number(e.target.value))}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} năm học</option>)}</select></label>
       <div className="field"><span>Hiệu lực tới</span><b>hết năm học {yearLabel(to)}</b></div>
-      <label className="field wide"><span>Ghi chú</span><input maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="VD: theo phụ lục hợp đồng số…" /></label>
+      <label className="field"><span>Ngày kích hoạt</span><input type="date" value={act} onChange={e => setAct(e.target.value)} title="Để trống = dùng ngay" /></label>
+      <label className="field"><span>Số suất giáo viên / trường</span><input type="number" min={1} value={seats} onChange={e => setSeats(e.target.value)} placeholder="Không giới hạn" /></label>
+      <span />
+      <label className="field wide"><span>Ghi chú</span><input maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>
     </div>{err && <p className="warnline">{err}</p>}</section>
   </ElView>
 }

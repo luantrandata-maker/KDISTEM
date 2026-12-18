@@ -5846,7 +5846,7 @@ main.main[data-ui="std"] .dash .dash-card{padding:16px!important}
 main.main[data-ui="std"] .pdgrid{gap:12px!important;margin-top:12px}
 main.main[data-ui="std"] .panel.pdcard,main.main[data-ui="std"] .pdgrid>.panel{padding:16px!important}
 main.main[data-ui="std"] .formgrid{gap:12px!important}
-main.main[data-ui="std"] :is(.formgrid,.pdgrid,.spform) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),select){height:calc(32px * var(--fz,1));min-height:0;padding-top:0;padding-bottom:0}
+main.main[data-ui="std"] :is(.formgrid,.pdgrid,.spform) :is(input:not(.mselq):not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),select){height:calc(32px * var(--fz,1));min-height:0;padding-top:0;padding-bottom:0}
 main.main[data-ui="std"]>.pagehead:has(.pdclose){margin:-10px -10px 0!important;padding:10px 10px 12px!important}
 main.main[data-ui="std"]>.pframe>.pfbody>.pdgrid{margin-top:0}
 main.main[data-ui="std"]>.pframe>.pfbody>:is(.tcsec,.tcbox)+*{margin-top:12px}
@@ -5854,3 +5854,18 @@ main.main[data-ui="std"] .frgridbar{padding:8px 12px!important}
 main.main[data-ui="std"] .elview>.pdgrid{margin-top:0}
 main.main[data-ui="std"]>.pframe>.pfbody>.tcbox{padding-top:16px!important;padding-bottom:16px!important;padding-left:16px!important}
 main.main[data-ui="std"]>.pagehead:has(.pdclose)+*{margin-top:0!important}
+
+/* PH2 Đợt đào tạo (chuẩn 18/12): bảng chương trình của đợt dùng DataTable; ô số nhập trong bảng gọn */
+.main[data-ui="std"] .tpitems { display: grid; gap: 12px; align-content: start; min-width: 0 }
+.main[data-ui="std"] .numin { width: calc(76px * var(--fz,1)); height: calc(28px * var(--fz,1)) }
+.main[data-ui="std"] .pfmiss { margin: 8px 0 0 }
+/* Ô chọn trường (SchoolPicker) trong form: Tỉnh / Sở chọn nhiều + ô tìm trường, cao 32 như các ô khác (chốt 18/12) */
+main.main[data-ui="std"] .schoolpicker{align-items:start}
+main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel{min-height:calc(32px * var(--fz,1))}
+main.main[data-ui="std"] .schoolpicker>select.regionsel{min-height:0}
+main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel{padding:2px 6px;align-items:center}
+main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{padding:3px 4px;height:auto}
+/* Đáp ứng chương trình (18/12): ô "Lớp tối đa / GV" nằm trên hàng công cụ của bảng, cao 32 */
+.main[data-ui="std"] .rdper{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:calc(13px * var(--fz,1))}
+.main[data-ui="std"] .rdper input{width:56px;height:calc(32px * var(--fz,1))}
+.main[data-ui="std"] .dash-fltend{margin-left:auto}

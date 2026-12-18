@@ -21,7 +21,7 @@ export const LABEL: Partial<Record<RoleKey | '*', Record<string, string>>> = {
   department: { 'Kế hoạch đào tạo': 'Đợt đào tạo' },   // 13/12 (PR D): menu đào tạo Đợt · Kết quả & chứng chỉ · Báo cáo
   platform: { 'Theo dõi chương trình CT1–CT5 (Môn học)': 'Theo dõi Chương trình/Môn học', 'Tổng quan chương trình': 'Tổng quan',
     'Chương trình đào tạo': 'Gói đào tạo', 'Kế hoạch & lịch đào tạo': 'Đợt đào tạo',
-    'Mô-đun đào tạo': 'Mô-đun', 'Đề kiểm tra đào tạo': 'Đề kiểm tra', 'Giám sát & kết quả đào tạo': 'Đánh giá và kết quả', 'Báo cáo đào tạo': 'Tổng hợp báo cáo' },   // 18/12: menu đào tạo theo 3 nhóm   // 13/12 (PR B): menu đào tạo 3 mục chính Gói · Đợt · Báo cáo; giữ khoá trang cũ để liên kết cũ vẫn mở   // 183: mục Tổng quan đầu phân hệ 1. Theo dõi…: theo video demo Phân hệ 2 (23/10). Tạm thời mở từ nút góc phải trang Chương trình giáo dục (không có trong menu)
+    'Mô-đun đào tạo': 'Mô-đun', 'Học liệu đào tạo': 'Học liệu', 'Giáo viên tham gia đào tạo': 'Giáo viên tham gia', 'Giám sát & kết quả đào tạo': 'Đánh giá và kết quả', 'Báo cáo đào tạo': 'Tổng hợp báo cáo' },   // 18/12: menu đào tạo theo 3 nhóm   // 13/12 (PR B): menu đào tạo 3 mục chính Gói · Đợt · Báo cáo; giữ khoá trang cũ để liên kết cũ vẫn mở   // 183: mục Tổng quan đầu phân hệ 1. Theo dõi…: theo video demo Phân hệ 2 (23/10). Tạm thời mở từ nút góc phải trang Chương trình giáo dục (không có trong menu)
 }
 export const labelOf = (role: RoleKey, id: string) => LABEL[role]?.[id] ?? LABEL['*']?.[id] ?? id
 
@@ -36,8 +36,8 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     // 5 phân hệ nghiệp vụ theo file rà soát menu (16/10, "Menu_STEM_ra_soat_chinh_sua.xlsx")
     { title: '1. Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     // Phân hệ 2 (chốt 18/12): 3 nhóm theo việc + Đánh giá năng lực giữ nguyên. Tên hiện qua LABEL.platform (khoá trang cũ giữ cho link cũ)
-    { section: '2. Đào tạo & đánh giá năng lực nhà giáo', title: '2.1. Chương trình đào tạo', items: ['Chương trình đào tạo', 'Mô-đun đào tạo', 'Đề kiểm tra đào tạo'] },
-    { section: '2. Đào tạo & đánh giá năng lực nhà giáo', title: '2.2. Tổ chức đào tạo', items: ['Kế hoạch & lịch đào tạo', 'Giám sát & kết quả đào tạo'] },
+    { section: '2. Đào tạo & đánh giá năng lực nhà giáo', title: '2.1. Chương trình đào tạo', items: ['Chương trình đào tạo', 'Mô-đun đào tạo', 'Học liệu đào tạo'] },
+    { section: '2. Đào tạo & đánh giá năng lực nhà giáo', title: '2.2. Tổ chức đào tạo', items: ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia đào tạo', 'Giám sát & kết quả đào tạo'] },
     { section: '2. Đào tạo & đánh giá năng lực nhà giáo', title: '2.3. Báo cáo đào tạo', items: ['Báo cáo đào tạo'] },
     { section: '2. Đào tạo & đánh giá năng lực nhà giáo', title: '2.4. Đánh giá năng lực nhà giáo', items: ['Đánh giá năng lực nhà giáo'] },
     { section: '3. Vật tư, thiết bị dạy & học', title: '3.1. Thiết bị, vật tư & kho', items: ['Thiết bị & vật tư', 'Kho & tồn kho', 'Mua hàng & đề xuất vật tư', 'Cấp phát & bàn giao', 'Kiểm kê', 'Vận chuyển vật tư', 'Bảo hành & bảo trì thiết bị'] },

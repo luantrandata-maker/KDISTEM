@@ -118,6 +118,8 @@ const TeacherCompetencyProfile = lazy(() => import('./pages/competency').then(m 
 const TrainingPkgPage = lazy(() => import('./pages/training/Goi').then(m => ({ default: m.TrainingPkgPage })))
 const TrainingSchoolsPage = lazy(() => import('./pages/training/TruongApDung').then(m => ({ default: m.TrainingSchoolsPage })))
 const TrainingKhoPage = lazy(() => import('./pages/training/Kho').then(m => ({ default: m.TrainingLibraryPage })))
+const TrainingModulesPage = lazy(() => import('./pages/training/Kho').then(m => ({ default: m.TrainingModulesPage })))
+const TrainingParticipantsPage = lazy(() => import('./pages/training/Participants').then(m => ({ default: m.TrainingParticipantsPage })))
 const TrainingPlansPage = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.TrainingPlansPage })))
 const TrainingCalendarPage = lazy(() => import('./pages/training/Schedule').then(m => ({ default: m.TrainingCalendarPage })))
 // Trường (13/12, PR E): Lịch đào tạo / Lớp học ảo dùng màn lịch chuẩn (bảng, chi tiết buổi, điểm danh), thay màn cũ (026)
@@ -307,7 +309,9 @@ const SchoolTopics = lazy(() => import('./pages/ph1/SchoolTopics').then(m => ({ 
 // Trường › Chương trình giáo dục (15/12): "Đề xuất mua gói" là tab ngay cạnh Các gói STEM, không còn là mục menu riêng (PAGE_TAB giữ link cũ / thông báo)
 const SchoolEduProgram = (p: any) => <FramedTabs {...p} tabs={[['Gói của trường', (q: any) => <SchoolPackages {...q} own />], ['Chủ đề theo khối', SchoolTopics], ['Các gói STEM', ProgramPackages], ['Đề xuất mua gói', PackageOrders]]} />
 /** Trang cũ đã thành tab: tên trang cũ → [trang, tab, tab con] (link cũ, thông báo, nút "Đề xuất mua gói ›" trên thẻ gói) */
-const PAGE_TAB: Record<string, [string, string, string?]> = { 'Đáp ứng chương trình': ['Báo cáo đào tạo', 'Đáp ứng chương trình'], 'Đề xuất mua gói': ['Chương trình giáo dục', 'Đề xuất mua gói'] }
+const PAGE_TAB: Record<string, [string, string, string?]> = { 'Đáp ứng chương trình': ['Báo cáo đào tạo', 'Đáp ứng chương trình'],
+  'Kiểm tra & luyện tập': ['Học liệu đào tạo', 'Đề kiểm tra'],   // menu đào tạo 18/12: đề, câu hỏi ở ⋮ của Học liệu
+  'Đề xuất mua gói': ['Chương trình giáo dục', 'Đề xuất mua gói'] }
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -582,21 +586,24 @@ const PLATFORM: PageMap = {
   'Đơn đặt gói STEM': (p: any) => <TabbedPages {...p} tabs={[['Đơn đặt gói', PlatformOrders], ['Gói STEM của KDI', PlatformCatalog]]} />,
   'Tích hợp & dữ liệu': PlatformIntegrations,
   // 1. Đào tạo & đánh giá năng lực nhà giáo — làm lại theo khuôn Phân hệ 2 (kế hoạch: Chương trình → Kế hoạch & lịch → … → Giám sát)
-  // Menu đào tạo KDI (chốt 18/12): 2.1 Chương trình đào tạo (Gói · Mô-đun · Đề kiểm tra) · 2.2 Tổ chức đào tạo (Đợt · Đánh giá và kết quả)
+  // Menu đào tạo KDI (chốt 18/12): 2.1 Chương trình đào tạo (Gói đào tạo · Mô-đun · Học liệu) · 2.2 Tổ chức đào tạo (Đợt đào tạo · Giáo viên tham gia · Đánh giá và kết quả)
   //   · 2.3 Báo cáo đào tạo · 2.4 Đánh giá năng lực nhà giáo. Mỗi mục một hàng tab, thiết lập ít dùng ở ⋮. Giữ khoá trang cũ (tên hiện qua LABEL) để link cũ vẫn mở.
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,
-  // Học liệu đào tạo khuôn cũ (27/10) ẩn khỏi menu, còn mở từ ⋮ (chưa rõ có dữ liệu)
-  'Mô-đun đào tạo': (p: any) => <TabsMore {...p} tabs={[['Mô-đun & bài học', TrainingKhoPage]]} more={[['Học liệu đào tạo (khuôn cũ)', trainingMaterialTabs(PH1_TABS.lessons)]]} />,
-  // Từ Kiểm tra & luyện tập; Đề luyện cho giáo viên (đợt không dùng) ở ⋮
-  'Đề kiểm tra đào tạo': (p: any) => <TabsMore {...p} tabs={[['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank], ['Kết quả & câu khó', TrainingExamStats]]}
-    more={[['Đề luyện', TrainingPracticeExams]]} />,
+  // Mô-đun như Khung chương trình PH1; Học liệu như Học liệu PH1 (danh sách bài, cây Gói › Mô-đun, 5 phần)
+  'Mô-đun đào tạo': framed(TrainingModulesPage),
+  // Khoá cũ "Học liệu đào tạo" nay là Học liệu mới. ⋮: ngân hàng câu hỏi, đề (từ Kiểm tra & luyện tập), khuôn học liệu cũ 27/10 (chưa rõ có dữ liệu)
+  'Học liệu đào tạo': (p: any) => <TabsMore {...p} tabs={[['Học liệu', TrainingKhoPage]]}
+    more={[['Ngân hàng câu hỏi', QuestionBank], ['Đề kiểm tra', TrainingExamList], ['Kết quả & câu khó', TrainingExamStats], ['Đề luyện', TrainingPracticeExams],
+      ['Học liệu đào tạo (khuôn cũ)', trainingMaterialTabs(PH1_TABS.lessons)]]} />,
   'Kế hoạch & lịch đào tạo': (p: any) => <TabsMore {...p} tabs={[['Đợt đào tạo', PH1_TABS.plans], ['Lịch đào tạo', PH1_TABS.cal]]} more={[['Giảng viên', PH1_TABS.trainers]]} />,
+  // Duyệt danh sách / số lượng GV của mọi đợt ở một chỗ (thay tab Giám sát)
+  'Giáo viên tham gia đào tạo': framed(TrainingParticipantsPage),
   // Khoá cũ "Giám sát & kết quả đào tạo", hiện tên Đánh giá và kết quả. Kết quả nhập ở tab Kết quả của từng đợt.
   'Giám sát & kết quả đào tạo': (p: any) => <TabsMore {...p} tabs={[['Kết quả', TrainingResultsPage], ['Chứng nhận', TrainingCertificatesPage]]}
     more={[['Mẫu chứng nhận', CertTemplatesPage]]} />,
-  // Giám sát: tạm giữ tới khi có màn Giáo viên tham gia (duyệt danh sách mọi đợt). Dự tính GV (137, chương trình giáo dục kiểu cũ) ở ⋮
-  'Báo cáo đào tạo': (p: any) => <TabsMore {...p} tabs={[['Tổng hợp', allOrgs(TrainingReportPage)], ['Đáp ứng chương trình', PlatformReadiness], ['Giám sát', PlatformTrainingMonitor]]}
-    more={[['Dự tính GV cho một trường', TeacherStaffingPage]]} />,
+  // ⋮: Giám sát cũ (theo trường / phòng / tỉnh, cảnh báo, hài lòng) và Dự tính GV (137, chương trình giáo dục kiểu cũ)
+  'Báo cáo đào tạo': (p: any) => <TabsMore {...p} tabs={[['Tổng hợp', allOrgs(TrainingReportPage)], ['Đáp ứng chương trình', PlatformReadiness]]}
+    more={[['Giám sát', PlatformTrainingMonitor], ['Dự tính GV cho một trường', TeacherStaffingPage]]} />,
   // 2. Chương trình & học liệu
   // Theo file thiết kế Phân hệ 2: 2 tab chính; danh mục nhóm chương trình, cấp học gom vào tab "Danh mục"
   // Tạm thời: "Theo dõi Chương trình/Môn học" mở bằng nút góc trên phải của trang này (không còn là mục menu riêng)
@@ -657,7 +664,7 @@ const PLATFORM_ALIAS: Record<string, string> = {
   'KPI & Xếp hạng Xã/Phường': 'KPI & xếp hạng', 'Thiết bị & kho': 'Thiết bị & vật tư', 'Hiệu quả Phòng STEM': 'Hiệu quả sử dụng phòng STEM',
   'Dashboard điểm danh': 'Buổi dạy & điểm danh', 'Thời khoá biểu & xếp lịch': 'Thời khóa biểu & xếp lịch',
   'Đánh giá năng lực giáo viên': 'Đánh giá năng lực nhà giáo', 'Kế hoạch đào tạo': 'Kế hoạch & lịch đào tạo', 'Lịch đào tạo': 'Kế hoạch & lịch đào tạo',
-  'Bài giảng đào tạo & lớp học ảo': 'Mô-đun đào tạo', 'Học liệu đào tạo': 'Mô-đun đào tạo', 'Kiểm tra & luyện tập': 'Đề kiểm tra đào tạo',   // menu đào tạo 18/12
+  'Bài giảng đào tạo & lớp học ảo': 'Học liệu đào tạo',
   'Giám sát đào tạo nhà giáo': 'Giám sát & kết quả đào tạo', 'Đánh giá kết quả đào tạo': 'Giám sát & kết quả đào tạo', 'Giám sát Đào tạo GV': 'Giám sát & kết quả đào tạo', 'Lớp học ảo': 'Kế hoạch & lịch đào tạo',
 }
 export const PAGES: Partial<Record<RoleKey, PageMap>> = { school_admin: SCHOOL, teacher: TEACHER, student: STUDENT, department: DEPARTMENT, platform: PLATFORM, parent: PARENT, judge: JUDGE }

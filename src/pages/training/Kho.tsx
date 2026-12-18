@@ -1,5 +1,6 @@
-// PH2 · G2 (chốt 15/12/2026): tab "Mô-đun & bài học" của Chương trình đào tạo — kho dùng chung (migration 218).
-// • Danh sách bài học (DataTable fit) + cây Mô-đun bên trái; chọn một mô-đun thì đầu bảng hiện thông tin mô-đun (✎ 🗑).
+// PH2 · G2 (chốt 15/12/2026): kho mô-đun, bài học dùng chung (migration 218). Menu đào tạo 18/12 tách 2 màn:
+// • Mô-đun (TrainingModulesPage): danh sách mô-đun, bấm mở mô-đun (thông tin ✎ 🗑 + các bài).
+// • Học liệu (TrainingLibraryPage): danh sách bài học + cây Gói › Mô-đun, các phần đang có, x/5, lọc Học liệu.
 // • Bấm bài → trang bài kiểu chi tiết chủ đề PH1: Mục lục (✓ / !), Thông tin chung, 5 phần (Bài giảng · Tài liệu · Vật tư · Hoạt động · Bài test), Phiên bản.
 // • Phiên bản ở BÀI: Đang soạn (v0) → Ban hành v1; sửa sau ban hành = Đang soạn vn+1 (gói vẫn dùng vn) → Ban hành vn+1 / Huỷ thay đổi.
 //   Mô-đun không có phiên bản: sửa là gói đổi ngay. Chỉ KDI vào màn này.
@@ -69,61 +70,134 @@ function useKho(rk: number) {
   return { lib, units, uses }
 }
 
+/** Gói (họ phiên bản, bỏ gói lưu trữ) dùng mỗi mô-đun: tên gói */
+const usesOfMod = (uses: Use[], modId: string) => {
+  const m = new Map<string, Use>(); uses.filter(u => u.source_id === modId && u.status !== 'archived').forEach(u => m.set(u.title, u)); return [...m.values()]
+}
+/** Các phần bài đang có: chip như PartChips của PH1 (chỉ phần đã có) */
+const LessonChips = ({ d }: { d: Detail | null }) => {
+  const have = PARTS.filter(p => partN(d, p.key) > 0)
+  return have.length ? <span className="tpchips">{have.map(p => <span key={p.key}>{p.label}</span>)}</span> : <>—</>
+}
+const NO_PKG = '-'
+
+/** Học liệu (menu đào tạo 18/12, kiểu Học liệu PH1): danh sách bài học, cây Gói › Mô-đun, các phần đang có, x/5 (chỉ KDI vào màn này),
+ *  lọc Học liệu, trạng thái + phiên bản. Bấm bài mở trang bài (5 phần, Ban hành). Cấu trúc mô-đun sửa ở màn Mô-đun. */
 export function TrainingLibraryPage() {
   const [rk, setRk] = useState(0)
   const reload = () => setRk(k => k + 1)
   const { lib, units, uses } = useKho(rk)
-  const refs = useModuleRefs(true)
-  const [sel, setSel] = useGroupSel('kho-modun')
+  const [sel, setSel] = useGroupSel('kho-hoclieu')
   const [open, setOpen] = useState<string | null>(null)          // bài đang xem
-  const [modForm, setModForm] = useState<KUnit | 'new' | null>(null)
   const [newLesson, setNewLesson] = useState(false)
-  const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const mods = useMemo(() => units.filter(u => u.kind === 'subject').sort((a, b) => a.seq - b.seq), [units])
   const lessons = useMemo(() => units.filter(u => u.kind === 'content'), [units])
   const modOf = (id: string | null) => mods.find(m => m.id === id)
-  const usesOf = (modId: string) => {
-    // Mỗi gói (họ phiên bản) một lần: lấy tên gói
-    const m = new Map<string, Use>(); uses.filter(u => u.source_id === modId && u.status !== 'archived').forEach(u => m.set(u.title, u)); return [...m.values()]
-  }
-  const curMod = sel.startsWith('a:') ? modOf(sel.slice(2)) : undefined
+  const pkgsOf = (modId: string | null) => { const l = modId ? usesOfMod(uses, modId).map(u => u.title) : []; return l.length ? l : [NO_PKG] }
+  const curMod = sel.startsWith('b:') ? sel.slice(sel.indexOf('|') + 1) : undefined
 
-  if (modForm) return <ModuleForm m={modForm === 'new' ? null : modForm} refs={refs} seq={(mods[mods.length - 1]?.seq ?? 0) + 1}
-    onBack={() => setModForm(null)} onSaved={(id, t) => { setModForm(null); setMsg([t, false]); if (id) setSel('a:' + id); reload() }} />
-  if (newLesson) return <LessonNew mods={mods} lib={lib ?? null} def={curMod?.id} lessons={lessons}
+  if (newLesson) return <LessonNew mods={mods} lib={lib ?? null} def={curMod} lessons={lessons} back="Học liệu"
     onBack={() => setNewLesson(false)} onSaved={id => { setNewLesson(false); reload(); setOpen(id) }} />
   const cur = open ? lessons.find(l => l.id === open) : undefined
-  if (cur) return <LessonPage key={cur.id} l={cur} mod={modOf(cur.parent_id)} uses={cur.parent_id ? usesOf(cur.parent_id) : []}
+  if (cur) return <LessonPage key={cur.id} l={cur} mod={modOf(cur.parent_id)} uses={cur.parent_id ? usesOfMod(uses, cur.parent_id) : []} back="Học liệu"
     onBack={() => setOpen(null)} onChanged={reload} onDeleted={() => { setOpen(null); reload() }} />
 
   const cols: Col<KUnit>[] = [
     { key: 'title', label: 'Bài học', fixed: true, text: r => r.title, cell: r => <b title={r.title}>{r.title}</b> },
-    { key: 'mod', label: 'Mô-đun', text: r => modOf(r.parent_id)?.title ?? '', cell: r => <span title={modOf(r.parent_id)?.mod_code ?? undefined}>{modOf(r.parent_id)?.title ?? '—'}</span> },
+    { key: 'mod', label: 'Mô-đun', text: r => modOf(r.parent_id)?.title ?? '', cell: r => <span title={modOf(r.parent_id)?.title}>{modOf(r.parent_id)?.mod_code || modOf(r.parent_id)?.title || '—'}</span> },
     { key: 'h', label: 'Giờ', num: true, text: r => String(r.hours), cell: r => num(r.hours) },
-    { key: 'mode', label: 'Hình thức', text: r => MODE[r.mode ?? ''] ?? '', cell: r => MODE[r.mode ?? ''] ?? '—' },
-    { key: 'parts', label: 'Học liệu', text: r => partsHave(r.detail) === PARTS.length ? 'Đủ 5 phần' : 'Chưa đủ 5 phần', vfirst: ['Chưa đủ 5 phần', 'Đủ 5 phần'],
+    { key: 'have', label: 'Các phần', text: r => PARTS.filter(p => partN(r.detail, p.key) > 0).map(p => p.label).join(' '), cell: r => <LessonChips d={r.detail} /> },
+    // Lọc Học liệu như PH1 (chốt 11/12): Chưa đủ 5 phần · Đủ 5 phần · Chưa có từng phần
+    { key: 'parts', label: 'Học liệu', vfirst: ['Chưa đủ 5 phần', 'Đủ 5 phần', ...PARTS.map(p => 'Chưa có ' + p.label.toLowerCase())],
+      text: r => partsHave(r.detail) === PARTS.length ? 'Đủ 5 phần' : 'Chưa đủ 5 phần',
+      values: r => [partsHave(r.detail) === PARTS.length ? 'Đủ 5 phần' : 'Chưa đủ 5 phần', ...PARTS.filter(p => !partN(r.detail, p.key)).map(p => 'Chưa có ' + p.label.toLowerCase())],
       cell: r => <span title={PARTS.filter(p => !partN(r.detail, p.key)).map(p => 'Chưa có ' + p.label.toLowerCase()).join('\n') || undefined}>{partsHave(r.detail)}/{PARTS.length}</span> },
     { key: 'st', label: 'Trạng thái', text: r => lessonState(r)[0].replace(/ v\d+$/, ''), vfirst: ['Đang soạn', 'Đã ban hành'],
       cell: r => { const [t, c] = lessonState(r); return <span className={'pill ' + c}>{t}</span> } },
     { key: 'pub', label: 'Ban hành', off: true, text: r => day(r.les_published_at), cell: r => day(r.les_published_at) },
   ]
-  // Cây mô-đun: theo thứ tự mô-đun, đếm theo các dòng đang khớp ô tìm / lọc cột; mô-đun chưa có bài vẫn hiện (để thêm bài)
+  // Cây Gói › Mô-đun (mô-đun dùng chung nên một mô-đun có thể nằm ở nhiều gói); đếm theo các dòng đang khớp ô tìm / lọc cột
   const tree = (shown: KUnit[]): TreeOut<KUnit> => {
-    const nodes: TreeNode[] = mods.map(m => ({ key: m.id, label: m.title, count: shown.filter(l => l.parent_id === m.id).length }))
-      .filter(n => n.count || sel === 'a:' + n.key || !lessons.some(l => l.parent_id === n.key))
-    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={sel} onSel={setSel} label="Mô-đun" unit="bài" />,
-      keep: r => sel === 'all' || sel === 'a:' + r.parent_id }
+    const pk = new Map<string, Map<string, number>>()
+    for (const l of shown) for (const g of pkgsOf(l.parent_id)) { const m = pk.get(g) ?? new Map<string, number>(); m.set(l.parent_id ?? '', (m.get(l.parent_id ?? '') ?? 0) + 1); pk.set(g, m) }
+    const nodes: TreeNode[] = [...pk.entries()].sort((a, b) => a[0] === NO_PKG ? 1 : b[0] === NO_PKG ? -1 : a[0].localeCompare(b[0], 'vi'))
+      .map(([g, m]) => ({ key: g, label: g === NO_PKG ? 'Chưa dùng trong gói' : g, count: [...m.values()].reduce((a, b) => a + b, 0),
+        kids: mods.filter(x => m.has(x.id)).map(x => ({ key: x.id, label: x.mod_code ? `${x.mod_code} ${x.title}` : x.title, count: m.get(x.id) ?? 0 })) }))
+    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={sel} onSel={setSel} label="Gói › Mô-đun" unit="bài" />,
+      keep: r => sel === 'all' || (sel.startsWith('a:') ? pkgsOf(r.parent_id).includes(sel.slice(2)) : sel.slice(sel.indexOf('|') + 1) === r.parent_id) }
   }
   return <>
-    <HeadAction>
-      <button type="button" onClick={() => setModForm('new')}>+ Thêm mô-đun</button>
-      {mods.length > 0 && <button type="button" className="primary ttadd" onClick={() => setNewLesson(true)}>+ Thêm bài</button>}
-    </HeadAction>
+    {mods.length > 0 && <HeadAction><button type="button" className="primary ttadd" onClick={() => setNewLesson(true)}>+ Thêm bài</button></HeadAction>}
+    <DataTable fit id="kho-hoc-lieu" rows={lessons} rowKey={r => r.id} cols={cols} noun="bài" tree={tree}
+      onRow={r => setOpen(r.id)} empty={lib === undefined ? 'Đang tải…' : mods.length ? 'Chưa có bài học.' : 'Chưa có mô-đun: thêm ở màn Mô-đun.'} />
+  </>
+}
+
+/** Mô-đun (menu đào tạo 18/12, như Khung chương trình PH1): danh sách mô-đun dùng chung; bấm dòng mở mô-đun (thông tin + các bài).
+ *  Nội dung từng bài soạn ở màn Học liệu (cùng trang bài). */
+export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
+  const [rk, setRk] = useState(0)
+  const reload = () => setRk(k => k + 1)
+  const { lib, units, uses } = useKho(rk)
+  const refs = useModuleRefs(true)
+  const [open, setOpen] = useState<string | null>(null)
+  const [lesson, setLesson] = useState<string | null>(null)
+  const [modForm, setModForm] = useState<KUnit | 'new' | null>(null)
+  const [newLesson, setNewLesson] = useState(false)
+  const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  const mods = useMemo(() => units.filter(u => u.kind === 'subject').sort((a, b) => a.seq - b.seq), [units])
+  const lessons = useMemo(() => units.filter(u => u.kind === 'content'), [units])
+  const lesOf = (id: string) => lessons.filter(l => l.parent_id === id).sort((a, b) => a.seq - b.seq)
+  const hoursOf = (id: string) => lesOf(id).reduce((a, l) => a + (Number(l.hours) || 0), 0)
+  const pubOf = (id: string) => lesOf(id).filter(l => l.les_version > 0).length
+
+  if (modForm) return <ModuleForm m={modForm === 'new' ? null : modForm} refs={refs} seq={(mods[mods.length - 1]?.seq ?? 0) + 1} back={modForm === 'new' ? 'Mô-đun' : modForm.title}
+    onBack={() => setModForm(null)} onSaved={(id, t) => { setModForm(null); setMsg([t, false]); if (id) setOpen(id); reload() }} />
+  const m = open ? mods.find(x => x.id === open) : undefined
+  if (m && newLesson) return <LessonNew mods={mods} lib={lib ?? null} def={m.id} lessons={lessons} back={m.title}
+    onBack={() => setNewLesson(false)} onSaved={id => { setNewLesson(false); reload(); setLesson(id) }} />
+  const cur = lesson ? lessons.find(l => l.id === lesson) : undefined
+  if (m && cur) return <LessonPage key={cur.id} l={cur} mod={m} uses={usesOfMod(uses, m.id)} back={m.title}
+    onBack={() => setLesson(null)} onChanged={reload} onDeleted={() => { setLesson(null); reload() }} />
+  if (m) {
+    const ls = lesOf(m.id)
+    const lcols: Col<KUnit>[] = [
+      { key: 'seq', label: 'TT', num: true, text: r => String(ls.indexOf(r) + 1), cell: r => ls.indexOf(r) + 1 },
+      { key: 'title', label: 'Bài học', fixed: true, text: r => r.title, cell: r => <b title={r.title}>{r.title}</b> },
+      { key: 'h', label: 'Giờ', num: true, text: r => String(r.hours), cell: r => num(r.hours) },
+      { key: 'mode', label: 'Hình thức', text: r => MODE[r.mode ?? ''] ?? '', cell: r => MODE[r.mode ?? ''] ?? '—' },
+      { key: 'parts', label: 'Học liệu', text: r => `${partsHave(r.detail)}/${PARTS.length}`, cell: r => <LessonChips d={r.detail} /> },
+      { key: 'st', label: 'Trạng thái', text: r => lessonState(r)[0], cell: r => { const [t, c] = lessonState(r); return <span className={'pill ' + c}>{t}</span> } },
+    ]
+    return <ElView back="Mô-đun" onBack={() => { setOpen(null); setMsg(null) }} title={m.title}
+      actions={<button type="button" className="primary ttadd" onClick={() => setNewLesson(true)}>+ Thêm bài</button>}>
+      {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
+      <ModulePanel m={m} lessons={ls} refs={refs} uses={usesOfMod(uses, m.id)}
+        onEdit={() => setModForm(m)} onDeleted={t => { setOpen(null); setMsg([t, false]); reload() }} onErr={t => setMsg([t, true])} />
+      <DataTable id="modun-bai" simple fitCols className="ttwrap" rows={ls} rowKey={r => r.id} cols={lcols} noun="bài" onRow={r => setLesson(r.id)}
+        empty="Mô-đun chưa có bài. Bấm &quot;+ Thêm bài&quot;." />
+    </ElView>
+  }
+  const cols: Col<KUnit>[] = [
+    { key: 'title', label: 'Mô-đun', fixed: true, text: r => `${r.title} ${r.mod_code ?? ''}`, cell: r => <b title={r.objective ?? r.title}>{r.title}</b> },
+    { key: 'code', label: 'Mã', text: r => r.mod_code ?? '', cell: r => r.mod_code || '—' },
+    { key: 'n', label: 'Bài học', num: true, text: r => String(lesOf(r.id).length), cell: r => lesOf(r.id).length },
+    { key: 'h', label: 'Giờ', num: true, text: r => String(hoursOf(r.id)), cell: r => num(hoursOf(r.id)) },
+    { key: 'k', label: 'Tiêu chí năng lực', text: r => (r.competency_codes ?? []).join(' '), values: r => r.competency_codes ?? [], cell: r => codeChips(r.competency_codes, refs) },
+    { key: 'g', label: 'Dùng trong gói', text: r => usesOfMod(uses, r.id).map(u => u.title).join(', ') || 'Chưa dùng',
+      values: r => { const l = usesOfMod(uses, r.id).map(u => u.title); return l.length ? l : ['Chưa dùng'] },
+      cell: r => { const l = usesOfMod(uses, r.id).map(u => u.title); return <span title={l.join('\n') || undefined}>{l.length ? l.join(', ') : '—'}</span> } },
+    // Bấm sang màn Học liệu
+    { key: 'pub', label: 'Học liệu', text: r => `${pubOf(r.id)}/${lesOf(r.id).length}`,
+      cell: r => !lesOf(r.id).length ? '—' : go ? <button type="button" className="linkbtn" title="Mở Học liệu"
+        onClick={e => { e.stopPropagation(); go('Học liệu đào tạo') }}>{pubOf(r.id)}/{lesOf(r.id).length} đã ban hành ›</button>
+        : <span title="Số bài đã ban hành / tổng số bài">{pubOf(r.id)}/{lesOf(r.id).length} đã ban hành</span> },
+  ]
+  return <>
+    <HeadAction><button type="button" className="primary ttadd" onClick={() => setModForm('new')}>+ Thêm mô-đun</button></HeadAction>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {curMod && <ModulePanel m={curMod} lessons={lessons.filter(l => l.parent_id === curMod.id)} refs={refs} uses={usesOf(curMod.id)}
-      onEdit={() => setModForm(curMod)} onDeleted={t => { setSel('all'); setMsg([t, false]); reload() }} onErr={t => setMsg([t, true])} />}
-    <DataTable fit id="kho-bai-hoc" rows={lessons} rowKey={r => r.id} cols={cols} noun="bài" tree={tree}
-      onRow={r => setOpen(r.id)} empty={lib === undefined ? 'Đang tải…' : mods.length ? 'Chưa có bài học.' : 'Chưa có mô-đun. Bấm "+ Thêm mô-đun".'} />
+    <DataTable fit id="modun-ds" rows={mods} rowKey={r => r.id} cols={cols} noun="mô-đun" onRow={r => { setMsg(null); setOpen(r.id) }}
+      empty={lib === undefined ? 'Đang tải…' : 'Chưa có mô-đun. Bấm "+ Thêm mô-đun".'} />
   </>
 }
 
@@ -158,7 +232,7 @@ function ModulePanel({ m, lessons, refs, uses, onEdit, onDeleted, onErr }: { m: 
 }
 
 // ----- Form mô-đun (thêm / sửa): trang riêng, Huỷ · Lưu trên đầu -----
-function ModuleForm({ m, refs, seq, onBack, onSaved }: { m: KUnit | null; refs: Refs; seq: number; onBack: () => void; onSaved: (id: string | null, t: string) => void }) {
+function ModuleForm({ m, refs, seq, onBack, onSaved, back = 'Mô-đun' }: { m: KUnit | null; refs: Refs; seq: number; onBack: () => void; onSaved: (id: string | null, t: string) => void; back?: string }) {
   const [f, setF] = useState({ title: m?.title ?? '', code: m?.mod_code ?? '', objective: m?.objective ?? '', codes: m?.competency_codes ?? [], min: m?.min_req ?? '',
     kits: m?.equipment_type_ids ?? [], topics: m?.topic_ids ?? [] })
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
@@ -178,7 +252,7 @@ function ModuleForm({ m, refs, seq, onBack, onSaved }: { m: KUnit | null; refs: 
     if (error) return setErr(/mod_code_key|duplicate/i.test(error.message) ? 'Mã mô-đun đã có, chọn mã khác.' : errText(error.message))
     onSaved(id, m ? `Đã lưu mô-đun "${row.title}".` : `Đã thêm mô-đun "${row.title}".`)
   }
-  return <ElView back="Mô-đun & bài học" onBack={onBack} title={m ? `Sửa ${m.title}` : 'Thêm mô-đun'} actions={<HeadSave onCancel={onBack} onSave={busy ? undefined : save} />}>
+  return <ElView back={back} onBack={onBack} title={m ? `Sửa ${m.title}` : 'Thêm mô-đun'} actions={<HeadSave onCancel={onBack} onSave={busy ? undefined : save} />}>
     <section className="panel"><div className="formgrid g3">
       <label className="field s2"><span>Tên mô-đun *</span><input autoFocus maxLength={200} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="VD: Thiết kế và tổ chức bài học STEM" /></label>
       <label className="field"><span>Mã</span><input maxLength={20} value={f.code} onChange={e => setF({ ...f, code: e.target.value })} placeholder="Tự đặt MD-…" /></label>
@@ -197,7 +271,7 @@ function ModuleForm({ m, refs, seq, onBack, onSaved }: { m: KUnit | null; refs: 
 }
 
 // ----- Thêm bài -----
-function LessonNew({ mods, lib, def, lessons, onBack, onSaved }: { mods: KUnit[]; lib: string | null; def?: string; lessons: KUnit[]; onBack: () => void; onSaved: (id: string) => void }) {
+function LessonNew({ mods, lib, def, lessons, onBack, onSaved, back = 'Học liệu' }: { mods: KUnit[]; lib: string | null; def?: string; lessons: KUnit[]; onBack: () => void; onSaved: (id: string) => void; back?: string }) {
   const [f, setF] = useState({ title: '', mod: def ?? mods[0]?.id ?? '', hours: 2, mode: 'offline' as Mode, test: false })
   const [err, setErr] = useState('')
   async function save() {
@@ -209,7 +283,7 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved }: { mods: KUnit[]
     if (error) return setErr(errText(error.message))
     onSaved(data.id)
   }
-  return <ElView back="Mô-đun & bài học" onBack={onBack} title="Thêm bài học" actions={<HeadSave onCancel={onBack} onSave={save} />}>
+  return <ElView back={back} onBack={onBack} title="Thêm bài học" actions={<HeadSave onCancel={onBack} onSave={save} />}>
     <section className="panel"><div className="formgrid g3">
       <label className="field s2"><span>Tên bài *</span><input autoFocus maxLength={200} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="VD: Thiết kế bài học STEM theo quy trình" /></label>
       <label className="field"><span>Mô-đun *</span><select value={f.mod} onChange={e => setF({ ...f, mod: e.target.value })}>{mods.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
@@ -224,7 +298,7 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved }: { mods: KUnit[]
 
 // ----- Trang bài học (kiểu chi tiết chủ đề PH1) -----
 type Draft = { title: string; hours: number; mode: Mode; has_test: boolean; detail: Detail }
-export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnly, plain, back = 'Mô-đun & bài học' }: { l: KUnit; mod?: KUnit; uses: Use[]; onBack: () => void; onChanged: () => void; onDeleted: () => void
+export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnly, plain, back = 'Học liệu' }: { l: KUnit; mod?: KUnit; uses: Use[]; onBack: () => void; onChanged: () => void; onDeleted: () => void
   /** Xem bài trong gói (bản đã ban hành gói đang giữ): không nút, không phiên bản */
   readOnly?: boolean
   /** Trường / Sở (G4 mục 4): không hiện số phiên bản bài, chỉ các phần đang có (không có nhãn thiếu) */

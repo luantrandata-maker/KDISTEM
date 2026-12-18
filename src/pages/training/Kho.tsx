@@ -187,9 +187,9 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
     { key: 'g', label: 'Dùng trong gói', text: r => usesOfMod(uses, r.id).map(u => u.title).join(', ') || 'Chưa dùng',
       values: r => { const l = usesOfMod(uses, r.id).map(u => u.title); return l.length ? l : ['Chưa dùng'] },
       cell: r => { const l = usesOfMod(uses, r.id).map(u => u.title); return <span title={l.join('\n') || undefined}>{l.length ? l.join(', ') : '—'}</span> } },
-    // Bấm sang màn Học liệu
+    // Bấm sang mục Học liệu đào tạo
     { key: 'pub', label: 'Học liệu', text: r => `${pubOf(r.id)}/${lesOf(r.id).length}`,
-      cell: r => !lesOf(r.id).length ? '—' : go ? <button type="button" className="linkbtn" title="Mở Học liệu"
+      cell: r => !lesOf(r.id).length ? '—' : go ? <button type="button" className="linkbtn" title="Mở Học liệu đào tạo"
         onClick={e => { e.stopPropagation(); go('Học liệu đào tạo') }}>{pubOf(r.id)}/{lesOf(r.id).length} đã ban hành ›</button>
         : <span title="Số bài đã ban hành / tổng số bài">{pubOf(r.id)}/{lesOf(r.id).length} đã ban hành</span> },
   ]

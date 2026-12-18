@@ -52,7 +52,7 @@ const day = (s: string | null) => s ? new Date(s).toLocaleDateString('vi-VN') : 
 type Tab = 'all' | 'on' | 'draft' | 'off'
 const TAB_KEY = 'ph2-goi-tab'
 
-export function TrainingPkgPage({ view, go }: { view?: 'school' | 'dept'; go?: (page: string) => void } = {}) {
+export function TrainingPkgPage({ view, go, noMore }: { view?: 'school' | 'dept'; go?: (page: string) => void; noMore?: boolean } = {}) {
   const ro = !!view   // Trường / Sở chỉ xem. Không dựa vào training_program_can_create: cán bộ quản lý của trường, Sở cũng có quyền đó (131)
   const [rk, setRk] = useState(0)
   const reload = () => setRk(k => k + 1)
@@ -179,7 +179,8 @@ export function TrainingPkgPage({ view, go }: { view?: 'school' | 'dept'; go?: (
   return <>
     {admin && <HeadAction><span className="tools">
       <button type="button" className="primary ttadd" onClick={() => setForm('new')}>+ Thêm gói</button>
-      <MoreMenu label="⋮"><button type="button" onClick={() => setCodes(true)}>Danh mục năng lực</button></MoreMenu></span></HeadAction>}
+      {/* noMore: KDI đặt Danh mục năng lực ở ⋮ của mục Chương trình đào tạo (một nút ⋮ trên hàng tab) */}
+      {!noMore && <MoreMenu label="⋮"><button type="button" onClick={() => setCodes(true)}>Danh mục năng lực</button></MoreMenu>}</span></HeadAction>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {!list || (ro && !using) ? <p className="sub">Đang tải…</p> : !(ro ? shown : fams).length ? <p className="sub">Chưa có gói đào tạo.</p> : <>
       {admin && <div className="pkgtabs" role="tablist" aria-label="Trạng thái gói">

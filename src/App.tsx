@@ -121,6 +121,9 @@ const TrainingKhoPage = lazy(() => import('./pages/training/Kho').then(m => ({ d
 const TrainingModulesPage = lazy(() => import('./pages/training/Kho').then(m => ({ default: m.TrainingModulesPage })))
 const CompetencyCodesPage = lazy(() => import('./pages/training/Modules').then(m => ({ default: m.CompetencyCodes })))
 const TrainingParticipantsPage = lazy(() => import('./pages/training/Participants').then(m => ({ default: m.TrainingParticipantsPage })))
+const TrainingOverview = lazy(() => import('./pages/training/Overview').then(m => ({ default: m.TrainingOverview })))
+const ph2Overview = (scope: 'kdi' | 'dept' | 'school') => (p: any) => <FramedTabs {...p} tabs={[['Tổng quan', (q: any) => <TrainingOverview {...q} scope={scope} />]]} />
+const SchoolParticipantsPage = lazy(() => import('./pages/training/Participants').then(m => ({ default: m.SchoolParticipantsPage })))
 const TrainingPlansPage = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.TrainingPlansPage })))
 const TrainingCalendarPage = lazy(() => import('./pages/training/Schedule').then(m => ({ default: m.TrainingCalendarPage })))
 // Trường (13/12, PR E): Lịch đào tạo / Lớp học ảo dùng màn lịch chuẩn (bảng, chi tiết buổi, điểm danh), thay màn cũ (026)
@@ -313,6 +316,7 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
 const ORG_TAB: Record<string, [string, string, string?]> = {
   'Kết quả & chứng chỉ': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'], 'Giám sát đào tạo': ['Báo cáo đào tạo', 'Giám sát'],
   'Giám sát Đào tạo GV': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Kế hoạch đào tạo', 'Lịch đào tạo'],
+  'Giáo viên tham gia đào tạo': ['Kế hoạch đào tạo', 'Giáo viên tham gia'],
 }
 const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : r === 'school_admin' || r === 'department' ? ORG_TAB[p] : undefined) ?? PAGE_TAB[p]
 const PlatformElearningPage = framed(PH2_TABS.elearning)
@@ -381,6 +385,7 @@ const SCHOOL: PageMap = {
   'Cuộc thi': CompetitionsPage,
   'Sự kiện': EventManager,
   'Đánh giá năng lực GV': SchoolCompetencyTabs,
+  'Tổng quan đào tạo': ph2Overview('school'),
   // Menu đào tạo trường (chốt 18/12, cùng khuôn KDI): Giám sát, Đáp ứng chương trình là tab của Báo cáo đào tạo (ORG_TAB giữ link cũ)
   'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', TrainingReportPage], ['Giám sát', SchoolTrainingMonitor], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
   'Khảo sát': SurveyManager,
@@ -415,8 +420,8 @@ const SCHOOL: PageMap = {
   'Hồ sơ Trường học': SchoolProfile,
   // PH2 · G4 mục 4: gói đào tạo của KDI, chỉ xem (thay màn chương trình cũ)
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} view="school" tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,
-  // Tổ chức đào tạo (chốt 18/12, khoá cũ "Kế hoạch đào tạo"): Đợt · Lịch · Đánh giá và kết quả (Chứng nhận mở bằng nút); bỏ Lớp học ảo (buổi trực tuyến có ở Lịch)
-  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage],
+  // Tổ chức đào tạo (chốt 18/12, khoá cũ "Kế hoạch đào tạo"): Đợt · Lịch · Giáo viên tham gia · Đánh giá và kết quả (Chứng nhận mở bằng nút); bỏ Lớp học ảo (buổi trực tuyến có ở Lịch)
+  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage], ['Giáo viên tham gia', SchoolParticipantsPage],
     ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])]]} />,
   'Lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Lịch đào tạo', TrainingCalendarPage]]} />,
   // Học liệu đào tạo của trường (chốt 18/12): một tab Bài học, chỉ xem bài của gói đào tạo trường đang dùng
@@ -524,6 +529,7 @@ const DEPARTMENT: PageMap = {
   'Dashboard điểm danh': AttendanceDashboard,
   'Chương trình CT1–CT5': DeptPrograms,
   'Theo dõi Môn học STEM': DeptSubjects,
+  'Tổng quan đào tạo': ph2Overview('dept'),
   // Menu đào tạo Sở (chốt 18/12): 4 mục; Giám sát, Đáp ứng chương trình là tab của Báo cáo đào tạo
   'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', TrainingReportPage], ['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
   'Đánh giá năng lực nhà giáo': AuthorityCompetencyTabs,
@@ -602,6 +608,7 @@ const PLATFORM: PageMap = {
   'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', side(PH1_TABS.plans, [['Giảng viên', PH1_TABS.trainers]])], ['Lịch đào tạo', PH1_TABS.cal],
     ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]])]]} />,
   // Giám sát (trùng Tổng hợp + Giáo viên tham gia) và Dự tính GV (137, chương trình giáo dục kiểu cũ): bỏ khỏi giao diện 18/12
+  'Tổng quan đào tạo': ph2Overview('kdi'),
   'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', allOrgs(TrainingReportPage)], ['Đáp ứng chương trình', PlatformReadiness], ['Kết quả bài kiểm tra', TrainingExamStats]]} />,
   // 2. Chương trình & học liệu
   // Theo file thiết kế Phân hệ 2: 2 tab chính; danh mục nhóm chương trình, cấp học gom vào tab "Danh mục"

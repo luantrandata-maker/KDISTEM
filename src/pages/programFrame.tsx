@@ -300,7 +300,7 @@ function FrameTree({ tracks, all, single, startMode, modules, topics, sel, onSel
     const btn = <button type="button" className={'gtitem' + (sel === n.key ? ' on' : '') + (n.dim ? ' gtnone' : '')} aria-pressed={sel === n.key}
       title={`${n.count} chủ đề`} onClick={() => { onSel(n.key); if (sel !== n.key && n.kids?.length) setOpen({ ...open, [n.key]: true }) }}>
       <span className="gtlbl">{n.label}{n.sub && <small className="gtsubl">{n.sub}</small>}</span><span className="gtcnt" title={`${n.count} chủ đề`}>{n.count}</span></button>
-    if (!n.kids?.length) return <div key={n.key} className="gtrow">{depth > 0 || all ? <span className="gtcaret" aria-hidden /> : null}{btn}</div>
+    if (!n.kids?.length) return <div key={n.key} className="gtrow">{depth > 0 || (all && n.key !== '') ? <span className="gtcaret" aria-hidden /> : null}{btn}</div>
     return <div key={n.key} className="gtlv">
       <div className="gtrow"><button type="button" className="gtcaret" aria-expanded={isOpen} aria-label={isOpen ? 'Thu gọn' : 'Mở'}
         onClick={() => setOpen({ ...open, [n.key]: !isOpen })}>{isOpen ? '▾' : '▸'}</button>{btn}</div>

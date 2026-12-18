@@ -439,7 +439,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
         const src = sorted.filter(t => ids.has(t.id))
         return { keep: (r: ProgramTopic | Item) => { const t = mode === 'topic' ? r as ProgramTopic : topicAll.get((r as Item).topic_id); return !!t && inSel(t) }, aside: <nav className="gtree" aria-label="Loại CT › Khối › Học phần">
         <TreeHead title="Loại CT › Khối › Học phần" />
-        {node('', 'Tất cả', src.length, 'leaf', `${tiet(src)} tiết`)}
+        {node('', 'Tất cả', src.length, 'none', `${tiet(src)} tiết`)}
         {treeOf(src).map(({ tr, n: tn, gs, ti, nMod }) => { const tk = 't:' + tr.code, to = isOpen(tk, selTr === tr.code && sel !== tk), withMod = tr.use_modules !== false
           return <div key={tr.code} className="gtlv">
             {node(tk, <><span className="progdot" style={{ background: PROGRAM_COLOR[tr.code] }} />{tr.name}</>, tn, to ? 'open' : 'shut', withMod ? `${nMod} học phần · ${ti} tiết` : `${ti} tiết`)}

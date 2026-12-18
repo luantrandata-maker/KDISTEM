@@ -168,11 +168,11 @@ const PH1_TABS = {
 const PlatformTrainingMonitor = allOrgs(TrainingMonitorHub, { work: true, manage: true })
 const ProgramReadinessPage = lazy(() => import('./pages/training/Readiness').then(m => ({ default: m.ProgramReadinessPage })))
 const PlatformReadiness = allOrgs(ProgramReadinessPage)
-const EduReadinessPage = lazy(() => import('./pages/training/EduReadiness').then(m => ({ default: m.EduReadinessPage })))
 // Dự tính GV theo chương trình giáo dục cho một trường (137)
 const TeacherStaffingPage = lazy(() => import('./pages/training/Staffing').then(m => ({ default: m.TeacherStaffingPage })))
-// Đáp ứng chương trình đào tạo và chương trình giáo dục: một tab, chọn loại chương trình
-const ReadinessBoth = (p: any) => <TabbedPages {...p} tabs={[['Theo loại chương trình (CT1–CT4)', PlatformReadiness], ['Theo chương trình giáo dục', EduReadinessPage], ['Dự tính GV cho một trường', TeacherStaffingPage]]} />
+// Đáp ứng chương trình (18/12): bỏ tab "Theo chương trình giáo dục" (edu_program_readiness, 124: chương trình giáo dục kiểu cũ, còn tính đạt qua mức năng lực).
+// Chỉ còn cách tính theo loại chương trình của gói STEM (program_readiness, 227), cùng cách với màn Phân phối.
+const ReadinessBoth = (p: any) => <TabbedPages {...p} tabs={[['Theo loại chương trình (CT1–CT4)', PlatformReadiness], ['Dự tính GV cho một trường', TeacherStaffingPage]]} />
 // Chứng chỉ đào tạo (06/11: chuyển vào Giám sát & kết quả, tab cuối): chứng chỉ đã cấp và mẫu chứng chỉ
 const CertificatesBoth = (p: any) => <TabbedPages {...p} tabs={[['Chứng chỉ đã cấp', TrainingCertificatesPage], ['Mẫu chứng chỉ', CertTemplatesPage]]} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
@@ -367,7 +367,7 @@ const SCHOOL: PageMap = {
   'Cuộc thi': CompetitionsPage,
   'Sự kiện': EventManager,
   'Đánh giá năng lực GV': SchoolCompetencyTabs,
-  'Giám sát đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', SchoolTrainingMonitor], ['Đáp ứng chương trình', ProgramReadinessPage], ['Đáp ứng chương trình giáo dục', EduReadinessPage]]} />,
+  'Giám sát đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', SchoolTrainingMonitor], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
   'Báo cáo đào tạo': framed(TrainingReportPage),
   'Khảo sát': SurveyManager,
   'Năng lực học sinh': ClassCompetencies,
@@ -510,7 +510,7 @@ const DEPARTMENT: PageMap = {
   'Dashboard điểm danh': AttendanceDashboard,
   'Chương trình CT1–CT5': DeptPrograms,
   'Theo dõi Môn học STEM': DeptSubjects,
-  'Giám sát Đào tạo GV': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage], ['Đáp ứng chương trình giáo dục', EduReadinessPage]]} />,
+  'Giám sát Đào tạo GV': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
   'Báo cáo đào tạo': framed(TrainingReportPage),
   'Đánh giá năng lực nhà giáo': AuthorityCompetencyTabs,
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} view="dept" tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,   // G4 mục 4: như trường; số trường chỉ tính trường thuộc Sở

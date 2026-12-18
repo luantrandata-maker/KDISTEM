@@ -107,7 +107,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
 
   const all = rows ?? []
   const cur = all.find(r => r.teacher_id === open)
-  if (cur) return <ResultDetail plan={plan} r={cur} can={can} back={embedded ? 'Kết quả & chứng chỉ' : 'Đánh giá kết quả'} onBack={() => setOpen(null)}
+  if (cur) return <ResultDetail plan={plan} r={cur} can={can} back={embedded ? 'Đánh giá và kết quả' : 'Đánh giá kết quả'} onBack={() => setOpen(null)}
     onDone={m => { setOpen(null); setMsg([m, false]); load() }} />
 
   // base: theo ô tìm; thẻ tổng số và nút lọc đếm trên base

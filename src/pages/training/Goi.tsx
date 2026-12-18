@@ -8,7 +8,8 @@
 //   bài chưa ban hành lần nào: tên mờ + "KDI đang soạn", không mở được. Sở: số trường chỉ tính trường thuộc Sở (RLS).
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { DataTable, type Col } from '../../components/DataTable'
+import { DataTable, type Col, type TreeOut } from '../../components/DataTable'
+import { GroupTree, useGroupSel, type TreeNode } from '../../components/GroupTree'
 import { HeadAction } from '../../components/PageFrame'
 import { ElView, HeadSave } from '../../components/ElView'
 import { ActionBar, type Act } from '../../components/ActionBar'
@@ -421,4 +422,58 @@ function PkgForm({ f, topicIds, defColor, onBack, onSaved }: { f: Fam | null; to
       </div></div>
     </div>
   </ElView>
+}
+
+/** Học liệu đào tạo của trường (chốt 18/12): một tab Bài học, chỉ xem — các bài của gói đào tạo trường đang dùng (bản trường giữ).
+ *  Cây Gói › Mô-đun như màn Bài học của KDI; bài KDI chưa ban hành: tên mờ + "KDI đang soạn", không mở được. Không hiện x/5, trạng thái soạn. */
+export function SchoolTrainingLessons() {
+  const [using, setUsing] = useState<SchoolTraining[] | null>(null)
+  const [units, setUnits] = useState<U[] | null>(null)
+  const [msg, setMsg] = useState('')
+  const [lesson, setLesson] = useState<U | null>(null)
+  const [sel, setSel] = useGroupSel('truong-hoclieu-dt')
+  useEffect(() => {
+    let off = false
+    ;(async () => {
+      const r = await loadSchoolTraining()
+      const live = r.rows.filter(x => x.state === 'live')
+      const o = await loadOutline([...new Set(live.map(x => x.program_id))])
+      if (off) return
+      setUsing(live); setUnits(o.data as unknown as U[]); setMsg(r.error || o.error)
+    })()
+    return () => { off = true }
+  }, [])
+  const pkgOf = useMemo(() => new Map((using ?? []).map(x => [x.program_id, x.title])), [using])
+  const all = units ?? []
+  const modOf = (id: string | null) => all.find(u => u.id === id)
+  const rows = all.filter(u => u.kind === 'content')
+  async function open(u: U) {
+    if (!u.les_version) return
+    const { data, error } = await supabase.from('training_program_units').select(USEL).eq('id', u.id).maybeSingle()
+    if (error || !data) return setMsg(error?.message ?? 'Chưa xem được nội dung bài.')
+    setMsg(''); setLesson(data as unknown as U)
+  }
+  if (lesson) return <LessonPage l={lesson} mod={modOf(lesson.parent_id)} uses={[]} readOnly plain back="Bài học"
+    onBack={() => setLesson(null)} onChanged={() => {}} onDeleted={() => {}} />
+  const cols: Col<U>[] = [
+    { key: 'title', label: 'Bài học', fixed: true, text: r => r.title, cell: r => r.les_version ? <b title={r.title}>{r.title}</b>
+      : <span className="pgl"><span className="pgoff">{r.title}</span> <span className="pill warn">KDI đang soạn</span></span> },
+    { key: 'mod', label: 'Mô-đun', text: r => modOf(r.parent_id)?.title ?? '', cell: r => <span title={modOf(r.parent_id)?.title}>{modOf(r.parent_id)?.title ?? '—'}</span> },
+    { key: 'pkg', label: 'Gói đào tạo', text: r => pkgOf.get(r.program_id) ?? '', cell: r => pkgOf.get(r.program_id) ?? '—' },
+    { key: 'mode', label: 'Hình thức', text: r => MODE[r.mode ?? ''] ?? '', cell: r => MODE[r.mode ?? ''] ?? '—' },
+    { key: 'h', label: 'Giờ', num: true, text: r => String(r.hours), cell: r => num(r.hours) },
+  ]
+  const tree = (shown: U[]): TreeOut<U> => {
+    const pk = new Map<string, Map<string, number>>()
+    for (const l of shown) { const m = pk.get(l.program_id) ?? new Map<string, number>(); m.set(l.parent_id ?? '', (m.get(l.parent_id ?? '') ?? 0) + 1); pk.set(l.program_id, m) }
+    const nodes: TreeNode[] = [...pk.entries()].map(([p, m]) => ({ key: p, label: pkgOf.get(p) ?? 'Gói', count: [...m.values()].reduce((a, b) => a + b, 0),
+      kids: [...m.entries()].sort((a, b) => (modOf(a[0])?.seq ?? 0) - (modOf(b[0])?.seq ?? 0)).map(([id, n]) => ({ key: id, label: modOf(id)?.title ?? '—', count: n })) }))
+    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={sel} onSel={setSel} label="Gói › Mô-đun" unit="bài" />,
+      keep: r => sel === 'all' || (sel.startsWith('a:') ? r.program_id === sel.slice(2) : sel.slice(sel.indexOf('|') + 1) === r.parent_id) }
+  }
+  return <>
+    {msg && <p className="msg" role="alert">{msg}</p>}
+    <DataTable fit id="truong-hoclieu-dt" rows={rows} rowKey={r => r.id} cols={cols} noun="bài" tree={tree} onRow={r => open(r)}
+      empty={units === null ? 'Đang tải…' : using?.length ? 'Gói đào tạo chưa có bài.' : 'Trường chưa có gói đào tạo đang dùng.'} />
+  </>
 }

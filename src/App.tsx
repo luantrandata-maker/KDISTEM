@@ -1,8 +1,7 @@
 import { Icon } from './components/Icon'
 import { useNarrow } from './lib/narrow'
 import { useEffect, useRef, useState, lazy, Suspense, type ComponentType } from 'react'
-import { FramedTabs, PageFrame } from './components/PageFrame'
-import { MoreMenu } from './components/MoreMenu'
+import { FramedTabs, HeadAction, PageFrame } from './components/PageFrame'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { useSettings, menuOf, orderItems } from './lib/settings'
@@ -139,7 +138,6 @@ const TeacherTrainingLearn = lazy(() => import('./pages/teacher/TrainingLearn').
 const TeacherTrainingPractice = lazy(() => import('./pages/teacher/TrainingLearn').then(m => ({ default: m.TeacherTrainingPractice })))
 // Kiểm tra & luyện tập (110)
 const TrainingExamList = lazy(() => import('./pages/training/Exams').then(m => ({ default: m.TrainingExamList })))
-const TrainingPracticeExams = lazy(() => import('./pages/training/Exams').then(m => ({ default: m.TrainingPracticeExams })))
 const TrainingExamStats = lazy(() => import('./pages/training/Exams').then(m => ({ default: m.TrainingExamStats })))
 const SchoolTrainingAssigned = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.SchoolTrainingAssigned })))
 // Trường: kế hoạch được cấp trên giao (chọn GV, gửi duyệt) + kế hoạch riêng của trường
@@ -169,26 +167,20 @@ const PH1_TABS = {
 }
 // Học liệu đào tạo (27/10): khuôn Học liệu của Phân hệ 2 — nội dung, bài giảng, link tài liệu, định mức vật tư, kho hoạt động
 // Giám sát đào tạo: một màn duy nhất (lọc, số tổng quan, cảnh báo, bảng theo trường / phòng / tỉnh / kế hoạch); KDI chọn GV và duyệt DS ngay trong chi tiết trường
-const PlatformTrainingMonitor = allOrgs(TrainingMonitorHub, { work: true, manage: true })
 const ProgramReadinessPage = lazy(() => import('./pages/training/Readiness').then(m => ({ default: m.ProgramReadinessPage })))
 const PlatformReadiness = allOrgs(ProgramReadinessPage)
-// Dự tính GV theo chương trình giáo dục cho một trường (137)
-const TeacherStaffingPage = lazy(() => import('./pages/training/Staffing').then(m => ({ default: m.TeacherStaffingPage })))
 // Đáp ứng chương trình (18/12): bỏ tab "Theo chương trình giáo dục" (edu_program_readiness, 124: chương trình giáo dục kiểu cũ, còn tính đạt qua mức năng lực).
 // Chỉ còn cách tính theo loại chương trình của gói STEM (program_readiness, 227), cùng cách với màn Phân phối; là tab của Tổng hợp báo cáo.
-/** Menu đào tạo KDI (chốt 18/12): một hàng tab, không tab con; thiết lập ít dùng mở từ nút ⋮ ở góc hàng tab.
- *  Mở một mục ⋮ thì khung chỉ còn tab của mục đó + nút ← quay lại các tab chính. */
-function TabsMore({ tabs, more, moreOn, ...p }: { tabs: [string, ComponentType<any>][]; more: ([string, ComponentType<any>] | [string, ComponentType<any>, 'self'])[]; moreOn?: string[] } & Record<string, any>) {
-  const [x, setX] = useState<number | null>(() => { const k = more.findIndex(m => m[0] === p.start); return k >= 0 ? k : null })
-  const m = x !== null ? more[x] : undefined
-  // 'self': màn tự có nút ← (ElView), nhận onBack
-  if (m && m[2] === 'self') { const C = m[1]; return <PageFrame key={'more' + x}><C {...p} onBack={() => setX(null)} /></PageFrame> }
-  if (m) return <FramedTabs key={'more' + x} {...p} start={undefined} tabs={[[m[0], m[1]]]}
-    actions={<button type="button" onClick={() => setX(null)}>← {tabs[0][0]}</button>} />
-  // moreOn: chỉ hiện ⋮ ở các tab này (vd Danh mục năng lực chỉ ở tab Mô-đun)
-  return <FramedTabs key="main" {...p} tabs={tabs} actionsOn={moreOn}
-    actions={<MoreMenu label="⋮">{more.map(([n], i) => <button key={n} type="button" onClick={() => setX(i)}>{n}</button>)}</MoreMenu>} />
+/** Menu đào tạo KDI (chốt 18/12): không dùng ⋮. Màn phụ (danh mục, thiết lập) mở bằng nút chữ cạnh nút thêm (HeadAction) của tab chính,
+ *  màn phụ có nút "← tên tab" để quay lại. */
+function WithSide({ main: Main, side, ...p }: { main: ComponentType<any>; side: [string, ComponentType<any>, 'self'?][] } & Record<string, any>) {
+  const [x, setX] = useState<number | null>(null)
+  const m = x !== null ? side[x] : undefined
+  if (m) { const C = m[1]; return m[2] === 'self' ? <C {...p} onBack={() => setX(null)} />
+    : <><HeadAction><button type="button" onClick={() => setX(null)}>← {p.name ?? 'Quay lại'}</button></HeadAction><C {...p} /></> }
+  return <><HeadAction>{side.map(([n], i) => <button key={n} type="button" onClick={() => setX(i)}>{n}</button>)}</HeadAction><Main {...p} /></>
 }
+const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][]) => (p: any) => <WithSide {...p} main={main} side={s} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
 const trMat = (part: string) => (p: any) => <TrainingMaterials {...p} part={part} />
 // Cùng khuôn Học liệu của chương trình giáo dục: quy trình 3 bước, thẻ số liệu, Theo chương trình | Cần chuẩn bị | Danh mục học liệu
@@ -320,7 +312,7 @@ const PAGE_TAB: Record<string, [string, string, string?]> = { 'Đáp ứng chư�
 const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Mô-đun đào tạo': ['Chương trình đào tạo', 'Mô-đun'], 'Kiểm tra & luyện tập': ['Học liệu đào tạo', 'Đề kiểm tra'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
-  'Giám sát đào tạo': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
+  'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
 }
 const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : undefined) ?? PAGE_TAB[p]
 const PlatformElearningPage = framed(PH2_TABS.elearning)
@@ -597,23 +589,20 @@ const PLATFORM: PageMap = {
   'Đơn đặt gói STEM': (p: any) => <TabbedPages {...p} tabs={[['Đơn đặt gói', PlatformOrders], ['Gói STEM của KDI', PlatformCatalog]]} />,
   'Tích hợp & dữ liệu': PlatformIntegrations,
   // 1. Đào tạo & đánh giá năng lực nhà giáo — làm lại theo khuôn Phân hệ 2 (kế hoạch: Chương trình → Kế hoạch & lịch → … → Giám sát)
-  // Menu đào tạo KDI (chốt 18/12, bản gọn, theo khuôn PH1): một nhóm, 5 mục — Chương trình đào tạo (như Chương trình giáo dục) · Học liệu đào tạo (như Học liệu)
+  // Menu đào tạo KDI (chốt 18/12, bản gọn, theo khuôn PH1, không ⋮): một nhóm, 5 mục — Chương trình đào tạo (như Chương trình giáo dục) · Học liệu đào tạo (như Học liệu)
   //   · Tổ chức đào tạo · Báo cáo đào tạo · Đánh giá năng lực nhà giáo.
-  //   Mỗi mục một hàng tab, thiết lập ít dùng ở ⋮ (TabsMore). Trang cũ thành tab: PLATFORM_TAB (link cũ, thông báo vẫn mở đúng tab).
+  //   Mỗi mục một hàng tab; màn phụ mở bằng nút chữ (side). Trang cũ thành tab: PLATFORM_TAB (link cũ, thông báo vẫn mở đúng tab).
   // Như Chương trình giáo dục PH1 (Loại chương trình → Gói STEM → Trường áp dụng), chốt 18/12: Mô-đun → Gói đào tạo → Trường áp dụng, mở vào Mô-đun.
-  // ⋮ Danh mục năng lực chỉ ở tab Mô-đun (tiêu chí năng lực gắn mô-đun; Goi.tsx noMore)
-  'Chương trình đào tạo': (p: any) => <TabsMore {...p} tabs={[['Mô-đun', TrainingModulesPage], ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage]]}
-    more={[['Danh mục năng lực', CompetencyCodesPage, 'self']]} moreOn={['Mô-đun']} />,
-  // Như Học liệu PH1 (chốt 18/12): Bài học (danh sách bài, cây Gói › Mô-đun, 5 phần) · Đề kiểm tra · Ngân hàng câu hỏi.
-  // ⋮ tạm giữ đồ cũ: Đề luyện cho GV, khuôn học liệu 27/10 (bỏ khi chắc không có dữ liệu)
-  'Học liệu đào tạo': (p: any) => <TabsMore {...p} tabs={[['Bài học', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]}
-    more={[['Đề luyện (cũ)', TrainingPracticeExams], ['Học liệu đào tạo (khuôn cũ)', trainingMaterialTabs(PH1_TABS.lessons)]]} />,
-  // Khoá cũ "Kế hoạch & lịch đào tạo", hiện tên Tổ chức đào tạo. Giáo viên tham gia: duyệt danh sách / số lượng mọi đợt. Đánh giá và kết quả: kết quả mọi đợt (nhập trong đợt)
-  'Kế hoạch & lịch đào tạo': (p: any) => <TabsMore {...p} tabs={[['Đợt đào tạo', PH1_TABS.plans], ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', TrainingResultsPage]]}
-    more={[['Lịch đào tạo', PH1_TABS.cal], ['Giảng viên', PH1_TABS.trainers], ['Chứng nhận đã cấp', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]]} />,
-  // ⋮: Giám sát cũ (theo trường / phòng / tỉnh, cảnh báo, hài lòng) và Dự tính GV (137, chương trình giáo dục kiểu cũ)
-  'Báo cáo đào tạo': (p: any) => <TabsMore {...p} tabs={[['Tổng hợp', allOrgs(TrainingReportPage)], ['Đáp ứng chương trình', PlatformReadiness], ['Kết quả bài kiểm tra', TrainingExamStats]]}
-    more={[['Giám sát', PlatformTrainingMonitor], ['Dự tính GV cho một trường', TeacherStaffingPage]]} />,
+  // Nút "Danh mục năng lực" cạnh "+ Thêm mô-đun" (tiêu chí năng lực gắn mô-đun; Goi.tsx noMore)
+  'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun', side(TrainingModulesPage, [['Danh mục năng lực', CompetencyCodesPage, 'self']])],
+    ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage]]} />,
+  // Như Học liệu PH1 (chốt 18/12): Bài học (danh sách bài, cây Gói › Mô-đun, 5 phần) · Đề kiểm tra · Ngân hàng câu hỏi. Đề luyện cho GV, khuôn học liệu 27/10: bỏ khỏi giao diện
+  'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Bài học', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,
+  // Khoá cũ "Kế hoạch & lịch đào tạo", hiện tên Tổ chức đào tạo. Giảng viên: nút cạnh "+ Lập đợt". Chứng nhận, Mẫu chứng nhận: nút ở tab Đánh giá và kết quả
+  'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', side(PH1_TABS.plans, [['Giảng viên', PH1_TABS.trainers]])], ['Lịch đào tạo', PH1_TABS.cal],
+    ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]])]]} />,
+  // Giám sát (trùng Tổng hợp + Giáo viên tham gia) và Dự tính GV (137, chương trình giáo dục kiểu cũ): bỏ khỏi giao diện 18/12
+  'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', allOrgs(TrainingReportPage)], ['Đáp ứng chương trình', PlatformReadiness], ['Kết quả bài kiểm tra', TrainingExamStats]]} />,
   // 2. Chương trình & học liệu
   // Theo file thiết kế Phân hệ 2: 2 tab chính; danh mục nhóm chương trình, cấp học gom vào tab "Danh mục"
   // Tạm thời: "Theo dõi Chương trình/Môn học" mở bằng nút góc trên phải của trang này (không còn là mục menu riêng)

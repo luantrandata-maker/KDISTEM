@@ -153,8 +153,11 @@ export function ResultDetail({ plan, r, can, onBack, onDone, back = 'Đánh giá
     {m.scores && m.weights && <section className="panel" style={{ display: 'grid', gap: 10 }}>
       <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Tổng điểm theo khung đánh giá</h3>
         <Chip tone={m.suggest === 'pass' ? 'good' : 'warn'}>{num(m.total)}/10 · {m.grade}</Chip></div>
-      <div className="wrap"><table><thead><tr><th>Thành phần</th><th className="num">Điểm</th><th className="num">Trọng số</th></tr></thead>
-        <tbody>{COMP.filter(([k]) => m.weights![k] > 0).map(([k, l]) => <tr key={k}><td>{l}</td><td className="num">{num(m.scores![k])}</td><td className="num">{m.weights![k]}</td></tr>)}</tbody></table></div>
+      <DataTable id="res-comp" report simple noTools fitCols rows={COMP.filter(([k]) => m.weights![k] > 0)} rowKey={c => c[0]} cols={[
+        { key: 'l', label: 'Thành phần', fixed: true, text: c => c[1], cell: c => c[1] },
+        { key: 's', label: 'Điểm', num: true, text: c => String(m.scores![c[0]]), cell: c => num(m.scores![c[0]]) },
+        { key: 'w', label: 'Trọng số', num: true, text: c => String(m.weights![c[0]]), cell: c => m.weights![c[0]] },
+      ]} />
     </section>}
     {m.need_product && <section className="panel" style={{ display: 'grid', gap: 10 }}>
       <h3 style={{ margin: 0 }}>Sản phẩm & nhận xét của giảng viên</h3>

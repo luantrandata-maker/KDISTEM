@@ -29,6 +29,7 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
   const [open, setOpen] = useState<string | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [ret, setRet] = useState<string | null>(null)      // đang nhập lý do trả lại (khung phải, không dùng prompt)
 
   useEffect(() => {
     let off = false
@@ -61,13 +62,13 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
   const cur = open ? rows.find(r => r.key === open) : undefined
 
   async function review(r: Row, ok: boolean) {
-    const note = ok ? null : prompt(`Lý do trả lại ${r.mode === 'count' ? 'số lượng' : 'danh sách'} của ${r.org}:`)
+    const note = ok ? null : ret
     if (!ok && !note?.trim()) return
     setBusy(true)
     const { error } = await supabase.rpc('training_plan_review', { p_plan: r.plan_id, p_org: r.org_id, p_approve: ok, p_note: note })
     setBusy(false)
     setMsg(error ? [errText(error.message), true] : [ok ? `Đã duyệt ${r.org}.` : `Đã trả lại ${r.org}.`, false])
-    if (!error) setRk(k => k + 1)
+    if (!error) { setRet(null); setRk(k => k + 1) }
   }
   const openPlan = (r: Row) => { askPlanOpen({ plan: r.plan_id, org: r.org_id }); go?.('Kế hoạch & lịch đào tạo') }
 
@@ -89,9 +90,14 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
     extra={<span className={'pill ' + ORG_ST2[cur.status][1]}>{ORG_ST2[cur.status][0]}</span>}
     actions={<>
       {cur.status === 'submitted' && <button type="button" className="primary" disabled={busy} onClick={() => review(cur, true)}>Duyệt</button>}
-      {(cur.status === 'submitted' || cur.status === 'approved') && <button type="button" className="danger" disabled={busy} onClick={() => review(cur, false)}>Trả lại</button>}
+      {(cur.status === 'submitted' || cur.status === 'approved') && ret === null && <button type="button" className="danger" disabled={busy} onClick={() => setRet('')}>Trả lại</button>}
       {go && <button type="button" onClick={() => openPlan(cur)}>Mở đợt ›</button>}
     </>}>
+    {ret !== null && <SpSection title={`Trả lại ${cur.mode === 'count' ? 'số lượng' : 'danh sách'}`}>
+      <label className="field"><span>Lý do *</span><textarea rows={2} autoFocus value={ret} onChange={e => setRet(e.target.value)} /></label>
+      <div className="tools"><button type="button" onClick={() => setRet(null)}>Huỷ</button>
+        <button type="button" className="primary" disabled={busy || !ret.trim()} onClick={() => review(cur, false)}>Trả lại</button></div>
+    </SpSection>}
     <SpInfo items={[
       ['Đợt', cur.plan?.name ?? '—'], ['Thời gian', cur.plan ? `${vn(cur.plan.starts_on)} – ${vn(cur.plan.ends_on)}` : '—'], ['Cách ghi nhận', MODE_L[cur.mode]],
       ['Chỉ tiêu', cur.quota ?? '—'], ['Gửi lúc', vnt(cur.submitted_at)], ['Duyệt / trả lại lúc', vnt(cur.decided_at)],
@@ -110,7 +116,7 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
 
   return <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    <DataTable fit id="gv-tham-gia" rows={shown} rowKey={r => r.key} cols={cols} noun="trường" onRow={r => { setMsg(null); setOpen(r.key) }}
+    <DataTable fit id="gv-tham-gia" rows={shown} rowKey={r => r.key} cols={cols} noun="trường" onRow={r => { setMsg(null); setRet(null); setOpen(r.key) }}
       left={nWait > 0 || onlyWait ? <button type="button" className={'tdd pcquick' + (onlyWait ? ' on' : '')} aria-pressed={onlyWait} onClick={() => setOnly(!onlyWait)}>Chờ duyệt · {nWait}</button> : undefined}
       pane={pane || null} paneCols={['org', 'plan', 'st']} selKey={open}
       empty={orgs === null ? 'Đang tải…' : onlyWait ? 'Không có danh sách chờ duyệt.' : 'Chưa có đợt nào gán trường.'} />

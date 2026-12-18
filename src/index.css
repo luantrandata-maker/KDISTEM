@@ -5854,6 +5854,11 @@ main.main[data-ui="std"] .frgridbar{padding:8px 12px!important}
 main.main[data-ui="std"] .elview>.pdgrid{margin-top:0}
 main.main[data-ui="std"]>.pframe>.pfbody>.tcbox{padding-top:16px!important;padding-bottom:16px!important;padding-left:16px!important}
 main.main[data-ui="std"]>.pagehead:has(.pdclose)+*{margin-top:0!important}
+
+/* PH2 Đợt đào tạo (chuẩn 18/12): bảng chương trình của đợt dùng DataTable; ô số nhập trong bảng gọn */
+.main[data-ui="std"] .tpitems { display: grid; gap: 12px; align-content: start; min-width: 0 }
+.main[data-ui="std"] .numin { width: calc(76px * var(--fz,1)); height: calc(28px * var(--fz,1)) }
+.main[data-ui="std"] .pfmiss { margin: 8px 0 0 }
 /* Ô chọn trường (SchoolPicker) trong form: Tỉnh / Sở chọn nhiều + ô tìm trường, cao 32 như các ô khác (chốt 18/12) */
 main.main[data-ui="std"] .schoolpicker{align-items:start}
 main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel{min-height:calc(32px * var(--fz,1))}

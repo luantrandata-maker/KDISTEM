@@ -6,7 +6,7 @@ import { HeadAction } from '../../components/PageFrame'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { OrgPick, useAllMode, useOrgName } from '../../components/OrgScope'
-import { ElView } from '../../components/ElView'
+import { ElView, HeadSave } from '../../components/ElView'
 import { MultiSelect } from '../../components/MultiSelect'
 import { Chip } from '../dist/Editor'
 import { score } from './Feedback'
@@ -155,8 +155,9 @@ function TrainerForm({ orgId, t, onBack, onDone }: { orgId: string; t: Trainer |
     if (error) return setErr(errText(error.message))
     onDone(t ? 'Đã lưu giảng viên. Tên ở kế hoạch và lịch đã cập nhật theo.' : `Đã thêm giảng viên ${f.full_name.trim()}.`)
   }
-  return <ElView back="Giảng viên" onBack={onBack} title={t ? trainerName(t) : 'Thêm giảng viên'} sub="Thông tin dùng khi chọn giảng viên cho kế hoạch và buổi đào tạo.">
-    <form className="panel" onSubmit={save} style={{ display: 'grid', gap: 12 }}>
+  return <ElView back="Giảng viên" onBack={onBack} title={t ? trainerName(t) : 'Thêm giảng viên'}
+    actions={<HeadSave onCancel={onBack} form="trainer-form" label={t ? 'Lưu' : 'Thêm giảng viên'} />}>
+    <form id="trainer-form" className="panel" onSubmit={e => { if (busy || !org || !f.full_name.trim()) { e.preventDefault(); return } save(e) }}>
       {!t && <OrgPick kind="unit" value={org} onChange={setOrg} title="Thuộc danh sách giảng viên của" />}
       <div className="formgrid">
         <label className="field"><span>Họ tên *</span><input required maxLength={120} value={f.full_name} onChange={set('full_name')} placeholder="VD: Nguyễn Văn An" /></label>
@@ -169,7 +170,6 @@ function TrainerForm({ orgId, t, onBack, onDone }: { orgId: string; t: Trainer |
         <label className="field" style={{ gridColumn: '1/-1' }}><span>Ghi chú</span><textarea rows={2} maxLength={500} value={f.note} onChange={set('note')} /></label>
       </div>
       {err && <p className="msg">{err}</p>}
-      <div className="formactions"><button type="submit" className="primary" disabled={busy || !org || !f.full_name.trim()}>{t ? 'Lưu' : 'Thêm giảng viên'}</button> <button type="button" onClick={onBack}>Huỷ</button></div>
     </form>
   </ElView>
 }

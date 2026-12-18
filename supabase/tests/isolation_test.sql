@@ -4793,6 +4793,13 @@ select pg_temp.probe('kdi@iso-test.local', $q$select school_training_assign(f2, 
 select pg_temp.chk('iso_admin', 'GT 222: gán riêng thì dùng lại được', $q$select string_agg(state, '') from school_training_list()$q$, 'live');
 select pg_temp.probe('kdi@iso-test.local', $q$select school_training_stop(id, 'hết hợp đồng') from school_training_packages where org_id = (select tr from iso222)$q$, true);
 select pg_temp.chk('iso_admin', 'GT 222: ngừng gán riêng thì khoá bài', $q$select string_agg(state, '') || ':' || (select count(*) from training_program_units where program_id = (select p2 from iso222)) from school_training_list()$q$, 'stopped:0');
+-- 237: số hợp đồng, ngày kích hoạt, số suất
+select pg_temp.probe('kdi@iso-test.local', $q$select school_training_assign(f2, array[tr], y, y, '', 'HĐ-01', current_date + 7, 5) from iso222$q$, true);
+select pg_temp.chk('iso_admin', 'GT 237: chưa tới ngày kích hoạt thì Chưa kích hoạt, khoá bài', $q$select string_agg(state || ':' || contract_no || ':' || seats || ':' || seats_used, '') || ':' || (select count(*) from training_program_units where program_id = (select p2 from iso222)) from school_training_list()$q$, 'pending:HĐ-01:5:0:0');
+select pg_temp.chk('kdi', 'GT 237: số suất phải lớn hơn 0', $q$select school_training_assign(f2, array[tr], y, y, '', null, null, 0) from iso222$q$, 'ERR 22023');
+select pg_temp.probe('kdi@iso-test.local', $q$select school_training_assign(f2, array[tr], y, y, '', null, current_date, null) from iso222$q$, true);
+select pg_temp.chk('iso_admin', 'GT 237: tới ngày kích hoạt thì dùng được', $q$select string_agg(state || coalesce(contract_no, '-') || coalesce(seats::text, '-'), '') from school_training_list()$q$, 'live--');
+select pg_temp.chk('admin_kb', 'GT 237: trường không gọi được kiểm tra suất của đợt khác', $q$select count(*) from training_plan_over_seats(gen_random_uuid(), array[(select tr from iso222)], 99)$q$, '0');
 -- Dọn
 set session_replication_role = 'replica';
 delete from training_plan_orgs where plan_id in (select id from training_plans where name like 'ISO222%');

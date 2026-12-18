@@ -9,7 +9,7 @@ export type PickOpt = { id: string; name: string; note?: string | null }
 /** Lọc theo Tỉnh / Sở cho một danh sách đơn vị: trả về ô chọn Tỉnh / Sở và danh sách đã lọc */
 export function useRegionFilter<T extends { id: string }>(items: T[], keep: string[] = []) {
   const provOf = useProvinceOf()
-  const [region, setRegion] = useState('')
+  const [regions_, setRegions] = useState<string[]>([])   // chọn nhiều Tỉnh / Sở (quy tắc: bộ lọc chọn được nhiều giá trị); trống = tất cả
   const { regions, regionOf } = useMemo(() => {
     const regionOf = new Map<string, string>(), names = new Map<string, string>()
     for (const it of items) { const r = provOf(it.id); if (r) { regionOf.set(it.id, r.id); names.set(r.id, r.name) } }
@@ -18,14 +18,15 @@ export function useRegionFilter<T extends { id: string }>(items: T[], keep: stri
     const regions = [...names].map(([id, name]) => ({ id, name, n: count.get(id) ?? 0 })).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
     return { regions, regionOf }
   }, [items, provOf])
-  const shown = useMemo(() => region ? items.filter(it => regionOf.get(it.id) === region || keep.includes(it.id)) : items,
-    [items, region, regionOf, keep.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => regions_.length ? items.filter(it => regions_.includes(regionOf.get(it.id) ?? '') || keep.includes(it.id)) : items,
+    [items, regions_, regionOf, keep.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
   const select = regions.length > 0
-    ? <select value={region} onChange={e => setRegion(e.target.value)} aria-label="Tỉnh / Sở" className="regionsel">
-        <option value="">Tất cả Tỉnh / Sở ({items.length})</option>
-        {regions.map(r => <option key={r.id} value={r.id}>{r.name} ({r.n})</option>)}
-      </select>
+    ? <MultiSelect compact value={regions_} onChange={setRegions} ariaLabel="Tỉnh / Sở" placeholder={`Tất cả Tỉnh / Sở (${items.length})`}
+        options={regions.map(r => [r.id, `${r.name} (${r.n})`] as [string, string])} />
     : null
+  /** region: một Tỉnh / Sở (giữ cho chỗ cũ dùng một giá trị) */
+  const region = regions_.length === 1 ? regions_[0] : ''
+  const setRegion = (r: string) => setRegions(r ? [r] : [])
   return { region, setRegion, regionOf, regions, shown, select }
 }
 

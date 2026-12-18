@@ -14,7 +14,7 @@ import { OrgPick, useAllMode, useOrgName, useProvinceOf } from '../../components
 import { MultiSelect } from '../../components/MultiSelect'
 import { SchoolPicker, useRegionFilter } from '../../components/SchoolPicker'
 import { norm } from '../../lib/sheet'
-import { ElView } from '../../components/ElView'
+import { ElView, HeadSave } from '../../components/ElView'
 import { Chip, STATUS } from '../dist/Editor'
 import { ClsTree } from '../dist/ClsTree'
 import { useCls, type ClsNode } from '../dist/cls'
@@ -33,6 +33,7 @@ import { PlanTeachers, modeOf, type RecMode } from './PlanTeachers'
 import { StatusSwitch } from '../../components/StatusSwitch'
 import ImportExcel from '../../components/ImportExcel'
 import { ManualResults } from './ManualResults'
+import { InfoTip } from '../../components/InfoTip'
 
 type Mode = 'online' | 'offline' | 'hybrid'
 type Term = 'summer' | 'hk1' | 'hk2' | 'other'
@@ -266,8 +267,9 @@ function PlanCreate({ orgId, node, onClose, onSaved }: { orgId: string; node: Cl
   }
   const S = (n: number) => ({ gridColumn: `span ${n}` })
   const years = yearOptions()
-  return <ElView back="Kế hoạch đào tạo" onBack={onClose} title="Lập kế hoạch đào tạo">
-    <form className="pform pfwrap nonav noside" onSubmit={save}>
+  return <ElView back="Kế hoạch đào tạo" onBack={onClose} title="Lập kế hoạch đào tạo"
+    actions={<HeadSave onCancel={onClose} form="plan-new" label={busy ? 'Đang tạo…' : 'Tạo và soạn tiếp'} />}>
+    <form id="plan-new" className="pform pfwrap nonav noside" onSubmit={e => { if (busy || missing.length || badDates(f)) { e.preventDefault(); return } save(e) }}>
       <div className="pfmain">
         <section className="panel pfcard">
           <div className="pgrid">
@@ -289,9 +291,7 @@ function PlanCreate({ orgId, node, onClose, onSaved }: { orgId: string; node: Cl
             {badDates(f) && <p className="warnline" style={S(12)}>Ngày kết thúc phải sau ngày bắt đầu.</p>}
             {err && <p className="msg" style={S(12)}>{err}</p>}
           </div>
-          <div className="pfbtns">{missing.length ? <span className="pfmiss">Còn thiếu: {missing.join(', ')}</span> : null}
-            <button type="button" onClick={onClose}>Huỷ</button>
-            <button className="primary" type="submit" disabled={busy || !!missing.length || badDates(f)}>{busy ? 'Đang tạo…' : 'Tạo và soạn tiếp'}</button></div>
+          {missing.length ? <p className="pfmiss">Còn thiếu: {missing.join(', ')}</p> : null}
         </section>
       </div>
     </form>
@@ -572,28 +572,30 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
             </div> })}
           {!progs.some(g => g.status === 'published') && <p className="sub">Chưa có chương trình đào tạo nào được ban hành.</p>}
         </div>}
-        <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-          <div className="wrap"><table className="libtable">
-            <thead><tr><th style={{ width: 40 }}>STT</th><th>Chương trình</th><th style={{ width: 70 }}>Số giờ</th><th style={{ width: 100 }}>Chỉ tiêu GV</th><th>Giảng viên</th><th>Trợ giảng</th>{edit && <th style={{ width: 90 }}></th>}</tr></thead>
-            <tbody>{items.map((i, k) => <tr key={i.program_id}>
-              <td>{k + 1}</td>
-              <td style={{ whiteSpace: 'normal' }}><i className="tpdot" style={{ background: colorOf(k) }} /><b>{i.training_programs?.title ?? '—'}</b><br /><small className="sub">{[i.training_programs?.code, verOf(i), i.training_programs?.ct_code].filter(Boolean).join(' · ')}</small>
-                {newerOf(i) && <div className="tpnewer"><small className={p.pub_status === 'draft' ? 'holwarn' : 'sub'}>Đã có phiên bản mới v{newerOf(i)!.version_no}. Kế hoạch vẫn dùng v{progs.find(x => x.id === i.program_id)?.version_no} bình thường{p.pub_status === 'draft' ? ', nhưng cần chuyển sang bản mới trước khi ban hành' : ''}.</small>
-                  {can && p.pub_status !== 'archived' && !p.closed_at && <button type="button" disabled={busy} onClick={() => upgrade(i)}>Chuyển sang v{newerOf(i)!.version_no}</button>}</div>}
-                <UnitPick prog={progs.find(x => x.id === i.program_id)} value={i.units ?? null} edit={edit} onSave={v => patchItem(i, { units: v })} /></td>
-              <td>{num(hoursOf(i))}</td>
-              <td>{edit ? <input type="number" min={0} defaultValue={i.quota ?? ''} aria-label="Chỉ tiêu GV" style={{ width: 76 }}
-                onBlur={e => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== i.quota) patchItem(i, { quota: v }) }} /> : i.quota ?? '—'}</td>
-              <td style={{ minWidth: 200, whiteSpace: 'normal' }}>{edit ? <TrainerPick orgId={p.org_id} value={i.trainer_ids ?? []} ariaLabel={`Giảng viên ${i.training_programs?.title ?? ''}`}
-                onChange={ids => patchItem(i, { trainer_ids: ids, trainer: null })} /> : i.trainer || '—'}
-                {edit && !i.trainer_ids?.length && i.trainer && <small className="sub">Đang ghi tay: {i.trainer}</small>}</td>
-              <td style={{ minWidth: 180, whiteSpace: 'normal' }}>{edit ? <TrainerPick orgId={p.org_id} value={i.assistant_ids ?? []} ariaLabel={`Trợ giảng ${i.training_programs?.title ?? ''}`} placeholder="Chọn trợ giảng…"
-                onChange={ids => patchItem(i, { assistant_ids: ids })} /> : i.assistant || '—'}</td>
-              {edit && <td><div className="tools"><button type="button" aria-label="Chuyển lên" disabled={!k} onClick={() => move(k, -1)}>↑</button>
-                <button type="button" aria-label="Chuyển xuống" disabled={k === items.length - 1} onClick={() => move(k, 1)}>↓</button></div></td>}
-            </tr>)}
-              {!items.length && <tr><td colSpan={edit ? 7 : 6}><small className="sub">{edit ? 'Tick chương trình bên trái để thêm vào kế hoạch.' : 'Kế hoạch chưa gắn chương trình đào tạo.'}</small></td></tr>}</tbody>
-          </table></div>
+        <div className="tpitems">
+          {/* Chuẩn 18/12: DataTable thay bảng tự viết */}
+          <DataTable id="plan-items" simple noTools fitCols className="ttwrap" rows={items} rowKey={i => i.program_id}
+            empty={edit ? 'Tick chương trình bên trái để thêm vào kế hoạch.' : 'Kế hoạch chưa gắn chương trình đào tạo.'}
+            foot={items.length > 1 ? <tfoot><tr className="tttot"><td /><td>Tổng</td><td className="num">{num(totalHours)}</td><td className="num">{totalQuota || '—'}</td><td /><td />{edit && <td />}</tr></tfoot> : undefined}
+            cols={[
+              { key: 'k', label: 'STT', num: true, text: i => String(items.indexOf(i) + 1), cell: i => items.indexOf(i) + 1 },
+              { key: 'p', label: 'Chương trình', fixed: true, text: i => i.training_programs?.title ?? '', cell: i => <>
+                <i className="tpdot" style={{ background: colorOf(items.indexOf(i)) }} /><b>{i.training_programs?.title ?? '—'}</b> <small className="sub">{[i.training_programs?.code, verOf(i), i.training_programs?.ct_code].filter(Boolean).join(' · ')}</small>
+                {newerOf(i) && <div className="tpnewer"><small className={p.pub_status === 'draft' ? 'holwarn' : 'sub'}>Có v{newerOf(i)!.version_no}{p.pub_status === 'draft' ? ': chuyển sang bản mới trước khi ban hành' : ''}</small>
+                  {can && p.pub_status !== 'archived' && !p.closed_at && <button type="button" className="linkbtn" disabled={busy} onClick={() => upgrade(i)}>Chuyển sang v{newerOf(i)!.version_no}</button>}</div>}
+                <UnitPick prog={progs.find(x => x.id === i.program_id)} value={i.units ?? null} edit={edit} onSave={v => patchItem(i, { units: v })} /></> },
+              { key: 'h', label: 'Số giờ', num: true, text: i => String(hoursOf(i)), cell: i => num(hoursOf(i)) },
+              { key: 'q', label: 'Chỉ tiêu GV', num: true, text: i => String(i.quota ?? ''), cell: i => edit ? <input type="number" min={0} defaultValue={i.quota ?? ''} aria-label="Chỉ tiêu GV" className="numin"
+                onBlur={e => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v !== i.quota) patchItem(i, { quota: v }) }} /> : i.quota ?? '—' },
+              { key: 't', label: 'Giảng viên', text: i => i.trainer ?? '', cell: i => edit ? <>
+                <TrainerPick orgId={p.org_id} value={i.trainer_ids ?? []} ariaLabel={`Giảng viên ${i.training_programs?.title ?? ''}`} onChange={ids => patchItem(i, { trainer_ids: ids, trainer: null })} />
+                {!i.trainer_ids?.length && i.trainer && <small className="sub">Đang ghi tay: {i.trainer}</small>}</> : i.trainer || '—' },
+              { key: 'a', label: 'Trợ giảng', text: i => i.assistant ?? '', cell: i => edit ? <TrainerPick orgId={p.org_id} value={i.assistant_ids ?? []} ariaLabel={`Trợ giảng ${i.training_programs?.title ?? ''}`} placeholder="Chọn trợ giảng…"
+                onChange={ids => patchItem(i, { assistant_ids: ids })} /> : i.assistant || '—' },
+              ...(edit ? [{ key: 'mv', label: '', text: () => '', cell: (i: Item) => { const k = items.indexOf(i); return <span className="tools">
+                <button type="button" aria-label="Chuyển lên" disabled={!k} onClick={() => move(k, -1)}>↑</button>
+                <button type="button" aria-label="Chuyển xuống" disabled={k === items.length - 1} onClick={() => move(k, 1)}>↓</button></span> } }] as Col<Item>[] : []),
+            ]} />
         </div>
       </div>
     </section>
@@ -759,20 +761,21 @@ function InviteBar({ p, orgs, org, onDone }: { p: TPlan; orgs: POrg[]; org: stri
       <button type="button" className="primary" disabled={busy || !openOrgs.length} title={openOrgs.length ? undefined : 'Chưa có trường nào đang nhận đăng ký'} onClick={send}>
         {busy ? 'Đang gửi…' : 'Gửi thông báo mời đăng ký'}</button>
       <CopyLink planId={p.id} />
+      <InfoTip bare>{`Thông báo đến chuông của nhà giáo ${openOrgs.length > 1 ? `ở ${openOrgs.length} trường đang nhận đăng ký` : 'của trường'} chưa đăng ký; người đã đăng ký hoặc đã có tên không bị làm phiền. Link dán vào Zalo, email: nhà giáo bấm vào, đăng nhập là tới đúng màn đăng ký.`}</InfoTip>
     </div>
     {res && <p className={'invres' + (res[1] ? ' bad' : '')} role="status"><b>{res[1] ? '✕' : '✓'}</b> {res[0]}{!res[1] && ` (${hmd(res[2])})`}</p>}
     {st && sent > 0 && <details className="invstat">
-      <summary><b>Đã gửi tới {sent} nhà giáo</b> · {sum('seen')} đã xem thông báo · {sum('registered')} đã đăng ký / có tên{last ? ` · lần gửi gần nhất ${hmd(last)}` : ''}</summary>
-      <div className="wrap"><table className="libtable">
-        <thead><tr><th>Trường</th><th>GV của trường</th><th>Đã nhận thông báo</th><th>Đã xem</th><th>Đã đăng ký / có tên</th><th>Chưa có tài khoản</th></tr></thead>
-        <tbody>{st.map(x => <tr key={x.org_id}><td>{x.org_name}{x.invited_at && <><br /><small className="sub">mời {hmd(x.invited_at)}</small></>}</td>
-          <td>{x.teachers}</td><td>{x.sent}</td><td>{x.seen}{x.sent ? <small className="sub"> ({Math.round(x.seen * 100 / x.sent)}%)</small> : null}</td><td>{x.registered}</td>
-          <td>{x.no_account ? <span className="warnline">{x.no_account}</span> : 0}</td></tr>)}</tbody>
-      </table></div>
-      <small className="sub">"Đã nhận" là thông báo đã vào chuông của nhà giáo; "Đã xem" là nhà giáo đã mở thông báo. GV chưa có tài khoản không nhận được thông báo: gửi link qua Zalo, email.</small>
+      <summary><b>Đã gửi tới {sent} nhà giáo</b> · {sum('seen')} đã xem thông báo · {sum('registered')} đã đăng ký / có tên{last ? ` · lần gửi gần nhất ${hmd(last)}` : ''}
+        <InfoTip bare>{'"Đã nhận": thông báo đã vào chuông của nhà giáo; "Đã xem": nhà giáo đã mở thông báo. GV chưa có tài khoản không nhận được thông báo: gửi link qua Zalo, email.'}</InfoTip></summary>
+      <DataTable id="plan-invite" simple noTools fitCols className="ttwrap" rows={st} rowKey={x => x.org_id} cols={[
+        { key: 'o', label: 'Trường', fixed: true, text: x => x.org_name, cell: x => <span title={x.invited_at ? `Mời ${hmd(x.invited_at)}` : undefined}>{x.org_name}</span> },
+        { key: 't', label: 'GV của trường', num: true, text: x => String(x.teachers), cell: x => x.teachers },
+        { key: 's', label: 'Đã nhận thông báo', num: true, text: x => String(x.sent), cell: x => x.sent },
+        { key: 'v', label: 'Đã xem', num: true, text: x => String(x.seen), cell: x => <>{x.seen}{x.sent ? <small className="sub"> ({Math.round(x.seen * 100 / x.sent)}%)</small> : null}</> },
+        { key: 'r', label: 'Đã đăng ký / có tên', num: true, text: x => String(x.registered), cell: x => x.registered },
+        { key: 'n', label: 'Chưa có tài khoản', num: true, text: x => String(x.no_account), cell: x => x.no_account ? <span className="warnline">{x.no_account}</span> : 0 },
+      ]} />
     </details>}
-    <small className="sub">Thông báo đến chuông của nhà giáo {openOrgs.length > 1 ? `ở ${openOrgs.length} trường đang nhận đăng ký` : 'của trường'} chưa đăng ký; người đã đăng ký hoặc đã có tên không bị làm phiền.
-      Link dán vào Zalo, email: nhà giáo bấm vào, đăng nhập là tới đúng màn đăng ký.</small>
   </div>
 }
 
@@ -788,7 +791,7 @@ function SelfRegister({ p, can, regs, orgs, names, onSave, onInvite, onReview }:
   const pend = regs.filter(r => r.status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at))
   if (!can && !p.self_register) return null
   return <section className="panel" style={{ display: 'grid', gap: 10 }}>
-    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký</h3>
+    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{`Nhà giáo đăng ký ở mục Đăng ký đào tạo (hoặc bấm link mời). Hệ thống kiểm tra hạn đăng ký, chương trình tiên quyết, chỉ tiêu của trường và trùng lịch; nội dung đã đạt ở kế hoạch trước được đề xuất miễn. Trường gửi danh sách duyệt như thường lệ.${p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy kế hoạch sau khi ban hành và gán trường.' : ''}`}</InfoTip></h3>
       {p.self_register && <small className="sub">{regs.length} lượt đăng ký · {n('pending')} chờ duyệt{n('waitlist') ? ` · ${n('waitlist')} trong danh sách chờ` : ''} · {n('accepted')} đã duyệt · {n('rejected')} không duyệt</small>}</div>
     {can ? <>
       <div className="tools" style={{ flexWrap: 'wrap', alignItems: 'end' }}>
@@ -810,22 +813,18 @@ function SelfRegister({ p, can, regs, orgs, names, onSave, onInvite, onReview }:
     {can && !dirty && <InviteBar p={p} orgs={orgs} org={null} onDone={onInvite} />}
     {can && pend.length > 0 && <>
       <h4 style={{ margin: '4px 0 0' }}>Chờ duyệt ({pend.length})</h4>
-      <div className="wrap"><table className="libtable">
-        <thead><tr><th>Nhà giáo</th><th>Trường</th><th>Lưu ý</th><th>Gửi lúc</th><th></th></tr></thead>
-        <tbody>{pend.map(r => <tr key={r.teacher_id}>
-          <td><b>{r.teachers?.full_name ?? '—'}</b>{r.teachers?.subject && <small className="sub"> · {r.teachers.subject}</small>}</td>
-          <td>{names.get(r.org_id) ?? '…'}</td>
-          <td style={{ whiteSpace: 'normal' }}>{r.note && <small>“{r.note}”<br /></small>}{r.warnings.map((w, k) => <small key={k} className="warnline" style={{ display: 'block' }}>{w}</small>)}{!r.note && !r.warnings.length && <small className="sub">—</small>}</td>
-          <td>{new Date(r.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
-          <td><div className="tools"><button type="button" className="primary" onClick={() => onReview(r, true)}>Duyệt</button>
-            <button type="button" onClick={() => onReview(r, false)}>Không duyệt</button></div></td>
-        </tr>)}</tbody>
-      </table></div>
+      <DataTable id="plan-reg-pend" simple noTools fitCols className="ttwrap" rows={pend} rowKey={r => r.teacher_id} cols={[regWho,
+        { key: 'o', label: 'Trường', text: r => names.get(r.org_id) ?? '', cell: r => names.get(r.org_id) ?? '…' }, regNote, regAt,
+        { key: 'x', label: '', text: () => '', cell: r => <span className="tools"><button type="button" className="primary" onClick={() => onReview(r, true)}>Duyệt</button>
+          <button type="button" onClick={() => onReview(r, false)}>Không duyệt</button></span> }]} />
     </>}
-    <small className="sub">Nhà giáo đăng ký ở mục Đăng ký đào tạo (hoặc bấm link mời). Hệ thống kiểm tra hạn đăng ký, chương trình tiên quyết, chỉ tiêu của trường và trùng lịch;
-      nội dung đã đạt ở kế hoạch trước được đề xuất miễn. Trường gửi danh sách duyệt như thường lệ.{p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy kế hoạch sau khi ban hành và gán trường.' : ''}</small>
   </section>
 }
+
+const regWho: Col<Reg> = { key: 'n', label: 'Nhà giáo', fixed: true, text: r => r.teachers?.full_name ?? '', cell: r => <><b>{r.teachers?.full_name ?? '—'}</b>{r.teachers?.subject && <small className="sub"> · {r.teachers.subject}</small>}</> }
+const regNote: Col<Reg> = { key: 'w', label: 'Lưu ý', text: r => [r.note, ...r.warnings].filter(Boolean).join(' '), cell: r => !r.note && !r.warnings.length ? '—'
+  : <>{r.note && <small>“{r.note}”</small>}{r.warnings.map((w, k) => <small key={k} className="warnline" style={{ display: 'block' }}>{w}</small>)}</> }
+const regAt: Col<Reg> = { key: 'at', label: 'Gửi lúc', text: r => r.created_at, cell: r => new Date(r.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) }
 
 // ===== Số lượng tối đa của cả kế hoạch, danh sách chờ (111) =====
 function Capacity({ p, can, enr, regs, orgs, names, onSave, onReview }: { p: TPlan; can: boolean; enr: number; regs: Reg[]; orgs: POrg[]; names: Map<string, string>
@@ -840,7 +839,7 @@ function Capacity({ p, can, enr, regs, orgs, names, onSave, onReview }: { p: TPl
   const next = v === '' ? null : Math.max(1, Math.round(Number(v) || 1))
   const pct = max ? Math.min(100, Math.round(used * 100 / max)) : 0
   return <section className="panel" style={{ display: 'grid', gap: 10 }}>
-    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Số lượng</h3>
+    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Số lượng <InfoTip bare>{'Số đã dùng gồm nhà giáo có tên và đăng ký đang chờ duyệt. Khi đủ, nhà giáo được báo "Kế hoạch đã đủ số lượng" và có thể gửi đăng ký chờ; đơn vị lập kế hoạch nhận thông báo lúc đạt 90% và 100%, và khi có chỗ trống mà còn người chờ. Chỉ tiêu từng trường vẫn áp dụng.'}</InfoTip></h3>
       <small className="sub">{max ? `${used}/${max} chỗ đã dùng` : `${used} nhà giáo`} ({enr} có tên{pend ? `, ${pend} chờ duyệt` : ''}){wait.length ? ` · ${wait.length} trong danh sách chờ` : ''}</small></div>
     {max != null && <div className="capbar" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={used} aria-label="Chỗ đã dùng">
       <i style={{ width: pct + '%' }} className={used >= max ? 'full' : pct >= 90 ? 'near' : ''} /></div>}
@@ -851,19 +850,11 @@ function Capacity({ p, can, enr, regs, orgs, names, onSave, onReview }: { p: TPl
       {next != null && next < used && <small className="warnline">Thấp hơn số đã dùng ({used}): người đã có tên giữ nguyên, chỉ chặn đăng ký mới.</small>}
     </div> : <p className="sub" style={{ margin: 0 }}>{max ? `Tối đa ${max} nhà giáo cho cả kế hoạch.` : 'Không giới hạn số lượng cho cả kế hoạch.'}</p>}
     {max != null && sumQuota != null && sumQuota > max && <small className="sub">Tổng chỉ tiêu các trường ({sumQuota}) lớn hơn số lượng tối đa ({max}): trường nào đăng ký trước được trước.</small>}
-    <small className="sub">Số đã dùng gồm nhà giáo có tên và đăng ký đang chờ duyệt. Khi đủ, nhà giáo được báo "Kế hoạch đã đủ số lượng" và có thể gửi đăng ký chờ;
-      đơn vị lập kế hoạch nhận thông báo lúc đạt 90% và 100%, và khi có chỗ trống mà còn người chờ. Chỉ tiêu từng trường (bảng bên dưới) vẫn áp dụng.</small>
-    {wait.length > 0 && <div className="wrap"><table className="libtable">
-      <thead><tr><th style={{ width: 40 }}>Thứ tự</th><th>Nhà giáo</th><th>Trường</th><th>Gửi lúc</th>{can && <th></th>}</tr></thead>
-      <tbody>{wait.map((r, k) => <tr key={r.teacher_id}>
-        <td>{k + 1}</td>
-        <td><b>{r.teachers?.full_name ?? '—'}</b>{r.teachers?.subject && <small className="sub"> · {r.teachers.subject}</small>}</td>
-        <td>{names.get(r.org_id) ?? '…'}</td>
-        <td>{new Date(r.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
-        {can && <td><div className="tools"><button type="button" className="primary" disabled={max != null && used >= max} title={max != null && used >= max ? 'Chưa có chỗ trống' : undefined} onClick={() => onReview(r, true)}>Nhận</button>
-          <button type="button" onClick={() => onReview(r, false)}>Từ chối</button></div></td>}
-      </tr>)}</tbody>
-    </table></div>}
+    {wait.length > 0 && <DataTable id="plan-wait" simple noTools fitCols className="ttwrap" rows={wait} rowKey={r => r.teacher_id} cols={[
+      { key: 'k', label: 'Thứ tự', num: true, text: r => String(wait.indexOf(r) + 1), cell: r => wait.indexOf(r) + 1 }, regWho,
+      { key: 'o', label: 'Trường', text: r => names.get(r.org_id) ?? '', cell: r => names.get(r.org_id) ?? '…' }, regAt,
+      ...(can ? [{ key: 'x', label: '', text: () => '', cell: (r: Reg) => <span className="tools"><button type="button" className="primary" disabled={max != null && used >= max} title={max != null && used >= max ? 'Chưa có chỗ trống' : undefined} onClick={() => onReview(r, true)}>Nhận</button>
+        <button type="button" onClick={() => onReview(r, false)}>Từ chối</button></span> }] as Col<Reg>[] : [])]} />}
   </section>
 }
 
@@ -877,25 +868,17 @@ function SchoolRegs({ regs, unitTitle, total, edit, onReview }: { regs: Reg[]; u
   const wait = regs.filter(r => r.status === 'waitlist').sort((a, b) => a.created_at.localeCompare(b.created_at))
   const shown = all ? [...regs].sort((a, b) => (open(a) ? 0 : 1) - (open(b) ? 0 : 1) || b.created_at.localeCompare(a.created_at)) : [...pend, ...wait]
   return <section className="panel" style={{ display: 'grid', gap: 12 }}>
-    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký</h3>
+    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{"Duyệt thì nhà giáo có tên trong danh sách (chỉ học nội dung đã chọn) và nhận thông báo; không duyệt thì nhà giáo nhận thông báo kèm lý do. Cần xử lý hết đăng ký chờ duyệt trước khi gửi danh sách. Danh sách chờ: nhà giáo đăng ký khi đã hết chỗ, xếp theo thứ tự gửi; có chỗ trống thì nhận được."}</InfoTip></h3>
       <div className="tools"><small className="sub">{pend.length} chờ duyệt{wait.length ? ` · ${wait.length} danh sách chờ` : ''} · {regs.length} lượt</small>
         {regs.length > pend.length + wait.length && <button type="button" className="linkbtn" onClick={() => setAll(!all)}>{all ? 'Chỉ hiện chờ duyệt' : 'Xem cả đã xử lý'}</button>}</div></div>
-    {wait.length > 0 && <p className="sub" style={{ margin: 0 }}>Danh sách chờ: nhà giáo đăng ký khi đã hết chỗ, xếp theo thứ tự gửi. Khi có chỗ trống (có người bị từ chối hoặc huỷ) thì nhận được.</p>}
-    {pend.length > 0 && <p className="sub" style={{ margin: 0 }}>Duyệt thì nhà giáo có tên trong danh sách bên dưới (chỉ học nội dung đã chọn) và nhận thông báo; không duyệt thì nhà giáo nhận thông báo kèm lý do. Cần xử lý hết đăng ký chờ duyệt trước khi gửi danh sách.</p>}
-    <div className="wrap"><table className="libtable">
-      <thead><tr><th>Nhà giáo</th><th>Nội dung đăng ký</th><th>Lưu ý</th><th>Trạng thái</th>{edit && <th></th>}</tr></thead>
-      <tbody>{shown.map(r => { const learn = r.units ? r.units.filter(u => !r.exempt_units.includes(u)) : null
-        return <tr key={r.teacher_id}>
-          <td><b>{r.teachers?.full_name ?? '—'}</b>{r.teachers?.subject && <small className="sub"> · {r.teachers.subject}</small>}<br /><small className="sub">{new Date(r.created_at).toLocaleDateString('vi-VN')}</small></td>
-          <td style={{ whiteSpace: 'normal' }}>{learn ? `${learn.length}/${total} nội dung: ${learn.map(unitTitle).join('; ')}` : `Toàn bộ${r.exempt_units.length ? ` (${total - r.exempt_units.length}/${total} nội dung)` : ` ${total} nội dung`}`}
-            {r.exempt_units.length > 0 && <><br /><small className="sub">Đề nghị miễn (đã đạt trước đây): {r.exempt_units.map(unitTitle).join('; ')}</small></>}</td>
-          <td style={{ whiteSpace: 'normal' }}>{r.note && <small>“{r.note}”<br /></small>}{r.warnings.map((w, k) => <small key={k} className="warnline" style={{ display: 'block' }}>{w}</small>)}
-            {!r.note && !r.warnings.length && <small className="sub">—</small>}</td>
-          <td><Chip tone={REG_ST[r.status][1]}>{REG_ST[r.status][0]}{r.status === 'waitlist' ? ` · thứ ${wait.indexOf(r) + 1}` : ''}</Chip>{r.reason && r.status === 'rejected' && <><br /><small className="sub">{r.reason}</small></>}</td>
-          {edit && <td>{open(r) && <div className="tools"><button type="button" className="primary" onClick={() => onReview(r, true)}>Duyệt</button>
-            <button type="button" onClick={() => onReview(r, false)}>Không duyệt</button></div>}</td>}
-        </tr> })}</tbody>
-    </table></div>
+    <DataTable id="plan-school-regs" simple noTools fitCols className="ttwrap" rows={shown} rowKey={r => r.teacher_id} cols={[regWho,
+      { key: 'u', label: 'Nội dung đăng ký', text: r => '', cell: r => { const learn = r.units ? r.units.filter(u => !r.exempt_units.includes(u)) : null
+        return <>{learn ? `${learn.length}/${total} nội dung: ${learn.map(unitTitle).join('; ')}` : `Toàn bộ${r.exempt_units.length ? ` (${total - r.exempt_units.length}/${total} nội dung)` : ` ${total} nội dung`}`}
+          {r.exempt_units.length > 0 && <><br /><small className="sub">Đề nghị miễn (đã đạt trước đây): {r.exempt_units.map(unitTitle).join('; ')}</small></>}</> } },
+      regNote, regAt,
+      { key: 'st', label: 'Trạng thái', text: r => REG_ST[r.status][0], cell: r => <><span className={'pill ' + REG_ST[r.status][1]}>{REG_ST[r.status][0]}{r.status === 'waitlist' ? ` · thứ ${wait.indexOf(r) + 1}` : ''}</span>{r.reason && r.status === 'rejected' && <small className="sub"> {r.reason}</small>}</> },
+      ...(edit ? [{ key: 'x', label: '', text: () => '', cell: (r: Reg) => open(r) ? <span className="tools"><button type="button" className="primary" onClick={() => onReview(r, true)}>Duyệt</button>
+        <button type="button" onClick={() => onReview(r, false)}>Không duyệt</button></span> : null }] as Col<Reg>[] : [])]} />
   </section>
 }
 

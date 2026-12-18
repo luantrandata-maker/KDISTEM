@@ -5718,3 +5718,82 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .slpall{display:grid;gap:4px;border-top:1px solid var(--line);padding-top:8px}.main .slpall button.on{background:#e9f0fb}
 .slprops .khoref{display:grid;gap:6px}
 @media (max-width:1100px){.sleditor.s3{grid-template-columns:minmax(0,1fr)}.sleditor.s3 .slthumbs{position:static;display:flex;overflow:auto;max-height:none}.sleditor.s3 .slthumbs li{flex:0 0 150px}.slprops{position:static;max-height:none}}
+
+/* ===== Slide tự do kiểu Google Slides (chốt 18/12, lib/slideCanvas.tsx, library/FreeSlide.tsx) =====
+   Khung 16:9 là container: vị trí, cỡ thành phần theo %, cỡ chữ theo cqw nên ô thu nhỏ, khung soạn, trình chiếu đều giống nhau. */
+.slide.free{display:block;padding:0;gap:0;overflow:hidden;max-height:none;min-height:0;aspect-ratio:16/9;container-type:inline-size}
+.slide.free.task,.slide.free.question{border-left-width:1px}
+.overlay.show .showslide .slide.free{padding:0}
+.slfree,.slcanvas{position:absolute;inset:0}
+.slel{position:absolute;box-sizing:border-box}
+.slel-text{width:100%;height:100%;display:flex;flex-direction:column;box-sizing:border-box;padding:.4cqw .8cqw;line-height:1.25;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.slel-text p{margin:0}.slel-text ul{margin:0;padding-left:1.2em}.slel-text li{margin:0 0 .25em}
+.slel-text.onshape{position:absolute;inset:0;padding:.6cqw 1.2cqw}
+.slel.t-shape .slel-text.onshape{justify-content:center}
+.slide .slel img.slel-img{display:block;width:100%;height:100%;min-height:0;flex:none;border-radius:0}
+.slel-imgph{width:100%;height:100%;display:grid;place-items:center;border:2px dashed rgba(127,127,127,.5);border-radius:6px;font-size:1.6cqw;opacity:.7}
+.slel-line{position:absolute;left:0;right:0;top:0;transform:translateY(-50%)}
+.slide.free .slbrand{height:4.2cqw;font-size:1.45cqw;padding:0 1.9cqw;gap:1cqw}
+.slide.free img.sllogo{height:2.7cqw}.slide.free .slcorner{left:1.9cqw;top:1.5cqw}
+.slide.free .slnum{right:1.9cqw;bottom:1.2cqw;font-size:1.35cqw;pointer-events:none;z-index:1}
+.slide.free .sltimer{right:1.9cqw;top:1.5cqw;font-size:1.5cqw;padding:.3cqw 1.2cqw;pointer-events:none;z-index:1}
+.slide.free.hasbar .sltimer,.slide.free .slbrand~.sltimer{top:5.4cqw}
+/* Soạn trên khung */
+.slstage{width:100%;position:relative}
+.slstage.dragon .slide{outline:3px dashed var(--primary);outline-offset:-6px}
+.slcanvas{cursor:default;user-select:none;-webkit-user-select:none;touch-action:none}
+.slcanvas .slel{cursor:move}.slcanvas .slel.locked{cursor:default}
+.slcanvas .slel:hover:not(.on){outline:1px solid color-mix(in srgb,var(--primary) 55%,transparent)}
+.slcanvas .slel.t-text:not(.on):not(:hover){outline:1px dashed rgba(127,127,127,.35)}
+.slcanvas .slel.on{outline:1.5px solid var(--primary)}
+.slcanvas .slel.t-line{min-height:1px}.slcanvas .slel.t-line::after{content:"";position:absolute;left:0;right:0;top:-6px;height:12px}
+.slel-ph{position:absolute;inset:0;display:flex;flex-direction:column;padding:.4cqw .8cqw;opacity:.45;pointer-events:none;line-height:1.25}
+.sleditor .slform textarea.slel-edit,.slcanvas textarea.slel-edit{display:block;width:100%;height:100%;border:0;border-radius:0;padding:.4cqw .8cqw;margin:0;resize:none;outline:none;color:inherit;line-height:1.25;cursor:text;user-select:text}
+.slcanvas .slel.t-shape textarea.slel-edit{position:absolute;inset:0;background:transparent;padding:.6cqw 1.2cqw}
+.slh{position:absolute;width:9px;height:9px;background:#fff;border:1.5px solid var(--primary);border-radius:2px;z-index:3;box-sizing:border-box}
+.slh.h-nw{left:-5px;top:-5px;cursor:nwse-resize}.slh.h-n{left:calc(50% - 5px);top:-5px;cursor:ns-resize}.slh.h-ne{right:-5px;top:-5px;cursor:nesw-resize}
+.slh.h-e{right:-5px;top:calc(50% - 5px);cursor:ew-resize}.slh.h-se{right:-5px;bottom:-5px;cursor:nwse-resize}.slh.h-s{left:calc(50% - 5px);bottom:-5px;cursor:ns-resize}
+.slh.h-sw{left:-5px;bottom:-5px;cursor:nesw-resize}.slh.h-w{left:-5px;top:calc(50% - 5px);cursor:ew-resize}
+.slel.t-line .slh.h-w,.slel.t-line .slh.h-e{top:-5px}
+.slrot{position:absolute;left:calc(50% - 6px);top:-28px;width:12px;height:12px;border-radius:50%;background:#fff;border:1.5px solid var(--primary);cursor:grab;z-index:3;box-sizing:border-box}
+.slrot::after{content:"";position:absolute;left:4.5px;top:10px;width:1px;height:16px;background:var(--primary)}
+.slguide{position:absolute;z-index:4;pointer-events:none}
+.slguide.v{top:0;bottom:0;width:0;border-left:1px solid #e0457b}.slguide.h{left:0;right:0;height:0;border-top:1px solid #e0457b}
+/* Thanh công cụ trên khung soạn */
+.sltools.slbar{width:100%;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0;padding:3px 4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.main .sltools.slbar button{border:0;background:none;min-height:0;height:calc(28px * var(--fz,1));padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:5px;font-size:calc(13px * var(--fz,1))}
+.main .sltools.slbar button:hover:not(:disabled){background:#eef2f8}.main .sltools.slbar button.on{background:#dfe7f4;color:var(--primary)}
+.main .sltools.slbar button:disabled{opacity:.35}
+.main .sltools.slbar button.primary{background:var(--primary);color:#fff;padding:0 12px}
+.main .sltools.slbar select{height:calc(28px * var(--fz,1));padding:0 6px;border:1px solid var(--line);border-radius:5px;font:inherit;font-size:calc(13px * var(--fz,1));background:var(--surface)}
+.slsep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.slbarend{margin-left:auto;display:inline-flex;gap:4px}
+.slmenu{position:relative}
+.slmenupop{position:absolute;left:0;top:calc(100% + 4px);z-index:40;display:grid;min-width:190px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(15,23,42,.14)}
+.main .slmenupop button{justify-content:flex-start;width:100%;height:auto;padding:6px 8px}
+.slshp{display:inline-grid;place-items:center;width:20px;color:var(--primary)}
+.slsize{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:5px}
+.main .sltools.slbar .slsize button{padding:0 6px;height:calc(26px * var(--fz,1))}
+.main .sleditor .slform .slsize input{width:40px;height:calc(26px * var(--fz,1));padding:0 2px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:0;text-align:center;-moz-appearance:textfield}
+.slsize input::-webkit-inner-spin-button{display:none}
+.slclr{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;cursor:pointer;border-radius:5px}.slclr:hover{background:#eef2f8}
+.slclr span{font-weight:700;border-bottom:3px solid;line-height:1.1;padding:0 2px}
+.slclr input{position:absolute;inset:0;opacity:0;cursor:pointer}
+/* Cột phải: thuộc tính thành phần */
+.slelprops{display:grid;gap:10px}
+.slpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.slunit{display:flex;align-items:center;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.main .slpk .slunit input{border:0;width:100%;min-width:0;padding:5px 2px 5px 7px;background:none}
+.slunit i{font-style:normal;color:var(--muted);padding-right:6px;font-size:calc(12px * var(--fz,1))}
+.slbtns{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.main .slbtns button{padding:4px 8px;min-height:0;display:inline-flex;align-items:center;gap:4px;font-size:calc(12.5px * var(--fz,1))}
+.main .slbtns button.on{background:#dfe7f4;border-color:var(--primary);color:var(--primary)}
+.main .slpk .slbtns input[type=color]{width:36px;height:28px;padding:2px}
+.main .slbtns .slsw{width:26px;height:26px;padding:0;border-radius:5px;font-weight:700;border:2px solid var(--line);justify-content:center}
+.main .slbtns .slsw.on{outline:2px solid var(--primary);outline-offset:1px}
+.slapall{justify-self:start;font-size:calc(12.5px * var(--fz,1))}
+.slerr{grid-column:1/-1}
+.slel-box{width:100%;height:100%;box-sizing:border-box}
+.slcanvas .slel.on{box-shadow:0 0 0 3px rgba(255,255,255,.75)}
+.sltools.slbar.fmt .lbl{display:none}
+.main .slbtns .slsw{width:23px;height:23px}

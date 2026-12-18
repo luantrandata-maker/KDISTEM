@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { uploadSlideImage } from '../../lib/files'
+import { FreeEls, type SEl } from '../../lib/slideCanvas'
 
 export type SlideKind = 'title' | 'content' | 'question' | 'task' | 'media' | 'activity'
 /** Hoạt động lấy từ Kho hoạt động gắn vào slide: lưu mã (id) để mở / cập nhật theo Kho và bản chụp nội dung để học sinh chơi được ngay */
@@ -29,7 +30,9 @@ export const DECOS: Record<SlideDeco | '', string> = { '': 'Đoạn chữ', card
 export type SlideBlock = 'title' | 'body' | 'extra'
 const ORDER: SlideBlock[] = ['title', 'body', 'extra']
 const VALIGN = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } as const
-export type Slide = { id: string; kind: SlideKind; title: string; body?: string; options?: string[]; answer?: number; url?: string; minutes?: number; act?: KhoAct } & SlideStyle
+export type Slide = { id: string; kind: SlideKind; title: string; body?: string; options?: string[]; answer?: number; url?: string; minutes?: number; act?: KhoAct
+  /** Slide tự do (kiểu Google Slides, chốt 18/12): các thành phần đặt tự do; có els thì bỏ qua bố cục mẫu (layout, deco…) */
+  els?: SEl[] } & SlideStyle
 export type Plan = {
   id: string; org_id: string; teacher_id: string | null; title: string; subject: string | null; grades: string | null; program: string | null
   from_package: boolean; is_template: boolean; status: 'draft' | 'editing' | 'pending' | 'approved' | 'rejected' | 'published' | 'archived'; summary: string | null; slides: Slide[]; updated_at: string
@@ -81,6 +84,7 @@ export function SlideView({ slide, reveal, hideOptions, onEdit, onImage, imgBusy
   const [drag, setDrag] = useState(false)
   if (!slide) return <div className="slide empty">{onEdit ? 'Chưa có slide. Bấm “+ Thêm slide” để bắt đầu.' : 'Bài giảng chưa có slide.'}</div>
   if (slide.kind === 'activity') return <ActivitySlide slide={slide} n={n} total={total} thumb={thumb} />
+  if (slide.els) return <SlideFrame slide={slide} n={n} total={total}><div className="slfree"><FreeEls els={slide.els} /></div></SlideFrame>
   const ed = !!onEdit
   const opts = slide.options ?? []
   const th = slide.theme ? THEMES[slide.theme] : undefined
@@ -175,6 +179,27 @@ export function SlideView({ slide, reveal, hideOptions, onEdit, onImage, imgBusy
       )}
     </div>
   )
+}
+
+/** Khung slide tự do: nền / chủ đề, thanh nhận diện, số trang, đồng hồ nhiệm vụ; children là lớp thành phần (xem hoặc soạn) */
+export function SlideFrame({ slide, n, total, children, className, ...rest }: { slide: Slide; n?: number; total?: number; children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
+  const th = slide.theme ? THEMES[slide.theme] : undefined
+  const asBg = slide.fit === 'bg' && !!slide.image
+  const box: React.CSSProperties & Record<string, string | number> = {
+    ...(th ? { background: th[1], color: th[2], '--sl-accent': th[3] } : {}), ...(slide.bg ? { background: slide.bg } : {}),
+    ...(asBg ? { background: `linear-gradient(rgba(10,20,40,.45),rgba(10,20,40,.45)), url("${slide.image}") center/cover no-repeat`, color: '#fff' } : {}),
+  }
+  const br = slide.brand
+  const logo = br?.logo ? <img className="sllogo" src={br.logo} alt="Logo" /> : br?.mark ? <b className="slmark">{br.mark}</b> : null
+  const bar = !!br?.bar && slide.kind !== 'title'
+  const num = !!br?.num && n != null
+  return <div {...rest} className={'slide free ' + slide.kind + (th || slide.bg || asBg ? ' themed' : '') + (className ? ' ' + className : '')} style={box}>
+    {bar ? <div className="slbrand" style={br!.color ? { background: br!.color } : undefined}>{logo}{br!.label && <span>{br!.label}</span>}{br!.title && <span className="slbt">{br!.title}</span>}</div>
+      : logo && <div className="slcorner">{logo}</div>}
+    {num && <span className="slnum">{n}{total ? ` / ${total}` : ''}</span>}
+    {children}
+    {slide.kind === 'task' && slide.minutes ? <span className="sltimer" aria-label={`Thời gian ${slide.minutes} phút`}>⏱ {slide.minutes}'</span> : null}
+  </div>
 }
 
 /** Slide hoạt động từ Kho: nhãn loại, tên, khung chơi (học sinh làm ngay trên slide khi trình chiếu), hướng dẫn */

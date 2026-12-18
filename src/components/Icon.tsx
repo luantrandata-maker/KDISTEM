@@ -65,6 +65,17 @@ const P: Record<string, string> = {
   upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   x: 'M6 6l12 12M18 6L6 18',
+  // Soạn slide tự do (18/12)
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  textbox: 'M4 7V4h16v3M9 20h6M12 4v16',
+  shapes: 'M3 3h9v9H3zM17.5 21a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9',
+  line: 'M5 19 19 5',
+  alignL: 'M3 6h18M3 12h12M3 18h16',
+  alignC: 'M3 6h18M6 12h12M4 18h16',
+  alignR: 'M3 6h18M9 12h12M5 18h16',
+  list: 'M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01',
+  play: 'M6 4l14 8-14 8z',
   chevDown: 'M6 9l6 6 6-6',
 }
 // Ký tự cũ (emoji) → tên biểu tượng, để dữ liệu cũ vẫn hiện đúng

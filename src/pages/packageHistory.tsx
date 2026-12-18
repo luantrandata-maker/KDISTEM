@@ -12,14 +12,18 @@ import { vText, type PkgVersion } from '../lib/packageVersions'
 
 type Row = { id: string; content_id: string; source: 'first' | 'edit' | 'frame'; at: string; by_name: string }
 
-export const pkgSaveErr = (m: string, code?: string) => /package_content_save|package_history|schema cache/i.test(m) ? 'Hãy chạy migration 197 trên Supabase.'
+export const pkgSaveErr = (m: string, code?: string) => /p_slots|topic_slots/i.test(m) ? 'Hãy chạy migration 235 trên Supabase.'
+  : /package_content_save|package_history|schema cache/i.test(m) ? 'Hãy chạy migration 197 trên Supabase.'
   : /foreign key|23503/i.test(m + (code ?? '')) ? 'Có học phần không còn trong Khung chương trình.' : frameErr(m + ' ' + (code ?? ''))
 
 /** Đưa nội dung gói về một nội dung đã chốt (Dùng lại ở nhật ký, Huỷ thay đổi chưa ban hành 209) */
 export async function restoreContent(pkgId: string, its: PackageItem[], topics: ProgramTopic[]) {
   // Chủ đề đang có ở khung, cùng học phần và khối, mà nội dung đó không có thì bỏ khỏi gói
   const skips = topics.filter(t => { const at = its.filter(i => i.module_id === t.module_id && i.grade === t.grade); return at.length > 0 && !at.some(i => i.topics?.includes(t.id)) }).map(t => t.id)
-  return supabase.rpc('package_content_save', { p_package: pkgId, p_items: its.map(({ track_code, grade, slot, module_id }) => ({ track_code, grade, slot, module_id })), p_skips: skips })
+  // 235: chủ đề dùng chung đang nằm ở vị trí nào thì giữ vị trí đó (máy chủ chỉ dùng khi học phần ở nhiều vị trí)
+  const tp = new Map(topics.map(t => [t.id, t]))
+  const slots = its.flatMap(i => (i.topics ?? []).filter(id => { const t = tp.get(id); return !!t && !t.part }).map(topic_id => ({ track_code: i.track_code, grade: i.grade, topic_id, slot: i.slot })))
+  return supabase.rpc('package_content_save', { p_package: pkgId, p_items: its.map(({ track_code, grade, slot, module_id }) => ({ track_code, grade, slot, module_id })), p_skips: skips, p_slots: slots })
 }
 
 /** Tóm tắt một lần sửa: "Khối 1: thêm 2 chủ đề · Khối 3: HP1: Sáng chế → HP1: Robot"; đổi nhiều khối thì ghi tổng */

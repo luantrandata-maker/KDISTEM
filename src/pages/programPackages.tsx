@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase'
 import { EDU_ACTIVITY_NAME, useStemTracks, type StemTrack, trackLabel } from '../lib/stemTracks'
 import { InfoTip } from '../components/InfoTip'
 import { activeGrades, fmtGrades, gradeName, gradeShort, useEduLevels } from '../lib/eduLevels'
-import { frameErr, loadFrame, loadPackages, slotTopics, type PackageItem, type PackageSkip, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
+import { frameErr, loadFrame, loadPackages, placeKey, sharedTopics, slotTopics, type PackageTopicSlot, type SlotPlace, type PackageItem, type PackageSkip, type ProgramModule, type ProgramPackage, type ProgramTopic } from '../lib/programFrame'
 import { PROGRAM_COLOR } from './teacher/common'
 import { HeadAction } from '../components/PageFrame'
 import { ColFilter, DataTable } from '../components/DataTable'
@@ -107,6 +107,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   const [packages, setPackages] = useState<ProgramPackage[]>([])
   const [items, setItems] = useState<PackageItem[]>([])
   const [skips, setSkips] = useState<PackageSkip[]>([])
+  const [slots, setSlots] = useState<PackageTopicSlot[]>([])
   const [modules, setModules] = useState<ProgramModule[]>([])
   const [topics, setTopics] = useState<ProgramTopic[]>([])
   const [msg, setMsg] = useState('')
@@ -128,7 +129,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   const [versions, setVersions] = useState<PkgVersion[]>([])   // 209: phiên bản đã ban hành, mới nhất trước
   const reload = () => Promise.all([loadPackages(), loadFrame(), loadVersions()]).then(async ([p, f, v]) => {
     await loadContents(p.packages.map(x => lastVersion(v, x.id)?.content_id))
-    setPackages(p.packages); setItems(p.items); setSkips(p.skips); setModules(f.modules); setTopics(f.topics); setVersions(v); setMsg(p.error || f.error)
+    setPackages(p.packages); setItems(p.items); setSkips(p.skips); setSlots(p.slots); setModules(f.modules); setTopics(f.topics); setVersions(v); setMsg(p.error || f.error)
   })
   useEffect(() => { supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(!!data)); deptView().then(setDept); reload() }, [])
 
@@ -280,7 +281,7 @@ export function ProgramPackages({ go }: { go?: (page: string) => void } = {}) {
   if (editPkg) return <ElView back="Gói STEM" onBack={() => setEditPkg(null)}
     title={<>{editPkg.id ? `Sửa gói · ${editPkg.name}` : editPkg.copyFrom ? 'Sao chép gói STEM' : 'Thêm gói STEM'} <span className={'pill ' + ({ draft: 'warn', on: 'good', off: 'inactive' } as const)[pkgState(editPkg)]}>{PKG_STATE[pkgState(editPkg)]}</span></>}
     actions={<span ref={setFormSlot} className="pkfacts" />}>
-    <PackageForm slot={formSlot} p={editPkg} defColor={pkgColor(undefined, editPkg.id ? Math.max(0, packages.findIndex(x => x.id === editPkg.id)) : packages.length)} auto={(p, c) => p.id ? autoBody(p, c) : <small className="sub">Chưa soạn thẻ: trang hiện nội dung tự động của gói.</small>} tracks={active} items={items} skips={skips} modules={modules} topics={topics} onCancel={() => setEditPkg(null)} onSaved={id => { setEditPkg(null); if (id) setOpenId(id); reload() }} />
+    <PackageForm slot={formSlot} p={editPkg} defColor={pkgColor(undefined, editPkg.id ? Math.max(0, packages.findIndex(x => x.id === editPkg.id)) : packages.length)} auto={(p, c) => p.id ? autoBody(p, c) : <small className="sub">Chưa soạn thẻ: trang hiện nội dung tự động của gói.</small>} tracks={active} items={items} skips={skips} slots={slots} modules={modules} topics={topics} onCancel={() => setEditPkg(null)} onSaved={id => { setEditPkg(null); if (id) setOpenId(id); reload() }} />
   </ElView>
 
 
@@ -373,8 +374,9 @@ function PackageDetail({ ver, pkg, browse, color, onEdit, others, tracks, admin,
     if (!copySrc || !confirm('Chép toàn bộ học phần, chủ đề của gói đã chọn vào gói này?')) return
     const src = items.filter(i => i.package_id === copySrc)
     if (!src.length) return setMsg('Gói đã chọn chưa có học phần.')
-    const sk = await supabase.from('program_package_topic_skips').select('topic_id').eq('package_id', copySrc)
-    const r = await supabase.rpc('package_content_save', { p_package: pkg.id, p_items: src.map(({ track_code, grade, slot, module_id }) => ({ track_code, grade, slot, module_id })), p_skips: (sk.data ?? []).map(x => x.topic_id) })
+    const [sk, sl] = await Promise.all([supabase.from('program_package_topic_skips').select('topic_id').eq('package_id', copySrc),
+      supabase.from('program_package_topic_slots').select('track_code, grade, topic_id, slot').eq('package_id', copySrc)])
+    const r = await supabase.rpc('package_content_save', { p_package: pkg.id, p_items: src.map(({ track_code, grade, slot, module_id }) => ({ track_code, grade, slot, module_id })), p_skips: (sk.data ?? []).map(x => x.topic_id), p_slots: sl.error ? [] : sl.data ?? [] })
     if (r.error) return setMsg(pkgSaveErr(r.error.message, r.error.code))
     setMsg(''); onChanged()
   }
@@ -770,8 +772,8 @@ function CompareView({ tracks, packages: allPkgs, items, topics, skips, modName,
 
 type Draft = Record<string, string>   // `${track}|${khối}|${HP}` → học phần ('' = khối đã tick, chưa chọn học phần)
 const dk = (t: string, g: number, sl: number) => `${t}|${g}|${sl}`
-function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSaved, slot, defColor, auto }: {
-  slot?: HTMLElement | null; defColor: string; auto: (p: ProgramPackage, color: string) => React.ReactNode; p: ProgramPackage & { copyFrom?: string; tab?: string }; tracks: StemTrack[]; items: PackageItem[]; skips: PackageSkip[]; modules: ProgramModule[]; topics: ProgramTopic[]
+function PackageForm({ p, tracks, items, skips, slots, modules, topics, onCancel, onSaved, slot, defColor, auto }: {
+  slot?: HTMLElement | null; defColor: string; auto: (p: ProgramPackage, color: string) => React.ReactNode; p: ProgramPackage & { copyFrom?: string; tab?: string }; tracks: StemTrack[]; items: PackageItem[]; skips: PackageSkip[]; slots: PackageTopicSlot[]; modules: ProgramModule[]; topics: ProgramTopic[]
   onCancel: () => void; onSaved: (id?: string) => void
 }) {
   const [f, setF] = useState({ ...p, card_tagline: p.card_tagline ?? '', card_highlights: p.card_highlights?.length ? [...p.card_highlights] : [], card_footer: p.card_footer ?? '' })
@@ -803,6 +805,12 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
   const [skip, setSkip] = useState<Set<string>>(() => new Set(skips.filter(s => s.package_id === srcId).map(s => s.topic_id)))
   // Ô chọn chủ đề: sl = vị trí học phần (HP1, HP2…), không có = cả khối (loại chỉ có chủ đề)
   const [pick, setPick] = useState<{ t: StemTrack; g: number; sl?: number } | null>(null)
+  // 235: chủ đề dùng chung (học phần ở cả HP1 và HP2) KDI đưa vào HP nào; mặc định không có trong gói
+  const [place, setPlace] = useState<SlotPlace>(() => new Map(slots.filter(x => x.package_id === srcId).map(x => [placeKey(x.track_code, x.grade, x.topic_id), x.slot])))
+  const putPlace = (t: string, g: number, id: string, sl: number | null) => {
+    const m = new Map(place); if (sl == null) m.delete(placeKey(t, g, id)); else m.set(placeKey(t, g, id), sl); setPlace(m)
+    if (sl != null && skip.has(id)) { const s = new Set(skip); s.delete(id); setSkip(s) }
+  }
   // Loại chương trình tick ở hàng Loại chương trình (chốt 17/12): chỉ loại được tick mới có cột trong bảng. Gói mới tick hết
   const [showT, setShowT] = useState<Set<string>>(() => { const s = new Set(tracks.filter(t => Object.keys(draft).some(k => k.startsWith(t.code + '|'))).map(t => t.code)); return s.size ? s : new Set(tracks.map(t => t.code)) })
   const vt = tracks.filter(t => showT.has(t.code))
@@ -814,7 +822,8 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
   const nSl = (t: StemTrack) => Math.max(2, ...keysOf(t.code).map(k => Number(k.split('|')[2])))
   const fake = (t: string, g: number, sl: number): PackageItem => ({ package_id: '_', track_code: t, grade: g, slot: sl, module_id: draft[dk(t, g, sl)], note: null } as unknown as PackageItem)
   const fakeAll = Object.keys(draft).filter(k => draft[k]).map(k => { const [t, g, sl] = k.split('|'); return fake(t, Number(g), Number(sl)) })
-  const tps = (t: string, g: number, sl: number) => draft[dk(t, g, sl)] ? slotTopics(topics, fakeAll, fake(t, g, sl)) : []
+  const tps = (t: string, g: number, sl: number) => draft[dk(t, g, sl)] ? slotTopics(topics, fakeAll, fake(t, g, sl), place) : []
+  const shr = (t: string, g: number, sl: number) => draft[dk(t, g, sl)] ? sharedTopics(topics, fakeAll, fake(t, g, sl)) : []
   const flatTopics = (t: StemTrack, g: number) => topics.filter(x => x.module_id === flatMod(t)?.id && x.grade === g && x.active !== false).sort((a, b) => a.seq - b.seq)
   // Chủ đề chọn được ở một khối: loại chỉ có chủ đề lấy theo khối; loại có học phần lấy theo các học phần đã chọn
   const pickTopics = (t: StemTrack, g: number) => flat(t) ? flatTopics(t, g) : [...new Map(Array.from({ length: nSl(t) }, (_, i) => tps(t.code, g, i + 1)).flat().map(x => [x.id, x])).values()]
@@ -900,7 +909,10 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     // Lưu nội dung trong một lần (197): tự ghi Nhật ký thay đổi. Chủ đề bỏ: chỉ giữ chủ đề của khối còn tick; chủ đề đang ngừng giữ như cũ
     const its = Object.entries(draft).filter(([, m]) => m).map(([k, m]) => { const [t, g, sl] = k.split('|'); return { track_code: t, grade: Number(g), slot: Number(sl), module_id: m } })
     const sks = [...skip].filter(x => { const t = topics.find(y => y.id === x); return !!t && its.some(i => i.module_id === t.module_id && i.grade === t.grade) })
-    const r = await supabase.rpc('package_content_save', { p_package: id, p_items: its, p_skips: sks })
+    // Vị trí chủ đề dùng chung: chỉ giữ chủ đề còn là dùng chung ở đúng vị trí đó
+    const sls = [...place].map(([k, sl]) => { const [t, g, tid] = k.split('|'); return { track_code: t, grade: Number(g), topic_id: tid, slot: sl } })
+      .filter(x => shr(x.track_code, x.grade, x.slot).some(y => y.id === x.topic_id))
+    const r = await supabase.rpc('package_content_save', { p_package: id, p_items: its, p_skips: sks, p_slots: sls })
     if (r.error) { setBusy(false); return setErr(pkgSaveErr(r.error.message, r.error.code)) }
     if (tr0) {
       const add = trSel.filter(x => !tr0.includes(x)), del = tr0.filter(x => !trSel.includes(x))
@@ -1004,18 +1016,29 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     </section>
     {pick && (() => { const all = pick.sl ? tps(pick.t.code, pick.g, pick.sl) : pickTopics(pick.t, pick.g), on = all.filter(x => !skip.has(x.id))
       const mn = pick.sl ? modules.find(m => m.id === draft[dk(pick.t.code, pick.g, pick.sl!)])?.name : ''
-      const groups = pick.sl ? [{ key: 'all', label: '', list: all }] : pickGroups(pick.t, pick.g)
+      const sh = pick.sl ? shr(pick.t.code, pick.g, pick.sl) : [], shIds = new Set(sh.map(x => x.id)), own = all.filter(x => !shIds.has(x.id))
+      const groups = pick.sl ? [{ key: 'all', label: '', list: own }] : pickGroups(pick.t, pick.g)
       return <Drawer onClose={() => setPick(null)} title={<><TrackChip code={pick.t.code} /> Chủ đề {gradeName(pick.g)}{pick.sl ? ` · HP${pick.sl}${mn ? ' · ' + mn : ''}` : ''}</>}
         actions={<button className="primary" onClick={() => setPick(null)}>Xong</button>}>
         <div className="pkfbar"><span className="sub">Đang chọn</span><b className={on.length < all.length ? 'pkfwarn' : undefined}>{on.length} / {all.length}</b>
           <span className="sub">· {on.reduce((x, t) => x + (t.periods || 0), 0)} tiết</span>
-          <span style={{ marginLeft: 'auto' }} /><button type="button" onClick={() => setAll(all, true)}>Chọn hết</button><button type="button" onClick={() => setAll(all, false)}>Bỏ hết</button></div>
+          <span style={{ marginLeft: 'auto' }} /><button type="button" onClick={() => setAll(own, true)}>Chọn hết</button><button type="button" onClick={() => setAll(own, false)}>Bỏ hết</button></div>
         {/* Chia theo học phần như Khung chương trình (17/12): mỗi vị trí học phần một nhóm; chủ đề dùng chung ở nhiều vị trí vào nhóm "Dùng chung" */}
         {groups.map(gr => { const n = gr.list.filter(x => !skip.has(x.id))
           return <div key={gr.key} className="pkfgrp">
             {gr.label && <div className="pkfgh"><b>{gr.label}</b><span className="sub">· {n.length}/{gr.list.length} chủ đề · {n.reduce((x, t) => x + (t.periods || 0), 0)} tiết</span></div>}
             <div className="pkftopics">{gr.list.map(x => <label key={x.id} className={'pkftp' + (skip.has(x.id) ? '' : ' on')}>
               <input type="checkbox" checked={!skip.has(x.id)} onChange={() => flipTopic(x.id)} /><span className="sub pkfseq">{x.seq}</span><span className="pkfname">{x.title}</span><span className="sub">{x.periods} tiết</span></label>)}</div></div> })}
+        {/* 235 (chốt 18/12): học phần ở cả HP1 và HP2 thì chủ đề dùng chung mặc định không có trong gói; đưa vào đúng một HP */}
+        {sh.length > 0 && pick.sl && <div className="pkfgrp">
+          <div className="pkfgh"><b>Dùng chung (chọn vào HP1 hoặc HP2)</b><span className="sub">· mặc định chưa chọn</span></div>
+          <div className="pkftopics">{sh.map(x => { const at = place.get(placeKey(pick.t.code, pick.g, x.id)), here = at === pick.sl, other = at != null && !here
+            return <label key={x.id} className={'pkftp' + (here ? ' on' : ' pkfsh')}>
+              <input type="checkbox" checked={here} disabled={other} onChange={() => putPlace(pick.t.code, pick.g, x.id, here ? null : pick.sl!)} />
+              <span className="sub pkfseq">{x.seq}</span><span className="pkfname">{x.title}</span><span className="sub">{x.periods} tiết</span>
+              {other && <span className="pkfat">Đang ở HP{at}</span>}
+              {!here && <button type="button" className="pkfmv" onClick={e => { e.preventDefault(); putPlace(pick.t.code, pick.g, x.id, pick.sl!) }}>{other ? `Chuyển sang HP${pick.sl}` : `+ Đưa vào HP${pick.sl}`}</button>}
+            </label> })}</div></div>}
         <p className="sub">Chủ đề bỏ tick sẽ không có trong gói. Bấm Lưu ở form để lưu.</p>
       </Drawer> })()}
     {(() => { const btns = <>

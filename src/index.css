@@ -5660,3 +5660,7 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .pkft th,.pkft thead tr:nth-child(2) th{background:#f4f6fa;color:var(--text,#1e293b);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .pkft thead tr:nth-child(2) th{color:var(--muted);background:#fafbfd}
 .pkft th.pkftt{font-weight:600}
+/* Chủ đề dùng chung trong ngăn chọn chủ đề của gói (235) */
+.pkftp.pkfsh .pkfname{color:var(--muted);text-decoration:none}
+.pkfat{font-size:calc(11.5px * var(--fz,1));border-radius:99px;padding:1px 8px;background:#eef3fb;color:var(--primary);font-weight:600;white-space:nowrap}
+.main .pkfmv{min-height:0;padding:2px 8px;font-size:calc(12.5px * var(--fz,1));color:var(--primary);font-weight:600;white-space:nowrap}

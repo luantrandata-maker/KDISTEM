@@ -5654,3 +5654,5 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .pkft td.pkfcell:hover .pkfrm,.pkft .pkfrm:focus-visible{display:block}
 .main .pkfrm:hover{color:#b91c1c;border-color:#fca5a5}
 .pkft th.pkftsum{white-space:normal;line-height:1.15;padding:0 4px}
+/* Trang riêng: cột lưới không nở theo bảng rộng bên trong (bảng tự cuộn ngang trong khung của nó) */
+.main .elview{grid-template-columns:minmax(0,1fr)}

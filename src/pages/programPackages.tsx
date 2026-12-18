@@ -956,7 +956,7 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
     </aside>
     </div>
     <section className="panel pkfpanel">
-      <h4 className="pkfh">Nội dung gói <InfoTip bare label="">Chủ đề, học phần soạn ở tab Khung chương trình.{f.copyFrom ? ' Nội dung đã lấy sẵn từ gói gốc.' : ''} Chọn khối một lần cho mọi loại chương trình được tick; loại nào chưa có chủ đề của khối thì để trống. Rê chuột vào ô rồi bấm × để bỏ một khối khỏi riêng một loại.</InfoTip></h4>
+      <h4 className="pkfh">Nội dung gói <InfoTip bare left label="">Chủ đề, học phần soạn ở tab Khung chương trình.{f.copyFrom ? ' Nội dung đã lấy sẵn từ gói gốc.' : ''} Chọn khối một lần cho mọi loại chương trình được tick; loại nào chưa có chủ đề của khối thì để trống. Rê chuột vào ô rồi bấm × để bỏ một khối khỏi riêng một loại.</InfoTip></h4>
       {/* Khối áp dụng (chốt 17/12): Chọn tất cả + K1…K12, không chia cấp; khối chưa có chủ đề ở loại nào thì ẩn */}
       {(() => { const gs = activeGrades().filter(g => sharedOn(g) || !sharedNone(g)), full = gs.length > 0 && gs.every(sharedOn)
         return <div className="pkfgrades pkfshared"><b>Khối áp dụng</b>
@@ -967,20 +967,20 @@ function PackageForm({ p, tracks, items, skips, modules, topics, onCancel, onSav
       <div className="pkfgrades pkfshared"><b>Loại chương trình</b>
         <button type="button" className="pkfall" onClick={allTracks} disabled={vt.length === tracks.length}>Chọn tất cả</button>
         {tracks.map(t => { const on = showT.has(t.code)
-          return <label key={t.code} className={'pkfchk' + (on ? ' on' : '')} title={t.name}><input type="checkbox" checked={on} onChange={() => flipTrack(t)} /> <TrackChip code={t.code} /> {t.name}</label> })}
+          return <label key={t.code} className={'pkfchk' + (on ? ' on' : '')} title={t.name}><input type="checkbox" checked={on} onChange={() => flipTrack(t)} /> {chip(t.code)} {t.name}</label> })}
       </div>
       {/* Bảng khối × loại chương trình (chốt 17/12): mỗi hàng một khối, loại có học phần chia cột HP1, HP2; ô HP = chọn học phần + nút "x/y CĐ ›" mở chủ đề của đúng học phần đó */}
       {(() => { const gs = activeGrades().filter(sharedOn)
         if (!vt.length) return <p className="sub pkfempty">Tick ít nhất một loại chương trình.</p>
         if (!gs.length) return <p className="sub pkfempty">Chọn khối ở hàng Khối áp dụng.</p>
         const span = (t: StemTrack) => flat(t) ? 1 : nSl(t)
-        const minW = 100 + vt.reduce((x, t) => x + (flat(t) ? 180 : nSl(t) * 210), 0)
+        const minW = 100 + vt.reduce((x, t) => x + (flat(t) ? 180 : nSl(t) * 180), 0)
         const per = (l: ProgramTopic[]) => l.reduce((x, t) => x + (t.periods || 0), 0)
         const isCur = (t: StemTrack, g: number, sl?: number) => pick?.t.code === t.code && pick.g === g && pick.sl === sl
         return <div className="pkftwrap"><table className="pkft" style={{ minWidth: minW }}>
           <colgroup><col style={{ width: 46 }} />{vt.flatMap(t => Array.from({ length: span(t) }, (_, i) => <col key={t.code + i} style={flat(t) ? { width: 180 } : undefined} />))}<col style={{ width: 58 }} /></colgroup>
           <thead><tr><th rowSpan={2} className="pkftg">Khối</th>
-            {vt.map(t => <th key={t.code} colSpan={span(t)} className="pkftt" style={{ borderTopColor: PROGRAM_COLOR[t.code] }} title={t.name}><TrackChip code={t.code} /> {t.name}</th>)}
+            {vt.map(t => <th key={t.code} colSpan={span(t)} className="pkftt" style={{ borderTopColor: PROGRAM_COLOR[t.code] }} title={t.name}>{chip(t.code)} {t.name}</th>)}
             <th rowSpan={2} className="pkftsum" title="Tổng số chủ đề của khối">Tổng CĐ</th></tr>
             <tr>{vt.flatMap(t => flat(t) ? [<th key={t.code}>Chủ đề</th>] : Array.from({ length: nSl(t) }, (_, i) => <th key={t.code + i}>HP{i + 1}</th>))}</tr></thead>
           <tbody>{gs.map(g => <tr key={g}>

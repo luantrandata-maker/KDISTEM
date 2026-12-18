@@ -5838,3 +5838,19 @@ main.main[data-ui="std"] .ttfill .ttaside>.gtree{padding:0!important}
 main.main[data-ui="std"] .ttfill .ttaside .gthead{margin:0 -8px 8px!important;padding:0 8px 0 10px!important}
 /* Ô chọn trên hàng công cụ cao 32 như ô tìm, nút (chốt 18/12) */
 main.main[data-ui="std"] .ttprotools select{height:calc(32px * var(--fz,1));min-height:0;padding-top:0;padding-bottom:0}
+/* Kích thước chuẩn: tổng quan, chi tiết, form (chốt 18/12). Lưới 8/12/16: khoảng giữa các khối 12, lề trong thẻ 16, ô nhập 32. */
+main.main[data-ui="std"]>.pframe>.pfbody>.dash{padding:0!important;gap:12px!important}
+main.main[data-ui="std"] .dash :is(.dash-row,.dash-tiles){gap:12px!important}
+main.main[data-ui="std"]>.pframe>.pfbody>.dash>.dash-flt{margin:-12px -12px -8px!important;padding:12px 12px 8px!important}
+main.main[data-ui="std"] .dash .dash-card{padding:16px!important}
+main.main[data-ui="std"] .pdgrid{gap:12px!important;margin-top:12px}
+main.main[data-ui="std"] .panel.pdcard,main.main[data-ui="std"] .pdgrid>.panel{padding:16px!important}
+main.main[data-ui="std"] .formgrid{gap:12px!important}
+main.main[data-ui="std"] :is(.formgrid,.pdgrid,.spform) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=file]),select){height:calc(32px * var(--fz,1));min-height:0;padding-top:0;padding-bottom:0}
+main.main[data-ui="std"]>.pagehead:has(.pdclose){margin:-10px -10px 0!important;padding:10px 10px 12px!important}
+main.main[data-ui="std"]>.pframe>.pfbody>.pdgrid{margin-top:0}
+main.main[data-ui="std"]>.pframe>.pfbody>:is(.tcsec,.tcbox)+*{margin-top:12px}
+main.main[data-ui="std"] .frgridbar{padding:8px 12px!important}
+main.main[data-ui="std"] .elview>.pdgrid{margin-top:0}
+main.main[data-ui="std"]>.pframe>.pfbody>.tcbox{padding-top:16px!important;padding-bottom:16px!important;padding-left:16px!important}
+main.main[data-ui="std"]>.pagehead:has(.pdclose)+*{margin-top:0!important}

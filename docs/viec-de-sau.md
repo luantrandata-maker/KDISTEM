@@ -71,6 +71,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 - [ ] Phân hệ 3: **Dự trù vật tư** theo chủ đề sắp dạy (số lớp, sĩ số, nhóm) so với tồn kho → số thiếu, thành tiền; định mức lấy từ Học liệu › Vật tư.
 - [ ] Phân hệ 3: chuyển **danh mục vật tư có mã, đơn giá** (`material_catalog`) sang; nối vật tư của chủ đề với danh mục.
+- [ ] 18/12/2026: màn Học liệu chỉ KDI còn tab **Theo loại học liệu** (6 tab con, có Vật tư · Định mức). Trường, Sở, giáo viên chỉ xem vật tư trong từng chủ đề; **tổng hợp vật tư cần chuẩn bị** của trường làm ở Dự trù vật tư (phân hệ 3, theo lịch dạy).
 - [ ] Màn định mức cũ (`materialNorms.tsx`, bảng `material_norms*`) đã bỏ khỏi menu phân hệ 1; xoá hẳn khi phân hệ 3 xong.
 
 ## "Đã dạy" và điểm danh (chốt 09/12/2026, xác nhận 10/12/2026)

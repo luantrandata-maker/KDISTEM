@@ -19,8 +19,22 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - **Tên trang chỉ ở thanh trên cùng** (chốt 17/12): chỉ tên trang, **20px** đậm (chốt 18/12, trước 17px; tên tab đi kèm 18px chữ nhạt; điện thoại 16px); tên nhóm không hiện nữa (17/12), rê chuột vào tên trang thấy "nhóm › trang". Màn cũ cũng đã ẩn tiêu đề lớn (CSS `main>.pagehead>h1`); trang chi tiết (có nút ←) vẫn hiện tên của nó.
 - **Đầu menu trái** (chốt 18/12): logo nằm trên một hàng cao bằng thanh trên cùng (46px), ngang hàng tên trang; tên hệ thống ở dòng dưới (14px đậm, dài thì xuống dòng, không cắt). CSS chung cuối `src/index.css`.
 - Nhiều màn con trong một mục → tab (`FramedTabs`, hoặc `TabbedPages actsInRow` cho tab con). Tab con thẳng hàng tab cha. Hàng tab con (`subtabsrow`) cao cố định bằng hàng có nút, nên đổi tab có / không có nút bên phải thì nội dung không nhảy.
-- Bảng / thẻ trong khung trang cách mép khung 12px, bảng có viền bo riêng (chốt 15/12, CSS chung `.pfbody>.ttpro>.ttfill`); hàng tab, nút bên phải hàng tab (cao 32px), hàng công cụ (ô tìm) cùng thẳng mép 12px với bảng, trang không có hàng tab thì hàng công cụ cách mép trên 12px; phần thân khung không phải bảng (thẻ gói, tổng quan…) cũng đều 12px (chốt 18/12, CSS chung cuối `src/index.css`).
-- Khoảng cách gọn: lề trang đều 8px (trên, trái, phải, dưới; chốt 18/12, trước 6px), bằng khoảng giữa các khối 8px, thanh công cụ cao 32px. Không thêm `style={{ margin… }}` riêng lẻ, dùng class có sẵn.
+- **Kích thước chuẩn** (chốt 18/12, lưới 4/8px; CSS chung "Kích thước chuẩn trong khung trang" cuối `src/index.css`, không viết lại ở từng màn):
+
+  | Vị trí | px |
+  |---|---|
+  | Lề trang: khung trắng cách thanh trên cùng, menu trái, mép phải, mép dưới | 10 |
+  | Trong khung, trái / phải: hàng tab, hàng tab con, ô tìm, bảng, thân khung không phải bảng | 12 |
+  | Hàng tab cao 44; hàng tab con cao 40, nằm sát dưới hàng tab (không có khoảng trống giữa hai hàng) | 44 / 40 |
+  | Trên / dưới hàng công cụ (từ hàng tab xuống ô tìm, từ ô tìm xuống bảng) | 8 / 8 |
+  | Trang không có hàng tab: hàng công cụ cách mép trên khung | 12 |
+  | Ô tìm, ô chọn, nút trên hàng công cụ và nút bên phải hàng tab | cao 32 |
+  | Bảng: viền bo riêng, cách mép khung 12 (cả bảng có cây bên trái) | 12 |
+  | Cây bên trái bảng: mục cách viền 8, cách vạch chia 8; "Tất cả" không chừa chỗ ▸ | 8 / 8 |
+  | Chân bảng ("3 mục"): trên / dưới 8, trái / phải 12 | 8 / 12 |
+  | Dòng bảng | 30 |
+
+  Khi làm hoặc sửa view: dùng `PageFrame` / `FramedTabs` / `DataTable` / `subtabsrow`, không thêm `style={{ margin / padding… }}`, không đặt chiều cao riêng cho ô trên hàng công cụ. Ô chọn / nút cao hơn 32 làm lệch 8/8, sửa ở CSS chung. Sửa xong đo lại bằng ảnh chụp ít nhất 4 màn: Học liệu (Theo loại học liệu, có cây), Chương trình giáo dục › Trường áp dụng (hàng tab + bộ lọc), Phân phối chương trình (không có tab), một màn dạng thẻ (Gói STEM / Loại chương trình).
 - **Năm học / học kỳ chung** (chốt 10/12): nút `TermChip` trên thanh trên cùng, không ở menu trái. `yearMode(role, page)` (`lib/year.ts`) quyết định: màn theo cả năm học (Lớp học, Học sinh, Phân công) chỉ chọn năm; màn theo học kỳ (Thời khoá biểu, Lịch dạy, Lịch học) chọn năm · học kỳ; màn khác (phân hệ 1…) ẩn nút, dùng bộ lọc riêng. Màn mới dùng năm học / học kỳ chung thì thêm tên màn vào `yearMode`.
 - **Vai trò đang xem** (chốt 11/12): thanh trên cùng hiện khung cạnh chữ cái tên (`UserMenu`, `TopBar.tsx`): dòng trên là vai trò của cổng đang mở (KDI ghi "Quản trị KDI"), dòng dưới tên · đơn vị. Tài khoản KDI mở cổng khác (Xem như) thì khung vàng "Xem như · <vai trò>" + tên đơn vị. Màn hẹp chỉ còn chữ cái.
 - **Màn hẹp ≤ 800px** (chốt 16/12, `useNarrow` trong `lib/narrow.ts`, CSS `.app.narrow`): menu ẩn sẵn, ☰ mở ngăn trượt từ trái (có ô Tìm chức năng; đóng bằng ✕, bấm ngoài, Esc hoặc chọn mục); thanh trên chỉ còn ☰ · tên trang · chuông · tài khoản, cỡ chữ Aa nằm trong menu tài khoản, nút học kỳ chỉ ghi "HK I"; tên trang không lặp lại trong nội dung.

@@ -56,26 +56,49 @@ export type PackageSkip = { package_id: string; topic_id: string }
 let pkgSkips = new Set<string>()
 export const pkgSkipKey = (pkg: string, topic: string) => pkg + '|' + topic
 
+/** 235: chủ đề dùng chung (không ghi phần) KDI đưa vào vị trí học phần nào, khi học phần nằm ở nhiều vị trí của cùng loại × khối */
+export type PackageTopicSlot = { package_id: string; track_code: string; grade: number; topic_id: string; slot: number }
+/** Khoá `${loại}|${khối}|${chủ đề}` → vị trí; theo gói */
+export type SlotPlace = Map<string, number>
+export const placeKey = (track: string, grade: number, topic: string) => `${track}|${grade}|${topic}`
+let pkgSlots = new Map<string, SlotPlace>()
+
 export async function loadPackages() {
-  const [p, i, s] = await Promise.all([
+  const [p, i, s, sl] = await Promise.all([
     supabase.from('program_packages').select('*').order('sort').order('code'),
     supabase.from('program_package_items').select('package_id, track_code, grade, slot, module_id, note'),
     supabase.from('program_package_topic_skips').select('package_id, topic_id'),
+    supabase.from('program_package_topic_slots').select('package_id, track_code, grade, topic_id, slot'),
   ])
   // Chưa chạy migration 168 thì coi như gói không bỏ chủ đề nào
   const skips = (s.error ? [] : s.data ?? []) as PackageSkip[]
   pkgSkips = new Set(skips.map(x => pkgSkipKey(x.package_id, x.topic_id)))
+  // Chưa chạy migration 235: không có vị trí chủ đề dùng chung
+  const slots = (sl.error ? [] : sl.data ?? []) as PackageTopicSlot[]
+  pkgSlots = new Map()
+  for (const x of slots) { if (!pkgSlots.has(x.package_id)) pkgSlots.set(x.package_id, new Map()); pkgSlots.get(x.package_id)!.set(placeKey(x.track_code, x.grade, x.topic_id), x.slot) }
   const error = p.error ?? i.error
-  return { packages: (p.data ?? []) as ProgramPackage[], items: (i.data ?? []) as PackageItem[], skips, error: error ? frameErr(error.message + ' ' + (error.code ?? '')) : '' }
+  return { packages: (p.data ?? []) as ProgramPackage[], items: (i.data ?? []) as PackageItem[], skips, slots, error: error ? frameErr(error.message + ' ' + (error.code ?? '')) : '' }
 }
 
-/** Chủ đề của một vị trí học phần trong gói (160). Học phần dùng ở nhiều vị trí của cùng khối (VD Gói 1T: HP1 và HP2 đều là Sáng chế)
- *  thì vị trí thứ k lấy chủ đề ghi phần k; chủ đề không ghi phần (dùng chung) vị trí nào cũng lấy. Khối chưa chia phần thì lấy hết. */
-export function slotTopics(topics: ProgramTopic[], items: PackageItem[], it: PackageItem | undefined): ProgramTopic[] {
+/** Chủ đề của một vị trí học phần trong gói (160, 235). Học phần dùng ở nhiều vị trí của cùng khối (VD Gói 1T: HP1 và HP2 đều là Sáng chế)
+ *  thì vị trí thứ k lấy chủ đề ghi phần k; chủ đề không ghi phần (dùng chung) chỉ vào vị trí KDI đã chọn (mặc định không có trong gói).
+ *  Học phần chỉ ở một vị trí: chủ đề dùng chung tự vào. Khối chưa chia phần thì lấy hết. place: vị trí đang soạn (form), mặc định lấy của gói */
+export function slotTopics(topics: ProgramTopic[], items: PackageItem[], it: PackageItem | undefined, place?: SlotPlace): ProgramTopic[] {
   if (!it) return []
   if (it.topics) return topics.filter(t => t.active && it.topics!.includes(t.id)).sort((a, b) => a.seq - b.seq)
   const all = topics.filter(t => t.module_id === it.module_id && t.grade === it.grade && t.active && !pkgSkips.has(pkgSkipKey(it.package_id, t.id))).sort((a, b) => a.seq - b.seq)
   if (!all.some(t => t.part)) return all
-  const k = items.filter(i => i.package_id === it.package_id && i.track_code === it.track_code && i.grade === it.grade && i.module_id === it.module_id && i.slot <= it.slot).length || 1
-  return all.filter(t => !t.part || t.part === k)
+  const same = items.filter(i => i.package_id === it.package_id && i.track_code === it.track_code && i.grade === it.grade && i.module_id === it.module_id)
+  const k = same.filter(i => i.slot <= it.slot).length || 1
+  const pl = place ?? pkgSlots.get(it.package_id)
+  return all.filter(t => t.part ? t.part === k : same.length < 2 || pl?.get(placeKey(it.track_code, it.grade, t.id)) === it.slot)
+}
+/** Chủ đề dùng chung cần chọn vị trí: học phần ở từ hai vị trí, khối đã chia phần, chủ đề không ghi phần (235) */
+export function sharedTopics(topics: ProgramTopic[], items: PackageItem[], it: PackageItem | undefined): ProgramTopic[] {
+  if (!it || it.topics) return []
+  const all = topics.filter(t => t.module_id === it.module_id && t.grade === it.grade && t.active)
+  if (!all.some(t => t.part)) return []
+  const n = items.filter(i => i.package_id === it.package_id && i.track_code === it.track_code && i.grade === it.grade && i.module_id === it.module_id).length
+  return n < 2 ? [] : all.filter(t => !t.part).sort((a, b) => a.seq - b.seq)
 }

@@ -215,7 +215,7 @@ export function SlideFormat({ slide, onEdit, onAll, onDup, onImage, imgBusy }: {
       {onDup && <button type="button" onClick={onDup} title="Nhân bản slide">⧉ Nhân bản</button>}
     </div>
     {slide.kind !== 'media' && <div className="slfrow"><small>Ảnh</small>
-      {onImage && <label className={'filebtn' + (imgBusy ? ' busy' : '')}>{imgBusy ? 'Đang tải…' : slide.image ? '🖼 Đổi ảnh' : '🖼 Tải ảnh lên'}
+      {onImage && <label className={'filebtn' + (imgBusy ? ' busy' : '')}>{imgBusy ? 'Đang tải…' : slide.image ? 'Đổi ảnh' : 'Tải ảnh lên'}
         <input type="file" accept="image/*" hidden disabled={imgBusy} onChange={e => { const f = e.target.files?.[0]; if (f) onImage(f); e.target.value = '' }} /></label>}
       <input type="url" className="slurl" value={slide.image ?? ''} placeholder={onImage ? 'hoặc dán đường dẫn ảnh https://…' : 'Ảnh: dán đường dẫn https://…'} aria-label="Đường dẫn ảnh" onChange={e => onEdit({ image: e.target.value || undefined })} />
       {slide.image && <select value={slide.fit ?? ''} aria-label="Kiểu ảnh" onChange={e => onEdit({ fit: (e.target.value || undefined) as Slide['fit'] })}>
@@ -311,7 +311,7 @@ export function SlideAdd({ onAdd, onAct }: { onAdd: (s: Omit<Slide, 'id'>) => vo
       <h5>Slide trống</h5>
       <div className="slgalk">{BLANK_KINDS.map(k => <button key={k} type="button" onClick={() => { const { id: _, ...s } = newSlide(k); pick(s) }}>+ {KIND[k]}</button>)}</div>
       {onAct && <><h5>Hoạt động</h5>
-        <div className="slgalk"><button type="button" className="slgalact" onClick={() => { setOpen(false); onAct() }}>🧪 Hoạt động từ Kho…</button></div></>}
+        <div className="slgalk"><button type="button" className="slgalact" onClick={() => { setOpen(false); onAct() }}>Hoạt động từ Kho…</button></div></>}
     </div>}
   </div>
 }

@@ -6,7 +6,7 @@ import { Icon } from '../../components/Icon'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { openFile, fmtSize } from '../../lib/files'
-import { SlideView, SlideShow, SlideFormat, SlideAdd, BrandPanel, useSlideImage, withImage, clipImage, KIND as SLIDE_KIND, type Slide, type KhoAct } from '../teacher/Lessons'
+import { SlideView, SlideShow, SlideFormat, SlideAdd, BrandPanel, useSlideImage, withImage, clipImage, KIND as SLIDE_KIND, BLANK_KINDS, newSlide, type Slide, type SlideKind, type KhoAct } from '../teacher/Lessons'
 import { PROGRAM_COLOR } from '../teacher/common'
 import { PlanView, planOf } from './PlanEditor'
 import { Drawer } from '../../components/Drawer'
@@ -358,7 +358,6 @@ export function SlidesEditor({ slides, onChange, orgId, title, lesson, grades }:
   const [kho, setKho] = useState<string | null>(null)
   const [actMsg, setActMsg] = useState('')
   // Thanh định dạng (chủ đề, bố cục, chữ) và bộ nhận diện thu gọn sau nút để khung slide rộng hơn
-  const [fmt, setFmt] = useState(false)
   const [brand, setBrand] = useState(false)
   const img = useSlideImage(orgId)
   const cur = slides[sel]
@@ -385,44 +384,60 @@ export function SlidesEditor({ slides, onChange, orgId, title, lesson, grades }:
     onChange(slides.map(s => s.id === id ? { ...s, act: a, title: s.title === s.act?.title ? a.title : s.title } : s))
     setActMsg(a.updated_at && a.updated_at === cur.act.updated_at ? 'Slide đang dùng bản mới nhất trong Kho.' : 'Đã cập nhật theo bản mới nhất trong Kho.')
   }
+  // Kéo thả hình thu nhỏ để đổi thứ tự (chốt 18/12)
+  const [drag, setDrag] = useState<number | null>(null)
+  const [over, setOver] = useState<number | null>(null)
+  const moveTo = (to: number) => { if (drag === null) return
+    const s = [...slides]; const [x] = s.splice(drag, 1); const j = drag < to ? to - 1 : to; s.splice(j, 0, x); onChange(s); setSel(j); setDrag(null); setOver(null) }
+  const swap = (d: -1 | 1) => { const j = sel + d; if (j < 0 || j >= slides.length) return; const s = [...slides]; [s[sel], s[j]] = [s[j], s[sel]]; onChange(s); setSel(j) }
   return (
-    <div className="sleditor" onPaste={canImg ? e => { const f = clipImage(e); if (f && cur) { e.preventDefault(); putImage(f) } } : undefined}>
+    <div className="sleditor s3" onPaste={canImg ? e => { const f = clipImage(e); if (f && cur) { e.preventDefault(); putImage(f) } } : undefined}>
+      {/* Cột trái: hình thu nhỏ thật của slide, kéo thả đổi thứ tự */}
       <ol className="slthumbs">
         {slides.map((s, k) => (
-          <li key={s.id}><button type="button" className={k === sel ? 'on' : ''} onClick={() => setSel(k)} aria-label={`Slide ${k + 1}: ${s.title || 'Chưa có tiêu đề'}`}>
-            <div className="slmini" aria-hidden><SlideView slide={s} n={k + 1} total={slides.length} thumb /></div>
-            <small>{k + 1} · {s.kind === 'activity' ? '🧪 ' : ''}{SLIDE_KIND[s.kind]}</small></button></li>
+          <li key={s.id} className={(drag === k ? 'dragging' : '') + (over === k ? ' over' : '')} draggable
+            onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(k)); setDrag(k) }} onDragEnd={() => { setDrag(null); setOver(null) }}
+            onDragOver={e => { if (drag !== null) { e.preventDefault(); setOver(k) } }} onDrop={e => { e.preventDefault(); moveTo(k) }}>
+            <button type="button" className={k === sel ? 'on' : ''} onClick={() => setSel(k)} aria-label={`Slide ${k + 1}: ${s.title || 'Chưa có tiêu đề'}`}>
+            <small className="slno">{k + 1}</small><div className="slmini" aria-hidden><SlideView slide={s} n={k + 1} total={slides.length} thumb /></div></button></li>
         ))}
-        <li><SlideAdd onAdd={add} onAct={() => setPicker('add')} /></li>
+        <li className={over === slides.length ? 'over' : ''} onDragOver={e => { if (drag !== null) { e.preventDefault(); setOver(slides.length) } }} onDrop={e => { e.preventDefault(); moveTo(slides.length) }}>
+          <SlideAdd onAdd={add} onAct={() => setPicker('add')} /></li>
       </ol>
-      {cur ? (
+      {cur ? <>
         <div className="slform">
-          <div className="sltools">
-            {cur.kind === 'task' && <label className="inl">Thời gian <input type="number" min={1} value={cur.minutes ?? 10} onChange={e => set({ minutes: Number(e.target.value) })} style={{ width: 64 }} /> phút</label>}
-            <button type="button" disabled={sel === 0} onClick={() => { const s = [...slides]; [s[sel - 1], s[sel]] = [s[sel], s[sel - 1]]; onChange(s); setSel(sel - 1) }}>↑ Lên</button>
-            <button type="button" disabled={sel >= slides.length - 1} onClick={() => { const s = [...slides]; [s[sel + 1], s[sel]] = [s[sel], s[sel + 1]]; onChange(s); setSel(sel + 1) }}>↓ Xuống</button>
-            <button type="button" onClick={() => { onChange([...slides.slice(0, sel + 1), { ...JSON.parse(JSON.stringify(cur)), id: uid() }, ...slides.slice(sel + 1)]); setSel(sel + 1) }}>⧉ Nhân bản</button>
-            <button type="button" className="danger" onClick={() => { if (!confirm(`Xoá slide ${sel + 1}?`)) return; onChange(slides.filter((_, k) => k !== sel)); setSel(Math.max(0, sel - 1)) }}>Xoá slide</button>
-            {isAct && <>
-              <button type="button" onClick={() => setPicker('swap')}>🔁 Đổi hoạt động</button>
-              {cur.act && <button type="button" onClick={() => setKho(cur.act!.id)}>↗ Mở trong Kho</button>}
-              {cur.act && <button type="button" onClick={refresh} title="Lấy bản mới nhất của hoạt động trong Kho">↻ Cập nhật theo Kho</button>}
-            </>}
-            {canImg && cur.kind !== 'media' && !isAct && <label className={'filebtn' + (img.busy ? ' busy' : '')}>{img.busy ? 'Đang tải ảnh…' : '🖼 Ảnh'}
-              <input type="file" accept="image/*" hidden disabled={img.busy} onChange={e => { const f = e.target.files?.[0]; if (f) putImage(f); e.target.value = '' }} /></label>}
-            {!isAct && <button type="button" className={fmt ? 'on' : ''} aria-pressed={fmt} onClick={() => setFmt(!fmt)}>Aa Định dạng {fmt ? '▴' : '▾'}</button>}
-            <button type="button" className={brand ? 'on' : ''} aria-pressed={brand} onClick={() => setBrand(!brand)}>🎨 Nhận diện {brand ? '▴' : '▾'}</button>
-            <button type="button" className="primary" style={{ marginLeft: 'auto' }} onClick={() => setShow(true)}>▶ Trình chiếu</button>
+          <div className="sltools slfloat">
+            <button type="button" disabled={sel === 0} aria-label="Đưa slide lên" title="Đưa lên" onClick={() => swap(-1)}>↑</button>
+            <button type="button" disabled={sel >= slides.length - 1} aria-label="Đưa slide xuống" title="Đưa xuống" onClick={() => swap(1)}>↓</button>
+            <button type="button" title="Nhân bản slide" onClick={() => { onChange([...slides.slice(0, sel + 1), { ...JSON.parse(JSON.stringify(cur)), id: uid() }, ...slides.slice(sel + 1)]); setSel(sel + 1) }}><Icon n="copy" size={14} /> Nhân bản</button>
+            <button type="button" title="Xoá slide" onClick={() => { if (!confirm(`Xoá slide ${sel + 1}?`)) return; onChange(slides.filter((_, k) => k !== sel)); setSel(Math.max(0, sel - 1)) }}><Icon n="trash" size={14} /> Xoá</button>
+            <button type="button" className="primary" onClick={() => setShow(true)}>▶ Trình chiếu từ slide này</button>
           </div>
           {img.err && <p className="err" role="alert">{img.err} <button type="button" className="linkbtn" onClick={img.clear}>Đóng</button></p>}
-          {brand && <BrandPanel slides={slides} deckTitle={title} onChange={onChange} upload={canImg ? img.upload : undefined} busy={img.busy} />}
-          {actMsg && <p className="sub" role="status">{actMsg}</p>}
-          {fmt && !isAct && <SlideFormat slide={cur} onEdit={set} onAll={p => onChange(slides.map(x => ({ ...x, ...p })))} onImage={canImg ? putImage : undefined} imgBusy={img.busy} />}
           <SlideView slide={cur} reveal onEdit={set} onImage={canImg ? putImage : undefined} imgBusy={img.busy} n={sel + 1} total={slides.length} />
-          <small className="sub">{isAct ? 'Slide hoạt động lấy từ Kho hoạt động: khi trình chiếu, học sinh làm ngay trên slide. Sửa hoạt động ở Kho rồi bấm “↻ Cập nhật theo Kho”.'
-            : `Bấm vào chữ trên slide để sửa trực tiếp. ${canImg ? 'Kéo thả hoặc dán (Ctrl+V) ảnh vào slide để chèn ảnh.' : ''}`}</small>
+          <small className="sub slhint">Slide {sel + 1}/{slides.length} · {isAct ? 'học sinh làm hoạt động ngay trên slide khi trình chiếu' : `bấm chữ trên slide để sửa${canImg ? ' · kéo thả hoặc dán (Ctrl+V) ảnh vào slide' : ''}`}</small>
         </div>
-      ) : <div className="slform"><p className="sub">Chưa có slide. Bấm “+ Thêm slide” ở cột bên trái để chọn mẫu.</p></div>}
+        {/* Cột phải: định dạng của slide đang chọn, nhận diện cả bài */}
+        <aside className="panel slprops">
+          <b>Slide {sel + 1} · {SLIDE_KIND[cur.kind]}</b>
+          {isAct ? <div className="khoref">
+            <span>Lấy từ Kho hoạt động{cur.act?.label ? ' · ' + cur.act.label : ''}.</span>
+            <button type="button" onClick={() => setPicker('swap')}>Đổi hoạt động</button>
+            {cur.act && <button type="button" onClick={() => setKho(cur.act!.id)}>Mở trong Kho</button>}
+            {cur.act && <button type="button" onClick={refresh} title="Lấy bản mới nhất của hoạt động trong Kho"><Icon n="refresh" size={14} /> Cập nhật theo Kho</button>}
+            {actMsg && <p className="sub" role="status">{actMsg}</p>}
+          </div> : <>
+            <label className="slpk"><small>Loại slide</small><select value={cur.kind} aria-label="Loại slide"
+              onChange={e => { const { id, kind: _k, title, body, options: _o, answer: _a, url: _u, minutes: _m, ...style } = cur; set({ ...newSlide(e.target.value as SlideKind), ...style, id, title, body }) }}>
+              {BLANK_KINDS.map(k => <option key={k} value={k}>{SLIDE_KIND[k]}</option>)}</select></label>
+            {cur.kind === 'task' && <label className="slpk"><small>Thời gian (phút)</small><input type="number" min={1} value={cur.minutes ?? 10} onChange={e => set({ minutes: Number(e.target.value) })} /></label>}
+            <SlideFormat slide={cur} onEdit={set} onAll={p => onChange(slides.map(x => ({ ...x, ...p })))} onImage={canImg ? putImage : undefined} imgBusy={img.busy} />
+          </>}
+          <div className="slpall"><small>Cả bài</small>
+            <button type="button" className={brand ? 'on' : ''} aria-pressed={brand} onClick={() => setBrand(!brand)}>Nhận diện (logo, màu, chân trang) {brand ? '▴' : '▾'}</button></div>
+          {brand && <BrandPanel slides={slides} deckTitle={title} onChange={onChange} upload={canImg ? img.upload : undefined} busy={img.busy} />}
+        </aside>
+      </> : <div className="slform"><p className="sub">Chưa có slide. Bấm “+ Thêm slide” ở cột bên trái để chọn mẫu.</p></div>}
       {show && <SlideShow slides={slides} start={sel} title={title} onClose={() => setShow(false)} />}
       {picker && <Suspense fallback={null}><ActivityPicker lesson={lesson ?? [title]} grades={grades} current={picker === 'swap' ? cur?.act?.id : undefined}
         action={picker === 'swap' ? `Đổi hoạt động slide ${sel + 1}` : slides.length ? `Chèn vào sau slide ${sel + 1}` : 'Chèn slide hoạt động'} onPick={pickAct} onClose={() => setPicker(null)} /></Suspense>}

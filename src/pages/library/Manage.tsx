@@ -31,7 +31,7 @@ import { Drawer } from '../../components/Drawer'
 import { ElView, HeadSave } from '../../components/ElView'
 import { TrackSelect } from '../../components/TrackName'
 import { EMPTY_NORM, loadUnitNorm, saveUnitNorm, UnitNormEditor, type UnitNorm } from './UnitNorm'
-import { LessonEditor, asLesson, lessonStats, type ILesson } from '../../lib/lessonBlocks'
+import { LessonEditor, asLesson, emptyLesson, lessonStats, type ILesson } from '../../lib/lessonBlocks'
 import { KitImport, type KitApply } from './KitImport'
 import { LessonFlow } from './ByProgram'
 import { TopicPicker } from '../lessons/LessonList'
@@ -110,7 +110,7 @@ function ChipPicker({ label, hint, options, value, onChange, missing, extra, lea
 }
 const EMPTY = (kind: Item['kind']): Form => ({
   kind, title: '', summary: '', subject: '', grades: '', program: '', tags: '', scope: 'children', targets: [],
-  slides: kind === 'lesson' ? [{ id: uid(), kind: 'title', title: '', body: '' }] : [], mtype: 'worksheet', url: '', units: kind === 'program' ? [{ title: 'Học phần 1', periods: 2, objectives: '', lesson_ids: [] }] : [],
+  slides: [], mtype: 'worksheet', url: '', units: kind === 'program' ? [{ title: 'Học phần 1', periods: 2, objectives: '', lesson_ids: [] }] : [],
   src: 'file', file: null, program_id: '', unit_id: '', usage_rights: 'adapt', usage_note: '', custom: {},
   plan: EMPTY_PLAN, objectives: '', periods: '', plan_ids: [], lesson_ids: [], norm_ids: [], material_ids: [], checked: [],
   lmode: 'interactive', ilesson: null,
@@ -176,7 +176,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
   // Bài học (bộ học liệu 5 thẻ): thêm / sửa theo luồng mới như "Tạo giáo án" ở Học liệu theo chương trình
   const [flow, setFlow] = useState<{ id?: string } | null>(null)
   // Bài giảng: tab 1 Thông tin, tab 2 Nội dung (tương tác hoặc slide)
-  const [ltab, setLtab] = useState<'info' | 'content'>('info')
+  const [ltab, setLtab] = useState<'info' | 'content' | 'slides'>('info')
 
   // Đơn vị đang làm việc nạp riêng, nhanh: "Thêm bài giảng" mở form ngay, không chờ nạp cả kho học liệu và cây đơn vị
   useEffect(() => {
@@ -327,10 +327,12 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
     if (isP && publish && !planFilled(form.plan) && !form.file && !form.url.trim()) return setMsg('Soạn nội dung giáo án hoặc đính kèm tệp trước khi phát hành.')
     if (!isP && form.kind === 'material' && form.src === 'file' && !form.file && publish) return setMsg('Chọn tệp học liệu để tải lên.')
     const lessonAtt = form.src === 'file' ? (form.file ? { url: '', ...form.file } : {}) : (form.url.trim() ? { url: form.url.trim() } : {})
-    if (form.kind === 'lesson' && form.lmode === 'interactive' && publish && !blockCount(form.ilesson)) return setMsg('Bài giảng tương tác chưa có khối nội dung nào.')
+    // Bài giảng KDI có cả Slide và Bài giảng tương tác như giáo viên (chốt 18/12); mode = 'interactive' khi đã có khối (đọc trước khi dạy / học sinh)
+    const hasSlides = form.slides.some(x => x.kind !== 'title' || (x.title ?? '').trim() || (x.body ?? '').trim())
+    if (form.kind === 'lesson' && publish && !blockCount(form.ilesson) && !hasSlides && !lessonAtt.url && !('path' in lessonAtt)) return setMsg('Bài giảng chưa có nội dung: soạn slide, khối tương tác hoặc đính kèm tệp.')
     if (form.kind === 'unit' && publish && kitDone(form) < KIT.length) return setMsg('Chốt đủ 5 thẻ của bộ học liệu trước khi phát hành (thẻ nào chưa chốt đang hiện “Cần kiểm tra”).')
     const content = form.kind === 'lesson'
-      ? (form.lmode === 'interactive' ? { mode: 'interactive', lesson: form.ilesson ?? {} } : { mode: 'slides', slides: form.slides, ...lessonAtt })
+      ? { mode: blockCount(form.ilesson) > 0 ? 'interactive' : 'slides', lesson: form.ilesson ?? {}, slides: form.slides, ...lessonAtt }
       : form.kind === 'unit'
       ? { objectives: form.objectives.trim() || null, periods: Number(form.periods) || null, plan_ids: form.plan_ids, lesson_ids: form.lesson_ids, norm_ids: form.norm_ids, material_ids: form.material_ids,
           checked: norm.dirty && !ckTouched ? form.checked.filter(k => k !== 'norms') : form.checked }
@@ -678,7 +680,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
               : <div className="bar small">{info ? <span className="sub"><b>{info}</b></span> : <span className="sub">Có sẵn giáo án Word, bài giảng PowerPoint hoặc file mẫu Excel?</span>}
                   {!hid('import') && <button type="button" className="libpartnew" onClick={() => setKitShow(true)}>Nhập từ file…</button>}</div>
           })()}
-          {form.kind === 'lesson' && <div className="libsteps"><Tabs items={[['info', 'Thông tin'], ['content', 'Nội dung bài giảng']] as ['info' | 'content', string][]}
+          {form.kind === 'lesson' && <div className="libsteps"><Tabs items={[['info', 'Thông tin'], ['slides', 'Slide', form.slides.length], ['content', 'Bài giảng tương tác', blockCount(form.ilesson)]] as ['info' | 'content' | 'slides', string, number?][]}
             value={ltab} onChange={setLtab} /></div>}
           {(form.kind !== 'lesson' || ltab === 'info') && <>
           {L ? <div className="pdgrid" style={{ marginTop: 0 }}>
@@ -695,6 +697,9 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
                 <label className="field"><span>Môn</span><SubjectPicker value={form.subject} onChange={v => setForm({ ...form, subject: v })} emptyLabel="— Không chọn —" /></label>
                 <label className="field s2"><span>Từ khoá</span><input value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })} placeholder="robot, cảm biến" /></label>
                 <label className="field wide"><span>Mô tả ngắn</span><textarea rows={3} value={form.summary} onChange={e => setForm({ ...form, summary: e.target.value })} /></label>
+                {/* Ảnh bìa (chốt 18/12): ở tab Thông tin như bài giáo viên soạn; trường "dùng" bài giảng nhận cả ảnh bìa */}
+                <div className="field wide"><span>Ảnh bìa</span>
+                  <CoverPicker value={form.ilesson?.cover} program={form.program} onChange={cover => setForm({ ...form, ilesson: { ...(form.ilesson ?? emptyLesson(form.program || 'CT1')), cover } })} /></div>
                 <CustomInputs fields={libFields} value={form.custom ?? {}} onChange={v => setForm({ ...form, custom: v })} />
               </div></div></div>
             <div className="pdside"><div className="panel pdcard"><h4>Phát hành &amp; quyền sử dụng</h4>{pubFields}</div></div>
@@ -830,20 +835,9 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
               <p className="sub" style={{ gridColumn: '1 / -1', margin: 0 }}>Giáo án, bài giảng, vật tư và học liệu soạn ở đây đi theo bài học: dùng cùng môn, khối, nơi phát hành và được phát hành cùng bài. Vật tư của bài được lưu thành định mức vật tư, ban hành cùng bài học. Trường bấm “Dùng bài học” sẽ có bản riêng của tất cả bài giảng được gắn.</p>
             </div>
           )}
-          {form.kind === 'lesson' && ltab === 'content' && <>
-          <LessonModePicker value={form.lmode} onChange={lmode => {
-            // Đổi loại: khi lưu chỉ giữ nội dung của loại đang chọn, nên hỏi trước nếu loại cũ đã có nội dung
-            const n = form.lmode === 'interactive' ? blockCount(form.ilesson)
-              : form.slides.filter(x => (x.title ?? '').trim() || (x.body ?? '').trim()).length + (form.file || form.url.trim() ? 1 : 0)
-            const what = form.lmode === 'interactive' ? `${n} khối nội dung tương tác` : 'slide / tệp / đường dẫn đã soạn'
-            if (n > 0 && !confirm(`Bài đang có ${what}. Đổi sang “${lmode === 'interactive' ? 'Bài giảng tương tác' : 'Slide bài giảng'}” thì khi lưu, nội dung này sẽ bị bỏ (đổi lại trước khi lưu thì vẫn còn). Tiếp tục?`)) return
-            setForm({ ...form, lmode })
-          }} />
-          {form.kind === 'lesson' && form.lmode === 'interactive' && <InteractiveLesson value={form.ilesson} ct={form.program} onChange={ilesson => setForm({ ...form, ilesson })} onCopy={copyInteractive} sources={iSources} skip={form.id} title={form.title} orgId={orgId} />}
-          {form.kind === 'lesson' && form.lmode === 'interactive' && form.ilesson && asLesson(form.ilesson) && <div className="field"><span>Ảnh bìa bài giảng</span>
-            <CoverPicker value={form.ilesson.cover} program={form.program} onChange={cover => setForm({ ...form, ilesson: { ...form.ilesson!, cover } })} />
-            <small>Màu mặc định theo nhóm chương trình; trường “dùng” bài giảng sẽ nhận cả ảnh bìa.</small></div>}
-          {form.kind === 'lesson' && form.lmode === 'slides' && (
+          {/* Bài giảng (chốt 18/12): có cả Bài giảng tương tác và Slide như giáo viên, mỗi loại một tab; ảnh bìa ở tab Thông tin */}
+          {form.kind === 'lesson' && ltab === 'content' && <InteractiveLesson value={form.ilesson} ct={form.program} onChange={ilesson => setForm({ ...form, ilesson })} onCopy={copyInteractive} sources={iSources} skip={form.id} title={form.title} orgId={orgId} />}
+          {form.kind === 'lesson' && ltab === 'slides' && (
             <>
               <div className="bar small"><b>Slide bài giảng</b>
                 <select value="" onChange={e => importLesson(e.target.value)} aria-label="Sao chép từ bài giảng có sẵn">
@@ -864,7 +858,6 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
               <SlidesEditor slides={form.slides} onChange={slides => setForm({ ...form, slides })} orgId={orgId} title={form.title} lesson={[form.title]} grades={form.grades} />
             </>
           )}
-          </>}
           {form.kind === 'material' && form.mtype === 'lesson_plan' && <PlanEditor value={form.plan} onChange={plan => setForm({ ...form, plan })} />}
           {form.kind === 'material' && (
             <div className="formgrid">

@@ -396,11 +396,13 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   }
   if (asCards) return <>
     {msg && <p className="msg">{msg}</p>}
+    {/* KDI dạng Thẻ vẫn giữ hàng tab Theo chủ đề · Theo loại học liệu (18/12); Thẻ | Bảng nằm cuối hàng tab */}
+    {admin && <div className="subtabsrow libtabs">{pills}<div className="subact">{viewBtn}</div></div>}
     {/* KDI, Sở / Phòng. Hai hàng cố định (12/12): Khối + Thẻ | Bảng; hàng dưới: ô tìm (trái) · Học liệu · trạng thái · Tuần này */}
     <div className="libbar">
       <div className="seg" role="tablist" aria-label="Khối">{grades.map(g => <button key={g} type="button" role="tab" aria-selected={!thisWeek && g === g0} className={!thisWeek && g === g0 ? 'on' : ''}
         onClick={() => { setCg(g); setThisWeek(false) }}>{gradeName(g)} <small className="sub">{sorted.filter(t => t.grade === g).length}</small></button>)}</div>
-      <span className="libend">{viewBtn}</span></div>
+      {!admin && <span className="libend">{viewBtn}</span>}</div>
     <div className="libbar lib2">
       <input className="libq" placeholder="Tìm chủ đề…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />{admin && <ColFilter pin label="Học liệu" options={partOpts()} value={pf} onChange={setPf} fewNoSearch />}
       {admin && stageBar(sorted.filter(t => t.grade === g0))}

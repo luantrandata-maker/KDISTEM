@@ -1,3 +1,4 @@
+import { useStableTab } from '../lib/stableTab'
 // Đầu trang dạng "một khung" (phương án L): đường dẫn nhỏ phía trên; một khung trắng chứa
 // tiêu đề, tab mục con, nút thao tác ở hàng đầu và nội dung (thanh công cụ, bảng) bên dưới.
 // Khi mở chi tiết (nút ✕ .pdclose ở tiêu đề trang) khung tự trở về dạng thường (xem index.css).
@@ -37,7 +38,8 @@ export function PageFrame({ title, tabs, value, onTab, actions, children }: {
 /** Các mục con của trang dưới dạng tab trong khung (thay TabbedPages). actionsOn: chỉ hiện nút thao tác ở các tab này. */
 export function FramedTabs({ tabs, actions, actionsOn, start, ...props }: { tabs: [string, ComponentType<any>][]; actions?: ReactNode; actionsOn?: string[]; start?: string } & Record<string, any>) {
   const [i, setI] = useState(() => Math.max(0, tabs.findIndex(t => t[0] === start)))   // start: tab mở sẵn
-  const Page = tabs[i]?.[1]
+  const stable = useStableTab(tabs)
+  const Page = tabs[i] ? stable(tabs[i][0]) : undefined
   const goTab = (label: string) => { const k = tabs.findIndex(t => t[0] === label); if (k >= 0) setI(k) }
   return <PageFrame tabs={tabs.map(t => t[0])} value={i} onTab={setI} actions={!actionsOn || actionsOn.includes(tabs[i]?.[0]) ? actions : undefined}>
     {Page && <Page key={i} {...props} name={tabs[i][0]} goTab={goTab} />}

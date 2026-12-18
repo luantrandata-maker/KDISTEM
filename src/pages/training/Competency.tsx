@@ -8,6 +8,8 @@ import { OrgPick } from '../../components/OrgScope'
 import { downloadXlsx } from '../../lib/sheet'
 import { ElView, HeadSave } from '../../components/ElView'
 import { InfoTip } from '../../components/InfoTip'
+import { ActionBar } from '../../components/ActionBar'
+import { StatusSwitch, onOffSteps } from '../../components/StatusSwitch'
 import { Chip } from '../dist/Editor'
 import { schoolYear } from '../department/Governance'
 import { LevelChip, useCompetencies, resetCompetencies, LV_NAME, SLV_NAME, type Comp } from '../competency'
@@ -99,11 +101,11 @@ function RoundForm({ orgId, onBack, onSaved }: { orgId: string; onBack: () => vo
     if (error) return setErr(errText(error.message))
     onSaved((data as { id: string }).id)
   }
-  return <ElView back="Đợt đánh giá" onBack={onBack} title="Mở đợt đánh giá năng lực" sub="Đợt áp dụng cho tất cả nhà giáo trong đơn vị mở đợt và các trường trực thuộc.">
-    <section className="panel" style={{ display: 'grid', gap: 12 }}>
+  return <ElView back="Đợt đánh giá" onBack={onBack} title="Mở đợt đánh giá năng lực"
+    actions={<><InfoTip bare>Đợt áp dụng cho tất cả nhà giáo trong đơn vị mở đợt và các trường trực thuộc.</InfoTip><HeadSave onCancel={onBack} onSave={save} label="Mở đợt" /></>}>
+    <section className="panel pdcard">
       {err && <p className="msg" role="alert">{err}</p>}
       <RoundFields f={f} set={setF} orgPick />
-      <div className="formactions"><button type="button" onClick={onBack}>Huỷ</button> <button type="button" className="primary" onClick={save}>Mở đợt</button></div>
     </section>
   </ElView>
 }
@@ -157,23 +159,23 @@ function RoundDetail({ r, onBack, onChanged }: { r: Round; onBack: () => void; o
   const startEdit = () => { setErr(''); setTab('info'); setF({ name: r.name, school_year: r.school_year, opens_on: r.opens_on, due_on: r.due_on, target_level: r.target_level, note: r.note ?? '' }) }
   return <ElView back="Đợt đánh giá" onBack={onBack} title={r.name}
     sub={<>{r.organizations?.name} · năm học {r.school_year} · {vnDate(r.opens_on)} – {vnDate(r.due_on)} · mức yêu cầu {r.target_level} · <Chip tone={st[1]}>{st[0]}</Chip></>}
-    actions={<>
-      <button type="button" onClick={excel} disabled={!all.length}>Xuất Excel</button>
-      {can && r.status === 'open' && <button type="button" disabled={busy} onClick={remind}>Nhắc GV chưa nộp</button>}
-      {can && <details className="distmore"><summary aria-label="Thao tác khác">···</summary><div className="distmenu">
-        <button type="button" onClick={() => setStatus(r.status === 'open' ? 'closed' : 'open')}>{r.status === 'open' ? 'Đóng đợt' : 'Mở lại đợt'}</button>
-        <button type="button" className="danger" onClick={del}>Xoá đợt</button></div></details>}</>}>
+    actions={f ? <HeadSave onCancel={() => { setF(null); setErr('') }} onSave={saveInfo} /> : <>
+      {/* chuẩn 18/12: Đóng đợt ⇄ Mở lại đợt một lần bấm, ✎ 🗑 bên phải */}
+      {can && <StatusSwitch onError={setErr} {...onOffSteps(r.status === 'open', `đợt "${r.name}"`, async v => { await setStatus(v ? 'open' : 'closed') },
+        { on: '', off: '', stop: 'Đóng đợt', back: 'Mở lại đợt' })} now={undefined} />}
+      <ActionBar items={[
+        { key: 'x', label: 'Xuất Excel', onClick: excel, disabled: !all.length },
+        can && r.status === 'open' && { key: 'r', label: 'Nhắc GV chưa nộp', onClick: remind, disabled: busy },
+        can && { key: 'e', label: 'Sửa thông tin đợt', icon: 'pencil', onClick: startEdit },
+        can && { key: 'd', label: 'Xoá đợt', icon: 'trash', kind: 'danger', onClick: del },
+      ]} /></>}>
     {err && <p className="msg" role="alert">{err}</p>}
     {info && <p className="sub" role="status"><b>{info}</b></p>}
-    <div className="segmented" style={{ marginBottom: 12 }}>
+    <div className="segmented">
       {([['info', 'Thông tin đợt'], ['progress', 'Tiến độ']] as const).map(([k, l]) => <button key={k} type="button" className={tab === k ? 'on' : ''} disabled={!!f && k !== 'info'} onClick={() => setTab(k)}>{l}</button>)}
     </div>
-    {tab === 'info' && <section className="panel" style={{ display: 'grid', gap: 12 }}>
-      <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Thông tin đợt</h3>{can && !f && <button type="button" onClick={startEdit}>Sửa thông tin</button>}</div>
-      {f ? <>
-        <RoundFields f={f} set={setF} />
-        <div className="formactions"><button type="button" onClick={() => { setF(null); setErr('') }}>Huỷ thay đổi</button> <button type="button" className="primary" onClick={saveInfo}>Lưu thông tin</button></div>
-      </> : <dl className="tpkv">
+    {tab === 'info' && <section className="panel pdcard">
+      {f ? <RoundFields f={f} set={setF} /> : <dl className="tpkv">
         <dt>Đơn vị mở</dt><dd>{r.organizations?.name ?? '—'}</dd>
         <dt>Năm học</dt><dd>{r.school_year}</dd>
         <dt>Thời gian</dt><dd>{vnDate(r.opens_on)} – {vnDate(r.due_on)}</dd>

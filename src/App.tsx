@@ -2,6 +2,7 @@ import { Icon } from './components/Icon'
 import { useNarrow } from './lib/narrow'
 import { useEffect, useRef, useState, lazy, Suspense, type ComponentType } from 'react'
 import { FramedTabs, HeadAction, PageFrame } from './components/PageFrame'
+import { MoreMenu } from './components/MoreMenu'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import { useSettings, menuOf, orderItems } from './lib/settings'
@@ -171,16 +172,17 @@ const ProgramReadinessPage = lazy(() => import('./pages/training/Readiness').the
 const PlatformReadiness = allOrgs(ProgramReadinessPage)
 // Đáp ứng chương trình (18/12): bỏ tab "Theo chương trình giáo dục" (edu_program_readiness, 124: chương trình giáo dục kiểu cũ, còn tính đạt qua mức năng lực).
 // Chỉ còn cách tính theo loại chương trình của gói STEM (program_readiness, 227), cùng cách với màn Phân phối; là tab của Tổng hợp báo cáo.
-/** Menu đào tạo KDI (chốt 18/12): không dùng ⋮. Màn phụ (danh mục, thiết lập) mở bằng nút chữ cạnh nút thêm (HeadAction) của tab chính,
- *  màn phụ có nút "← tên tab" để quay lại. */
-function WithSide({ main: Main, side, ...p }: { main: ComponentType<any>; side: [string, ComponentType<any>, 'self'?][] } & Record<string, any>) {
+/** Menu đào tạo KDI (chốt 18/12): màn phụ (danh mục, thiết lập) mở bằng nút chữ cạnh nút thêm (HeadAction) của tab chính, hoặc trong ⋮ khi `menu`
+ *  (chỉ Danh mục năng lực ở tab Mô-đun); màn phụ có nút "← tên tab" để quay lại. */
+function WithSide({ main: Main, side, menu, ...p }: { main: ComponentType<any>; side: [string, ComponentType<any>, 'self'?][]; menu?: boolean } & Record<string, any>) {
   const [x, setX] = useState<number | null>(null)
   const m = x !== null ? side[x] : undefined
   if (m) { const C = m[1]; return m[2] === 'self' ? <C {...p} onBack={() => setX(null)} />
     : <><HeadAction><button type="button" onClick={() => setX(null)}>← {p.name ?? 'Quay lại'}</button></HeadAction><C {...p} /></> }
-  return <><HeadAction>{side.map(([n], i) => <button key={n} type="button" onClick={() => setX(i)}>{n}</button>)}</HeadAction><Main {...p} /></>
+  const btns = side.map(([n], i) => <button key={n} type="button" onClick={() => setX(i)}>{n}</button>)
+  return <><Main {...p} /><HeadAction>{menu ? <MoreMenu label="⋮">{btns}</MoreMenu> : btns}</HeadAction></>
 }
-const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][]) => (p: any) => <WithSide {...p} main={main} side={s} />
+const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][], menu?: boolean) => (p: any) => <WithSide {...p} main={main} side={s} menu={menu} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
 const trMat = (part: string) => (p: any) => <TrainingMaterials {...p} part={part} />
 // Cùng khuôn Học liệu của chương trình giáo dục: quy trình 3 bước, thẻ số liệu, Theo chương trình | Cần chuẩn bị | Danh mục học liệu
@@ -593,8 +595,8 @@ const PLATFORM: PageMap = {
   //   · Tổ chức đào tạo · Báo cáo đào tạo · Đánh giá năng lực nhà giáo.
   //   Mỗi mục một hàng tab; màn phụ mở bằng nút chữ (side). Trang cũ thành tab: PLATFORM_TAB (link cũ, thông báo vẫn mở đúng tab).
   // Như Chương trình giáo dục PH1 (Loại chương trình → Gói STEM → Trường áp dụng), chốt 18/12: Mô-đun → Gói đào tạo → Trường áp dụng, mở vào Mô-đun.
-  // Nút "Danh mục năng lực" cạnh "+ Thêm mô-đun" (tiêu chí năng lực gắn mô-đun; Goi.tsx noMore)
-  'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun', side(TrainingModulesPage, [['Danh mục năng lực', CompetencyCodesPage, 'self']])],
+  // ⋮ Danh mục năng lực sau "+ Thêm mô-đun" (chốt 18/12; tiêu chí năng lực gắn mô-đun; Goi.tsx noMore)
+  'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun', side(TrainingModulesPage, [['Danh mục năng lực', CompetencyCodesPage, 'self']], true)],
     ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage]]} />,
   // Như Học liệu PH1 (chốt 18/12): Bài học (danh sách bài, cây Gói › Mô-đun, 5 phần) · Đề kiểm tra · Ngân hàng câu hỏi. Đề luyện cho GV, khuôn học liệu 27/10: bỏ khỏi giao diện
   'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Bài học', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,

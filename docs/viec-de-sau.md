@@ -49,7 +49,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [ ] Đề xuất mua gói (`PackageOrders`) hiện chỉ lập cho gói STEM, chưa chọn được gói đào tạo.
 - [x] (18/12) Menu KDI phân hệ 2 theo khuôn PH1, chỉ một nút ⋮ (Danh mục năng lực ở tab Mô-đun): một nhóm, 5 mục — **Chương trình đào tạo** (Mô-đun · Gói đào tạo · Trường áp dụng; ⋮ Danh mục năng lực ở tab Mô-đun) · **Học liệu đào tạo** (Bài học · Đề kiểm tra · Ngân hàng câu hỏi) · **Tổ chức đào tạo** (Đợt đào tạo, nút "Giảng viên" · Lịch đào tạo · Giáo viên tham gia · Đánh giá và kết quả, nút "Chứng nhận", "Mẫu chứng nhận") · **Báo cáo đào tạo** (Tổng hợp · Đáp ứng chương trình · Kết quả bài kiểm tra) · **Đánh giá năng lực nhà giáo** (giữ nguyên). Màn phụ mở bằng nút chữ (`side` / `WithSide` trong App.tsx). Bỏ khỏi giao diện KDI: Đề luyện cho GV, khuôn học liệu 27/10, Giám sát (trùng Tổng hợp + Giáo viên tham gia; còn ở cổng trường, Sở), Dự tính GV. Trang cũ thành tab qua `PLATFORM_TAB`. Cổng giáo viên "Đào tạo của tôi" đã có (13/12).
 - [ ] Tổng hợp báo cáo đào tạo chưa xem theo phòng / tỉnh và mức hài lòng (màn Giám sát cũ có): bổ sung nếu cần.
-- [ ] Menu đào tạo của trường, Sở: làm theo cùng khung.
+- [x] (18/12) Menu đào tạo của trường (5 mục) và Sở (4 mục) theo khung KDI: Kết quả & chứng chỉ thành tab Đánh giá và kết quả (Chứng nhận mở bằng nút), Giám sát + Đáp ứng chương trình thành tab của Báo cáo đào tạo, bỏ Lớp học ảo; Học liệu đào tạo của trường chỉ còn Bài học (chỉ xem, bài của gói trường đang dùng). Link cũ: `ORG_TAB` trong App.tsx.
+- [ ] Trường chưa có tab Giáo viên tham gia như KDI: chọn GV vẫn làm ở Đợt đào tạo › Được giao.
 - [ ] Gộp 2 danh mục năng lực (khung 042/088 và mã A1.1 của mô-đun, 210) thành Năng lực › Tiêu chí: chờ đội nội dung xếp tiêu chí vào năng lực.
 - Đã chốt 18/12: Đánh giá năng lực nhà giáo giữ như hiện tại; không xuất dữ liệu đào tạo theo QĐ 2768/QĐ-BGDĐT (từ điển dữ liệu ngành).
 

@@ -40,7 +40,7 @@ import QuestionBank from './pages/elearning/Bank'
 import StudentElearning from './pages/elearning/Student'
 import { saveQuizToBank } from './pages/elearning/common'
 import { AllOrgs } from './components/OrgScope'
-import { SysWarranty, SysBuildings, SysTeachers, SysTeaching, SysStudents, SysGuardians, SysEduPlan, SysRegistrations, SysHomework, SysCurriculum, SysTrainingActivities, SysLessonTemplates, SysLessons } from './pages/platform/SystemViews'
+import { SysWarranty, SysBuildings, SysTeachers, SysTeaching, SysStudents, SysGuardians, SysEduPlan, SysRegistrations, SysHomework, SysCurriculum, SysLessonTemplates, SysLessons } from './pages/platform/SystemViews'
 import Classes from './pages/Classes'
 import Rooms from './pages/Rooms'
 import Equipment from './pages/Equipment'
@@ -124,7 +124,6 @@ const TrainingParticipantsPage = lazy(() => import('./pages/training/Participant
 const TrainingPlansPage = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.TrainingPlansPage })))
 const TrainingCalendarPage = lazy(() => import('./pages/training/Schedule').then(m => ({ default: m.TrainingCalendarPage })))
 // Trường (13/12, PR E): Lịch đào tạo / Lớp học ảo dùng màn lịch chuẩn (bảng, chi tiết buổi, điểm danh), thay màn cũ (026)
-const SchoolVirtualClass = (p: any) => <TrainingCalendarPage {...p} online />
 const TrainingResultsPage = lazy(() => import('./pages/training/Results').then(m => ({ default: m.TrainingResultsPage })))
 const TrainingCertificatesPage = lazy(() => import('./pages/training/Certificates').then(m => ({ default: m.TrainingCertificatesPage })))
 const CertTemplatesPage = lazy(() => import('./pages/training/Certificates').then(m => ({ default: m.CertTemplatesPage })))
@@ -133,13 +132,13 @@ const CertVerify = lazy(() => import('./pages/training/Certificates').then(m => 
 const CheckInLanding = lazy(() => import('./pages/training/CheckIn').then(m => ({ default: m.CheckInLanding })))
 const TeacherTrainingMine = lazy(() => import('./pages/teacher/TrainingMine').then(m => ({ default: m.TeacherTrainingMine })))
 const TeacherTrainingRegister = lazy(() => import('./pages/teacher/TrainingRegister').then(m => ({ default: m.TeacherTrainingRegister })))
-const TrainingMaterials = lazy(() => import('./pages/training/Materials').then(m => ({ default: m.TrainingMaterials })))
 const TrainersPage = lazy(() => import('./pages/training/Trainers').then(m => ({ default: m.TrainersPage })))
 const TeacherTrainingLearn = lazy(() => import('./pages/teacher/TrainingLearn').then(m => ({ default: m.TeacherTrainingLearn })))
 const TeacherTrainingPractice = lazy(() => import('./pages/teacher/TrainingLearn').then(m => ({ default: m.TeacherTrainingPractice })))
 // Kiểm tra & luyện tập (110)
 const TrainingExamList = lazy(() => import('./pages/training/Exams').then(m => ({ default: m.TrainingExamList })))
 const TrainingExamStats = lazy(() => import('./pages/training/Exams').then(m => ({ default: m.TrainingExamStats })))
+const SchoolTrainingLessons = lazy(() => import('./pages/training/Goi').then(m => ({ default: m.SchoolTrainingLessons })))
 const SchoolTrainingAssigned = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.SchoolTrainingAssigned })))
 // Trường: kế hoạch được cấp trên giao (chọn GV, gửi duyệt) + kế hoạch riêng của trường
 const SchoolTrainingPlans = (p: any) => <TabbedPages {...p} tabs={[['Được giao', SchoolTrainingAssigned], ['Kế hoạch của trường', TrainingPlans]]} />
@@ -154,8 +153,8 @@ const TrainingMonitorHub = lazy(() => import('./pages/training/Monitor').then(m 
 const TrainingReportPage = lazy(() => import('./pages/training/Report').then(m => ({ default: m.TrainingReportPage })))
 const SchoolTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} profile />
 const AllTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} orgId={null} profile readOnly />
-const SchoolCompetencyTabs = (p: any) => <TabbedPages {...p} tabs={[['Hồ sơ năng lực', SchoolTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
-const AuthorityCompetencyTabs = (p: any) => <TabbedPages {...p} tabs={[['Hồ sơ năng lực', AllTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
+const SchoolCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', SchoolTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
+const AuthorityCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', AllTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
 // Quản trị hệ thống thao tác như người dùng (26/10): màn bọc AllOrgs hiện dữ liệu tất cả đơn vị trong một danh sách, sửa thẳng;
 // thêm mới thì chọn đơn vị ngay trong form
 const allOrgs = (C: ComponentType<any>, extra: Record<string, unknown> = {}) => (p: any) => <AllOrgs><C {...p} {...extra} /></AllOrgs>
@@ -166,7 +165,6 @@ const PH1_TABS = {
   plans: allOrgs(TrainingPlansPage), cal: allOrgs(TrainingCalendarPage), trainers: allOrgs(TrainersPage),
   lessons: allOrgs(TrainingLessons), virtual: allOrgs(TrainingCalendarPage, { online: true }),
 }
-// Học liệu đào tạo (27/10): khuôn Học liệu của Phân hệ 2 — nội dung, bài giảng, link tài liệu, định mức vật tư, kho hoạt động
 // Giám sát đào tạo: một màn duy nhất (lọc, số tổng quan, cảnh báo, bảng theo trường / phòng / tỉnh / kế hoạch); KDI chọn GV và duyệt DS ngay trong chi tiết trường
 const ProgramReadinessPage = lazy(() => import('./pages/training/Readiness').then(m => ({ default: m.ProgramReadinessPage })))
 const PlatformReadiness = allOrgs(ProgramReadinessPage)
@@ -184,11 +182,6 @@ function WithSide({ main: Main, side, menu, ...p }: { main: ComponentType<any>; 
 }
 const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][], menu?: boolean) => (p: any) => <WithSide {...p} main={main} side={s} menu={menu} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
-const trMat = (part: string) => (p: any) => <TrainingMaterials {...p} part={part} />
-// Cùng khuôn Học liệu của chương trình giáo dục: quy trình 3 bước, thẻ số liệu, Theo chương trình | Cần chuẩn bị | Danh mục học liệu
-const TrainingLibraryPage = lazy(() => import('./pages/training/Library').then(m => ({ default: m.TrainingLibraryPage })))
-const trainingMaterialTabs = (lessons: ComponentType<any>) => (p: any) => <TrainingLibraryPage {...p} parts={[['Nội dung đào tạo', trMat('content')], ['Bài giảng', lessons],
-  ['Link tài liệu', trMat('docs')], ['Định mức vật tư', trMat('mats')], ['Kho hoạt động', SysTrainingActivities]]} />
 const PlatformCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', PH1_TABS.profiles],
   ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage], ['Khung năng lực', TeacherFramework]]} />
 const PlatformSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.PlatformSupport })))
@@ -316,7 +309,12 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
 }
-const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : undefined) ?? PAGE_TAB[p]
+/** Cổng Trường, Sở (menu đào tạo 18/12, cùng khuôn KDI): trang cũ nay là tab */
+const ORG_TAB: Record<string, [string, string, string?]> = {
+  'Kết quả & chứng chỉ': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'], 'Giám sát đào tạo': ['Báo cáo đào tạo', 'Giám sát'],
+  'Giám sát Đào tạo GV': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Kế hoạch đào tạo', 'Lịch đào tạo'],
+}
+const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : r === 'school_admin' || r === 'department' ? ORG_TAB[p] : undefined) ?? PAGE_TAB[p]
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -383,8 +381,8 @@ const SCHOOL: PageMap = {
   'Cuộc thi': CompetitionsPage,
   'Sự kiện': EventManager,
   'Đánh giá năng lực GV': SchoolCompetencyTabs,
-  'Giám sát đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', SchoolTrainingMonitor], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
-  'Báo cáo đào tạo': framed(TrainingReportPage),
+  // Menu đào tạo trường (chốt 18/12, cùng khuôn KDI): Giám sát, Đáp ứng chương trình là tab của Báo cáo đào tạo (ORG_TAB giữ link cũ)
+  'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', TrainingReportPage], ['Giám sát', SchoolTrainingMonitor], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
   'Khảo sát': SurveyManager,
   'Năng lực học sinh': ClassCompetencies,
   'Dashboard Trường': Dashboard,
@@ -417,12 +415,12 @@ const SCHOOL: PageMap = {
   'Hồ sơ Trường học': SchoolProfile,
   // PH2 · G4 mục 4: gói đào tạo của KDI, chỉ xem (thay màn chương trình cũ)
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} view="school" tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,
-  // PH2 · PR D (13/12): Đợt đào tạo (kế hoạch + lịch), Kết quả & chứng chỉ; trang cũ giữ cho liên kết cũ
-  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage], ['Lớp học ảo', SchoolVirtualClass]]} />,
-  'Kết quả & chứng chỉ': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', TrainingCertificatesPage]]} />,
-  // Lớp học ảo (buổi trực tuyến) chuyển vào Lịch đào tạo; Bài giảng thành Học liệu đào tạo
-  'Lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Lịch đào tạo', TrainingCalendarPage], ['Lớp học ảo', SchoolVirtualClass]]} />,
-  'Học liệu đào tạo': trainingMaterialTabs(TrainingLessons),
+  // Tổ chức đào tạo (chốt 18/12, khoá cũ "Kế hoạch đào tạo"): Đợt · Lịch · Đánh giá và kết quả (Chứng nhận mở bằng nút); bỏ Lớp học ảo (buổi trực tuyến có ở Lịch)
+  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage],
+    ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])]]} />,
+  'Lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Lịch đào tạo', TrainingCalendarPage]]} />,
+  // Học liệu đào tạo của trường (chốt 18/12): một tab Bài học, chỉ xem bài của gói đào tạo trường đang dùng
+  'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Bài học', SchoolTrainingLessons]]} />,
   'Chứng chỉ': TrainingCertificatesPage,
   'Đánh giá kết quả đào tạo': TrainingResultsPage,
   'Năm học & học kỳ': SchoolYears,   // chốt 08/12: gồm cả Ngày nghỉ & lễ của trường
@@ -526,12 +524,12 @@ const DEPARTMENT: PageMap = {
   'Dashboard điểm danh': AttendanceDashboard,
   'Chương trình CT1–CT5': DeptPrograms,
   'Theo dõi Môn học STEM': DeptSubjects,
-  'Giám sát Đào tạo GV': (p: any) => <TabbedPages {...p} tabs={[['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
-  'Báo cáo đào tạo': framed(TrainingReportPage),
+  // Menu đào tạo Sở (chốt 18/12): 4 mục; Giám sát, Đáp ứng chương trình là tab của Báo cáo đào tạo
+  'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', TrainingReportPage], ['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage]]} />,
   'Đánh giá năng lực nhà giáo': AuthorityCompetencyTabs,
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} view="dept" tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,   // G4 mục 4: như trường; số trường chỉ tính trường thuộc Sở
-  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', TrainingPlansPage], ['Lịch đào tạo', TrainingCalendarPage], ['Giảng viên', TrainersPage]]} />,
-  'Kết quả & chứng chỉ': (p: any) => <FramedTabs {...p} tabs={[['Đánh giá kết quả', TrainingResultsPage], ['Chứng chỉ', TrainingCertificatesPage]]} />,
+  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', TrainingPlansPage], ['Lịch đào tạo', TrainingCalendarPage], ['Giảng viên', TrainersPage],
+    ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])]]} />,
   'Lịch đào tạo': TrainingCalendarPage,
   'Đánh giá kết quả đào tạo': TrainingResultsPage,
   'Chứng chỉ đào tạo': TrainingCertificatesPage,

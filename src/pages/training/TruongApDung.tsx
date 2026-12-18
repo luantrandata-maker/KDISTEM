@@ -72,7 +72,7 @@ export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {})
     { key: 'src', label: 'Nguồn', text: r => sources(r).join(', '), values: r => sources(r).length ? sources(r) : ['—'], cell: r => sources(r).join(' · ') || '—' },
     { key: 'term', label: 'Thời hạn', text: r => term(...span(r)), cell: r => term(...span(r)) },
     { key: 'ver', label: 'Phiên bản', text: r => `v${r.version_no}`, values: r => hasNew(r) ? [`v${r.version_no}`, 'Có bản mới'] : [`v${r.version_no}`],
-      cell: r => <>v{r.version_no}{hasNew(r) && <span className="pill warn" style={{ marginLeft: 6 }}>Có v{r.latest_no} ›</span>}</> },
+      cell: r => <>v{r.version_no}{hasNew(r) && <> <span className="pill warn">Có v{r.latest_no} ›</span></>}</> },
     { key: 'st', label: 'Trạng thái', text: r => STATE[r.state][0], vfirst: Object.values(STATE).map(x => x[0]), cell: r => <span className={'pill ' + STATE[r.state][1]}>{STATE[r.state][0]}</span> },
     { key: 'at', label: 'Ngày gán', off: true, text: r => day(r.created_at), cell: r => day(r.created_at) },
   ]

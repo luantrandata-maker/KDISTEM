@@ -5824,3 +5824,5 @@ main.main[data-ui="std"]>.pframe>.pfhead{padding:0 12px!important}
 main.main[data-ui="std"] .pfhead>.pfact button{height:calc(32px * var(--fz,1))}
 main.main[data-ui="std"]>.pframe>.pfbody>.ttpro>.ttprotools{padding:8px 12px!important}
 main.main[data-ui="std"]>.pframe:not(:has(>.pfhead:is(:has(>.segmented),:has(>.pftabs>*))))>.pfbody>.ttpro>.ttprotools{padding:12px 12px 8px!important}
+/* Phần thân khung (không phải bảng chính, không phải trang chi tiết): đều 12px như hàng tab, hàng công cụ (chốt 18/12, trước 14px 18px 18px) */
+main.main[data-ui="std"]:not(:has(.pdclose))>.pframe>.pfbody:not(:has(>:is(.ttpro,.fwtree))){padding:12px}

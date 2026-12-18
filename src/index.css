@@ -4666,7 +4666,7 @@ main.main[data-ui="std"] :is(table.ttreport,.dash table.ttable)>tfoot>tr.tttot>t
 .main .pkgcardsrow>button.pkgcardtgl svg{width:16px;height:16px}
 
 /* Phân hệ 1: thu gọn khoảng cách quanh khung, hàng tab, hàng công cụ (v319) */
-main.main[data-ui="std"]{padding:6px!important}   /* lề trang đều 6px (chốt 11/12) */
+main.main[data-ui="std"]{padding:8px!important}   /* lề trang đều 8px (chốt 18/12, trước 6px), bằng khoảng giữa các khối */
 main.main[data-ui="std"]>.pframe>.pfhead{padding:0 8px!important}
 main.main[data-ui="std"]>.pframe>.pfbody .ttprotools,main.main[data-ui="std"] .frgridbar{padding:5px 8px!important}
 
@@ -5797,6 +5797,22 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .slcanvas .slel.on{box-shadow:0 0 0 3px rgba(255,255,255,.75)}
 .sltools.slbar.fmt .lbl{display:none}
 .main .slbtns .slsw{width:23px;height:23px}
-/* Học liệu (KDI, chốt 18/12): hàng tab con 6 loại dưới "Theo loại học liệu" */
-.main .pfbody .libtabs.libkinds{margin-top:calc(-4px * var(--fz,1))}
+/* Học liệu (KDI, chốt 18/12): hàng tab con 6 loại dưới "Theo loại học liệu".
+   Không kéo hàng con lên (trước đây margin-top âm đè lên chân hàng tab trên, bấm "Theo chủ đề" có lúc không ăn).
+   Hàng tab trên cao cố định: có / không có nút Thẻ | Bảng thì nội dung không nhảy. */
+main.main[data-ui="std"] .pfbody>.subtabsrow.libtabs:not(.libkinds){height:calc(44px * var(--fz,1));min-height:0}
+main.main[data-ui="std"] .pfbody>.subtabsrow.libtabs.libkinds{min-height:calc(38px * var(--fz,1))}
 .main .pfbody .libtabs.libkinds>.segmented[role=tablist]{flex-wrap:nowrap;overflow-x:auto;gap:0 18px}
+
+/* Khung trang (chốt 18/12):
+   • Đầu menu: logo nằm trên một hàng cao bằng thanh trên cùng (46px), cùng hàng tên trang; tên hệ thống ở dòng dưới, dài thì xuống dòng.
+   • Tên trang trên thanh trên cùng 20px (trước 17px), tên tab đi kèm 18px chữ nhạt; màn hẹp vẫn 16px. */
+.side .sidetop{padding-top:0}
+.side .sidetop .sidebrand{grid-template-rows:46px auto;gap:0;align-items:center;padding:0 12px 12px}
+.side .sidetop .sidebrand img{height:30px}
+.side .sidetop .sidebrand img.onchip{height:34px}
+.side .sidetop .sidebrand b{font-size:calc(14px * var(--fz,1));line-height:1.35}
+.app.collapsed .side:not(:hover):not(:focus-within) .sidetop .sidebrand{padding:0 4px 12px}
+.top .crumb b{font-size:calc(20px * var(--fz,1))}
+.top .crumb :is(.crumbsep,.crumbtab){font-size:calc(18px * var(--fz,1))}
+.app.narrow .top .crumb b{font-size:calc(16px * var(--fz,1))}

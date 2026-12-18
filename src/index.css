@@ -5654,3 +5654,9 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .pkft td.pkfcell:hover .pkfrm,.pkft .pkfrm:focus-visible{display:block}
 .main .pkfrm:hover{color:#b91c1c;border-color:#fca5a5}
 .pkft th.pkftsum{white-space:normal;line-height:1.15;padding:0 4px}
+/* Trang riêng: cột lưới không nở theo bảng rộng bên trong (bảng tự cuộn ngang trong khung của nó) */
+.main .elview{grid-template-columns:minmax(0,1fr)}
+/* Tiêu đề bảng Sửa gói nền sáng như bảng tuần của Phân phối (18/12): mã KDI + tên loại, vạch màu loại ở trên */
+.pkft th,.pkft thead tr:nth-child(2) th{background:#f4f6fa;color:var(--text,#1e293b);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pkft thead tr:nth-child(2) th{color:var(--muted);background:#fafbfd}
+.pkft th.pkftt{font-weight:600}

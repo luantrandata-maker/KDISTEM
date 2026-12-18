@@ -137,6 +137,8 @@ const ALIAS: Record<string, string> = {
 const DESC: Record<string, string> = {
   'Học liệu đào tạo': 'Nội dung đào tạo, bài giảng, link tài liệu, định mức vật tư và kho hoạt động của các chương trình đào tạo.',
   'Kiểm tra & luyện tập': 'Bài test nội dung, đề cuối khoá, đề luyện cho giáo viên, kết quả theo đề và câu hay sai; ngân hàng câu hỏi dùng chung.',
+  'Mô-đun đào tạo': 'Mô-đun dùng chung của các gói đào tạo và bài học của từng mô-đun (5 phần, phiên bản, ban hành).',
+  'Đề kiểm tra đào tạo': 'Đề kiểm tra dùng trong đợt đào tạo, ngân hàng câu hỏi, kết quả theo đề và câu hay sai.',
   'Chứng chỉ đào tạo': 'Chứng chỉ cấp sau đào tạo: tra cứu, thu hồi, thống kê theo Sở/trường (trường đã có ở cổng Trường).',
   'Phân phối chương trình': 'Phân phối chương trình CT1–CT4 theo khối, số tiết; mẫu chung để trường áp dụng (trường đã có ở cổng Trường).',
   'Soạn bài giảng & kho hoạt động': 'Thống kê bài giảng và 8 mẫu hoạt động tương tác trên toàn hệ thống; quản lý mẫu dùng chung (giáo viên đã có ở cổng Giáo viên).',

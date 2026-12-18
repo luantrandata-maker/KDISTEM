@@ -5860,3 +5860,7 @@ main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel{min-height:c
 main.main[data-ui="std"] .schoolpicker>select.regionsel{min-height:0}
 main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel{padding:2px 6px;align-items:center}
 main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{padding:3px 4px;height:auto}
+/* Đáp ứng chương trình (18/12): ô "Lớp tối đa / GV" nằm trên hàng công cụ của bảng, cao 32 */
+.main[data-ui="std"] .rdper{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:calc(13px * var(--fz,1))}
+.main[data-ui="std"] .rdper input{width:56px;height:calc(32px * var(--fz,1))}
+.main[data-ui="std"] .dash-fltend{margin-left:auto}

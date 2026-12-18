@@ -42,7 +42,7 @@ export function TrainingReportPage() {
   useEduLevels()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [err, setErr] = useState('')
-  const [year, setYear] = useState('')
+  const [year, setYear] = useState<string[]>([])
   const [fPkg, setFPkg] = useState<string[]>([])
   const [fProv, setFProv] = useState<string[]>([])
   const [fLv, setFLv] = useState<string[]>([])
@@ -57,7 +57,7 @@ export function TrainingReportPage() {
   }, [])
   const all = rows ?? []
   const years = useMemo(() => [...new Set(all.map(r => r.year_name).filter(Boolean) as string[])].sort().reverse(), [all])
-  const inYear = all.filter(r => !year || r.year_name === year)
+  const inYear = all.filter(r => !year.length || year.includes(r.year_name ?? ''))
   const pkgKey = (r: Row) => r.pkg_id ?? NOPKG
   const pkgs = useMemo(() => {
     const m = new Map<string, string>(); all.forEach(r => m.set(pkgKey(r), r.pkg_title ?? 'Chương trình khác (không phải gói)'))
@@ -101,29 +101,28 @@ export function TrainingReportPage() {
   ]
   const detail = open ? bySchool.find(a => a.key === open) : undefined
   function exportX() {
-    downloadXlsx(`bao-cao-dao-tao${year ? '-' + year : ''}`, [
+    downloadXlsx(`bao-cao-dao-tao${year.length === 1 ? '-' + year[0] : ''}`, [
       { key: 'd', label: 'Đợt', width: 34 }, { key: 'y', label: 'Năm học' }, { key: 'g', label: 'Gói', width: 26 }, { key: 't', label: 'Trường', width: 32 },
       { key: 'v', label: 'Tỉnh / Thành phố', width: 20 }, { key: 'l', label: 'Cấp' }, { key: 'm', label: 'Cách ghi nhận' }, { key: 'e', label: 'Giáo viên' },
       { key: 'p', label: 'Đạt' }, { key: 'f', label: 'Chưa đạt' }, { key: 'r', label: 'Tỉ lệ đạt (%)' }, { key: 'c', label: 'Chứng nhận' }, { key: 'h', label: 'Giờ bồi dưỡng' }, { key: 's', label: 'Trạng thái' }],
       shown.map(r => [r.plan_name, r.year_name ?? '', r.pkg_title ?? r.programs ?? '', r.org_name, prov(r), lvName(r.level), r.record_mode === 'count' ? 'Số lượng' : 'Danh sách',
         r.enrolled, r.passed, r.failed, pct(r.passed, r.enrolled), r.certs, Number(r.hours) || 0, r.closed ? 'Đã kết thúc' : 'Đang triển khai']))
   }
-  const filtered = fPkg.length + fProv.length + fLv.length + fOrg.length + fPlan.length + fSt.length > 0
+  const filtered = year.length + fPkg.length + fProv.length + fLv.length + fOrg.length + fPlan.length + fSt.length > 0
 
   return <div className="dash">
     <div className="dash-flt">
-      <select aria-label="Năm học" value={year} onChange={e => setYear(e.target.value)}>
-        <option value="">Tất cả năm học</option>{years.map(y => <option key={y} value={y}>Năm học {y}</option>)}</select>
+      <MultiSelect value={year} onChange={setYear} options={years.map(y => [y, `Năm học ${y}`] as [string, string])} placeholder="Năm học" ariaLabel="Năm học" compact />
       <MultiSelect value={fPkg} onChange={setFPkg} options={pkgs.map(([k, l]) => [k, l] as [string, string])} placeholder="Gói" ariaLabel="Gói" compact />
       {provs.length > 1 && <MultiSelect value={fProv} onChange={setFProv} options={provs.map(p => [p, p] as [string, string])} placeholder="Tỉnh / Thành phố" ariaLabel="Tỉnh / Thành phố" compact />}
       {!oneSchool && <MultiSelect value={fLv} onChange={setFLv} options={[...new Set(inYear.map(r => r.level ?? ''))].map(l => [l, lvName(l || null)] as [string, string])} placeholder="Cấp học" ariaLabel="Cấp học" compact />}
       {!oneSchool && <MultiSelect value={fOrg} onChange={setFOrg} options={[...new Map(inYear.map(r => [r.org_id, r.org_name])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'vi'))} placeholder="Trường" ariaLabel="Trường" compact />}
       <MultiSelect value={fPlan} onChange={setFPlan} options={[...new Map(inYear.map(r => [r.plan_id, r.plan_name])).entries()]} placeholder="Đợt" ariaLabel="Đợt" compact />
       <MultiSelect value={fSt} onChange={setFSt} options={[['open', 'Đang triển khai'], ['closed', 'Đã kết thúc']]} placeholder="Trạng thái đợt" ariaLabel="Trạng thái đợt" compact />
-      {filtered && <button type="button" className="linkbtn" onClick={() => { setFPkg([]); setFProv([]); setFLv([]); setFOrg([]); setFPlan([]); setFSt([]) }}>Bỏ lọc</button>}
-      <span style={{ marginLeft: 'auto' }}><button type="button" onClick={exportX} disabled={!shown.length}>Xuất Excel</button></span>
+      {filtered && <button type="button" className="linkbtn" onClick={() => { setYear([]); setFPkg([]); setFProv([]); setFLv([]); setFOrg([]); setFPlan([]); setFSt([]) }}>Bỏ lọc</button>}
+      <span className="dash-fltend"><button type="button" onClick={exportX} disabled={!shown.length}>Xuất Excel</button></span>
     </div>
-    {!all.length ? <div className="panel"><p className="sub" style={{ margin: 0 }}>Chưa có đợt đào tạo nào đã ban hành và gán trường trong phạm vi của bạn.</p></div> : <>
+    {!all.length ? <div className="panel"><p className="sub">Chưa có đợt đào tạo nào đã ban hành và gán trường trong phạm vi của bạn.</p></div> : <>
       <StatTiles items={[
         { label: 'Đợt đào tạo', value: tot?.plans.size ?? 0, unit: 'đợt', sub: `${tot?.closed ?? 0} đã kết thúc` },
         { label: 'Trường tham gia', value: tot?.schools.size ?? 0, unit: 'trường' },

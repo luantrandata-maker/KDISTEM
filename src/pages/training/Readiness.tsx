@@ -87,6 +87,15 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
   const toggle = (r: Row) => setSel(s => { const x = new Set(s); if (x.has(key(r))) x.delete(key(r)); else x.add(key(r)); return x })
   const needsWork = (r: Row) => verdict(r, per) !== 'ok' || toTrainOf(r).length > 0
 
+  const tools = <>
+    <MultiSelect single value={year ? [year] : []} onChange={v => setYear(v[0] ?? '')} options={[-1, 0, 1].map(o => [schoolYear(o), `Năm học ${schoolYear(o)}`] as [string, string])} placeholder="Tất cả năm học" ariaLabel="Năm học" compact />
+    {cts.length > 1 && <MultiSelect value={ct} onChange={setCt} options={cts.map(([c, l]) => [c, l] as [string, string])} placeholder="Chương trình" ariaLabel="Chương trình" compact />}
+    <MultiFilters defs={of.defs} f={mf} />
+    <label className="field inline rdper"><span>Lớp tối đa / GV</span><input type="number" min={1} max={40} value={per} onChange={e => setPer(Math.max(1, Math.round(Number(e.target.value) || 1)))} aria-label="Số lớp tối đa một nhà giáo dạy" /></label>
+    <InfoTip bare>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học. Thiếu = số nhà giáo cần đào tạo cộng số phải phân công thêm theo ô Lớp tối đa / GV. Bấm ô số phía trên để lọc theo kết luận.
+      {can && ' Lập kế hoạch: tick các dòng cần bồi dưỡng rồi bấm Lập kế hoạch đào tạo; chọn tạo đợt mới (nháp) hoặc gán vào đợt đang mở có chương trình cùng loại.'}</InfoTip></>
+  const viewSw = <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{([['program', 'Theo chương trình'], ['school', 'Theo trường']] as const).map(([k, l]) =>
+    <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
   return <>
     <StatCards active={f || null} onPick={k => setF((k ?? '') as typeof f)} items={[
       { icon: 'book', value: rows ? scope.length : '…', label: 'Chương trình đang dạy', sub: `${new Set(scope.map(r => r.org_id)).size} trường` },
@@ -96,23 +105,8 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     ]} />
     {err && <p className="msg" role="alert">{err}</p>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    <section className="panel" style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-      <div className="distfilter">
-        <MultiSelect single value={year ? [year] : []} onChange={v => setYear(v[0] ?? '')} options={[-1, 0, 1].map(o => [schoolYear(o), `Năm học ${schoolYear(o)}`] as [string, string])} placeholder="Tất cả năm học" ariaLabel="Năm học" compact />
-        {cts.length > 1 && <MultiSelect value={ct} onChange={setCt} options={cts.map(([c, l]) => [c, l] as [string, string])} placeholder="Chương trình" ariaLabel="Chương trình" compact />}
-        <MultiFilters defs={of.defs} f={mf} />
-        <label className="field inline"><span>Số lớp tối đa / GV</span> <input type="number" min={1} max={40} value={per} style={{ width: 64 }} onChange={e => setPer(Math.max(1, Math.round(Number(e.target.value) || 1)))} aria-label="Số lớp tối đa một nhà giáo dạy" /></label>
-      </div>
-      <div className="distfilter">{([['', 'Tất cả', scope.length], ['short', 'Thiếu GV đạt chuẩn', n('short')], ['none', 'Chưa phân công', n('none')], ['ok', 'Đáp ứng', n('ok')]] as const)
-        .map(([k, l, c]) => <button key={k} type="button" className={`distfchip${f === k ? ' on' : ''}`} aria-pressed={f === k} onClick={() => setF(k)}>{l} ({c})</button>)}
-        <span style={{ flex: 1 }} />
-        {([['program', 'Theo chương trình'], ['school', 'Tổng hợp theo trường']] as const).map(([k, l]) =>
-          <button key={k} type="button" className={`distfchip${view === k ? ' on' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}
-        <InfoTip left>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học. Thiếu = số nhà giáo cần đào tạo cộng số phải phân công thêm theo ô Số lớp tối đa / GV.
-          {can && ' Lập kế hoạch: tick các dòng cần bồi dưỡng rồi bấm Lập kế hoạch đào tạo; chọn tạo đợt mới (nháp) hoặc gán vào đợt đang mở có chương trình cùng loại.'}</InfoTip></div>
-    </section>
-    {view === 'school' && <section className="panel" style={{ marginTop: 14 }}>
-      {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="ready-schools" fit rows={bySchool} rowKey={x => x.id} noun="trường" empty="Không có trường nào khớp bộ lọc."
+    {/* chuẩn 18/12: bộ lọc + Theo chương trình | Theo trường nằm trên hàng công cụ của bảng; lọc Kết luận bằng ô số phía trên */}
+    {view === 'school' && (!rows ? <p className="sub">Đang tải…</p> : <DataTable id="ready-schools" fit left={tools} right={viewSw} rows={bySchool} rowKey={x => x.id} noun="trường" empty="Không có trường nào khớp bộ lọc."
         onRow={x => { mf.set('school', [x.id]); setView('program') }} cols={[
           { key: 'n', label: 'Trường', fixed: true, text: x => x.name, cell: x => <b>{x.name}</b> },
           { key: 'p', label: 'Chương trình đang dạy', text: x => String(x.rows.length), cell: x => x.rows.length },
@@ -120,17 +114,14 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
           { key: 'l', label: 'Thiếu GV đạt chuẩn', text: x => String(x.lack), cell: x => <span title={x.none ? `${x.none} chương trình chưa phân công GV` : undefined}>{x.lack ? <b>{x.lack} GV</b> : '0'}</span> },
           { key: 't', label: 'GV cần đào tạo', text: x => String(x.train), cell: x => x.train ? <b>{x.train} GV</b> : '0' },
           { key: 'pg', label: 'Chương trình chưa đáp ứng', text: x => x.progs.join(', '), values: x => x.progs, cell: x => x.progs.join(', ') || '—' },
-        ]} />}
-    </section>}
-    {view === 'program' && can && sel.size > 0 && <div className="panel bar" style={{ marginTop: 14 }} role="region" aria-label="Lập kế hoạch đào tạo">
-      <span>Đã chọn <b>{sel.size}</b> dòng · {new Set(picked.flatMap(r => toTrainOf(r).map(t => t.id))).size} GV cần đào tạo</span>
-      <div className="tools"><button type="button" onClick={() => setSel(new Set())}>Bỏ chọn</button>
-        <button type="button" className="primary" onClick={() => { setMsg(null); setPlan(true) }}>Lập kế hoạch đào tạo</button></div>
-    </div>}
-    {view === 'program' && <section className="panel" style={{ marginTop: 14 }}>
-      {!rows ? <p className="sub">Đang tải…</p> : <DataTable<Row> id="ready-programs" fit rows={shown} rowKey={key} noun="dòng" onRow={r => setOpen(key(r))}
+        ]} />)}
+    {view === 'program' && (!rows ? <p className="sub">Đang tải…</p> : <DataTable<Row> id="ready-programs" fit left={tools} rows={shown} rowKey={key} noun="dòng" onRow={r => setOpen(key(r))}
         empty={all.length ? 'Không có dòng nào khớp bộ lọc.' : 'Chưa có trường nào có lớp học, chương trình STEM hoặc phân công GV theo chương trình.'}
-        right={can && shown.some(needsWork) && sel.size === 0 && <button type="button" onClick={() => setSel(new Set(shown.filter(needsWork).map(key)))}>Chọn {shown.filter(needsWork).length} dòng cần bồi dưỡng</button>}
+        right={<>{can && sel.size > 0 ? <>
+          <span className="sub">Đã chọn <b>{sel.size}</b> dòng · {new Set(picked.flatMap(r => toTrainOf(r).map(t => t.id))).size} GV cần đào tạo</span>
+          <button type="button" onClick={() => setSel(new Set())}>Bỏ chọn</button>
+          <button type="button" className="primary" onClick={() => { setMsg(null); setPlan(true) }}>Lập kế hoạch đào tạo</button></>
+          : can && shown.some(needsWork) && <button type="button" onClick={() => setSel(new Set(shown.filter(needsWork).map(key)))}>Chọn {shown.filter(needsWork).length} dòng cần bồi dưỡng</button>}{viewSw}</>}
         head={can ? { th: null, td: r => needsWork(r) && <input type="checkbox" checked={sel.has(key(r))} onChange={() => toggle(r)} onClick={e => e.stopPropagation()} aria-label={`Chọn ${r.org_name} ${r.ct_code}`} /> } : undefined}
         cols={[
           ...(multi ? [{ key: 'o', label: 'Trường', fixed: true, text: (r: Row) => r.org_name, cell: (r: Row) => <b>{r.org_name}</b> }] : []),
@@ -142,8 +133,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
           { key: 'v', label: 'Kết luận', text: r => ({ ok: 'Đáp ứng', none: 'Chưa phân công GV', short: 'Thiếu GV đạt chuẩn' })[verdict(r, per)], cell: r => { const v = verdict(r, per), bad = toTrainOf(r).length, more = short(r, per) - bad, st = r.teachers.filter(studying).length
             const tip = [bad ? `Bồi dưỡng ${bad} GV đã phân công` : '', v !== 'none' && more ? `phân công thêm ${more} GV theo số lớp` : '', st ? `${st} GV đang học` : ''].filter(Boolean).join(', ') || undefined
             return <span title={tip}>{v === 'ok' ? <Chip tone="good">Đáp ứng</Chip> : v === 'none' ? <Chip tone="bad">Chưa phân công GV</Chip> : <Chip tone="warn">{short(r, per) ? `Thiếu ${short(r, per)} GV đạt chuẩn` : ''}{short(r, per) && st ? ' · ' : ''}{st ? `${st} đang học` : ''}</Chip>}</span> } },
-        ]} />}
-    </section>}
+        ]} />)}
     {(() => { const r = all.find(x => key(x) === open); return r && <Drawer title={`${r.org_name} · ${trackName(r.ct_code)}`} onClose={() => setOpen(null)}>
       {r.teachers.length ? <ul className="rdteachers">{r.teachers.map(t => <li key={t.id}>
         <span className={'pill ' + ({ ok: 'good', warn: 'warn', info: 'info', muted: '' } as Record<string, string>)[READY[t.state][1]]}>{READY[t.state][0]}</span> <b>{t.name}</b>{' '}
@@ -202,25 +192,27 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
     const pl = opens.find(p => p.id === target)
     onDone([`Đã gán ${quota.size - fails.length} trường vào ${pl?.plan_code ?? ''} "${pl?.name}" với chỉ tiêu bằng số GV cần bồi dưỡng.${fails.length ? ' Không gán được: ' + fails.join(' · ') : ''}`, fails.length > 0])
   }
-  return <Drawer title="Lập kế hoạch đào tạo" onClose={onClose} closeOnOutside={false}>
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div className="wrap"><table className="libtable"><thead><tr><th>Trường</th><th>Chỉ tiêu đề xuất</th></tr></thead>
-        <tbody>{[...quota.entries()].map(([o, k]) => <tr key={o}><td>{names.get(o)}</td><td>{k} GV</td></tr>)}</tbody></table></div>
+  const qrows = [...quota.entries()].map(([o, k]) => ({ o, k }))
+  return <Drawer title="Lập kế hoạch đào tạo" onClose={onClose} closeOnOutside={false}
+    actions={mode === 'new' ? <button type="button" className="primary" disabled={busy || !name.trim()} onClick={create}>{busy ? 'Đang tạo…' : 'Tạo kế hoạch nháp'}</button>
+      : <button type="button" className="primary" disabled={busy || !target} onClick={assign}>{busy ? 'Đang gán…' : 'Gán trường với chỉ tiêu đề xuất'}</button>}>
+    <div className="formgrid">
+      <DataTable id="ready-quota" className="ttwrap" fitCols simple noTools report rows={qrows} rowKey={x => x.o} noun="trường"
+        cols={[{ key: 'o', label: 'Trường', fixed: true, cell: x => names.get(x.o) }, { key: 'k', label: 'Chỉ tiêu đề xuất', num: true, cell: x => `${x.k} GV` }]}
+        foot={<tfoot><tr className="tttot"><td>Tổng</td><td className="num">{qrows.reduce((a, x) => a + x.k, 0)} GV</td></tr></tfoot>} />
       <div className="segmented" role="group" aria-label="Cách lập">{([['new', 'Tạo kế hoạch mới (nháp)'], ['open', `Gán vào kế hoạch đang mở (${opens.length})`]] as const).map(([k, l]) =>
         <button key={k} type="button" className={mode === k ? 'on' : ''} aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}</div>
       {mode === 'new' ? <>
         <label className="field"><span>Tên kế hoạch *</span><input maxLength={200} value={name} onChange={e => setName(e.target.value)} /></label>
-        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}><legend className="sub">Chương trình đào tạo (gợi ý cùng loại chương trình)</legend>
+        <fieldset className="field"><legend className="sub">Chương trình đào tạo (gợi ý cùng loại chương trình)</legend>
           {sugs.length ? sugs.map(s => <label key={s.id} className="field inline"><input type="checkbox" checked={progs.has(s.id)} onChange={() => setProgs(x => { const y = new Set(x); if (y.has(s.id)) y.delete(s.id); else y.add(s.id); return y })} /> {[s.code, s.title].filter(Boolean).join(' · ')}</label>)
             : <small className="sub">Chưa có chương trình đào tạo cùng loại đã ban hành; tạo kế hoạch rồi chọn chương trình sau.</small>}</fieldset>
         {err && <p className="msg">{err}</p>}
-        <div className="formactions"><button type="button" className="primary" disabled={busy || !name.trim()} onClick={create}>{busy ? 'Đang tạo…' : 'Tạo kế hoạch nháp'}</button></div>
       </> : <>
         {opens.length ? <label className="field"><span>Kế hoạch đã ban hành có chương trình cùng loại</span><select value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">— Chọn kế hoạch —</option>{opens.map(p => <option key={p.id} value={p.id}>{[p.plan_code, p.name].filter(Boolean).join(' · ')}</option>)}</select></label>
           : <small className="sub">Không có kế hoạch đang mở có chương trình cùng loại.</small>}
         {err && <p className="msg">{err}</p>}
-        <div className="formactions"><button type="button" className="primary" disabled={busy || !target} onClick={assign}>{busy ? 'Đang gán…' : 'Gán trường với chỉ tiêu đề xuất'}</button></div>
       </>}
     </div>
   </Drawer>

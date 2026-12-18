@@ -20,6 +20,7 @@ import { currentYear, loadSchoolPkgs } from '../../lib/schoolPackages'
 import { contentItems } from '../../lib/packageContent'
 import { Icon } from '../../components/Icon'
 import { Tabs } from '../teacher/common'
+import { HeadAction } from '../../components/PageFrame'
 import { currentIds, orgWeek1 } from '../ppct/org'
 import { weekDates } from '../ppct/school'
 import { myTeacherId } from '../../lib/persona'
@@ -220,6 +221,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   // Gộp Danh mục học liệu: tải luôn các mục (đếm ✓ theo chủ đề và liệt kê khi chọn một loại học liệu)
   const [items, setItems] = useState<Item[]>([])
   const [mode, setMode] = useState<'topic' | Kind>('topic')
+  const [lastKind, setLastKind] = useState<Kind>('plan')   // tab con đang chọn khi quay lại "Theo loại học liệu"
   const [view, setView] = useState<Item | null>(null)
   const loadCounts = () => fetchAll(() => supabase.from('program_topic_items').select('*').order('seq').order('id')).then(({ data }) => {
     const rows = (data ?? []) as Item[]
@@ -324,9 +326,13 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   const topicLink = (t: ProgramTopic) => <button type="button" className="linkbtn" onClick={e => { e.stopPropagation(); setOpen(t) }}>{t.title}</button>
   const kcols = mode === 'topic' ? [] : itemCols(mode, i => topicAll.get(i.topic_id)!, modOf, flat, topicLink)
   const nOf = (k: Kind) => items.filter(i => i.kind === k && topicOf.has(i.topic_id)).length
-  // Tab con chuẩn (chốt 05/12) thay hàng nút bo tròn
-  const pills = <Tabs<string> value={mode} onChange={v => setMode(v as never)}
-    items={[['topic', 'Theo chủ đề', shown.length], ...TOPIC_KINDS.map(k => [k.key, k.label, nOf(k.key)] as [string, string, number])]} />
+  // Hai cách xem (chốt 18/12), chỉ KDI: Theo chủ đề · Theo loại học liệu; tab thứ hai có hàng tab con 6 loại.
+  // Trường, Sở, giáo viên chỉ có danh sách chủ đề: không hàng tab, nút Tuần này / Thẻ | Bảng lên hàng tab của khung (HeadAction).
+  const nKinds = TOPIC_KINDS.reduce((a, k) => a + nOf(k.key), 0)
+  const pills = <Tabs<string> value={mode === 'topic' ? 'topic' : 'kinds'} onChange={v => setMode(v === 'topic' ? 'topic' : lastKind)}
+    items={[['topic', 'Theo chủ đề', shown.length], ['kinds', 'Theo loại học liệu', nKinds]]} />
+  const kindTabs = <Tabs<string> value={mode} onChange={v => { setMode(v as Kind); setLastKind(v as Kind) }}
+    items={TOPIC_KINDS.map(k => [k.key, k.label, nOf(k.key)] as [string, string, number])} />
 
   const asCards = mode === 'topic' && (cards ?? !admin)
   const viewBtn = <ViewToggle value={asCards ? 'cards' : 'list'} onChange={v => { if (v === 'cards') setCards(true); else { setCards(false); setMode('topic') } }} />
@@ -415,8 +421,11 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
 
   return <>
     {msg && <p className="msg">{msg}</p>}
-    <div className="subtabsrow libtabs">{pills}<div className="subact">
-      {multi && mode === 'topic' && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}{mode === 'topic' && viewBtn}</div></div>
+    {admin ? <>
+      <div className="subtabsrow libtabs">{pills}<div className="subact">{mode === 'topic' && viewBtn}</div></div>
+      {mode !== 'topic' && <div className="subtabsrow libtabs libkinds">{kindTabs}</div>}</>
+    : <HeadAction><span className="tools">
+      {multi && <button type="button" className={'libweek' + (thisWeek ? ' on' : '')} onClick={() => setThisWeek(!thisWeek)}><Icon n="calendar" /> Tuần này{nowWeek != null && nowWeek > 0 ? ` (T${nowWeek}–${nowWeek + 1})` : ''}</button>}{viewBtn}</span></HeadAction>}
     <div className="fwtree ttcompact"><DataTable key={mode + admin + multi} id={mode === 'topic' ? (admin ? 'lib-topics-v2' : multi ? 'lib-topics-so' : 'lib-topics-school') : 'lib-items-' + mode} pro rows={(mode === 'topic' ? (byWeek ? sorted.filter(t => at(t, week)) : !admin && thisWeek ? sorted.filter(inWeek) : sorted.filter(inStage)) : kindRows) as never[]} rowKey={(r: { id: string }) => r.id}
       cols={(mode === 'topic' ? (admin ? cols : schoolCols) : kcols) as never[]} noun={mode === 'topic' ? 'chủ đề' : 'mục'}
       onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicAll.get(r.topic_id)!) : setView(r)) as never} className="slt"

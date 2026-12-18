@@ -5797,3 +5797,6 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .slcanvas .slel.on{box-shadow:0 0 0 3px rgba(255,255,255,.75)}
 .sltools.slbar.fmt .lbl{display:none}
 .main .slbtns .slsw{width:23px;height:23px}
+/* Học liệu (KDI, chốt 18/12): hàng tab con 6 loại dưới "Theo loại học liệu" */
+.main .pfbody .libtabs.libkinds{margin-top:calc(-4px * var(--fz,1))}
+.main .pfbody .libtabs.libkinds>.segmented[role=tablist]{flex-wrap:nowrap;overflow-x:auto;gap:0 18px}

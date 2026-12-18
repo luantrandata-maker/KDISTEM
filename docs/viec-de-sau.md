@@ -44,9 +44,13 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (16/12, 224) Sau chạy thử PH1 → PH2: học liệu chủ đề chưa ban hành khoá ở CSDL với trường / Sở, học sinh không đọc học liệu giáo viên, "Đã dạy" chỉ lớp được phân công, thông báo khi trường gửi / bị trả lại danh sách đào tạo, thông báo lỗi SQL của đào tạo dùng chữ "ban hành".
 - [x] (16/12, 227) Nối đào tạo với giảng dạy: trạng thái đạt chuẩn của giáo viên đang dạy ở Phân phối, Tổng quan, Đáp ứng chương trình; ô "Dạy được loại chương trình" ở form gói.
 - [ ] Trường ghi đào tạo theo **số lượng** không có tên giáo viên nên không biết ai đạt chuẩn: muốn tính phải ghi theo danh sách.
-- [ ] Màn Đáp ứng chương trình giáo dục (`edu_program_readiness`, 124) vẫn đọc bảng phân công cũ.
+- [x] (18/12) Bỏ tab Đáp ứng chương trình giáo dục (`edu_program_readiness`, 124: chương trình giáo dục kiểu cũ, còn tính đạt qua mức năng lực) ở KDI, trường, Sở; chỉ giữ tab theo loại chương trình (`program_readiness`, 227). Hàm SQL cũ để lại, không còn màn nào gọi.
+- [ ] Tab Dự tính GV cho một trường (`Staffing.tsx`, 137) vẫn theo chương trình giáo dục kiểu cũ.
 - [ ] Đề xuất mua gói (`PackageOrders`) hiện chỉ lập cho gói STEM, chưa chọn được gói đào tạo.
-- [ ] Menu 3 mục chính (Chương trình · Tổ chức · Báo cáo đào tạo), cổng giáo viên "Đào tạo của tôi".
+- [x] (18/12) Menu KDI phân hệ 2 theo 3 nhóm: 2.1 Chương trình đào tạo (Gói đào tạo · Mô-đun · Học liệu) · 2.2 Tổ chức đào tạo (Đợt đào tạo · Giáo viên tham gia · Đánh giá và kết quả) · 2.3 Báo cáo đào tạo (Tổng hợp báo cáo: Tổng hợp · Đáp ứng chương trình) · 2.4 Đánh giá năng lực nhà giáo (giữ nguyên). Mỗi mục một hàng tab, thiết lập ít dùng ở ⋮ (`TabsMore` trong App.tsx): Giảng viên, Mẫu chứng nhận, Ngân hàng câu hỏi, Đề kiểm tra, Kết quả & câu khó, Đề luyện, Giám sát, Dự tính GV, Học liệu đào tạo khuôn cũ. Mô-đun / Học liệu tách từ tab Mô-đun & bài học (`Kho.tsx`); Giáo viên tham gia mới (`Participants.tsx`). Cổng giáo viên "Đào tạo của tôi" đã có (13/12).
+- [ ] Menu đào tạo của trường, Sở: làm theo cùng khung 3 nhóm. Màn Giám sát (KDI ⋮) bỏ hẳn khi Tổng hợp báo cáo có xem theo phòng / tỉnh.
+- [ ] Gộp 2 danh mục năng lực (khung 042/088 và mã A1.1 của mô-đun, 210) thành Năng lực › Tiêu chí: chờ đội nội dung xếp tiêu chí vào năng lực.
+- Đã chốt 18/12: Đánh giá năng lực nhà giáo giữ như hiện tại; không xuất dữ liệu đào tạo theo QĐ 2768/QĐ-BGDĐT (từ điển dữ liệu ngành).
 
 **Để bản 30/09/2027**
 - Gắn gói đào tạo với gói STEM / hợp đồng (bán trọn gói); học trực tuyến trên hệ thống; đánh giá đầu vào; nộp video thực hành; chứng nhận theo mẫu có duyệt; hồ sơ năng lực đầy đủ.

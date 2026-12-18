@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Drawer } from '../../components/Drawer'
 import { ElView } from '../../components/ElView'
+import { ActionBar } from '../../components/ActionBar'
 import { ExamMatrix, LEVELS, cleanMatrix, levelName, listGrades, listSubjects, matrixText, matrixTotal, useBankSubjects, type MRow } from '../../components/ExamMatrix'
 import { MultiSelect } from '../../components/MultiSelect'
 import { GradeMulti } from '../../components/Pickers'
@@ -77,11 +78,12 @@ function ExamDetail({ r, subjName, stat, onBack, onEdit }: { r: Row; subjName: s
     sub={<><Chip tone={KIND[r.kind][1]}>{KIND[r.kind][0]}</Chip> {p.code} · v{p.version_no} · {p.title} <Chip tone={STATUS[p.status]?.[1]}>{STATUS[p.status]?.[0]}</Chip></>}
     actions={<>{sp && <TryButton orgId={p.org_id} spec={sp} title={r.title} minutes={r.kind === 'unit' ? t.minutes ?? null : fe?.minutes ?? null}
       pass={r.kind === 'unit' ? t.pass ?? p.pass_score ?? 5 : fe?.pass ?? null} />}
-      <button type="button" onClick={onEdit}>{editable ? 'Sửa đề' : 'Mở trong chương trình'}</button></>}>
-    {!editable && <p className="sub" style={{ marginTop: 0 }}>Chương trình đã {STATUS[p.status]?.[0]?.toLowerCase()}: muốn sửa đề thì tạo phiên bản mới của chương trình.</p>}
+      {/* chuẩn 18/12: sửa là biểu tượng bút; chương trình đã ban hành thì mở trong chương trình để tạo bản mới */}
+      <ActionBar items={[editable ? { key: 'e', label: 'Sửa đề', icon: 'pencil', onClick: onEdit }
+        : { key: 'o', label: 'Mở trong chương trình', title: `Chương trình đã ${STATUS[p.status]?.[0]?.toLowerCase()}: muốn sửa đề thì tạo phiên bản mới của chương trình`, onClick: onEdit }]} /></>}>
     <ExamStatCards s={stat} />
-    <section className="panel" style={{ display: 'grid', gap: 12 }}>
-      <h3 style={{ margin: 0 }}>{r.kind === 'unit' ? 'Nội dung đào tạo' : 'Thông tin đề'}</h3>
+    <section className="panel pdcard">
+      <h3>{r.kind === 'unit' ? 'Nội dung đào tạo' : 'Thông tin đề'}</h3>
       <dl className="tpkv">
         <dt>Chương trình</dt><dd>{p.code} · {p.title} (v{p.version_no})</dd>
         {r.kind === 'unit' ? <>
@@ -93,7 +95,7 @@ function ExamDetail({ r, subjName, stat, onBack, onEdit }: { r: Row; subjName: s
           <dt>Khi nào làm</dt><dd>Sau khi nhà giáo học xong tất cả nội dung của chương trình</dd>
         </>}
       </dl>
-      <h3 style={{ margin: 0 }}>Cách làm bài</h3>
+      <h3>Cách làm bài</h3>
       <dl className="tpkv">{link ? <>
         <dt>Hình thức</dt><dd>Làm qua link (điểm do người tổ chức nhập)</dd>
         <dt>Link</dt><dd>{t.url ? <a href={t.url} target="_blank" rel="noreferrer">{t.url} ↗</a> : <span className="warnline">Chưa có link</span>}</dd>
@@ -252,11 +254,12 @@ function AddExam({ progs, onClose, onGo, onErr }: { progs: Prog[]; onClose: () =
     }
     onGo(p.id, cur.id)
   }
-  return <Drawer onClose={onClose} title="Thêm đề kiểm tra">
-    <div style={{ display: 'grid', gap: 12 }}>
+  return <Drawer onClose={onClose} title="Thêm đề kiểm tra"
+    actions={<button type="button" className="primary" disabled={busy || !p || (kind === 'unit' && !cur)} onClick={go}>Mở để soạn</button>}>
+    <div className="formgrid">
       <label className="field"><span>Chương trình đào tạo *</span><select value={pid} onChange={e => setPid(e.target.value)}>
         {sorted.map(x => <option key={x.id} value={x.id}>{x.code} · v{x.version_no} · {x.title} ({STATUS[x.status]?.[0]})</option>)}</select></label>
-      {p && !editable && <p className="warnline" style={{ margin: 0 }}>Chương trình đang ở trạng thái "{STATUS[p.status]?.[0]}": mở ra rồi bấm "Tạo phiên bản mới" để soạn đề.</p>}
+      {p && !editable && <p className="warnline">Chương trình đang ở trạng thái "{STATUS[p.status]?.[0]}": mở ra rồi bấm "Tạo phiên bản mới" để soạn đề.</p>}
       <div className="field"><span>Loại đề</span>
         <label><input type="radio" name="kind" checked={kind === 'unit'} onChange={() => setKind('unit')} /> Bài test của một nội dung <small className="sub">(chọn câu từ ngân hàng hoặc làm qua link)</small></label>
         <label><input type="radio" name="kind" checked={kind === 'final'} onChange={() => setKind('final')} /> Đề cuối khoá <small className="sub">(rút ngẫu nhiên theo ma trận, làm sau khi học xong)</small></label></div>
@@ -268,7 +271,6 @@ function AddExam({ progs, onClose, onGo, onErr }: { progs: Prog[]; onClose: () =
         </select> : <small className="warnline">Chương trình chưa có nội dung nào.</small>}</label>}
       {kind === 'unit' && cur && !cur.has_test && <small className="sub">{editable ? 'Nội dung sẽ được bật "Có bài test" rồi mở phần Bài kiểm tra để chọn câu hỏi.' : 'Nội dung chưa bật "Có bài test".'}</small>}
       {kind === 'final' && p?.final_exam && <small className="sub">Chương trình đã có đề cuối khoá: mở ra để xem hoặc sửa.</small>}
-      <div className="formactions"><button type="button" className="primary" disabled={busy || !p || (kind === 'unit' && !cur)} onClick={go}>Mở để soạn</button></div>
     </div>
   </Drawer>
 }

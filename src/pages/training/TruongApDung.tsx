@@ -78,7 +78,7 @@ export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {})
     { key: 'src', label: 'Nguồn', text: r => sources(r).join(', '), values: r => sources(r).length ? sources(r) : ['—'], cell: r => sources(r).join(' · ') || '—' },
     { key: 'term', label: 'Thời hạn', text: r => term(...span(r)), cell: r => term(...span(r)) },
     { key: 'ver', label: 'Phiên bản', text: r => `v${r.version_no}`, values: r => hasNew(r) ? [`v${r.version_no}`, 'Có bản mới'] : [`v${r.version_no}`],
-      cell: r => <>v{r.version_no}{hasNew(r) && <span className="pill warn" style={{ marginLeft: 6 }}>Có v{r.latest_no} ›</span>}</> },
+      cell: r => <>v{r.version_no}{hasNew(r) && <> <span className="pill warn">Có v{r.latest_no} ›</span></>}</> },
     { key: 'seat', label: 'Suất GV', num: true, text: r => seatText(r), cell: r => r.seats && (r.seats_used ?? 0) > r.seats ? <b className="due bad" title="Vượt số suất">{seatText(r)}</b> : seatText(r) },
     { key: 'st', label: 'Trạng thái', text: r => stLabel(r)[0], vfirst: [...Object.values(STATE).map(x => x[0]), 'Chưa kích hoạt'], cell: r => <span className={'pill ' + stLabel(r)[1]}>{stLabel(r)[0]}</span> },
     { key: 'hd', label: 'Số hợp đồng', off: true, text: r => r.contract_no ?? '', cell: r => r.contract_no ?? '—' },

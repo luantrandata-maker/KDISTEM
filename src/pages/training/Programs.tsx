@@ -1,4 +1,5 @@
 // Phân hệ 2 — Chương trình đào tạo (083, 131): mẫu khoá đào tạo do KDI, Sở, Phòng, Trường soạn, dùng lại cho các kế hoạch đào tạo.
+import { useCompetencyCodes, compsOfCodes } from './ModuleInfo'
 import { CompetencySetupLink } from '../../components/CompetencySetup'
 import { DetailHead } from '../../components/DetailHead'
 import { HeadAction } from '../../components/PageFrame'
@@ -186,7 +187,8 @@ function Seg<T extends string>({ value, opts, onPick, off }: { value: T; opts: [
 
 /** Form thêm / sửa chương trình đào tạo: mục lục bên trái, các thẻ đánh số ở giữa, Xem nhanh + nút Lưu bên phải (như chương trình giáo dục).
  *  edit: sửa được nội dung; scopeEdit: sửa được đơn vị xây dựng, phạm vi, hiệu lực, chương trình giáo dục đáp ứng (cả khi đã ban hành). */
-function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, note, onSave, onCancel, onDelete }: {
+function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, note, onSave, onCancel, onDelete, pid }: {
+  pid?: string
   f: Info; set: (f: Info) => void; x: Extra; setX: (x: Extra) => void; isNew?: boolean; edit: boolean; scopeEdit: boolean; family?: string | null; owner?: string | null
   busy?: boolean; note?: React.ReactNode; onSave: () => void; onCancel: () => void; onDelete?: () => void
 }) {
@@ -194,6 +196,15 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
   const { codes, byCode: tracks } = useStemTracks()
   const { levels, name: levelName } = useEduLevels()
   const comps = useCompetencies('teacher')
+  // 240 (chốt 19/12): gợi ý năng lực đích từ tiêu chí của các mô-đun trong gói (Năng lực › Tiêu chí); người soạn vẫn tự chọn / bỏ
+  const allCodes = useCompetencyCodes()
+  const [modCodes, setModCodes] = useState<string[]>([])
+  useEffect(() => {
+    if (!pid) return
+    supabase.from('training_program_units').select('competency_codes').eq('program_id', pid).then(({ data }) =>
+      setModCodes([...new Set(((data ?? []) as { competency_codes: string[] | null }[]).flatMap(u => u.competency_codes ?? []))]))
+  }, [pid])
+  const suggest = compsOfCodes(modCodes, allCodes).filter(k => !f.competencies.includes(k))
   const orgs = useAllOrgs()
   const eduOpts0 = useEduOpts()
   const builders = useMemo(() => [...new Set(['KDI Education', ...(orgs ?? []).filter(o => o.type !== 'school').map(o => o.name)])].sort((a, b) => a.localeCompare(b, 'vi')), [orgs])
@@ -256,6 +267,8 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
         <div className="pgrid">
           <div className="field" style={S(12)}><span>Năng lực đích (khung năng lực nhà giáo) {edit && <CompetencySetupLink audience="teacher" />}</span>
             <MultiSelect disabled={dis} value={f.competencies} onChange={v => set({ ...f, competencies: v })} options={comps.map(c => [c.key, c.name])} placeholder="Chọn năng lực đích…" ariaLabel="Năng lực đích" empty="Chưa có khung năng lực nhà giáo." /></div>
+          {!dis && suggest.length > 0 && <p className="sub pfsuggest" style={S(12)}>Gợi ý từ tiêu chí của mô-đun: {suggest.map(k => comps.find(c => c.key === k)?.name ?? k).join(', ')}{' '}
+            <button type="button" className="linkbtn" onClick={() => set({ ...f, competencies: [...f.competencies, ...suggest] })}>Thêm {suggest.length > 1 ? 'tất cả' : ''} ›</button></p>}
           {f.competencies.length > 0 && <div className="field pfcomplv" style={S(12)}><span>Mức cần đạt sau đào tạo · chọn riêng cho từng năng lực</span>
             {f.competencies.map(k => { const cur = lvOf(f, k); return <div key={k} className="pfcomprow">
               <b>{comps.find(c => c.key === k)?.name ?? k}</b>
@@ -456,7 +469,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {t === 'info' && edit && warn.length > 0 && !editInfo && <p className="warnline">Chưa ban hành được: {warn.join('; ')}.</p>}
 
-    {t === 'info' && editInfo && x && <TForm f={f} set={setF} x={x} setX={setX} edit={edit} scopeEdit={scopeEdit} family={p.family_id} owner={p.org_id} busy={busy}
+    {t === 'info' && editInfo && x && <TForm pid={p.id} f={f} set={setF} x={x} setX={setX} edit={edit} scopeEdit={scopeEdit} family={p.family_id} owner={p.org_id} busy={busy}
       note={!edit ? 'Chương trình đã gửi duyệt hoặc ban hành: nội dung không sửa được (bấm "Tạo phiên bản mới" ở đầu trang). Đơn vị, phạm vi, hiệu lực và chương trình giáo dục đáp ứng vẫn sửa được.' : undefined}
       onSave={saveInfo} onCancel={() => { load(); setEditInfo(false) }} onDelete={admin && p.status === 'draft' ? del : undefined} />}
 

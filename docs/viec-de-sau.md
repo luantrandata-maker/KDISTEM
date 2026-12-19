@@ -54,8 +54,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (19/12) Cổng giáo viên PH2 theo giao diện chuẩn: Đào tạo của tôi 5 tab (Đợt của tôi · Khoá học [nút Luyện tập, Bài giảng của trường] · Lịch học · Đăng ký · Chứng chỉ), bảng tự viết sang DataTable, ô số StatCards; Hồ sơ năng lực 3 tab (Tự đánh giá · Đánh giá của nhà trường · Minh chứng), bỏ khỏi LEGACY_PAGES. Trang cũ về tab: `TEACHER_TAB`.
 - [x] (18/12) Tổng quan đào tạo (mục đầu nhóm PH2 ở KDI, Sở, trường; `training/Overview.tsx`): ô số, đợt đang triển khai, giáo viên đạt chuẩn, việc cần làm.
 - [x] (18/12, 238) Báo cáo › Tổng hợp: xem theo Xã / phường (`organizations.ward`), lọc Xã / phường, mức hài lòng (phiếu đánh giá sau khoá 114) ở ô số, theo đợt, theo trường, Excel.
-- [ ] Gộp hai danh mục năng lực: chờ nhóm nội dung ghép mã (Năng lực › Tiêu chí).
-- [ ] Gộp 2 danh mục năng lực (khung 042/088 và mã A1.1 của mô-đun, 210) thành Năng lực › Tiêu chí: chờ đội nội dung xếp tiêu chí vào năng lực.
+- [x] (19/12, 240) Năng lực › Tiêu chí: `training_competency_codes.comp_key` (một năng lực / tiêu chí, không ghi mức); Danh mục năng lực có cây 5 năng lực + Chưa ghép, nhập Excel có cột Năng lực; mô-đun có cột Năng lực; gói đào tạo gợi ý năng lực đích từ tiêu chí của mô-đun (người soạn vẫn chọn).
+- [ ] Nhóm nội dung ghép các mã còn "Chưa ghép" (KDI › Chương trình đào tạo › Mô-đun › ⋮ › Danh mục năng lực).
 - Đã chốt 18/12: Đánh giá năng lực nhà giáo giữ như hiện tại; không xuất dữ liệu đào tạo theo QĐ 2768/QĐ-BGDĐT (từ điển dữ liệu ngành).
 
 **Để bản 30/09/2027**

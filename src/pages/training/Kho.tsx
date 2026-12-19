@@ -13,7 +13,8 @@ import { ElView, HeadSave } from '../../components/ElView'
 import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { MultiSelect } from '../../components/MultiSelect'
-import { useModuleRefs, type Refs } from './ModuleInfo'
+import { useModuleRefs, compsOfCodes, type Refs } from './ModuleInfo'
+import { useCompetencies } from '../competency'
 import { LISTS, ListEditor, TestEditor, type Detail, type ListKey } from './Content'
 
 type Mode = 'online' | 'offline' | null
@@ -140,6 +141,8 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
   const reload = () => setRk(k => k + 1)
   const { lib, units, uses } = useKho(rk)
   const refs = useModuleRefs(true)
+  const comps = useCompetencies('teacher')
+  const compName = (k: string) => comps.find(c => c.key === k)?.name ?? k
   const [open, setOpen] = useState<string | null>(null)
   const [lesson, setLesson] = useState<string | null>(null)
   const [modForm, setModForm] = useState<KUnit | 'new' | null>(null)
@@ -183,6 +186,9 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
     { key: 'code', label: 'Mã', text: r => r.mod_code ?? '', cell: r => r.mod_code || '—' },
     { key: 'n', label: 'Bài học', num: true, text: r => String(lesOf(r.id).length), cell: r => lesOf(r.id).length },
     { key: 'h', label: 'Giờ', num: true, text: r => String(hoursOf(r.id)), cell: r => num(hoursOf(r.id)) },
+    // 240: Năng lực (khung nhà giáo) suy ra từ tiêu chí đã ghép; lọc theo cột được
+    { key: 'nl', label: 'Năng lực', text: r => compsOfCodes(r.competency_codes, refs.codes).map(compName).join(', '), values: r => compsOfCodes(r.competency_codes, refs.codes).map(compName),
+      cell: r => { const t = compsOfCodes(r.competency_codes, refs.codes).map(compName).join(', '); return t ? <span title={t}>{t}</span> : '—' } },
     { key: 'k', label: 'Tiêu chí năng lực', text: r => (r.competency_codes ?? []).join(' '), values: r => r.competency_codes ?? [], cell: r => codeChips(r.competency_codes, refs) },
     { key: 'g', label: 'Dùng trong gói', text: r => usesOfMod(uses, r.id).map(u => u.title).join(', ') || 'Chưa dùng',
       values: r => { const l = usesOfMod(uses, r.id).map(u => u.title); return l.length ? l : ['Chưa dùng'] },
@@ -203,7 +209,8 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
 
 // ----- Mô-đun: thông tin ở đầu bảng khi chọn trên cây -----
 function codeChips(codes: string[] | null, refs: Refs) {
-  return codes?.length ? <span className="mdchips">{codes.map(c => <span key={c} className="pill blue" title={refs.codes.find(x => x.code === c)?.name}>{c}</span>)}</span> : <>—</>
+  return codes?.length ? <span className="mdchips">{codes.map(c => { const x = refs.codes.find(y => y.code === c)
+    return <span key={c} className={'pill ' + (x && !x.comp_key ? 'warn' : 'blue')} title={x ? x.name + (x.comp_key ? '' : '\nChưa ghép năng lực') : undefined}>{c}</span> })}</span> : <>—</>
 }
 function ModulePanel({ m, lessons, refs, uses, onEdit, onDeleted, onErr }: { m: KUnit; lessons: KUnit[]; refs: Refs; uses: Use[]
   onEdit: () => void; onDeleted: (t: string) => void; onErr: (t: string) => void }) {

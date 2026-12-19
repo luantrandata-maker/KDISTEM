@@ -72,12 +72,11 @@ export function TeacherTrainingLearn({ teacherId }: TProps) {
 
   const done = rows.filter(r => r.units > 0 && r.done >= r.units).length
   return <>
-    <div className="cards">
-      <div className="card"><strong>{rows.length}</strong><span>Khoá đang tham gia</span></div>
-      <div className="card"><strong>{rows.length - done}</strong><span>Đang học</span></div>
-      <div className="card"><strong>{done}</strong><span>Đã học xong nội dung</span></div>
-      <div className="card"><strong>{rows.filter(r => r.need_product && r.product_status !== 'accepted').length}</strong><span>Sản phẩm cần nộp / sửa</span></div>
-    </div>
+    <StatCards items={[
+      { icon: 'book', value: rows.length, label: 'Khoá đang tham gia' }, { icon: 'clock', value: rows.length - done, label: 'Đang học' },
+      { icon: 'check', tone: 'good', value: done, label: 'Đã học xong nội dung' },
+      { icon: 'upload', tone: rows.some(r => r.need_product && r.product_status !== 'accepted') ? 'warn' : '', value: rows.filter(r => r.need_product && r.product_status !== 'accepted').length, label: 'Sản phẩm cần nộp / sửa' },
+    ]} />
     {err && <p className="msg" role="alert">{err}</p>}
     <div className="tlcourses">
       {rows.map(r => <div key={r.plan_id} className="panel tlcourse">

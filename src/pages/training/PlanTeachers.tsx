@@ -67,7 +67,8 @@ export function PlanTeachers({ planId, planMode, can, open, orgs, enr, names, un
       <Chip tone={ORG_ST2[cur.status][1]}>{ORG_ST2[cur.status][0]}</Chip>
       {cur.status === 'returned' && cur.note && <small className="sub">Lý do: {cur.note}</small>}
       <span className="sub">Ghi nhận:</span>
-      {can && open ? <StatusSwitch now={MODE_L[m]} steps={[{ label: `Đổi sang ${MODE_L[to]}`, run: () => onMode(cur, to),
+      {/* 239 (chốt 19/12): chỉ còn ghi theo danh sách; trường đang ghi số lượng thì chỉ còn nút đổi về danh sách */}
+      {can && open && m === 'count' ? <StatusSwitch now={MODE_L[m]} steps={[{ label: `Đổi sang ${MODE_L[to]}`, run: () => onMode(cur, to),
         confirm: to === 'count'
           ? `Đổi ${nameOf(cur.org_id)} sang ghi theo số lượng?\n\nChỉ nhập số giáo viên tham gia, kết quả ghi theo mô-đun. Danh sách giáo viên đã chọn vẫn giữ nhưng không dùng.${cur.status === 'submitted' || cur.status === 'approved' ? '\nTrường phải gửi lại số lượng để duyệt.' : ''}`
           : `Đổi ${nameOf(cur.org_id)} sang ghi theo danh sách?\n\nTrường chọn từng giáo viên.${cur.status === 'submitted' || cur.status === 'approved' ? '\nTrường phải gửi lại danh sách để duyệt.' : ''}` }]} />

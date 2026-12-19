@@ -1163,16 +1163,17 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
       <h3 style={{ margin: 0 }}>Mời nhà giáo của trường đăng ký</h3>
       <InviteBar p={p} orgs={[row]} org={orgId} onDone={() => load()} />
     </section>}
-    <section className="panel ptmode">
+    {isCount && <section className="panel ptmode">
       <h3 style={{ margin: 0 }}>Cách ghi nhận giáo viên</h3>
-      {edit ? <StatusSwitch now={isCount ? 'Số lượng' : 'Danh sách'} onError={m => setMsg([m, true])} steps={[{ label: isCount ? 'Đổi sang Danh sách' : 'Đổi sang Số lượng', run: () => changeMode(isCount ? 'list' : 'count'),
+      {/* 239 (chốt 19/12): chỉ còn ghi theo danh sách; bản đang ghi số lượng đổi về danh sách được */}
+      {edit && isCount ? <StatusSwitch now={isCount ? 'Số lượng' : 'Danh sách'} onError={m => setMsg([m, true])} steps={[{ label: isCount ? 'Đổi sang Danh sách' : 'Đổi sang Số lượng', run: () => changeMode(isCount ? 'list' : 'count'),
         confirm: isCount ? 'Đổi sang ghi theo danh sách? Trường chọn từng giáo viên rồi gửi duyệt.' : 'Đổi sang ghi theo số lượng? Chỉ nhập số giáo viên tham gia, không cần danh sách; kết quả ghi theo mô-đun. Giáo viên đã chọn vẫn giữ nhưng không dùng.' }]} />
         : <span>{isCount ? 'Số lượng' : 'Danh sách'}</span>}
       {isCount && <label className="ptcount"><span>Số giáo viên tham gia</span>
         {edit ? <input type="number" min={1} defaultValue={hc ?? ''} key={'hc' + hc} aria-label="Số giáo viên tham gia" className="ptnum"
           onBlur={e => { const v = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); if (v != null && v !== hc) saveHc(v) }} />
           : <b>{hc ?? '—'}</b>}</label>}
-    </section>
+    </section>}
     {!isCount && <SchoolRegs regs={regs} unitTitle={unitTitle} total={planUnits.length} edit={edit} onReview={review} />}
     {!isCount && <section className="panel" style={{ display: 'grid', gap: 12 }}>
       <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tham gia</h3>

@@ -4542,7 +4542,9 @@ select pg_temp.chk('kdi', 'ĐT 210: mã đang dùng ở mô-đun không xoá đ�
 select pg_temp.chk('kdi', 'ĐT 210: kế hoạch cũ mặc định danh sách, tự tính', $q$select string_agg(distinct record_mode || ',' || result_source, ';') from training_plans where name <> 'ISO210 đợt'$q$, 'list,system');
 select pg_temp.chk('kdi', 'ĐT 210: KDI xoá kết quả của một trường', $q$select count(*) from (select training_plan_org_clear_results(plan, kb) from iso210) x$q$, '1');
 delete from training_unit_results where plan_id = (select plan from iso210);
-select pg_temp.chk('admin_kb', 'ĐT 210: hết kết quả thì BGH đổi được cách ghi nhận', $q$select count(*) from (select training_plan_org_update(plan, kb, 'count') from iso210) x$q$, '1');
+-- 239 (19/12): không chuyển sang ghi theo số lượng nữa; trường đang ghi số lượng vẫn đổi về danh sách được
+select pg_temp.chk('admin_kb', 'ĐT 239: BGH không đổi sang ghi theo số lượng', $q$select count(*) from (select training_plan_org_update(plan, kb, 'count') from iso210) x$q$, 'ERR*');
+select pg_temp.chk('kdi', 'ĐT 239: đợt không chọn được ghi theo số lượng', $q$update training_plans set record_mode = 'count' where id = (select plan from iso210) and record_mode <> 'count'$q$, 'ERR*');
 -- 211: trường ghi số lượng gửi duyệt như danh sách; đổi cách ghi nhận khi đã duyệt thì trường về chờ chọn lại
 select pg_temp.chk('kdi', 'ĐT 211: gửi duyệt trường ghi số lượng khi đã có số GV', $q$select count(*) from (select training_plan_submit(plan, iso) from iso210) x$q$, '1');
 update training_plan_orgs set headcount = null where plan_id = (select plan from iso210) and org_id = (select iso from iso210);
@@ -4551,8 +4553,10 @@ select pg_temp.probe('kdi@iso-test.local', $q$select count(*) from (select train
 select pg_temp.chk('kdi', 'ĐT 211: KDI nhập số GV thì trường thành Chờ duyệt', $q$select status || ':' || headcount from training_plan_orgs where plan_id = (select plan from iso210) and org_id = (select iso from iso210)$q$, 'submitted:28');
 update training_plan_orgs set status = 'approved' where plan_id = (select plan from iso210) and org_id = (select kb from iso210);
 select pg_temp.chk('admin_kb', 'ĐT 211: danh sách đã duyệt thì trường không tự đổi cách ghi nhận', $q$select count(*) from (select training_plan_org_update(plan, kb, 'list') from iso210) x$q$, 'ERR*');
-select pg_temp.probe('kdi@iso-test.local', $q$select count(*) from (select training_plan_org_update(plan, kb, 'count') from iso210) x$q$, true);
-select pg_temp.chk('kdi', 'ĐT 211: KDI đổi cách ghi nhận khi đã duyệt thì trường về chờ chọn', $q$select status || ':' || record_mode from training_plan_orgs where plan_id = (select plan from iso210) and org_id = (select kb from iso210)$q$, 'assigned:count');
+update training_plan_orgs set record_mode = 'count' where plan_id = (select plan from iso210) and org_id = (select kb from iso210);
+select pg_temp.probe('kdi@iso-test.local', $q$select count(*) from (select training_plan_org_update(plan, kb, 'list') from iso210) x$q$, true);
+select pg_temp.chk('kdi', 'ĐT 211: KDI đổi cách ghi nhận khi đã duyệt thì trường về chờ chọn', $q$select status || ':' || record_mode from training_plan_orgs where plan_id = (select plan from iso210) and org_id = (select kb from iso210)$q$, 'assigned:list');
+select pg_temp.chk('kdi', 'ĐT 239: KDI không đổi trường sang ghi theo số lượng', $q$select count(*) from (select training_plan_org_update(plan, kb, 'count') from iso210) x$q$, 'ERR*');
 -- 212: kết quả nhập tay / số lượng. Đợt ISO212 dùng gói ISO210: THCS-KB ghi danh sách, ISO-TRUONG ghi số lượng
 set session_replication_role = replica;
 insert into training_plans (org_id, name, mode, status, record_mode, result_source, pub_status)

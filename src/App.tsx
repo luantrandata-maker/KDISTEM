@@ -318,7 +318,12 @@ const ORG_TAB: Record<string, [string, string, string?]> = {
   'Giám sát Đào tạo GV': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Kế hoạch đào tạo', 'Lịch đào tạo'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch đào tạo', 'Giáo viên tham gia'],
 }
-const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : r === 'school_admin' || r === 'department' ? ORG_TAB[p] : undefined) ?? PAGE_TAB[p]
+/** Cổng Giáo viên (19/12): trang đào tạo cũ nay là tab của Đào tạo của tôi */
+const TEACHER_TAB: Record<string, [string, string, string?]> = {
+  'Lịch đào tạo': ['Đào tạo của tôi', 'Lịch học'], 'Đăng ký đào tạo': ['Đào tạo của tôi', 'Đăng ký'], 'Chứng chỉ đào tạo': ['Đào tạo của tôi', 'Chứng chỉ'],
+  'Bài giảng đào tạo': ['Đào tạo của tôi', 'Khoá học'],
+}
+const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : r === 'school_admin' || r === 'department' ? ORG_TAB[p] : r === 'teacher' ? TEACHER_TAB[p] : undefined) ?? PAGE_TAB[p]
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -479,8 +484,9 @@ const TEACHER: PageMap = {
   'Thư viện STEM': (p: any) => <TabbedPages {...p} tabs={[['Theo chương trình', LibraryPrograms], ['Kho học liệu', LibraryBrowse]]} />,
   'Định mức vật tư': MaterialNorms,
   // PH2 · PR D (13/12): một mục "Đào tạo của tôi"; các trang cũ giữ cho liên kết cũ (?dk= mở thẳng Đăng ký đào tạo)
-  'Đào tạo của tôi': (p: any) => <FramedTabs {...p} tabs={[['Đợt của tôi', TeacherTrainingMine], ['Lịch học', TeacherTrainingSchedule], ['Khoá học của tôi', TeacherTrainingLearn],
-    ['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons], ['Đăng ký', TeacherTrainingRegister], ['Chứng chỉ', TeacherCertificates]]} />,
+  // 19/12: 7 tab → 5; Luyện tập, Bài giảng của trường mở bằng nút ở tab Khoá học. Trang cũ (Lịch / Đăng ký / Chứng chỉ / Bài giảng đào tạo) về tab: TEACHER_TAB
+  'Đào tạo của tôi': (p: any) => <FramedTabs {...p} tabs={[['Đợt của tôi', TeacherTrainingMine], ['Khoá học', side(TeacherTrainingLearn, [['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons]])],
+    ['Lịch học', TeacherTrainingSchedule], ['Đăng ký', TeacherTrainingRegister], ['Chứng chỉ', TeacherCertificates]]} />,
   'Lịch đào tạo': TeacherTrainingSchedule,
   'Đăng ký đào tạo': TeacherTrainingRegister,
   'Chứng chỉ đào tạo': TeacherCertificates,
@@ -785,7 +791,8 @@ function Shell({ session }: { session: Session }) {
       const pin = new URLSearchParams(location.search).get('pin') && views.includes('student')
       // Vừa chọn "Xem với vai trò" (193): history.state chỉ có vai trò → mở trang đầu của giao diện đó
       const r0: RoleKey = st.role && views.includes(st.role) ? st.role : views[0]
-      const r = pin ? 'student' : dk ? 'teacher' : keep ? st.role! : r0, p = pin ? 'Giáo dục STEM' : dk ? 'Đăng ký đào tạo' : keep ? st.page! : NAV[r0][0].items[0]
+      const r = pin ? 'student' : dk ? 'teacher' : keep ? st.role! : r0, p = pin ? 'Giáo dục STEM' : dk ? 'Đào tạo của tôi' : keep ? st.page! : NAV[r0][0].items[0]
+      if (dk) setTabReq({ tab: 'Đăng ký', n: 1 })   // 19/12: Đăng ký là tab của Đào tạo của tôi
       navigatePage(r, p, true); setRole(r); setPage(p)
     }
   }, [access.loading, views.length])

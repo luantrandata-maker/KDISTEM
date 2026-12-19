@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { trackName } from '../../lib/stemTracks'
 import { supabase } from '../../lib/supabase'
 import { sessionState, STATE_LABEL, fmtDate, fmtTime, type SessionState } from '../../lib/time'
-import { NoTeacher, Tabs, PROGRAM_COLOR, type TProps } from './common'
+import { NoTeacher, type TProps } from './common'
+import { StatCards } from '../../components/StatCards'
+import { TrackName } from '../../components/TrackName'
 import { DataTable } from '../../components/DataTable'
 import { ElView } from '../../components/ElView'
 
@@ -34,7 +36,6 @@ function Attendance({ s, st }: { s: Sess; st: SessionState }) {
 export function TeacherTrainingSchedule({ teacherId }: TProps) {
   const [rows, setRows] = useState<Sess[] | null>(null)
   const [err, setErr] = useState('')
-  const [tab, setTab] = useState<'all' | SessionState>('all')
   const [busy, setBusy] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [ok, setOk] = useState('')
@@ -85,7 +86,7 @@ export function TeacherTrainingSchedule({ teacherId }: TProps) {
   const st = (s: Sess) => sessionState(s.starts_at, s.ends_at)
   const n = (k: SessionState) => rows.filter(s => st(s) === k).length
   const attended = rows.filter(s => s.present === true).length
-  const shown = rows.filter(s => tab === 'all' || st(s) === tab)
+  const shown = [...rows]
     .sort((a, b) => {   // đang diễn ra → sắp tới (gần nhất trước) → đã qua (mới nhất trước)
       const order = { live: 0, upcoming: 1, done: 2 } as const
       const d = order[st(a)] - order[st(b)]
@@ -105,9 +106,9 @@ export function TeacherTrainingSchedule({ teacherId }: TProps) {
       {state !== 'done' && !cur.closed && cur.present !== true && !cur.excuse_status && <button type="button" disabled={busy === cur.id} onClick={() => excuse(cur)}>Xin vắng</button>}</>}>
       {ok && <p className="sub" role="status"><b>{ok}</b></p>}
       {err && <p className="msg" role="alert">{err}</p>}
-      {o && cur.present !== true && cur.need_code && <div className="panel" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      {o && cur.present !== true && cur.need_code && <div className="panel ckbox">
         <b>Nhập mã điểm danh</b>
-        <input inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="______" aria-label="Mã điểm danh" style={{ width: 110, letterSpacing: 4, fontSize: 'calc(18px * var(--fz,1))' }} />
+        <input className="ckcode" inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="______" aria-label="Mã điểm danh" />
         <button className="primary" disabled={code.length !== 6 || busy === 'code'} onClick={checkInCode}>Điểm danh</button></div>}
       <dl className="tpkv">
         <dt>Đợt</dt><dd>{cur.plan_name ?? '—'}</dd>
@@ -123,32 +124,27 @@ export function TeacherTrainingSchedule({ teacherId }: TProps) {
 
   return (
     <>
-      <div className="cards">
-        <div className="card"><strong>{rows.length}</strong><span>Tổng buổi</span></div>
-        <div className="card"><strong>{n('upcoming')}</strong><span>Sắp diễn ra</span></div>
-        <div className="card"><strong>{n('live')}</strong><span>Đang diễn ra</span></div>
-        <div className="card"><strong>{attended}</strong><span>Đã có mặt</span></div>
-      </div>
-      {rows.some(s => s.need_code && canCheckIn(s) && s.present !== true && !s.closed) && <div className="panel" style={{ marginTop: 14, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <StatCards items={[
+        { icon: 'calendar', value: rows.length, label: 'Tổng buổi' }, { icon: 'clock', value: n('upcoming'), label: 'Sắp diễn ra' },
+        { icon: 'play', tone: n('live') ? 'warn' : '', value: n('live'), label: 'Đang diễn ra' }, { icon: 'check', tone: 'good', value: attended, label: 'Đã có mặt' },
+      ]} />
+      {rows.some(s => s.need_code && canCheckIn(s) && s.present !== true && !s.closed) && <div className="panel ckbox">
         <b>Nhập mã điểm danh</b><small className="sub">Mã 6 số giảng viên đưa trong buổi học trực tiếp</small>
-        <input inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="______" aria-label="Mã điểm danh" style={{ width: 110, letterSpacing: 4, fontSize: 'calc(18px * var(--fz,1))' }}
+        <input className="ckcode" inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="______" aria-label="Mã điểm danh"
           onKeyDown={e => { if (e.key === 'Enter' && code.length === 6) checkInCode() }} />
         <button className="primary" disabled={code.length !== 6 || busy === 'code'} onClick={checkInCode}>Điểm danh</button>
       </div>}
       {ok && <p className="sub" role="status"><b>{ok}</b></p>}
-      {err && <p className="sub" role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
-      <div style={{ margin: '14px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <InfoTip>Bạn tự điểm danh "có mặt" trong khung giờ điểm danh của buổi (có buổi mở trước giờ học hoặc vẫn mở sau khi kết thúc); buổi trực tiếp cần nhập mã giảng viên đưa. Không dự được thì bấm "Xin vắng" trước khi buổi kết thúc. Ghi nhận vắng hoặc sửa điểm danh do đơn vị tổ chức thực hiện.</InfoTip>
-        <Tabs value={tab} onChange={setTab} items={[
-          ['all', 'Tất cả', rows.length], ['live', STATE_LABEL.live, n('live')],
-          ['upcoming', 'Sắp diễn ra', n('upcoming')], ['done', STATE_LABEL.done, n('done')],
-        ]} />
-      </div>
+      {err && <p className="msg" role="alert">{err}</p>}
+      {/* chuẩn 19/12: lọc trạng thái bằng Lọc theo cột (bỏ hàng tab riêng), chú thích vào ⓘ */}
       <DataTable<Sess> id="teacher-training-sessions" fit noun="buổi" rows={shown} rowKey={x => x.id} onRow={x => { setOk(''); setOpen(x.id) }}
+        right={<InfoTip bare>Bạn tự điểm danh "có mặt" trong khung giờ điểm danh của buổi (có buổi mở trước giờ học hoặc vẫn mở sau khi kết thúc); buổi trực tiếp cần nhập mã giảng viên đưa. Không dự được thì bấm "Xin vắng" trước khi buổi kết thúc. Ghi nhận vắng hoặc sửa điểm danh do đơn vị tổ chức thực hiện.</InfoTip>}
         empty={rows.length === 0 ? 'Bạn chưa được ghi danh vào buổi đào tạo nào.' : 'Không có buổi phù hợp.'} cols={[
           { key: 'n', label: 'Buổi đào tạo', fixed: true, text: x => `${x.title} ${x.plan_name ?? ''}`, cell: x => <b title={[x.program && trackName(x.program), x.org_name, x.provider].filter(Boolean).join(' · ') || undefined}>{x.title}</b> },
           { key: 'p', label: 'Đợt', text: x => x.plan_name ?? '', cell: x => x.plan_name ?? '—' },
           { key: 't', label: 'Thời gian', text: x => x.starts_at, cell: x => `${fmtDate(x.starts_at)} ${fmtTime(x.starts_at)}–${fmtTime(x.ends_at)}` },
+          { key: 'st', label: 'Trạng thái', text: x => STATE_LABEL[st(x)], vfirst: [STATE_LABEL.live, STATE_LABEL.upcoming, STATE_LABEL.done],
+            cell: x => <span className={'pill ' + (st(x) === 'live' ? 'warn' : st(x) === 'done' ? 'inactive' : '')}>{STATE_LABEL[st(x)]}</span> },
           { key: 'm', label: 'Hình thức', text: x => MODE[x.mode] ?? x.mode, cell: x => <span title={x.mode !== 'online' ? x.location ?? undefined : undefined}>{MODE[x.mode] ?? x.mode}</span> },
           { key: 'a', label: 'Điểm danh', text: x => x.present === true ? 'Có mặt' : 'Chưa', cell: x => canCheckIn(x) && !x.closed && x.present !== true
             ? <span className="pill warn">Điểm danh ›</span> : <Attendance s={x} st={st(x)} /> },
@@ -163,7 +159,6 @@ type Lesson = { id: string; title: string; grades: string | null; subject: strin
 export function TeacherTrainingLessons({ teacherId }: TProps) {
   const [rows, setRows] = useState<Lesson[] | null>(null)
   const [err, setErr] = useState('')
-  const [q, setQ] = useState(''); const [plan, setPlan] = useState('')
   useEffect(() => {
     if (!teacherId) return
     supabase.rpc('my_training_lessons').then(({ data, error }) => { if (error) setErr(error.message); else setRows((data as Lesson[]) ?? []) })
@@ -171,33 +166,17 @@ export function TeacherTrainingLessons({ teacherId }: TProps) {
   if (!teacherId) return <NoTeacher />
   if (!rows) return err ? <p className="sub" role="alert">{err}</p> : <p className="sub">Đang tải…</p>
 
-  const plans = [...new Map(rows.map(r => [r.plan_id, r.plan_name])).entries()]
-  const shown = rows.filter(r => (!plan || r.plan_id === plan) && (r.title + (r.subject ?? '') + (r.author ?? '')).toLowerCase().includes(q.toLowerCase()))
-  return (
-    <>
-      <div className="bar">
-        <input className="search" style={{ margin: 0 }} placeholder="Tìm bài giảng, môn, tác giả…" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="tools">
-          <select value={plan} onChange={e => setPlan(e.target.value)} aria-label="Khoá đào tạo">
-            <option value="">Tất cả khoá đào tạo</option>
-            {plans.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </div>
-      </div>
-      <div className="wrap" style={{ marginTop: 12 }}><table>
-        <thead><tr><th>Bài giảng</th><th>Khoá đào tạo</th><th>Nội dung</th><th>Tác giả</th></tr></thead>
-        <tbody>
-          {shown.map(l => (
-            <tr key={l.id}>
-              <td><b>{l.title}</b><br /><small>{[l.grades, l.subject].filter(Boolean).join(' · ') || '—'}</small></td>
-              <td>{l.plan_name}{l.program && <span className="badge" style={{ background: PROGRAM_COLOR[l.program] ?? undefined, color: '#fff' }} title={l.program}>{trackName(l.program)}</span>}</td>
-              <td>{l.blocks} khối · {l.materials} học liệu<br /><small>Video {l.videos} · Tài liệu {l.docs}</small></td>
-              <td>{l.author ?? '—'}<br /><small>{fmtDate(l.created_on)}</small></td>
-            </tr>
-          ))}
-          {shown.length === 0 && <tr><td colSpan={4}>{rows.length === 0 ? 'Chưa có bài giảng đào tạo nào được xuất bản cho các khoá bạn tham gia.' : 'Không có bài giảng phù hợp.'}</td></tr>}
-        </tbody>
-      </table></div>
-    </>
-  )
+  // chuẩn 19/12: DataTable (tìm, Lọc theo cột Khoá đào tạo chọn nhiều), không <select> một giá trị
+  return <>
+    {err && <p className="msg" role="alert">{err}</p>}
+    <DataTable<Lesson> fit id="gv-baigiang-truong" rows={rows} rowKey={l => l.id + l.plan_id} noun="bài giảng"
+      empty="Chưa có bài giảng đào tạo nào được xuất bản cho các khoá bạn tham gia."
+      cols={[
+        { key: 't', label: 'Bài giảng', fixed: true, text: l => `${l.title} ${l.subject ?? ''}`, cell: l => <b title={[l.grades, l.subject].filter(Boolean).join(' · ') || undefined}>{l.title}</b> },
+        { key: 'p', label: 'Khoá đào tạo', text: l => l.plan_name, cell: l => l.plan_name },
+        { key: 'ct', label: 'Loại chương trình', text: l => trackName(l.program ?? ''), cell: l => l.program ? <TrackName code={l.program} /> : '—' },
+        { key: 'c', label: 'Nội dung', text: l => String(l.blocks), cell: l => <span title={`Video ${l.videos} · Tài liệu ${l.docs}`}>{l.blocks} khối · {l.materials} học liệu</span> },
+        { key: 'a', label: 'Tác giả', text: l => l.author ?? '', cell: l => <span title={fmtDate(l.created_on)}>{l.author ?? '—'}</span> },
+      ]} />
+  </>
 }

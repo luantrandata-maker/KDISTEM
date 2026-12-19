@@ -12,7 +12,7 @@ import { BarRows, DashCard, Progress, StatTiles } from '../../components/Dash'
 import { levelOf, useEduLevels } from '../../lib/eduLevels'
 
 type Row = { plan_id: string; plan_code: string | null; plan_name: string; year_name: string | null; term: string | null; starts_on: string | null; ends_on: string | null
-  closed: boolean; org_id: string; org_name: string; level: string | null; province: string | null; ward: string | null; record_mode: 'list' | 'count'; result_source: string
+  closed: boolean; org_id: string; org_name: string; level: string | null; province: string | null; ward: string | null; parent_name: string | null; record_mode: 'list' | 'count'; result_source: string
   pkg_id: string | null; pkg_title: string | null; programs: string | null; quota: number | null; enrolled: number; passed: number; failed: number; certs: number
   att_pct: number | null; hours: number; fb_n: number; fb_overall: number | null; fb_avg: number | null }
 type Sum = { key: string; label: string; plans: Set<string>; schools: Set<string>; enrolled: number; passed: number; failed: number; certs: number; hours: number; closed: number; rows: Row[]
@@ -51,7 +51,8 @@ export function TrainingReportPage() {
   const [fPkg, setFPkg] = useState<string[]>([])
   const [fProv, setFProv] = useState<string[]>([])
   const [fWard, setFWard] = useState<string[]>([])
-  const [area, setArea] = useState<'prov' | 'ward' | null>(null)   // null = tự chọn: một tỉnh thì xem theo xã / phường
+  const [fPar, setFPar] = useState<string[]>([])
+  const [area, setArea] = useState<'prov' | 'par' | 'ward' | null>(null)   // null = tự chọn: một tỉnh thì xem theo xã / phường
   const [fLv, setFLv] = useState<string[]>([])
   const [fOrg, setFOrg] = useState<string[]>([])
   const [fPlan, setFPlan] = useState<string[]>([])
@@ -74,17 +75,19 @@ export function TrainingReportPage() {
   const pkgName = (k: string) => pkgs.find(p => p[0] === k)?.[1] ?? '—'
   const prov = (r: Row) => r.province ?? 'Chưa rõ tỉnh'
   const ward = (r: Row) => r.ward ?? 'Chưa ghi xã / phường'
+  const par = (r: Row) => r.parent_name ?? 'Không có đơn vị quản lý'
   const lvName = (c: string | null) => (c && levelOf(c)?.name) || 'Chưa ghi cấp'
   const stOf = (r: Row) => r.closed ? 'closed' : 'open'
   const provs = [...new Set(inYear.map(prov))].sort((a, b) => a.localeCompare(b, 'vi'))
   const oneSchool = new Set(all.map(r => r.org_id)).size <= 1
   // Lọc cả màn: năm học + mọi bộ lọc (thanh phân bố bật / tắt cùng bộ lọc này)
-  const shown = inYear.filter(r => (!fPkg.length || fPkg.includes(pkgKey(r))) && (!fProv.length || fProv.includes(prov(r))) && (!fWard.length || fWard.includes(ward(r))) && (!fLv.length || fLv.includes(r.level ?? ''))
+  const shown = inYear.filter(r => (!fPkg.length || fPkg.includes(pkgKey(r))) && (!fProv.length || fProv.includes(prov(r))) && (!fWard.length || fWard.includes(ward(r))) && (!fPar.length || fPar.includes(par(r))) && (!fLv.length || fLv.includes(r.level ?? ''))
     && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPlan.length || fPlan.includes(r.plan_id)) && (!fSt.length || fSt.includes(stOf(r))))
   const tot = sum(shown, () => ['all', ''])[0]
   const byPkg = sum(shown, r => [pkgKey(r), pkgName(pkgKey(r))]).sort((a, b) => b.enrolled - a.enrolled)
   const byProv = sum(shown, r => [prov(r), prov(r)]).sort((a, b) => b.schools.size - a.schools.size || a.label.localeCompare(b.label, 'vi'))
   const byWard = sum(shown, r => [ward(r), ward(r)]).sort((a, b) => b.schools.size - a.schools.size || a.label.localeCompare(b.label, 'vi'))
+  const byPar = sum(shown, r => [par(r), par(r)]).sort((a, b) => b.schools.size - a.schools.size || a.label.localeCompare(b.label, 'vi'))
   const areaOn = area ?? (provs.length <= 1 ? 'ward' : 'prov')
   const byLv = sum(shown, r => [r.level ?? '', lvName(r.level)]).sort((a, b) => (levelOf(a.key)?.sort ?? 99) - (levelOf(b.key)?.sort ?? 99))
   const byPlan = sum(shown, r => [r.plan_id, r.plan_name]).sort((a, b) => (b.rows[0].starts_on ?? '').localeCompare(a.rows[0].starts_on ?? ''))
@@ -98,6 +101,7 @@ export function TrainingReportPage() {
   const sCols: Col<Sum>[] = [
     { key: 'n', label: 'Trường', fixed: true, w: '30%', text: a => a.label, cell: a => <b>{a.label}</b> },
     { key: 'pv', label: 'Tỉnh / Thành phố', off: provs.length <= 1, text: a => prov(a.rows[0]), cell: a => prov(a.rows[0]) },
+    { key: 'pa', label: 'Đơn vị quản lý', text: a => par(a.rows[0]), cell: a => par(a.rows[0]) },
     { key: 'wd', label: 'Xã / phường', text: a => ward(a.rows[0]), cell: a => ward(a.rows[0]) },
     { key: 'lv', label: 'Cấp', text: a => lvName(a.rows[0].level), cell: a => lvName(a.rows[0].level) },
     { key: 'pk', label: 'Gói', text: a => [...new Set(a.rows.map(r => pkgName(pkgKey(r))))].join(', '), values: a => [...new Set(a.rows.map(r => pkgName(pkgKey(r))))],
@@ -115,25 +119,26 @@ export function TrainingReportPage() {
   function exportX() {
     downloadXlsx(`bao-cao-dao-tao${year.length === 1 ? '-' + year[0] : ''}`, [
       { key: 'd', label: 'Đợt', width: 34 }, { key: 'y', label: 'Năm học' }, { key: 'g', label: 'Gói', width: 26 }, { key: 't', label: 'Trường', width: 32 },
-      { key: 'v', label: 'Tỉnh / Thành phố', width: 20 }, { key: 'w', label: 'Xã / phường', width: 20 }, { key: 'l', label: 'Cấp' }, { key: 'm', label: 'Cách ghi nhận' }, { key: 'e', label: 'Giáo viên' },
+      { key: 'v', label: 'Tỉnh / Thành phố', width: 20 }, { key: 'pa', label: 'Đơn vị quản lý', width: 24 }, { key: 'w', label: 'Xã / phường', width: 20 }, { key: 'l', label: 'Cấp' }, { key: 'm', label: 'Cách ghi nhận' }, { key: 'e', label: 'Giáo viên' },
       { key: 'p', label: 'Đạt' }, { key: 'f', label: 'Chưa đạt' }, { key: 'r', label: 'Tỉ lệ đạt (%)' }, { key: 'c', label: 'Chứng nhận' }, { key: 'h', label: 'Giờ bồi dưỡng' }, { key: 'fn', label: 'Số phiếu đánh giá' }, { key: 'fo', label: 'Hài lòng chung (/5)' }, { key: 'fa', label: 'TB 6 tiêu chí (/5)' }, { key: 's', label: 'Trạng thái' }],
-      shown.map(r => [r.plan_name, r.year_name ?? '', r.pkg_title ?? r.programs ?? '', r.org_name, prov(r), ward(r), lvName(r.level), r.record_mode === 'count' ? 'Số lượng' : 'Danh sách',
+      shown.map(r => [r.plan_name, r.year_name ?? '', r.pkg_title ?? r.programs ?? '', r.org_name, prov(r), par(r), ward(r), lvName(r.level), r.record_mode === 'count' ? 'Số lượng' : 'Danh sách',
         r.enrolled, r.passed, r.failed, pct(r.passed, r.enrolled), r.certs, Number(r.hours) || 0, r.fb_n, r.fb_overall ?? '', r.fb_avg ?? '', r.closed ? 'Đã kết thúc' : 'Đang triển khai']))
   }
-  const filtered = year.length + fPkg.length + fProv.length + fWard.length + fLv.length + fOrg.length + fPlan.length + fSt.length > 0
+  const filtered = year.length + fPkg.length + fProv.length + fWard.length + fPar.length + fLv.length + fOrg.length + fPlan.length + fSt.length > 0
 
   return <div className="dash">
     <div className="dash-flt">
       <MultiSelect value={year} onChange={setYear} options={years.map(y => [y, `Năm học ${y}`] as [string, string])} placeholder="Năm học" ariaLabel="Năm học" compact />
       <MultiSelect value={fPkg} onChange={setFPkg} options={pkgs.map(([k, l]) => [k, l] as [string, string])} placeholder="Gói" ariaLabel="Gói" compact />
       {provs.length > 1 && <MultiSelect value={fProv} onChange={setFProv} options={provs.map(p => [p, p] as [string, string])} placeholder="Tỉnh / Thành phố" ariaLabel="Tỉnh / Thành phố" compact />}
+      {!oneSchool && <MultiSelect value={fPar} onChange={setFPar} options={[...new Set(inYear.map(par))].sort((x, y) => x.localeCompare(y, 'vi')).map(w => [w, w] as [string, string])} placeholder="Đơn vị quản lý" ariaLabel="Đơn vị quản lý" compact />}
       {!oneSchool && <MultiSelect value={fWard} onChange={setFWard} options={[...new Set(inYear.map(ward))].sort((x, y) => x.localeCompare(y, 'vi')).map(w => [w, w] as [string, string])} placeholder="Xã / phường" ariaLabel="Xã / phường" compact />}
       {!oneSchool && <MultiSelect value={fLv} onChange={setFLv} options={[...new Set(inYear.map(r => r.level ?? ''))].map(l => [l, lvName(l || null)] as [string, string])} placeholder="Cấp học" ariaLabel="Cấp học" compact />}
       {!oneSchool && <MultiSelect value={fOrg} onChange={setFOrg} options={[...new Map(inYear.map(r => [r.org_id, r.org_name])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'vi'))} placeholder="Trường" ariaLabel="Trường" compact />}
       <MultiSelect value={fPlan} onChange={setFPlan} options={[...new Map(inYear.map(r => [r.plan_id, r.plan_name])).entries()]} placeholder="Đợt" ariaLabel="Đợt" compact />
       <MultiSelect value={fSt} onChange={setFSt} options={[['open', 'Đang triển khai'], ['closed', 'Đã kết thúc']]} placeholder="Trạng thái đợt" ariaLabel="Trạng thái đợt" compact />
-      {filtered && <button type="button" className="linkbtn" onClick={() => { setYear([]); setFPkg([]); setFProv([]); setFWard([]); setFLv([]); setFOrg([]); setFPlan([]); setFSt([]) }}>Bỏ lọc</button>}
-      <span className="dash-fltend"><button type="button" onClick={exportX} disabled={!shown.length}>Xuất Excel</button></span>
+      {filtered && <button type="button" className="linkbtn" onClick={() => { setYear([]); setFPkg([]); setFProv([]); setFWard([]); setFPar([]); setFLv([]); setFOrg([]); setFPlan([]); setFSt([]) }}>Bỏ lọc</button>}
+      <span className="dash-flt-end"><button type="button" onClick={exportX} disabled={!shown.length}>Xuất Excel</button></span>
     </div>
     {!all.length ? <div className="panel"><p className="sub">Chưa có đợt đào tạo nào đã ban hành và gán trường trong phạm vi của bạn.</p></div> : <>
       <StatTiles items={[
@@ -151,10 +156,13 @@ export function TrainingReportPage() {
           <BarRows max={maxOf(byPkg)} rows={byPkg.map(a => ({ key: a.key, label: a.label, onClick: () => tog(setFPkg, a.key), on: fPkg.includes(a.key),
             parts: [{ v: a.enrolled, color: pkgColor(a.key) }], right: `${num(a.enrolled)} GV · ${a.schools.size} trường` }))} />
         </DashCard>
-        {!oneSchool && <DashCard title={areaOn === 'ward' ? 'Phân bố theo xã / phường' : 'Phân bố theo tỉnh'} right={<span className="segmented viewtoggle" role="group" aria-label="Xem theo địa bàn">
-            {([['prov', 'Tỉnh'], ['ward', 'Xã / phường']] as const).map(([k, l]) => <button key={k} type="button" className={areaOn === k ? 'on' : ''} aria-pressed={areaOn === k} onClick={() => setArea(k)}>{l}</button>)}</span>}
-          info="Số lượt giáo viên theo địa bàn của trường, chia màu theo gói; xem theo tỉnh hoặc theo xã / phường (sau sáp nhập, ghi ở hồ sơ trường). Bấm một dòng để lọc cả màn, bấm lại để bỏ.">
-          {areaOn === 'ward'
+        {!oneSchool && <DashCard title={areaOn === 'ward' ? 'Phân bố theo xã / phường' : areaOn === 'par' ? 'Phân bố theo đơn vị quản lý' : 'Phân bố theo tỉnh'} right={<span className="segmented viewtoggle" role="group" aria-label="Xem theo địa bàn">
+            {([['prov', 'Tỉnh'], ['par', 'Đơn vị quản lý'], ['ward', 'Xã / phường']] as const).map(([k, l]) => <button key={k} type="button" className={areaOn === k ? 'on' : ''} aria-pressed={areaOn === k} onClick={() => setArea(k)}>{l}</button>)}</span>}
+          info="Số lượt giáo viên theo địa bàn của trường, chia màu theo gói; xem theo tỉnh, theo đơn vị quản lý trực tiếp (Sở / Phòng) hoặc theo xã / phường (ghi ở hồ sơ trường). Bấm một dòng để lọc cả màn, bấm lại để bỏ.">
+          {areaOn === 'par'
+            ? <BarRows max={maxOf(byPar)} legend={legend} rows={byPar.map(a => ({ key: a.key, label: a.label, onClick: () => tog(setFPar, a.key), on: fPar.includes(a.key),
+                parts: parts(pkgKey, a.rows), right: `${a.schools.size} trường` }))} />
+            : areaOn === 'ward'
             ? <BarRows max={maxOf(byWard)} legend={legend} rows={byWard.map(a => ({ key: a.key, label: a.label, onClick: () => tog(setFWard, a.key), on: fWard.includes(a.key),
                 parts: parts(pkgKey, a.rows), right: `${a.schools.size} trường` }))} />
             : <BarRows max={maxOf(byProv)} legend={legend} rows={byProv.map(a => ({ key: a.key, label: a.label, onClick: () => tog(setFProv, a.key), on: fProv.includes(a.key),

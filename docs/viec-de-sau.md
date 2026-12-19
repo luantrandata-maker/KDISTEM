@@ -48,9 +48,10 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (18/12) Bỏ màn Dự tính GV cho một trường (`Staffing.tsx`, 137, chương trình giáo dục kiểu cũ).
 - [ ] Đề xuất mua gói (`PackageOrders`) hiện chỉ lập cho gói STEM, chưa chọn được gói đào tạo.
 - [x] (18/12) Menu KDI phân hệ 2 theo khuôn PH1, chỉ một nút ⋮ (Danh mục năng lực ở tab Mô-đun): một nhóm, 5 mục — **Chương trình đào tạo** (Mô-đun · Gói đào tạo · Trường áp dụng; ⋮ Danh mục năng lực ở tab Mô-đun) · **Học liệu đào tạo** (Bài học · Đề kiểm tra · Ngân hàng câu hỏi) · **Tổ chức đào tạo** (Đợt đào tạo, nút "Giảng viên" · Lịch đào tạo · Giáo viên tham gia · Đánh giá và kết quả, nút "Chứng nhận", "Mẫu chứng nhận") · **Báo cáo đào tạo** (Tổng hợp · Đáp ứng chương trình · Kết quả bài kiểm tra) · **Đánh giá năng lực nhà giáo** (giữ nguyên). Màn phụ mở bằng nút chữ (`side` / `WithSide` trong App.tsx). Bỏ khỏi giao diện KDI: Đề luyện cho GV, khuôn học liệu 27/10, Giám sát (trùng Tổng hợp + Giáo viên tham gia; còn ở cổng trường, Sở), Dự tính GV. Trang cũ thành tab qua `PLATFORM_TAB`. Cổng giáo viên "Đào tạo của tôi" đã có (13/12).
-- [ ] Tổng hợp báo cáo đào tạo chưa xem theo phòng / tỉnh và mức hài lòng (màn Giám sát cũ có): bổ sung nếu cần.
+- [x] (19/12, 238) Tổng hợp báo cáo đào tạo xem theo Tỉnh · Đơn vị quản lý (Sở / Phòng trực tiếp của trường) · Xã / phường, có lọc và mức hài lòng.
 - [x] (18/12) Menu đào tạo của trường (5 mục) và Sở (4 mục) theo khung KDI: Kết quả & chứng chỉ thành tab Đánh giá và kết quả (Chứng nhận mở bằng nút), Giám sát + Đáp ứng chương trình thành tab của Báo cáo đào tạo, bỏ Lớp học ảo; Học liệu đào tạo của trường chỉ còn Bài học (chỉ xem, bài của gói trường đang dùng). Link cũ: `ORG_TAB` trong App.tsx.
 - [x] (18/12) Trường có tab Giáo viên tham gia (Tổ chức đào tạo): mỗi dòng giáo viên × đợt, kết quả, chứng nhận; đợt được giao đọc qua `training_monitor_teachers` (ghi danh nằm ở đơn vị mở đợt). Chọn GV vẫn ở Đợt đào tạo › Được giao.
+- [x] (19/12) Cổng giáo viên PH2 theo giao diện chuẩn: Đào tạo của tôi 5 tab (Đợt của tôi · Khoá học [nút Luyện tập, Bài giảng của trường] · Lịch học · Đăng ký · Chứng chỉ), bảng tự viết sang DataTable, ô số StatCards; Hồ sơ năng lực 3 tab (Tự đánh giá · Đánh giá của nhà trường · Minh chứng), bỏ khỏi LEGACY_PAGES. Trang cũ về tab: `TEACHER_TAB`.
 - [x] (18/12) Tổng quan đào tạo (mục đầu nhóm PH2 ở KDI, Sở, trường; `training/Overview.tsx`): ô số, đợt đang triển khai, giáo viên đạt chuẩn, việc cần làm.
 - [x] (18/12, 238) Báo cáo › Tổng hợp: xem theo Xã / phường (`organizations.ward`), lọc Xã / phường, mức hài lòng (phiếu đánh giá sau khoá 114) ở ô số, theo đợt, theo trường, Excel.
 - [ ] Gộp hai danh mục năng lực: chờ nhóm nội dung ghép mã (Năng lực › Tiêu chí).
@@ -116,7 +117,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 ## Điện thoại (ghi ngày 16/12/2026, sau menu ngăn trượt)
 
-- [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Báo cáo đào tạo, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM, Đào tạo của tôi; học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
+- [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Báo cáo đào tạo, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM, Đào tạo của tôi (19/12: đã gọn 7 → 5 tab, bỏ hàng tab trạng thái của Lịch học; chưa đo lại ở 390px); học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
 - [ ] Lịch học của học sinh trên điện thoại: cột ngày quá hẹp, nên có dạng xem theo ngày.
 
 ## Tài khoản: đặt lại mật khẩu (ghi ngày 17/12/2026)

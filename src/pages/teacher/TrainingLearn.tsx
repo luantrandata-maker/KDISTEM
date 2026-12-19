@@ -8,6 +8,9 @@ import { ElView } from '../../components/ElView'
 import { openFile } from '../../lib/files'
 import { NoTeacher, type TProps } from './common'
 import { FeedbackPanel } from '../training/Feedback'
+import { DataTable } from '../../components/DataTable'
+import { InfoTip } from '../../components/InfoTip'
+import { Icon } from '../../components/Icon'
 
 type Course = { plan_id: string; plan_code: string | null; name: string; org_name: string | null; starts_on: string | null; ends_on: string | null
   programs: string | null; units: number; done: number; need_product: boolean; product_status: string | null }
@@ -32,7 +35,7 @@ type Final = { program_id: string; title: string; count: number; minutes: number
 type Gate = { mode: 'self' | 'trainer'; open: boolean; closes_at: string | null }
 type Gates = Record<string, Gate>
 function GateNote({ g }: { g: Gate }) {
-  return g.open ? <small style={{ color: 'var(--ok-fg)' }}><b>Giảng viên đã mở đề</b>{g.closes_at ? `, đóng lúc ${fmtTime(g.closes_at)}` : ''}.</small>
+  return g.open ? <small className="tlok"><b>Giảng viên đã mở đề</b>{g.closes_at ? `, đóng lúc ${fmtTime(g.closes_at)}` : ''}.</small>
     : <small className="sub">Bài này do giảng viên mở đề trong hoặc sau buổi học. Chờ giảng viên mở đề rồi vào làm.</small>
 }
 type Metrics = { total: number | null; grade: string; suggest: 'pass' | 'fail'; scores: Record<'att' | 'tests' | 'final' | 'product', number | null>; weights: Record<'att' | 'tests' | 'final' | 'product', number> }
@@ -75,7 +78,7 @@ export function TeacherTrainingLearn({ teacherId }: TProps) {
       <div className="card"><strong>{done}</strong><span>Đã học xong nội dung</span></div>
       <div className="card"><strong>{rows.filter(r => r.need_product && r.product_status !== 'accepted').length}</strong><span>Sản phẩm cần nộp / sửa</span></div>
     </div>
-    {err && <p className="sub" role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
+    {err && <p className="msg" role="alert">{err}</p>}
     <div className="tlcourses">
       {rows.map(r => <div key={r.plan_id} className="panel tlcourse">
         <div><small className="sub">{r.plan_code}{r.org_name ? ` · ${r.org_name}` : ''}</small>
@@ -146,11 +149,11 @@ function CourseView({ planId, onBack }: { planId: string; onBack: () => void }) 
       { icon: 'clipboard', value: `${c.units.filter(x => x.test && (x.best_score ?? -1) >= x.test.pass).length}/${c.units.filter(x => x.test).length}`, label: 'Bài kiểm tra đạt', sub: 'Theo điểm cao nhất' },
       { icon: 'package', tone: c.product?.status === 'accepted' ? 'good' : c.product?.status === 'returned' ? 'warn' : '', value: !needProduct ? 'Không yêu cầu' : c.product ? PRODUCT_ST[c.product.status][0] : 'Chưa nộp', label: 'Sản phẩm cuối khoá' },
     ]} />
-    {c.result && c.result.result !== 'pending' && <p className={c.result.result === 'pass' ? 'sub' : 'warnline'} role="status" style={{ marginTop: 12, color: c.result.result === 'pass' ? 'var(--ok-fg)' : undefined }}>
+    {c.result && c.result.result !== 'pending' && <p className={c.result.result === 'pass' ? 'sub tlok tlres' : 'warnline tlres'} role="status">
       <b>Kết quả: {c.result.result === 'pass' ? 'Đạt' : 'Chưa đạt'}</b>{c.result.reason ? ` · ${c.result.reason}` : ''}
       {c.result.result === 'pass' && (c.cert?.status === 'issued' ? ` · Đã có chứng chỉ ${c.cert.code}, xem ở mục Chứng chỉ đào tạo.` : ' · Chứng chỉ đang chờ duyệt cấp.')}</p>}
     {c.result?.comment && <p className="sub">Nhận xét của giảng viên: {c.result.comment}{c.result.product_score != null ? ` · điểm sản phẩm ${num(c.result.product_score)}` : ''}</p>}
-    {err && <p className="sub" role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
+    {err && <p className="msg" role="alert">{err}</p>}
     <div className="tlgrid">
       <nav className="panel tlnav" aria-label="Nội dung đào tạo">
         {subjects.map(s => <div key={s}><small className="sub"><b>{s}</b></small>
@@ -160,7 +163,7 @@ function CourseView({ planId, onBack }: { planId: string; onBack: () => void }) 
           </button>)}</div>)}
         {!c.units.length && <small className="sub">Chương trình chưa có nội dung.</small>}
       </nav>
-      <div style={{ display: 'grid', gap: 14, minWidth: 0 }}>
+      <div className="tlstack tlcol">
         {u && <UnitPanel key={u.id} planId={planId} u={u} gate={gates[u.id]} onChange={load} onTest={() => setTesting(u)} onErr={setErr} />}
         {needProduct && <ProductPanel planId={planId} p={c.product} allDone={done === c.units.length} onChange={load} />}
         {fin?.finals.map(f => <section key={f.program_id} className="panel tltest">
@@ -173,12 +176,13 @@ function CourseView({ planId, onBack }: { planId: string; onBack: () => void }) 
             : f.attempts && f.used >= f.attempts && !f.open ? <small className="sub">Đã hết lượt làm bài.</small>
             : <button type="button" className="primary" onClick={() => setFinalRun(f)}>{f.open ? 'Làm tiếp' : f.used ? 'Làm lại' : 'Làm bài'}</button>}
         </section>)}
-        {fin?.metrics && <section className="panel" style={{ display: 'grid', gap: 8 }}>
-          <div className="bar" style={{ margin: 0 }}><b>Kết quả theo khung đánh giá</b>
-            <span className={`pill ${fin.metrics.suggest === 'pass' ? 'active' : 'maintenance'}`}>{fin.metrics.grade}</span></div>
+        {fin?.metrics && <section className="panel pdcard tlstack">
+          <div className="bar flat"><b>Kết quả theo khung đánh giá</b>
+            <span className={`pill ${fin.metrics.suggest === 'pass' ? 'good' : 'warn'}`}>{fin.metrics.grade}</span></div>
           <small className="sub">Tổng điểm hiện tại <b>{num(fin.metrics.total)}</b>/10 · tạm tính, đơn vị tổ chức kết luận cuối cùng.</small>
-          <div className="wrap"><table><thead><tr><th>Thành phần</th><th>Điểm</th><th>Trọng số</th></tr></thead>
-            <tbody>{COMP.filter(([k]) => fin.metrics.weights[k] > 0).map(([k, l]) => <tr key={k}><td>{l}</td><td>{num(fin.metrics.scores[k])}</td><td>{fin.metrics.weights[k]}</td></tr>)}</tbody></table></div>
+          <DataTable id="gv-ketqua-khung" className="ttwrap" fitCols simple noTools report rows={COMP.filter(([k]) => fin.metrics.weights[k] > 0)} rowKey={x => x[0]} noun="thành phần"
+            cols={[{ key: 'l', label: 'Thành phần', fixed: true, cell: x => x[1] }, { key: 's', label: 'Điểm', num: true, cell: x => num(fin.metrics.scores[x[0]]) },
+              { key: 'w', label: 'Trọng số', num: true, cell: x => fin.metrics.weights[x[0]] }]} />
           {!!fin.frame.grades?.length && <small className="sub">Xếp loại: {[...fin.frame.grades].sort((a, b) => b.min - a.min).map(g => `${g.label} ≥ ${num(g.min)}`).join(' · ')}</small>}
         </section>}
         <FeedbackPanel planId={planId} />
@@ -228,24 +232,24 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
     if (error) onErr(error.message); else { onErr(''); onChange() }
   }
 
-  if (!u.unlocked) return <section className="panel"><h3 style={{ marginTop: 0 }}>🔒 {u.title}</h3>
+  if (!u.unlocked) return <section className="panel"><h3><Icon n="lock" /> {u.title}</h3>
     <p className="sub">Nội dung này mở khi bạn hoàn thành các nội dung đứng trước (mở hết bài giảng, tài liệu và đạt bài kiểm tra nếu có).</p></section>
 
   const now = Date.now()
-  return <section className="panel" style={{ display: 'grid', gap: 14 }}>
-    <div className="bar" style={{ margin: 0 }}><div><small className="sub">{u.subject} · Nội dung {u.ord}</small><h3 style={{ margin: '2px 0 0' }}>{u.title}</h3></div>
+  return <section className="panel pdcard tlstack">
+    <div className="bar flat"><div><small className="sub">{u.subject} · Nội dung {u.ord}</small><h3>{u.title}</h3></div>
       {u.done ? <span className="pill active">Đã hoàn thành</span> : <span className="pill maintenance">Đang học</span>}</div>
     {(body.goal || body.text || body.reqs?.length) && <dl className="tpkv">
-      {body.goal && <><dt>Mục tiêu</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{body.goal}</dd></>}
-      {body.text && <><dt>Nội dung</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{body.text}</dd></>}
-      {!!body.reqs?.length && <><dt>Yêu cầu cần đạt</dt><dd><ul style={{ margin: 0, paddingLeft: 18 }}>{body.reqs.map((r, i) => <li key={i}>{r}</li>)}</ul></dd></>}
+      {body.goal && <><dt>Mục tiêu</dt><dd className="prewrap">{body.goal}</dd></>}
+      {body.text && <><dt>Nội dung</dt><dd className="prewrap">{body.text}</dd></>}
+      {!!body.reqs?.length && <><dt>Yêu cầu cần đạt</dt><dd><ul className="tllist">{body.reqs.map((r, i) => <li key={i}>{r}</li>)}</ul></dd></>}
     </dl>}
 
     {!!items.length && <div>
       <b>Bài giảng & tài liệu</b> <small className="sub">({items.filter(([k]) => u.seen.includes(k)).length}/{items.length} đã mở)</small>
       <ul className="tlitems">{items.map(([k, r, t]) => <li key={k}>
         <span aria-hidden className={u.seen.includes(k) ? 'tlok' : 'tlnot'}>{u.seen.includes(k) ? '✓' : '○'}</span>
-        <span style={{ minWidth: 0 }}><b>{r.title || (t === 'l' ? 'Bài giảng' : 'Tài liệu')}</b><br />
+        <span className="tlname"><b>{r.title || (t === 'l' ? 'Bài giảng' : 'Tài liệu')}</b><br />
           <small className="sub">{t === 'l' ? LECT[r.kind] ?? 'Bài giảng' : DOC[r.kind] ?? 'Tài liệu'}{r.minutes ? ` · ${r.minutes} phút` : ''}{r.note ? ` · ${r.note}` : ''}</small>
           {play === k && embedUrl(r.url) && <div className="tlvideo"><iframe src={embedUrl(r.url)!} title={r.title || 'Video'} allowFullScreen /></div>}</span>
         <button type="button" onClick={() => openItem(k, r)} disabled={!r.url && !r.file && u.seen.includes(k)}>
@@ -338,10 +342,10 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
     title={title} sub={sub}
     actions={paper && !res && <>{left != null && <span className={`pill ${left < 60 ? 'inactive' : 'maintenance'}`} role="timer">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
       <button type="button" className="primary" disabled={busy} onClick={() => { if (answered === paper.questions.length || confirm(`Còn ${paper.questions.length - answered} câu chưa làm. Nộp bài?`)) submit() }}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button></>}>
-    {err && <p className="sub" role="alert" style={{ color: 'var(--bad)' }}>{err}</p>}
-    {res && <section className="panel" style={{ textAlign: 'center', display: 'grid', gap: 8, justifyItems: 'center' }}>
+    {err && <p className="msg" role="alert">{err}</p>}
+    {res && <section className="panel pdcard tlscore">
       <span className={`pill ${res.passed ? 'active' : 'inactive'}`}>{res.passed ? 'Đạt' : 'Chưa đạt'}</span>
-      <b style={{ fontSize: 'calc(36px * var(--fz,1))' }}>{num(res.score)}/10</b>
+      <b className="tlbig">{num(res.score)}/10</b>
       <span className="sub">Đúng {res.correct}/{res.total} câu{res.pass != null ? ` · điểm đạt ${num(res.pass)}` : ''}</span>
       <button type="button" className="primary" onClick={onBack}>{doneLabel}</button>
     </section>}
@@ -349,10 +353,10 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
       <h3>Xem lại bài làm</h3>
       {res.review.map((q, n) => <fieldset key={q.id} className="panel tlq">
         <legend><b>Câu {n + 1}.</b> <span className={`pill ${q.ok ? 'active' : 'inactive'}`}>{q.ok ? 'Đúng' : 'Sai'}</span></legend>
-        <p style={{ whiteSpace: 'pre-wrap', margin: '0 0 8px' }}>{q.stem}</p>
+        <p className="prewrap tlstem">{q.stem}</p>
         {q.options.map((o, i) => <div key={i} className={`tlopt${q.answer.includes(i) ? ' on' : ''}`}>
           <span>{String.fromCharCode(65 + i)}. {o}{q.answer.includes(i) ? ' ✓ đáp án' : ''}{q.chosen.map(Number).includes(i) && !q.answer.includes(i) ? ' ✗ bạn chọn' : ''}</span></div>)}
-        {q.explain && <p className="sub" style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap' }}><b>Lời giải:</b> {q.explain}</p>}
+        {q.explain && <p className="sub prewrap tlexp"><b>Lời giải:</b> {q.explain}</p>}
       </fieldset>)}
     </>}
     {res ? null
@@ -361,7 +365,7 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
         <p className="sub">Đã làm {answered}/{paper.questions.length} câu.{paper.deadline ? ' Hết giờ hệ thống tự nộp bài.' : ''}</p>
         {paper.questions.map((q, n) => <fieldset key={q.id} className="panel tlq">
           <legend><b>Câu {n + 1}.</b> {q.kind === 'multi' && <small className="sub">(chọn nhiều đáp án)</small>}</legend>
-          <p style={{ whiteSpace: 'pre-wrap', margin: '0 0 8px' }}>{q.stem}</p>
+          <p className="prewrap tlstem">{q.stem}</p>
           {q.options.map((o, i) => <label key={i} className={`tlopt${ans[q.id]?.includes(i) ? ' on' : ''}`}>
             <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={q.id} checked={!!ans[q.id]?.includes(i)} onChange={() => pick(q, i)} />
             <span>{String.fromCharCode(65 + i)}. {o}</span></label>)}
@@ -383,13 +387,13 @@ function ProductPanel({ planId, p, allDone, onChange }: { planId: string; p: Pro
     if (error) return setMsg(error.message)
     setEdit(false); setMsg('Đã nộp sản phẩm.'); onChange()
   }
-  return <section className="panel" style={{ display: 'grid', gap: 10 }}>
-    <div className="bar" style={{ margin: 0 }}><b>📦 Sản phẩm cuối khoá</b>{p && <span className={`pill ${PRODUCT_ST[p.status][1]}`}>{PRODUCT_ST[p.status][0]}</span>}</div>
+  return <section className="panel pdcard tlstack">
+    <div className="bar flat"><b>Sản phẩm cuối khoá</b>{p && <span className={`pill ${PRODUCT_ST[p.status][1]}`}>{PRODUCT_ST[p.status][0]}</span>}</div>
     {!allDone && !p && <small className="sub">Nên nộp sau khi học xong các nội dung. Bạn vẫn nộp trước được.</small>}
-    {p?.feedback && <p style={{ margin: 0 }}><small className="sub">Nhận xét của đơn vị tổ chức:</small><br />{p.feedback}</p>}
+    {p?.feedback && <p><small className="sub">Nhận xét của đơn vị tổ chức:</small><br />{p.feedback}</p>}
     {p && !edit && <dl className="tpkv">
       <dt>Link</dt><dd>{p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.url}</a> : '—'}</dd>
-      <dt>Mô tả</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{p.note || '—'}</dd>
+      <dt>Mô tả</dt><dd className="prewrap">{p.note || '—'}</dd>
       <dt>Nộp lúc</dt><dd>{fmtDate(p.submitted_at)} {fmtTime(p.submitted_at)}</dd>
     </dl>}
     {edit ? <>
@@ -418,21 +422,22 @@ export function TeacherTrainingPractice({ teacherId }: TProps) {
     start={() => supabase.rpc('training_practice_start', { p_exam: run.id })} send={(a, ans) => supabase.rpc('training_practice_submit', { p_attempt: a, p_answers: ans })}
     onBack={() => { setRun(null); load() }} />
   if (!rows) return err ? <p className="sub" role="alert">{err}</p> : <p className="sub">Đang tải…</p>
+  // chuẩn 19/12: DataTable, bấm dòng để làm đề (hết lượt thì không mở); chú thích vào ⓘ
   return <>
-    <p className="sub">Đề tự luyện của các chương trình đào tạo bạn đang học. Điểm luyện tập không tính vào kết quả đào tạo.</p>
-    {err && <p className="sub" role="alert">{err}</p>}
-    <div className="wrap"><table className="libtable">
-      <thead><tr><th>Đề luyện</th><th>Chương trình</th><th>Cách làm</th><th className="num">Đã làm</th><th className="num">Điểm cao nhất</th><th></th></tr></thead>
-      <tbody>{rows.map(x => { const left = x.attempts ? x.attempts - x.used : null
-        return <tr key={x.id}>
-          <td style={{ whiteSpace: 'normal' }}><b>{x.title}</b><br /><small className="sub">{x.subject}{x.grade ? ` · khối ${x.grade}` : ''}{x.note ? ` · ${x.note}` : ''}</small></td>
-          <td style={{ whiteSpace: 'normal' }}><small>{x.program_code} · {x.program}</small></td>
-          <td><small>{x.count} câu · {x.minutes ? `${x.minutes} phút` : 'không giới hạn giờ'}{x.show_answers ? ' · xem đáp án sau khi nộp' : ''}</small></td>
-          <td className="num">{x.used}{x.attempts ? `/${x.attempts}` : ''}</td>
-          <td className="num">{x.best != null ? <span className={`pill ${x.pass == null || x.best >= x.pass ? 'active' : 'maintenance'}`}>{num(x.best)}</span> : '—'}</td>
-          <td>{left === 0 && !x.open ? <small className="sub">Hết lượt</small>
-            : <button type="button" className="primary" onClick={() => setRun(x)}>{x.open ? 'Làm tiếp' : x.used ? 'Luyện lại' : 'Bắt đầu'}</button>}</td></tr> })}
-        {!rows.length && <tr><td colSpan={6}><small className="sub">Chưa có đề luyện nào cho các chương trình bạn đang học.</small></td></tr>}</tbody>
-    </table></div>
+    {err && <p className="msg" role="alert">{err}</p>}
+    <DataTable<PExam> fit id="gv-luyentap" rows={rows} rowKey={x => x.id} noun="đề"
+      onRow={x => { if (!(x.attempts && x.attempts - x.used <= 0 && !x.open)) setRun(x) }}
+      right={<InfoTip bare>Đề tự luyện của các chương trình đào tạo bạn đang học. Điểm luyện tập không tính vào kết quả đào tạo. Bấm một dòng để làm đề.</InfoTip>}
+      empty="Chưa có đề luyện nào cho các chương trình bạn đang học."
+      cols={[
+        { key: 't', label: 'Đề luyện', fixed: true, text: x => x.title, cell: x => <b title={x.note ?? undefined}>{x.title}</b> },
+        { key: 's', label: 'Môn', text: x => x.subject + (x.grade ? ` · khối ${x.grade}` : ''), cell: x => x.subject + (x.grade ? ` · khối ${x.grade}` : '') },
+        { key: 'p', label: 'Chương trình', text: x => x.program, cell: x => <span title={x.program_code}>{x.program}</span> },
+        { key: 'c', label: 'Cách làm', text: x => `${x.count} câu`, cell: x => `${x.count} câu · ${x.minutes ? `${x.minutes} phút` : 'không giới hạn giờ'}${x.show_answers ? ' · xem đáp án' : ''}` },
+        { key: 'u', label: 'Đã làm', num: true, text: x => String(x.used), cell: x => `${x.used}${x.attempts ? `/${x.attempts}` : ''}` },
+        { key: 'b', label: 'Điểm cao nhất', num: true, text: x => String(x.best ?? ''), cell: x => x.best != null ? <span className={`pill ${x.pass == null || x.best >= x.pass ? 'good' : 'warn'}`}>{num(x.best)}</span> : '—' },
+        { key: 'a', label: '', text: () => '', cell: x => x.attempts && x.attempts - x.used <= 0 && !x.open ? <span className="sub">Hết lượt</span>
+          : <span className="linkbtn">{x.open ? 'Làm tiếp' : x.used ? 'Luyện lại' : 'Bắt đầu'} ›</span> },
+      ]} />
   </>
 }

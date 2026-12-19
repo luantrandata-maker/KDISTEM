@@ -12,6 +12,7 @@ import { StatCards } from '../components/StatCards'
 const TeacherCertList = lazy(() => import('./training/Certificates').then(m => ({ default: m.TeacherCertList })))
 import { useMultiFilters, MultiFilters, opts, type FilterDef } from '../components/MultiFilters'
 import { InfoTip } from '../components/InfoTip'
+import { FramedTabs, HeadAction } from '../components/PageFrame'
 
 // Đánh giá năng lực (migration 042): khung năng lực, hồ sơ năng lực HS (từ chấm theo tiêu chí), đánh giá năng lực GV.
 export type Comp = { key: string; audience: 'student' | 'teacher'; grp: string; name: string; description: string | null; levels: string[]; sort: number }
@@ -396,18 +397,22 @@ export const SLV_NAME = ['Mức 1', 'Mức 2', 'Mức 3', 'Mức 4']
 const avgLv = (l: Record<string, number>) => { const v = Object.values(l); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
 
 // GV: Hồ sơ năng lực (tự đánh giá + xem đánh giá của quản lý)
-export function TeacherCompetencyProfile({ teacherId, orgId }: { teacherId: string | null; orgId: string | null }) {
+/** Hồ sơ năng lực của giáo viên (chuẩn 19/12): 3 tab — Tự đánh giá (Lưu nháp · Nộp ở góc phải hàng tab) · Đánh giá của nhà trường ·
+ *  Minh chứng (minh chứng, chứng chỉ, mức đạt qua đào tạo, chương trình đáp ứng, lịch sử, tiến bộ). Chú thích vào ⓘ, không dòng mô tả. */
+type TCP = { teacherId: string | null; orgId: string | null }
+export function TeacherCompetencyProfile(p: TCP) {
+  return <FramedTabs {...p} tabs={[['Tự đánh giá', TcSelf], ['Đánh giá của nhà trường', TcManager], ['Minh chứng', TcEvidence]]} />
+}
+function TcSelf({ teacherId, orgId }: TCP) {
   const comps = useCompetencies('teacher')
   const year = schoolYear()
   const [mine, setMine] = useState<Partial<TA> | null>(null)
-  const [mgr, setMgr] = useState<TA | null>(null)
   const rounds = useOpenRounds(year)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   async function load() {
     if (!teacherId) return
-    const { data } = await supabase.from('teacher_assessments').select('*').eq('teacher_id', teacherId).eq('school_year', year)
-    const l = (data as TA[]) ?? []
-    setMine(l.find(x => x.kind === 'self') ?? { levels: {}, comment: '', status: 'draft' }); setMgr(l.find(x => x.kind === 'manager' && x.status === 'submitted') ?? null)
+    const { data } = await supabase.from('teacher_assessments').select('*').eq('teacher_id', teacherId).eq('school_year', year).eq('kind', 'self')
+    setMine(((data as TA[]) ?? [])[0] ?? { levels: {}, comment: '', status: 'draft' })
   }
   useEffect(() => { load() }, [teacherId])
   if (!teacherId) return <p className="sub">Tài khoản chưa liên kết hồ sơ nhà giáo.</p>
@@ -421,39 +426,55 @@ export function TeacherCompetencyProfile({ teacherId, orgId }: { teacherId: stri
     if (error) return setMsg([error.message, true])
     setMsg([submit ? 'Đã nộp bản tự đánh giá.' : 'Đã lưu nháp.', false]); load()
   }
-  return (
-    <>
-      {rounds.map(r => { const late = r.due_on < new Date().toISOString().slice(0, 10); return (
-        <div key={r.id} className={'panel roundbanner' + (late && !locked ? ' late' : '')}>
-          <b>{r.name}</b>
-          <span>Hạn nộp tự đánh giá {new Date(r.due_on).toLocaleDateString('vi-VN')} · mức yêu cầu: Mức {r.target_level} ({LV_NAME[r.target_level - 1]})
-            {locked ? ' · em đã nộp' : late ? ' · đã quá hạn, hãy nộp ngay' : ''}</span>
-          {r.note && <small className="sub">{r.note}</small>}
-        </div>) })}
-      <p className="sub">Năm học {year}. Tự đánh giá theo {comps.length} năng lực của nhà giáo STEM (mức như chuẩn nghề nghiệp: Chưa đạt / Đạt / Khá / Tốt). Minh chứng dưới đây hệ thống tự tổng hợp.</p>
-      <div className="panel"><h4 style={{ marginTop: 0 }}>Minh chứng</h4><Evidence teacherId={teacherId} /></div>
-      <div className="panel"><h4 style={{ marginTop: 0 }}>Chứng chỉ đào tạo</h4><Suspense fallback={<p className="sub">Đang tải…</p>}><TeacherCertList teacherId={teacherId} /></Suspense></div>
-      <div className="panel"><h4 style={{ marginTop: 0 }}>Mức đạt qua đào tạo</h4><TrainingLevels teacherId={teacherId} comps={comps} /></div>
-      <div className="panel"><h4 style={{ marginTop: 0 }}>Chương trình giáo dục đáp ứng</h4><EduProgramsMet teacherId={teacherId} comps={comps} /></div>
-      <div className="panel"><h4 style={{ marginTop: 0 }}>Lịch sử đào tạo</h4><TrainingHistory teacherId={teacherId} comps={comps} /></div>
-      <div className="panel"><h4 style={{ marginTop: 0 }}>Tiến bộ qua các năm</h4><TrainingProgress teacherId={teacherId} comps={comps} /></div>
-      {msg && <p className={msg[1] ? 'msg' : 'sub'}><b>{msg[0]}</b></p>}
-      <div className="panel">
-        <div className="bar"><h3 style={{ margin: 0 }}>Tự đánh giá {locked && <span className="plbadge ok">Đã nộp</span>}</h3></div>
-        <AssessForm comps={comps} value={mine.levels ?? {}} disabled={locked} onChange={v => setMine({ ...mine, levels: v })} />
-        <label className="field"><span>Tự nhận xét, nhu cầu bồi dưỡng</span>
-          <textarea rows={3} disabled={locked} value={mine.comment ?? ''} onChange={e => setMine({ ...mine, comment: e.target.value })} /></label>
-        {!locked && <div className="formactions"><button onClick={() => save(false)}>Lưu nháp</button> <button className="primary" onClick={() => save(true)}>Nộp</button></div>}
-      </div>
-      <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Đánh giá của nhà trường</h3>
-        {mgr ? <>
-          <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
-          {mgr.comment && <p><b>Nhận xét:</b> {mgr.comment}</p>}{mgr.plan && <p><b>Kế hoạch bồi dưỡng:</b> {mgr.plan}</p>}
-        </> : <p className="sub">Nhà trường chưa đánh giá năm học này.</p>}
-      </div>
-    </>
-  )
+  return <div className="tcbody tlstack">
+    <HeadAction><InfoTip bare>Năm học {year}. Tự đánh giá theo {comps.length} năng lực của nhà giáo STEM (mức như chuẩn nghề nghiệp: Chưa đạt / Đạt / Khá / Tốt). Minh chứng ở tab Minh chứng do hệ thống tự tổng hợp.</InfoTip>
+      {locked ? <span className="pill good">Đã nộp</span> : <><button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Nộp</button></>}</HeadAction>
+    {rounds.map(r => { const late = r.due_on < new Date().toISOString().slice(0, 10); return (
+      <div key={r.id} className={'panel roundbanner' + (late && !locked ? ' late' : '')}>
+        <b>{r.name}</b>
+        <span>Hạn nộp tự đánh giá {new Date(r.due_on).toLocaleDateString('vi-VN')} · mức yêu cầu: Mức {r.target_level} ({LV_NAME[r.target_level - 1]})
+          {locked ? ' · em đã nộp' : late ? ' · đã quá hạn, hãy nộp ngay' : ''}</span>
+        {r.note && <small className="sub">{r.note}</small>}
+      </div>) })}
+    {msg && <p className={msg[1] ? 'msg' : 'sub'} role={msg[1] ? 'alert' : 'status'}><b>{msg[0]}</b></p>}
+    <section className="panel pdcard tlstack">
+      <AssessForm comps={comps} value={mine.levels ?? {}} disabled={locked} onChange={v => setMine({ ...mine, levels: v })} />
+      <label className="field"><span>Tự nhận xét, nhu cầu bồi dưỡng</span>
+        <textarea rows={3} disabled={locked} value={mine.comment ?? ''} onChange={e => setMine({ ...mine, comment: e.target.value })} /></label>
+    </section>
+  </div>
+}
+function TcManager({ teacherId }: TCP) {
+  const comps = useCompetencies('teacher')
+  const year = schoolYear()
+  const [mgr, setMgr] = useState<TA | null | undefined>(undefined)
+  useEffect(() => {
+    if (!teacherId) return
+    supabase.from('teacher_assessments').select('*').eq('teacher_id', teacherId).eq('school_year', year).eq('kind', 'manager').eq('status', 'submitted')
+      .then(({ data }) => setMgr(((data as TA[]) ?? [])[0] ?? null))
+  }, [teacherId])
+  if (!teacherId) return <p className="sub">Tài khoản chưa liên kết hồ sơ nhà giáo.</p>
+  if (mgr === undefined) return <p className="sub">Đang tải…</p>
+  return <div className="tcbody">{mgr ? <section className="panel pdcard tlstack">
+    <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
+    {mgr.comment && <p><b>Nhận xét:</b> {mgr.comment}</p>}{mgr.plan && <p><b>Kế hoạch bồi dưỡng:</b> {mgr.plan}</p>}
+  </section> : <p className="sub">Nhà trường chưa đánh giá năm học {year}.</p>}</div>
+}
+function TcEvidence({ teacherId }: TCP) {
+  const comps = useCompetencies('teacher')
+  if (!teacherId) return <p className="sub">Tài khoản chưa liên kết hồ sơ nhà giáo.</p>
+  return <div className="tcbody pdgrid">
+    <div className="tlstack">
+      <section className="panel pdcard"><h4>Minh chứng</h4><Evidence teacherId={teacherId} /></section>
+      <section className="panel pdcard"><h4>Mức đạt qua đào tạo</h4><TrainingLevels teacherId={teacherId} comps={comps} /></section>
+      <section className="panel pdcard"><h4>Lịch sử đào tạo</h4><TrainingHistory teacherId={teacherId} comps={comps} /></section>
+      <section className="panel pdcard"><h4>Tiến bộ qua các năm</h4><TrainingProgress teacherId={teacherId} comps={comps} /></section>
+    </div>
+    <div className="tlstack">
+      <section className="panel pdcard"><h4>Chứng chỉ đào tạo</h4><Suspense fallback={<p className="sub">Đang tải…</p>}><TeacherCertList teacherId={teacherId} /></Suspense></section>
+      <section className="panel pdcard"><h4>Chương trình giáo dục đáp ứng</h4><EduProgramsMet teacherId={teacherId} comps={comps} /></section>
+    </div>
+  </div>
 }
 
 // Quản trị trường: Đánh giá năng lực GV (danh sách → trang riêng của từng người). Quản trị nền tảng / Sở: chỉ xem.

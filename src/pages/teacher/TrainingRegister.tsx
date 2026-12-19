@@ -1,5 +1,6 @@
 // Cổng giáo viên › Đăng ký đào tạo (098). GV xem kế hoạch đang mở đăng ký của trường, chọn nội dung muốn học,
 // đề nghị miễn nội dung đã đạt ở kế hoạch trước. Hệ thống kiểm tra hạn, tiên quyết, chỉ tiêu, trùng lịch trước khi gửi.
+import { StatCards } from '../../components/StatCards'
 import { InfoTip } from '../../components/InfoTip'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -71,16 +72,16 @@ export function TeacherTrainingRegister({ teacherId }: TProps) {
     load()
   }
   return <>
-    <div style={{ display: 'flex', justifyContent: 'flex-end' }}><InfoTip left>Chọn nội dung muốn học rồi gửi đăng ký. Đợt cần duyệt: trường hoặc đơn vị tổ chức duyệt hoặc không duyệt (kèm lý do), bạn nhận thông báo ở chuông.
-      Đợt không cần duyệt: gửi đăng ký là có tên tham gia ngay.</InfoTip></div>
-    <div className="cards">
-      <div className="card"><strong>{n(r => isOpen(r) && !r.enrolled && !waiting(r))}</strong><span>Đang mở, chưa đăng ký</span></div>
-      <div className="card"><strong>{n(waiting)}</strong><span>Chờ duyệt / danh sách chờ</span></div>
-      <div className="card"><strong>{n(r => r.enrolled)}</strong><span>Có tên tham gia</span></div>
-    </div>
+    <StatCards items={[
+      { icon: 'calendar', value: n(r => isOpen(r) && !r.enrolled && !waiting(r)), label: 'Đang mở, chưa đăng ký' },
+      { icon: 'clock', tone: n(waiting) ? 'warn' : '', value: n(waiting), label: 'Chờ duyệt / danh sách chờ' },
+      { icon: 'check', tone: 'good', value: n(r => r.enrolled), label: 'Có tên tham gia' },
+    ]} />
     {ok && <p className="sub" role="status"><b>{ok}</b></p>}
     {err && <p className="msg" role="alert">{err}</p>}
     <DataTable<Row> id="teacher-training-register" fit noun="đợt" rows={rows} rowKey={r => r.plan_id}
+      right={<InfoTip bare>Chọn nội dung muốn học rồi gửi đăng ký. Đợt cần duyệt: trường hoặc đơn vị tổ chức duyệt hoặc không duyệt (kèm lý do), bạn nhận thông báo ở chuông.
+      Đợt không cần duyệt: gửi đăng ký là có tên tham gia ngay.</InfoTip>}
       onRow={r => { if (isOpen(r) && !r.enrolled) { setOk(''); setOpen(r.plan_id) } }}
       rowMenu={r => { const can = isOpen(r) && !r.enrolled
         return can ? [waiting(r) ? { label: 'Sửa đăng ký', onClick: () => { setOk(''); setOpen(r.plan_id) } } : { label: r.reg_status ? 'Đăng ký lại' : 'Đăng ký', onClick: () => { setOk(''); setOpen(r.plan_id) } },
@@ -155,12 +156,12 @@ function RegisterView({ r, onBack, onDone }: { r: Row; onBack: () => void; onDon
     actions={full.length ? <button type="button" className="primary" disabled={busy || blocked} onClick={() => send(true)}>{r.reg_status === 'waitlist' ? 'Lưu đăng ký chờ' : 'Gửi đăng ký chờ'}</button>
       : <button type="button" className="primary" disabled={busy || blocked} onClick={() => send()}>{r.reg_status === 'pending' ? 'Lưu đăng ký' : 'Gửi đăng ký'}</button>}>
     {err && <p className="msg">{err}</p>}
-    {chk && chk.errors.length > 0 && <div className="panel" role="alert" style={{ display: 'grid', gap: 4 }}><b>Chưa đăng ký được</b>
+    {chk && chk.errors.length > 0 && <div className="panel pdcard tlstack" role="alert"><b>Chưa đăng ký được</b>
       {chk.errors.map((e, k) => <span key={k} className="warnline">{e}</span>)}</div>}
-    {chk && !chk.errors.length && full.length > 0 && <div className="panel" role="alert" style={{ display: 'grid', gap: 4 }}><b>{full.join('. ')}</b>
+    {chk && !chk.errors.length && full.length > 0 && <div className="panel pdcard tlstack" role="alert"><b>{full.join('. ')}</b>
       <span className="sub">{r.reg_status === 'waitlist' ? `Bạn đang ở danh sách chờ${r.wait_pos ? `, thứ ${r.wait_pos}` : ''}.` : 'Bạn vẫn có thể gửi đăng ký chờ.'} Khi có người huỷ hoặc không được nhận, đơn vị tổ chức nhận người trong danh sách chờ theo thứ tự và bạn sẽ nhận thông báo.</span></div>}
-    <section className="panel" style={{ display: 'grid', gap: 12 }}>
-      <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nội dung muốn học</h3>
+    <section className="panel pdcard tlstack">
+      <div className="bar flat"><h3>Nội dung muốn học</h3>
         <small className="sub">{learn.length}/{units?.length ?? 0} nội dung · {num(hours)} giờ{exempt.length ? ` · đề nghị miễn ${exempt.length}` : ''}</small></div>
       {!units ? <p className="sub">Đang tải…</p> : <div className="tpunittree">
         {groups.map(([g, us]) => <fieldset key={g}>
@@ -175,7 +176,7 @@ function RegisterView({ r, onBack, onDone }: { r: Row; onBack: () => void; onDon
         </fieldset>)}
         {!units.length && <small className="sub">Kế hoạch chưa có nội dung.</small>}
       </div>}
-      {chk && chk.warnings.length > 0 && <div style={{ display: 'grid', gap: 2 }}><b>Lưu ý trùng lịch</b>
+      {chk && chk.warnings.length > 0 && <div className="tlstack"><b>Lưu ý trùng lịch</b>
         {chk.warnings.map((w, k) => <small key={k} className="warnline">{w}</small>)}
         <small className="sub">Vẫn gửi được; trường sẽ thấy các lưu ý này khi xét.</small></div>}
       <label className="field"><span>Ghi chú cho trường</span><textarea rows={2} maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Em muốn học phần Robotics để dạy CLB" /></label>

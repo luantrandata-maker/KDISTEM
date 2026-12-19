@@ -7,6 +7,7 @@ import { fetchAll, supabase } from '../../lib/supabase'
 import { DataTable, type Col } from '../../components/DataTable'
 import { SplitPane, SpInfo, SpSection } from '../../components/SplitPane'
 import { askPlanOpen } from './openTarget'
+import { myOrgId } from '../../lib/org'
 import { ORG_ST2, modeOf, type PtOrg, type RecMode } from './PlanTeachers'
 
 type Plan = { id: string; plan_code: string | null; name: string; year_name: string | null; starts_on: string | null; ends_on: string | null; record_mode: RecMode | null; status: string }
@@ -120,5 +121,70 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
       left={nWait > 0 || onlyWait ? <button type="button" className={'tdd pcquick' + (onlyWait ? ' on' : '')} aria-pressed={onlyWait} onClick={() => setOnly(!onlyWait)}>Chờ duyệt · {nWait}</button> : undefined}
       pane={pane || null} paneCols={['org', 'plan', 'st']} selKey={open}
       empty={orgs === null ? 'Đang tải…' : onlyWait ? 'Không có danh sách chờ duyệt.' : 'Chưa có đợt nào gán trường.'} />
+  </>
+}
+
+/** Trường › Tổ chức đào tạo › Giáo viên tham gia (18/12): giáo viên của trường ở mọi đợt, mỗi dòng giáo viên × đợt.
+ *  Đợt KDI / Sở giao: training_monitor_teachers (113; danh sách ghi danh nằm ở đơn vị mở đợt nên trường không đọc thẳng được);
+ *  đợt trường tự mở: training_enrollments (đọc được). Kết quả Đạt · Chưa đạt · Chờ kết luận; chưa có kết quả thì theo ngày của đợt.
+ *  Chọn / thêm giáo viên vẫn làm trong đợt (Đợt đào tạo › Được giao); "Mở đợt ›" sang đúng đợt. */
+type SRow = { key: string; plan_id: string; teacher_id: string; name: string; subject: string | null; plan: Plan | undefined; res: string; cert: boolean }
+const RES: Record<string, [string, string]> = { pass: ['Đạt', 'good'], fail: ['Chưa đạt', 'bad'], pending: ['Chờ kết luận', 'warn'], learning: ['Đang học', 'inactive'], wait: ['Chưa bắt đầu', 'inactive'] }
+export function SchoolParticipantsPage({ go }: { go?: (page: string) => void }) {
+  const [rows, setRows] = useState<SRow[] | null>(null)
+  const [org, setOrg] = useState('')
+  const [err, setErr] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  useEffect(() => {
+    let off = false
+    ;(async () => {
+      const me = await myOrgId()
+      const [m, e, t] = await Promise.all([
+        supabase.rpc('training_monitor_teachers', { p_org: me, p_year: null }),
+        fetchAll(() => supabase.from('training_enrollments').select('plan_id, teacher_id, teachers!inner(org_id)').eq('teachers.org_id', me) as any),
+        fetchAll(() => supabase.from('teachers').select('id, full_name, subject').eq('org_id', me) as any),
+      ])
+      const tm = new Map(((t.data ?? []) as { id: string; full_name: string; subject: string | null }[]).map(x => [x.id, x]))
+      const got = new Map<string, { plan_id: string; teacher_id: string; result: string | null; cert: boolean }>()
+      for (const x of (m.data ?? []) as { plan_id: string; teacher_id: string; result: string | null; cert: boolean }[]) got.set(x.plan_id + ':' + x.teacher_id, x)
+      for (const x of (e.data ?? []) as { plan_id: string; teacher_id: string }[]) if (!got.has(x.plan_id + ':' + x.teacher_id)) got.set(x.plan_id + ':' + x.teacher_id, { ...x, result: null, cert: false })
+      const pids = [...new Set([...got.values()].map(x => x.plan_id))]
+      const [p, r] = await Promise.all([
+        pids.length ? supabase.from('training_plans').select('id, plan_code, name, year_name, starts_on, ends_on, record_mode, status').in('id', pids) : { data: [], error: null },
+        pids.length ? fetchAll(() => supabase.from('training_results').select('plan_id, teacher_id, result').in('plan_id', pids) as any) : { data: [], error: null },
+      ])
+      if (off) return
+      const pm = new Map(((p.data ?? []) as Plan[]).map(x => [x.id, x]))
+      const rm = new Map(((r.data ?? []) as { plan_id: string; teacher_id: string; result: string | null }[]).map(x => [x.plan_id + ':' + x.teacher_id, x.result]))
+      const today = new Date().toISOString().slice(0, 10)
+      setOrg(me); setErr(m.error?.message ?? e.error?.message ?? '')
+      setRows([...got.entries()].map(([key, x]) => { const plan = pm.get(x.plan_id), res0 = x.result ?? rm.get(key)
+        const res = res0 && RES[res0] ? res0 : plan?.ends_on && plan.ends_on < today ? 'pending' : plan?.starts_on && plan.starts_on > today ? 'wait' : 'learning'
+        const tt = tm.get(x.teacher_id)
+        return { key, plan_id: x.plan_id, teacher_id: x.teacher_id, name: tt?.full_name ?? '…', subject: tt?.subject ?? null, plan, res, cert: x.cert } })
+        .sort((a, b) => (b.plan?.starts_on ?? '').localeCompare(a.plan?.starts_on ?? '') || a.name.localeCompare(b.name, 'vi')))
+    })()
+    return () => { off = true }
+  }, [])
+  const cur = open ? rows?.find(r => r.key === open) : undefined
+  const cols: Col<SRow>[] = [
+    { key: 'gv', label: 'Giáo viên', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },
+    { key: 'sub', label: 'Môn', text: r => r.subject ?? '', cell: r => r.subject || '—' },
+    { key: 'plan', label: 'Đợt', text: r => r.plan?.name ?? '', cell: r => <span title={r.plan ? `${vn(r.plan.starts_on)} – ${vn(r.plan.ends_on)}` : undefined}>{r.plan?.name ?? '—'}</span> },
+    { key: 'y', label: 'Năm học', text: r => r.plan?.year_name ?? '', cell: r => r.plan?.year_name ?? '—' },
+    { key: 'res', label: 'Kết quả', text: r => RES[r.res][0], vfirst: ['Đạt', 'Chưa đạt', 'Chờ kết luận', 'Đang học', 'Chưa bắt đầu'],
+      cell: r => <span className={'pill ' + RES[r.res][1]}>{RES[r.res][0]}</span> },
+    { key: 'cert', label: 'Chứng nhận', text: r => r.cert ? 'Có' : 'Chưa', cell: r => r.cert ? '✓' : '—' },
+  ]
+  const pane = cur && <SplitPane title={cur.name} extra={<span className={'pill ' + RES[cur.res][1]}>{RES[cur.res][0]}</span>} onClose={() => setOpen(null)}
+    actions={go && <button type="button" onClick={() => { askPlanOpen({ plan: cur.plan_id, org }); go('Kế hoạch đào tạo') }}>Mở đợt ›</button>}>
+    <SpInfo items={[['Môn', cur.subject || '—'], ['Đợt', cur.plan?.name ?? '—'], ['Năm học', cur.plan?.year_name ?? '—'],
+      ['Thời gian', cur.plan ? `${vn(cur.plan.starts_on)} – ${vn(cur.plan.ends_on)}` : '—'], ['Chứng nhận', cur.cert ? 'Đã cấp' : 'Chưa cấp']]} />
+  </SplitPane>
+  return <>
+    {err && <p className="msg" role="alert">{errText(err)}</p>}
+    <DataTable fit id="truong-gv-dt" rows={rows ?? []} rowKey={r => r.key} cols={cols} noun="lượt" onRow={r => setOpen(r.key)}
+      pane={pane || undefined} paneCols={['gv', 'res']} selKey={open ?? undefined}
+      empty={rows === null ? 'Đang tải…' : 'Chưa có giáo viên nào của trường tham gia đợt đào tạo.'} />
   </>
 }

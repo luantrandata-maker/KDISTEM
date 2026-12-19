@@ -5868,4 +5868,19 @@ main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{paddi
 /* Đáp ứng chương trình (18/12): ô "Lớp tối đa / GV" nằm trên hàng công cụ của bảng, cao 32 */
 .main[data-ui="std"] .rdper{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:calc(13px * var(--fz,1))}
 .main[data-ui="std"] .rdper input{width:56px;height:calc(32px * var(--fz,1))}
-.main[data-ui="std"] .dash-fltend{margin-left:auto}
+/* PH2 cổng giáo viên (19/12): Đào tạo của tôi, Đăng ký, Hồ sơ năng lực — thay style viết tay */
+.main[data-ui="std"] .tlstack{display:grid;gap:12px;min-width:0}
+.main[data-ui="std"] .bar.flat{margin:0}
+.main[data-ui="std"] .bar.flat h3,.main[data-ui="std"] .tlstack>h3,.main[data-ui="std"] .tlstack>h4,.main[data-ui="std"] .panel>h4:first-child{margin:0}
+.main[data-ui="std"] .prewrap{white-space:pre-wrap}
+.main[data-ui="std"] .tllist{margin:0;padding-left:18px}
+.main[data-ui="std"] .tlname{min-width:0}
+.main[data-ui="std"] .tlstem{margin:0 0 8px}
+.main[data-ui="std"] .tlexp{margin:8px 0 0}
+.main[data-ui="std"] .tlok{color:var(--ok-fg)}
+.main[data-ui="std"] .tlres{margin-top:12px}
+.main[data-ui="std"] .tlscore{text-align:center;justify-items:center;display:grid;gap:8px}
+.main[data-ui="std"] .tlbig{font-size:calc(36px * var(--fz,1))}
+.main[data-ui="std"] .tlend{display:flex;justify-content:flex-end}
+.main[data-ui="std"] .ckbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.main[data-ui="std"] .ckcode{width:110px;letter-spacing:4px;font-size:calc(18px * var(--fz,1))}

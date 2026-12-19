@@ -35,7 +35,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     // 5 phân hệ nghiệp vụ theo file rà soát menu (16/10, "Menu_STEM_ra_soat_chinh_sua.xlsx")
     { title: '1. Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     // Phân hệ 2 (chốt 18/12, theo khuôn PH1): một nhóm, 5 mục; mỗi mục một hàng tab (App.tsx). Khoá cũ "Kế hoạch & lịch đào tạo" hiện tên Tổ chức đào tạo
-    { title: '2. Đào tạo & đánh giá năng lực nhà giáo', items: ['Chương trình đào tạo', 'Học liệu đào tạo', 'Kế hoạch & lịch đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực nhà giáo'] },
+    { title: '2. Đào tạo & đánh giá năng lực nhà giáo', items: ['Tổng quan đào tạo', 'Chương trình đào tạo', 'Học liệu đào tạo', 'Kế hoạch & lịch đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực nhà giáo'] },
     { section: '3. Vật tư, thiết bị dạy & học', title: '3.1. Thiết bị, vật tư & kho', items: ['Thiết bị & vật tư', 'Kho & tồn kho', 'Mua hàng & đề xuất vật tư', 'Cấp phát & bàn giao', 'Kiểm kê', 'Vận chuyển vật tư', 'Bảo hành & bảo trì thiết bị'] },
     { section: '3. Vật tư, thiết bị dạy & học', title: '3.2. Phòng STEM & cơ sở vật chất', items: ['Tòa nhà, tầng & tiết học', 'Phòng STEM & lịch phòng', 'Hiệu quả sử dụng phòng STEM'] },
     { section: '4. Vận hành giảng dạy & đánh giá người học', title: '4.1. Nhà giáo, người học & lớp học', items: ['Cơ sở giáo dục', 'Nhà giáo & trợ giảng', 'Phân công giảng dạy', 'Người học', 'Công cụ người học & phụ huynh'] },
@@ -56,7 +56,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Tổng quan', items: ['Dashboard Trường', 'Hồ sơ Trường học', 'Hộp phê duyệt', 'Trợ lý AI'] },
     { title: 'Nhân sự & lớp học', items: ['Giáo viên', 'Phân công giảng dạy', 'Lớp học', 'Học sinh', 'Phụ huynh'] },
     // Chốt 18/12: cùng khuôn KDI, 5 mục; Kết quả & chứng chỉ, Giám sát đào tạo thành tab (ORG_TAB trong App.tsx)
-    { title: 'Đào tạo & đánh giá năng lực nhà giáo', items: ['Chương trình đào tạo', 'Học liệu đào tạo', 'Kế hoạch đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực GV'] },
+    { title: 'Đào tạo & đánh giá năng lực nhà giáo', items: ['Tổng quan đào tạo', 'Chương trình đào tạo', 'Học liệu đào tạo', 'Kế hoạch đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực GV'] },
     { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Phòng & thiết bị STEM', items: ['Quản lý Phòng STEM', 'Quản lý Thiết bị', 'Vật tư tiêu hao', 'Đề xuất mua vật tư', 'Vận chuyển vật tư', 'Kiểm kê', 'Bảo hành thiết bị'] },
     { title: 'Dự án & cuộc thi', items: ['Dự án STEM', 'Cuộc thi'] },
@@ -84,7 +84,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Điều hành & báo cáo', items: ['Chỉ số STEM', 'So sánh trường / địa bàn', 'KPI & Xếp hạng Xã/Phường', 'Cảnh báo & trường cần chú ý', 'Giao chỉ tiêu', 'Bộ chỉ số', 'Sự kiện', 'Khảo sát', 'Báo cáo Bộ GD&ĐT', 'Điều hành & Cấu hình'] },
     { title: 'Dự án & cuộc thi', items: ['Cuộc thi', 'Dự án STEM', 'Chấm thi'] },
     // Chốt 18/12: 4 mục, không có Học liệu
-    { title: 'Đào tạo & đánh giá năng lực nhà giáo', items: ['Chương trình đào tạo', 'Kế hoạch đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực nhà giáo'] },
+    { title: 'Đào tạo & đánh giá năng lực nhà giáo', items: ['Tổng quan đào tạo', 'Chương trình đào tạo', 'Kế hoạch đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực nhà giáo'] },
     { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Phòng & thiết bị STEM', items: ['Hiệu quả Phòng STEM', 'Phòng STEM & lịch phòng', 'Thiết bị & kho'] },
     { title: 'Giảng dạy', items: ['Dashboard điểm danh'] },
@@ -131,7 +131,7 @@ export const MODULE_OF: Record<string, string> = {
   'Kho học liệu dùng chung': 'library', 'Phát hành học liệu': 'library', 'Định mức vật tư': 'library', 'Bài giảng': 'library',
   'Hộp phê duyệt': 'approvals', 'Quy trình phê duyệt': 'roles', 'Đề xuất mua gói': 'packages',
   'Buổi dạy & điểm danh': 'timetable', 'Dashboard điểm danh': 'timetable', 'Ngày nghỉ & lễ': 'periods',
-  'Đánh giá năng lực GV': 'training', 'Giám sát đào tạo': 'training', 'Báo cáo đào tạo': 'training', 'Năng lực học sinh': 'students',
+  'Đánh giá năng lực GV': 'training', 'Giám sát đào tạo': 'training', 'Báo cáo đào tạo': 'training', 'Tổng quan đào tạo': 'training', 'Năng lực học sinh': 'students',
 }
 // Vai trò → giao diện: lưu ở cột roles.portal (vai trò hệ thống và vai trò tuỳ chỉnh của trường).
 

@@ -46,7 +46,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (19/12, 239) Chốt bắt buộc ghi theo **danh sách**: đợt / trường không chuyển sang số lượng nữa (trigger + `training_plan_org_update`); bản đang ghi số lượng giữ nguyên, chỉ còn nút đổi về danh sách.
 - [x] (18/12) Bỏ tab Đáp ứng chương trình giáo dục (`edu_program_readiness`, 124: chương trình giáo dục kiểu cũ, còn tính đạt qua mức năng lực) ở KDI, trường, Sở; chỉ giữ tab theo loại chương trình (`program_readiness`, 227). Hàm SQL cũ để lại, không còn màn nào gọi.
 - [x] (18/12) Bỏ màn Dự tính GV cho một trường (`Staffing.tsx`, 137, chương trình giáo dục kiểu cũ).
-- [ ] Đề xuất mua gói (`PackageOrders`) hiện chỉ lập cho gói STEM, chưa chọn được gói đào tạo.
+- [x] (19/12, 241) Đề xuất mua gói chọn được Gói STEM | Gói đào tạo (danh mục `training_package_catalog`, số lượng = số giáo viên); KDI xử lý đơn chung như gói STEM. Chưa tự gán gói đào tạo khi KDI ghi Đã giao.
 - [x] (18/12) Menu KDI phân hệ 2 theo khuôn PH1, chỉ một nút ⋮ (Danh mục năng lực ở tab Mô-đun): một nhóm, 5 mục — **Chương trình đào tạo** (Mô-đun · Gói đào tạo · Trường áp dụng; ⋮ Danh mục năng lực ở tab Mô-đun) · **Học liệu đào tạo** (Bài học · Đề kiểm tra · Ngân hàng câu hỏi) · **Tổ chức đào tạo** (Đợt đào tạo, nút "Giảng viên" · Lịch đào tạo · Giáo viên tham gia · Đánh giá và kết quả, nút "Chứng nhận", "Mẫu chứng nhận") · **Báo cáo đào tạo** (Tổng hợp · Đáp ứng chương trình · Kết quả bài kiểm tra) · **Đánh giá năng lực nhà giáo** (giữ nguyên). Màn phụ mở bằng nút chữ (`side` / `WithSide` trong App.tsx). Bỏ khỏi giao diện KDI: Đề luyện cho GV, khuôn học liệu 27/10, Giám sát (trùng Tổng hợp + Giáo viên tham gia; còn ở cổng trường, Sở), Dự tính GV. Trang cũ thành tab qua `PLATFORM_TAB`. Cổng giáo viên "Đào tạo của tôi" đã có (13/12).
 - [x] (19/12, 238) Tổng hợp báo cáo đào tạo xem theo Tỉnh · Đơn vị quản lý (Sở / Phòng trực tiếp của trường) · Xã / phường, có lọc và mức hài lòng.
 - [x] (18/12) Menu đào tạo của trường (5 mục) và Sở (4 mục) theo khung KDI: Kết quả & chứng chỉ thành tab Đánh giá và kết quả (Chứng nhận mở bằng nút), Giám sát + Đáp ứng chương trình thành tab của Báo cáo đào tạo, bỏ Lớp học ảo; Học liệu đào tạo của trường chỉ còn Bài học (chỉ xem, bài của gói trường đang dùng). Link cũ: `ORG_TAB` trong App.tsx.
@@ -55,6 +55,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (18/12) Tổng quan đào tạo (mục đầu nhóm PH2 ở KDI, Sở, trường; `training/Overview.tsx`): ô số, đợt đang triển khai, giáo viên đạt chuẩn, việc cần làm.
 - [x] (18/12, 238) Báo cáo › Tổng hợp: xem theo Xã / phường (`organizations.ward`), lọc Xã / phường, mức hài lòng (phiếu đánh giá sau khoá 114) ở ô số, theo đợt, theo trường, Excel.
 - [x] (19/12, 240) Năng lực › Tiêu chí: `training_competency_codes.comp_key` (một năng lực / tiêu chí, không ghi mức); Danh mục năng lực có cây 5 năng lực + Chưa ghép, nhập Excel có cột Năng lực; mô-đun có cột Năng lực; gói đào tạo gợi ý năng lực đích từ tiêu chí của mô-đun (người soạn vẫn chọn).
+- [x] (19/12) Báo cáo đào tạo › Theo năng lực (KDI, Sở, trường): gói, mức cần đạt, đợt, lượt GV, Đạt, tiêu chí, mô-đun theo từng năng lực.
 - [ ] Nhóm nội dung ghép các mã còn "Chưa ghép" (KDI › Chương trình đào tạo › Mô-đun › ⋮ › Danh mục năng lực).
 - Đã chốt 18/12: Đánh giá năng lực nhà giáo giữ như hiện tại; không xuất dữ liệu đào tạo theo QĐ 2768/QĐ-BGDĐT (từ điển dữ liệu ngành).
 
@@ -117,7 +118,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 ## Điện thoại (ghi ngày 16/12/2026, sau menu ngăn trượt)
 
-- [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Báo cáo đào tạo, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM; (19/12 đã đo lại ở 390px, không tràn: Báo cáo đào tạo, Tổng quan đào tạo, Tổ chức đào tạo của trường, Đào tạo của tôi); học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
+- [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM; (19/12 đã đo lại ở 390px, không tràn: Báo cáo đào tạo, Tổng quan đào tạo, Tổ chức đào tạo của trường, Đào tạo của tôi); học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
 - [ ] Lịch học của học sinh trên điện thoại: cột ngày quá hẹp, nên có dạng xem theo ngày.
 
 ## Tài khoản: đặt lại mật khẩu (ghi ngày 17/12/2026)

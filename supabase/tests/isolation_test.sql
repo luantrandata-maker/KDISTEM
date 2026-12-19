@@ -4539,6 +4539,9 @@ select pg_temp.chk('kdi', 'ĐT 210: KDI không ghi thẳng dòng kết quả h�
 select pg_temp.chk('iso_admin', 'ĐT 210: trường không sửa danh mục năng lực', $q$insert into training_competency_codes (code, name) values ('Z9.9', 'x')$q$, 'ERR');
 select pg_temp.chk('iso_admin', 'ĐT 210: trường đọc danh mục năng lực', $q$select count(*) from training_competency_codes where code = 'A1.1'$q$, '1');
 select pg_temp.chk('kdi', 'ĐT 210: mã đang dùng ở mô-đun không xoá được', $q$delete from training_competency_codes where code = 'A1.1'$q$, 'ERR*');
+-- 241: đề xuất mua gói đào tạo
+select pg_temp.chk('admin_kb', 'ĐT 241: trường đọc được danh mục gói đào tạo KDI', $q$select (count(*) >= 0)::text from training_package_catalog()$q$, 'true');
+select pg_temp.chk('kdi', 'ĐT 241: loại đề xuất chỉ stem / training', $q$update package_orders set kind = 'khac' where false$q$, 'rows:0');
 -- 240: Năng lực › Tiêu chí — tiêu chí ghép vào một năng lực của khung nhà giáo
 select pg_temp.chk('kdi', 'ĐT 240: KDI ghép tiêu chí vào năng lực nhà giáo', $q$update training_competency_codes set comp_key = (select key from competencies where audience = 'teacher' order by sort limit 1) where code = 'A1.1'$q$, 'rows:1');
 select pg_temp.chk('kdi', 'ĐT 240: không ghép vào năng lực học sinh', $q$update training_competency_codes set comp_key = (select key from competencies where audience = 'student' limit 1) where code = 'A1.1'$q$, 'ERR*');

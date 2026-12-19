@@ -6,6 +6,7 @@
 // • Chưa chọn gói: bảng So sánh gói (dòng = mô-đun, cột = gói của tab đang chọn).
 // PH2 · G4 mục 4: cổng Trường và Sở dùng cùng màn ở chế độ chỉ xem (`view`): chỉ gói Đang dùng, không hàng tab, không nút, không số phiên bản;
 //   bài chưa ban hành lần nào: tên mờ + "KDI đang soạn", không mở được. Sở: số trường chỉ tính trường thuộc Sở (RLS).
+import { askTrainOrder } from '../approvals/PackageOrders'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable, type Col, type TreeOut } from '../../components/DataTable'
@@ -191,7 +192,7 @@ export function TrainingPkgPage({ view, go, noMore }: { view?: 'school' | 'dept'
       <div className="pkgcardsrow"><div className={'pkgcards' + (curF ? ' mini' : '')}>
         {shown.map(f => <PkgCard key={f.fam} p={toCard(f)} color={color(f)} auto={auto(f)} selected={f.fam === curF?.fam} schools={schoolsTxt(f)}
           faded={!ro && f.state === 'off'} badge={view === 'school' && mine(f) ? 'Gói của trường' : undefined} dim={ro && !!using && !mine(f)}
-          act={view === 'school' && using && !mine(f) && go ? <button type="button" className="linkbtn" onClick={() => go('Đề xuất mua gói')}>Đề xuất mua gói ›</button> : undefined}
+          act={view === 'school' && using && !mine(f) && go ? <button type="button" className="linkbtn" onClick={() => { if (f.pub) askTrainOrder(f.pub.id); go('Đề xuất mua gói') }}>Đề xuất mua gói ›</button> : undefined}
           onOpen={() => setCur(f.fam === curF?.fam ? null : f.fam)} />)}
       </div></div>
       {curF ? <PkgDetail key={curF.fam + ':' + rk} f={curF} shownP={ro ? verOf(curF) : curF.draft ?? curF.head} color={color(curF)} admin={admin} ro={ro} units={units} lib={lib}

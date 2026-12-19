@@ -13,7 +13,7 @@ import { Icon } from '../../components/Icon'
 type Pkg = { id: string; org_id: string; code: string | null; name: string; tier: string; programs: string | null; grades: string | null
   topics: number | null; devices: number | null; sessions: number | null; catalog_active: boolean | null; list_price: number | null; description: string | null; source_package_id: string | null }
 type Topic = { id: string; seq: number; program: string | null; title: string; minutes: number | null; package_topic_sessions: { id: string; seq: number; title: string; minutes: number | null }[] }
-type Order = { id: string; org_id: string; name: string; tier: string; programs: string | null; grades: string | null; quantity: number; budget: number | null; note: string | null
+type Order = { kind?: 'stem' | 'training'; id: string; org_id: string; name: string; tier: string; programs: string | null; grades: string | null; quantity: number; budget: number | null; note: string | null
   status: string; created_at: string; catalog_package_id: string | null; fulfillment: string | null; kdi_note: string | null; quoted_value: number | null
   delivered_at: string | null; delivered_package_id: string | null; organizations: { name: string } | null }
 
@@ -250,7 +250,7 @@ export function PlatformOrders() {
           <tbody>
             {shown.map(o => <Fragment key={o.id}>
               <tr className={open === o.id ? 'selrow' : ''}>
-                <td><b>{o.name}</b><br /><small>{TIER[o.tier] ?? o.tier} · SL {o.quantity}{o.programs ? ' · ' + o.programs : ''}{o.grades ? ' · Khối ' + o.grades : ''}{o.budget ? ' · dự toán ' + money(o.budget) : ''}</small></td>
+                <td><b>{o.name}</b>{o.kind === 'training' && <> <span className="pill">Gói đào tạo</span></>}<br /><small>{o.kind === 'training' ? `${o.quantity} giáo viên` : `${TIER[o.tier] ?? o.tier} · SL ${o.quantity}`}{o.programs ? ' · ' + o.programs : ''}{o.grades ? ' · Khối ' + o.grades : ''}{o.budget ? ' · dự toán ' + money(o.budget) : ''}</small></td>
                 <td>{o.organizations?.name ?? '—'}<br /><small>{fmtTime(o.created_at)}</small></td>
                 <td>{o.catalog_package_id ? catName.get(o.catalog_package_id) ?? '—' : <small>Tự đề xuất</small>}</td>
                 <td>{APPROVAL[o.status] ? <span className={'plbadge ' + APPROVAL[o.status][1]}>{APPROVAL[o.status][0]}</span> : o.status}</td>

@@ -4539,6 +4539,10 @@ select pg_temp.chk('kdi', 'ĐT 210: KDI không ghi thẳng dòng kết quả h�
 select pg_temp.chk('iso_admin', 'ĐT 210: trường không sửa danh mục năng lực', $q$insert into training_competency_codes (code, name) values ('Z9.9', 'x')$q$, 'ERR');
 select pg_temp.chk('iso_admin', 'ĐT 210: trường đọc danh mục năng lực', $q$select count(*) from training_competency_codes where code = 'A1.1'$q$, '1');
 select pg_temp.chk('kdi', 'ĐT 210: mã đang dùng ở mô-đun không xoá được', $q$delete from training_competency_codes where code = 'A1.1'$q$, 'ERR*');
+-- 240: Năng lực › Tiêu chí — tiêu chí ghép vào một năng lực của khung nhà giáo
+select pg_temp.chk('kdi', 'ĐT 240: KDI ghép tiêu chí vào năng lực nhà giáo', $q$update training_competency_codes set comp_key = (select key from competencies where audience = 'teacher' order by sort limit 1) where code = 'A1.1'$q$, 'rows:1');
+select pg_temp.chk('kdi', 'ĐT 240: không ghép vào năng lực học sinh', $q$update training_competency_codes set comp_key = (select key from competencies where audience = 'student' limit 1) where code = 'A1.1'$q$, 'ERR*');
+select pg_temp.chk('iso_admin', 'ĐT 240: trường không ghép tiêu chí', $q$update training_competency_codes set comp_key = null where code = 'A1.1'$q$, 'rows:0');
 select pg_temp.chk('kdi', 'ĐT 210: kế hoạch cũ mặc định danh sách, tự tính', $q$select string_agg(distinct record_mode || ',' || result_source, ';') from training_plans where name <> 'ISO210 đợt'$q$, 'list,system');
 select pg_temp.chk('kdi', 'ĐT 210: KDI xoá kết quả của một trường', $q$select count(*) from (select training_plan_org_clear_results(plan, kb) from iso210) x$q$, '1');
 delete from training_unit_results where plan_id = (select plan from iso210);

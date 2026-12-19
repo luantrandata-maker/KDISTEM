@@ -2,6 +2,7 @@
 // • Chọn "Tất cả": ModuleTable — mỗi mô-đun một dòng (nội dung, giờ, tiêu chí năng lực, yêu cầu tối thiểu, liên kết), bấm dòng mở mô-đun.
 // • Chọn một mô-đun: ModuleHead — thông tin mô-đun + ✎ (form riêng, Huỷ · Lưu trên đầu), dưới là bảng nội dung của Units.tsx.
 // Tiêu chí chỉ ghi mã, rê chuột xem tên. Liên kết = số bộ kit (PH3) · số bài (PH1). Dữ liệu: cột của training_program_units (210).
+import { useCompetencies } from '../competency'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable } from '../../components/DataTable'
@@ -11,13 +12,13 @@ import { Icon } from '../../components/Icon'
 import type { TUnit } from './Units'
 
 export type MUnit = TUnit & { competency_codes?: string[]; min_req?: string | null; equipment_type_ids?: string[]; topic_ids?: string[] }
-export type Code = { code: string; name: string; grp: string | null; seq: number; active: boolean }
+export type Code = { code: string; name: string; grp: string | null; seq: number; active: boolean; comp_key: string | null }
 export type Refs = { codes: Code[]; kits: { id: string; name: string }[]; topics: { id: string; title: string; grade: number }[] }
 const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
 
 export function useCompetencyCodes(rk = 0) {
   const [codes, setCodes] = useState<Code[]>([])
-  useEffect(() => { supabase.from('training_competency_codes').select('code, name, grp, seq, active').order('seq').order('code').then(({ data }) => setCodes((data as Code[]) ?? [])) }, [rk])
+  useEffect(() => { supabase.from('training_competency_codes').select('code, name, grp, seq, active, comp_key').order('seq').order('code').then(({ data }) => setCodes((data as Code[]) ?? [])) }, [rk])
   return codes
 }
 export function useModuleRefs(on: boolean): Refs {
@@ -37,7 +38,18 @@ const linkText = (m: MUnit) => { const k = m.equipment_type_ids?.length ?? 0, t 
 const linkTip = (m: MUnit, r: Refs) => [...(m.equipment_type_ids ?? []).map(id => 'Bộ kit: ' + (r.kits.find(k => k.id === id)?.name ?? '…')),
   ...(m.topic_ids ?? []).map(id => { const t = r.topics.find(x => x.id === id); return t ? `Bài PH1: Khối ${t.grade} · ${t.title}` : 'Bài PH1: …' })].join('\n') || undefined
 function Chips({ codes, refs }: { codes?: string[]; refs: Refs }) {
-  return codes?.length ? <span className="mdchips">{codes.map(c => <span key={c} className="pill blue" title={refs.codes.find(x => x.code === c)?.name}>{c}</span>)}</span> : <>—</>
+  const comps = useCompetencies('teacher')
+  const tip = (c: string) => { const x = refs.codes.find(y => y.code === c); return x ? x.name + (x.comp_key ? `\nNăng lực: ${comps.find(k => k.key === x.comp_key)?.name ?? x.comp_key}` : '\nChưa ghép năng lực') : undefined }
+  return codes?.length ? <span className="mdchips">{codes.map(c => <span key={c} className="pill blue" title={tip(c)}>{c}</span>)}</span> : <>—</>
+}
+/** 240: năng lực (khung nhà giáo) mà các tiêu chí của mô-đun thuộc về, theo thứ tự khung */
+export function compsOfCodes(codes: string[] | null | undefined, all: Code[]) {
+  return [...new Set((codes ?? []).map(c => all.find(x => x.code === c)?.comp_key).filter(Boolean) as string[])]
+}
+function CompNames({ codes, refs }: { codes?: string[]; refs: Refs }) {
+  const comps = useCompetencies('teacher')
+  const ks = compsOfCodes(codes, refs.codes)
+  return ks.length ? <span title={ks.map(k => comps.find(c => c.key === k)?.name ?? k).join('\n')}>{comps.filter(c => ks.includes(c.key)).map(c => c.name).join(', ')}</span> : <>—</>
 }
 
 export function ModuleTable({ subjs, units, refs, onPick }: { subjs: MUnit[]; units: TUnit[]; refs: Refs; onPick: (id: string) => void }) {
@@ -46,6 +58,7 @@ export function ModuleTable({ subjs, units, refs, onPick }: { subjs: MUnit[]; un
       { key: 'n', label: 'Mô-đun', fixed: true, w: '30%', text: m => m.title, cell: m => <b title={m.title}>{m.title}</b> },
       { key: 'c', label: 'Nội dung', text: m => String(units.filter(u => u.parent_id === m.id).length), cell: m => units.filter(u => u.parent_id === m.id).length },
       { key: 'h', label: 'Giờ', text: m => String(hoursOf(m, units)), cell: m => num(hoursOf(m, units)) },
+      { key: 'nl', label: 'Năng lực', text: m => compsOfCodes(m.competency_codes, refs.codes).join(' '), values: m => compsOfCodes(m.competency_codes, refs.codes), cell: m => <CompNames codes={m.competency_codes} refs={refs} /> },
       { key: 'k', label: 'Tiêu chí năng lực', text: m => (m.competency_codes ?? []).join(' '), values: m => m.competency_codes ?? [], cell: m => <Chips codes={m.competency_codes} refs={refs} /> },
       { key: 'r', label: 'Yêu cầu tối thiểu', text: m => m.min_req ?? '', cell: m => <span title={m.min_req ?? undefined}>{m.min_req || '—'}</span> },
       { key: 'l', label: 'Liên kết', text: m => linkText(m), cell: m => <span title={linkTip(m, refs)}>{linkText(m)}</span> },

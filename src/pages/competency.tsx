@@ -249,12 +249,10 @@ function useTrainingHistory(teacherId: string) {
 
 export function TrainingHistory({ teacherId, comps, name }: { teacherId: string; comps: Comp[]; name?: string }) {
   const [rows, err] = useTrainingHistory(teacherId)
-  const [year, setYear] = useState('')
   if (!rows) return <p className="sub">Đang tải…</p>
   if (err) return <p className="msg">{err}</p>
   if (!rows.length) return <div className="panel"><p className="sub" style={{ margin: 0 }}>Chưa tham gia đợt đào tạo nào. Khi được ghi danh vào kế hoạch đào tạo, các đợt sẽ hiện ở đây cùng chuyên cần, kết quả và chứng chỉ.</p></div>
-  const years = [...new Set(rows.map(r => r.year_name).filter(Boolean) as string[])].sort().reverse()
-  const shown = rows.filter(r => !year || r.year_name === year)
+  const shown = rows
   const passed = shown.filter(r => r.result === 'pass')
   const hours = passed.reduce((a, r) => a + (r.hours ?? 0), 0)
   const certs = shown.filter(r => r.cert_valid).length
@@ -269,32 +267,27 @@ export function TrainingHistory({ teacherId, comps, name }: { teacherId: string;
         [dvn(r.starts_on), dvn(r.ends_on)].filter(Boolean).join(' – '), r.hours ?? '', r.att_pct ?? '', RES[r.result][0], r.total_score ?? '', r.grade ?? '',
         r.cert_code ?? '', dvn(r.cert_issued_on)]), 'Lịch sử đào tạo')
   }
+  // chuẩn 19/12: DataTable (lọc Năm học theo cột, chọn nhiều), Xuất Excel trên hàng công cụ; ô số tính trên mọi đợt
   return <>
-    <div className="bar">
-      <select value={year} onChange={e => setYear(e.target.value)} aria-label="Năm học"><option value="">Tất cả năm học</option>{years.map(y => <option key={y}>{y}</option>)}</select>
-      <span style={{ flex: 1 }} /><button type="button" onClick={excel}>Xuất Excel</button>
-    </div>
     <div className="evgrid histcards">
       <div><b>{shown.length}</b><small>Đợt đào tạo tham gia</small></div>
       <div><b>{passed.length}</b><small>Đạt · {shown.filter(r => r.result === 'fail').length} chưa đạt · {shown.filter(r => r.result === 'pending').length} chưa kết luận</small></div>
       <div><b>{hours.toLocaleString('vi-VN')}</b><small>Giờ bồi dưỡng (các đợt Đạt)</small></div>
       <div><b>{certs}</b><small>Chứng chỉ còn hiệu lực</small></div>
     </div>
-    <div className="wrap"><table className="libtable histtable">
-      <thead><tr><th>Năm học · đợt</th><th>Kế hoạch đào tạo</th><th>Chương trình · năng lực</th><th>Số giờ</th><th>Chuyên cần</th><th>Kết quả</th><th>Chứng chỉ</th></tr></thead>
-      <tbody>{shown.map(r => <tr key={r.plan_id}>
-        <td><b>{r.year_name ?? '—'}</b><br /><small className="sub">{TERM_NAME[r.term ?? 'other']}</small></td>
-        <td style={{ whiteSpace: 'normal' }}><b>{r.plan_name}</b>{r.closed && <> <span className="plbadge mute">Đã kết thúc</span></>}<br />
-          <small className="sub">{[r.plan_code, r.plan_org, [dvn(r.starts_on), dvn(r.ends_on)].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')}</small></td>
-        <td style={{ whiteSpace: 'normal' }}>{r.programs.map((g, i) => <div key={i}>{g.title}
-          {g.competencies.length > 0 && <small className="sub"><br />{g.competencies.map(c => compName(c) + (hLv(g, c) ? ` M${hLv(g, c)}` : '')).join(', ')}</small>}</div>)}
-          {!r.programs.length && <small className="sub">—</small>}</td>
-        <td>{r.hours ?? '—'}</td>
-        <td>{r.sessions ? <>{num(r.att_pct)}%<br /><small className="sub">{r.present}/{r.sessions - r.excused} buổi{r.excused ? ` · ${r.excused} có phép` : ''}</small></> : <small className="sub">chưa có buổi</small>}</td>
-        <td><span className={'plbadge ' + RES[r.result][1]}>{RES[r.result][0]}</span>{(r.total_score != null || r.grade) && <><br /><small className="sub">{[r.total_score != null ? num(r.total_score, 2) + ' điểm' : '', r.grade].filter(Boolean).join(' · ')}</small></>}</td>
-        <td>{r.cert_code ? <>{r.cert_code}<br /><small className="sub">{dvn(r.cert_issued_on)}{r.cert_status === 'revoked' ? ' · đã thu hồi' : r.cert_valid === false ? ' · hết hiệu lực' : ''}</small></> : <small className="sub">—</small>}</td>
-      </tr>)}</tbody>
-    </table></div>
+    <DataTable<Hist> id="lich-su-dao-tao" className="ttwrap" fitCols rows={rows} rowKey={r => r.plan_id} noun="đợt"
+      right={<button type="button" onClick={excel}>Xuất Excel</button>}
+      cols={[
+        { key: 'y', label: 'Năm học', text: r => r.year_name ?? 'Chưa ghi', cell: r => <span title={TERM_NAME[r.term ?? 'other']}>{r.year_name ?? '—'}</span> },
+        { key: 'n', label: 'Kế hoạch đào tạo', fixed: true, text: r => `${r.plan_name} ${r.plan_code ?? ''}`, cell: r => <span title={[r.plan_code, r.plan_org, [dvn(r.starts_on), dvn(r.ends_on)].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')}>
+          <b>{r.plan_name}</b>{r.closed && <> <span className="pill inactive">Đã kết thúc</span></>}</span> },
+        { key: 'p', label: 'Chương trình · năng lực', text: r => r.programs.map(g => g.title).join(' '), cell: r => r.programs.length ? <span title={r.programs.map(g => g.competencies.map(c => compName(c) + (hLv(g, c) ? ` M${hLv(g, c)}` : '')).join(', ')).filter(Boolean).join(' · ')}>{r.programs.map(g => g.title).join(', ')}</span> : '—' },
+        { key: 'h', label: 'Số giờ', num: true, text: r => String(r.hours ?? ''), cell: r => r.hours ?? '—' },
+        { key: 'a', label: 'Chuyên cần', num: true, text: r => String(r.att_pct ?? ''), cell: r => r.sessions ? <span title={`${r.present}/${r.sessions - r.excused} buổi${r.excused ? ` · ${r.excused} có phép` : ''}`}>{num(r.att_pct)}%</span> : <span className="sub">chưa có buổi</span> },
+        { key: 'r', label: 'Kết quả', text: r => RES[r.result][0], cell: r => <span className={'pill ' + (r.result === 'pass' ? 'good' : r.result === 'fail' ? 'bad' : 'warn')}
+          title={[r.total_score != null ? num(r.total_score, 2) + ' điểm' : '', r.grade].filter(Boolean).join(' · ') || undefined}>{RES[r.result][0]}</span> },
+        { key: 'c', label: 'Chứng chỉ', text: r => r.cert_code ?? '', cell: r => r.cert_code ? <span title={dvn(r.cert_issued_on) + (r.cert_status === 'revoked' ? ' · đã thu hồi' : r.cert_valid === false ? ' · hết hiệu lực' : '')}>{r.cert_code}</span> : '—' },
+      ]} />
   </>
 }
 

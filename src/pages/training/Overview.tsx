@@ -60,7 +60,9 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     return () => { off = true }
   }, [year])
 
-  const rows = useMemo(() => (rep ?? []).filter(r => r.year_name === year), [rep, year])
+  // Đợt chưa ghi năm học: lấy theo ngày bắt đầu; chưa có cả ngày thì tính vào mọi năm (không để mất đợt)
+  const yearOf = (r: Rep) => r.year_name ?? (r.starts_on ? currentYear(new Date(r.starts_on + 'T00:00:00')) : null)
+  const rows = useMemo(() => (rep ?? []).filter(r => { const y = yearOf(r); return y == null || y === year }), [rep, year])
   const planIds = new Set(rows.map(r => r.plan_id))
   const plans = useMemo(() => {
     const m = new Map<string, { id: string; name: string; starts: string | null; ends: string | null; closed: boolean; enrolled: number; passed: number; schools: number }>()
@@ -128,7 +130,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
         {running.length ? <BarRows max={Math.max(1, ...running.map(p => p.enrolled))} legend={[{ label: 'Đạt', color: GOOD }, { label: 'Chưa có kết quả', color: REST }]}
           rows={running.map(p => ({ key: p.id, label: p.name, onClick: open('plans'),
             parts: [{ v: p.passed, color: GOOD, title: 'Đạt' }, { v: Math.max(0, p.enrolled - p.passed), color: REST, title: 'Chưa có kết quả' }],
-            right: `${p.passed}/${p.enrolled}`, note: `${p.schools} trường · đến ${vn(p.ends)}` }))} />
+            right: `${p.passed}/${p.enrolled}`, note: `${p.schools} trường` + (p.ends ? ` · đến ${vn(p.ends)}` : '') }))} />
           : <p className="sub">Không có đợt đang triển khai trong năm học này.</p>}
       </DashCard>
       <DashCard title="Giáo viên đang dạy STEM" right={ready ? `${teachers.size} giáo viên` : ''} info="Trạng thái đạt chuẩn của giáo viên được phân công dạy chương trình STEM (năm học đang chọn), cùng cách tính với Phân phối và Đáp ứng chương trình. Dạy nhiều loại chương trình thì lấy trạng thái kém nhất. Bấm để mở Đáp ứng chương trình.">

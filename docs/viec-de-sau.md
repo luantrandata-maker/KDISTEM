@@ -43,7 +43,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (15/12, 222) Trường chưa có gói đào tạo chỉ xem tên mô-đun và bài; nội dung bài, tệp của bài khoá ở CSDL. Trường, Sở không còn chỗ tự soạn chương trình đào tạo, chỉ dùng gói KDI.
 - [x] (16/12, 224) Sau chạy thử PH1 → PH2: học liệu chủ đề chưa ban hành khoá ở CSDL với trường / Sở, học sinh không đọc học liệu giáo viên, "Đã dạy" chỉ lớp được phân công, thông báo khi trường gửi / bị trả lại danh sách đào tạo, thông báo lỗi SQL của đào tạo dùng chữ "ban hành".
 - [x] (16/12, 227) Nối đào tạo với giảng dạy: trạng thái đạt chuẩn của giáo viên đang dạy ở Phân phối, Tổng quan, Đáp ứng chương trình; ô "Dạy được loại chương trình" ở form gói.
-- [ ] Trường ghi đào tạo theo **số lượng** không có tên giáo viên nên không biết ai đạt chuẩn: muốn tính phải ghi theo danh sách.
+- [x] (19/12, 239) Chốt bắt buộc ghi theo **danh sách**: đợt / trường không chuyển sang số lượng nữa (trigger + `training_plan_org_update`); bản đang ghi số lượng giữ nguyên, chỉ còn nút đổi về danh sách.
 - [x] (18/12) Bỏ tab Đáp ứng chương trình giáo dục (`edu_program_readiness`, 124: chương trình giáo dục kiểu cũ, còn tính đạt qua mức năng lực) ở KDI, trường, Sở; chỉ giữ tab theo loại chương trình (`program_readiness`, 227). Hàm SQL cũ để lại, không còn màn nào gọi.
 - [x] (18/12) Bỏ màn Dự tính GV cho một trường (`Staffing.tsx`, 137, chương trình giáo dục kiểu cũ).
 - [ ] Đề xuất mua gói (`PackageOrders`) hiện chỉ lập cho gói STEM, chưa chọn được gói đào tạo.
@@ -117,7 +117,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 ## Điện thoại (ghi ngày 16/12/2026, sau menu ngăn trượt)
 
-- [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Báo cáo đào tạo, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM, Đào tạo của tôi (19/12: đã gọn 7 → 5 tab, bỏ hàng tab trạng thái của Lịch học; chưa đo lại ở 390px); học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
+- [ ] Các màn còn tràn ngang ở 390px (có từ trước): trường: Chương trình giáo dục, Báo cáo đào tạo, Tài khoản, Tổng quan chương trình, Kế hoạch GD toàn trường; giáo viên: Bài tập, Đặt phòng STEM; (19/12 đã đo lại ở 390px, không tràn: Báo cáo đào tạo, Tổng quan đào tạo, Tổ chức đào tạo của trường, Đào tạo của tôi); học sinh: Giáo dục STEM; KDI: một số màn Vận hành.
 - [ ] Lịch học của học sinh trên điện thoại: cột ngày quá hẹp, nên có dạng xem theo ngày.
 
 ## Tài khoản: đặt lại mật khẩu (ghi ngày 17/12/2026)

@@ -5884,3 +5884,7 @@ main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{paddi
 .main[data-ui="std"] .tlend{display:flex;justify-content:flex-end}
 .main[data-ui="std"] .ckbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .main[data-ui="std"] .ckcode{width:110px;letter-spacing:4px;font-size:calc(18px * var(--fz,1))}
+/* Màn hẹp (19/12, đo ở 390px): ô số 2 cột thay vì mỗi ô một hàng; ô lọc của Tổng quan / Báo cáo chia đôi hàng thay vì mỗi ô một hàng */
+.app.narrow .main[data-ui="std"] .statcards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+.app.narrow .main[data-ui="std"] .statcards .panel{padding:10px 12px}
+.app.narrow .main[data-ui="std"] .dash-flt>.msel{flex:1 1 calc(50% - 4px);width:auto;min-width:0}

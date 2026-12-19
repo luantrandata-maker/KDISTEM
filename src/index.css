@@ -5812,7 +5812,7 @@ main.main[data-ui="std"] .pfbody>.subtabsrow.libtabs.libkinds{min-height:calc(38
 .side .sidetop .sidebrand img{height:30px}
 .side .sidetop .sidebrand img.onchip{height:34px}
 .side .sidetop .sidebrand b{font-size:calc(14px * var(--fz,1));line-height:1.35}
-.app.collapsed .side:not(:hover):not(:focus-within) .sidetop .sidebrand{padding:0 4px 12px}
+.app.collapsed .side .sidetop .sidebrand,.app.collapsed .side:not(:hover):not(:focus-within) .sidetop .sidebrand{padding:0 4px 12px}   /* cả khi rê chuột: menu thu gọn không nhảy (lỗi 18/12) */
 .top .crumb b{font-size:calc(20px * var(--fz,1))}
 .top .crumb :is(.crumbsep,.crumbtab){font-size:calc(18px * var(--fz,1))}
 .app.narrow .top .crumb b{font-size:calc(16px * var(--fz,1))}

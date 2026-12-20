@@ -1,45 +1,61 @@
-// Tổng quan phân hệ 2 · Đào tạo & đánh giá năng lực nhà giáo (18/12). Cùng khuôn Tổng quan PH1 (components/Dash):
-// hàng lọc (Năm học) → ô số → đợt đang triển khai + giáo viên đạt chuẩn → việc cần làm.
-// Số liệu dùng lại các hàm đã có, không tính lại: training_report_ph2 (238: đợt × trường, Đạt, chứng nhận, hài lòng),
-// training_plan_orgs (danh sách chờ duyệt / chờ trường chọn GV), teacher_training_state (227: đạt chuẩn của giáo viên đang dạy STEM).
-// Phạm vi theo quyền đọc của từng hàm: KDI mọi trường, Sở / Phòng trường trực thuộc, trường trường mình.
-// Bấm ô số / dòng việc mở đúng tab xử lý bằng tên trang cũ (PLATFORM_TAB / ORG_TAB trong App.tsx đưa về tab).
+// Tổng quan phân hệ 2 · Đào tạo & đánh giá năng lực nhà giáo (19/12: cùng khuôn Tổng quan PH1, ph1/Overview.tsx).
+// Thứ tự như PH1: hàng lọc (Năm học · Cấp · Tỉnh · Trường · Gói) → ô số → ai tham gia (gói, tỉnh › xã / phường, cấp × gói)
+// → triển khai tới đâu (các bước của trường) + kết quả theo đợt → học liệu đào tạo (KDI) → việc cần làm (KDI) + trường cần hỗ trợ.
+// Bấm thanh / bước / ô số lọc cả màn, mục đang lọc hiện ở hàng lọc để bỏ. Bảng chi tiết, xuất Excel ở Báo cáo đào tạo.
+// Nguồn (không tính lại): training_report_ph2 (238: đợt × trường), training_plan_orgs (danh sách gửi / duyệt),
+// teacher_training_state (227: đạt chuẩn của GV đang dạy STEM). Phạm vi theo quyền đọc: KDI mọi trường, Sở trường trực thuộc, trường trường mình.
 import { useEffect, useMemo, useState } from 'react'
 import { fetchAll, supabase } from '../../lib/supabase'
 import { currentYear, shiftYear } from '../../lib/schoolPackages'
+import { levelOf } from '../../lib/eduLevels'
 import { MultiSelect } from '../../components/MultiSelect'
 import { DataTable } from '../../components/DataTable'
-import { BarRows, DashCard, StatTiles } from '../../components/Dash'
-import { READY, needTrain, type ReadyRow, type ReadyState } from '../ppct/TeacherReady'
+import { BarRows, DashCard, StatTiles, StepList } from '../../components/Dash'
+import { needTrain, type ReadyRow, type ReadyState } from '../ppct/TeacherReady'
 
 type Scope = 'kdi' | 'dept' | 'school'
-type Rep = { plan_id: string; plan_name: string; year_name: string | null; starts_on: string | null; ends_on: string | null; closed: boolean; org_id: string
-  enrolled: number; passed: number; failed: number; certs: number; fb_n: number; fb_overall: number | null }
+type Rep = { plan_id: string; plan_name: string; year_name: string | null; starts_on: string | null; ends_on: string | null; closed: boolean
+  org_id: string; org_name: string; level: string | null; province: string | null; ward: string | null; pkg_id: string | null; pkg_title: string | null
+  record_mode: 'list' | 'count'; enrolled: number; passed: number; failed: number; certs: number }
 type POrg = { plan_id: string; org_id: string; status: 'assigned' | 'submitted' | 'approved' | 'returned' }
+type Issue = { kind: 'pick' | 'ready' | 'late'; text: string; bad?: boolean }
+type School = { org_id: string; name: string; issues: Issue[] }
 type Task = { key: string; kind: string; title: string; sub: string; due: string; tone: 'bad' | 'warn' | ''; act: string; go: () => void; rank: number }
+type Agg = { k: string; rs: Rep[]; schools: number; gv: number }
 
-const GOOD = '#15803d', REST = '#cbd5e1'
-const STATE_COLOR: Record<ReadyState, string> = { ok: GOOD, await: '#0f766e', learning: '#1f5bb8', expired: '#b45309', failed: '#c2410c', none: '#be185d', noprog: '#94a3b8' }
-const ORDER: ReadyState[] = ['ok', 'await', 'learning', 'expired', 'failed', 'none', 'noprog']
+const COLORS = ['#1f5bb8', '#0f766e', '#9333ea', '#c2410c', '#0f3a76', '#15803d', '#b45309', '#be185d']
+const GOOD = '#15803d', REST = '#cbd5e1', NOPKG = '_'
 const WORST: ReadyState[] = ['none', 'failed', 'expired', 'noprog', 'learning', 'await', 'ok']   // như byTeacher (TeacherReady)
 const pct = (a: number, b: number) => b ? Math.round(a * 100 / b) : 0
 const num = (n: number) => n.toLocaleString('vi-VN')
 const vn = (s: string | null) => s ? new Date(s + 'T00:00:00').toLocaleDateString('vi-VN') : '—'
 const days = (s: string | null) => s ? Math.round((new Date(s + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 864e5) : null
+const tog = (set: (f: (x: string[]) => string[]) => void, k: string) => set(x => x.includes(k) ? x.filter(y => y !== k) : [...x, k])
 
 /** Trang đích theo cổng (tên trang cũ, App.tsx đưa về đúng tab) */
-const TO: Record<Scope, Record<'plans' | 'people' | 'results' | 'ready' | 'report', string>> = {
-  kdi: { plans: 'Kế hoạch & lịch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Giám sát & kết quả đào tạo', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo' },
-  dept: { plans: 'Kế hoạch đào tạo', people: 'Giám sát đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo' },
-  school: { plans: 'Kế hoạch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo' },
+type Dest = 'plans' | 'people' | 'results' | 'ready' | 'report' | 'lib'
+const TO: Record<Scope, Record<Dest, string>> = {
+  kdi: { plans: 'Kế hoạch & lịch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Giám sát & kết quả đào tạo', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Học liệu đào tạo' },
+  dept: { plans: 'Kế hoạch đào tạo', people: 'Giám sát đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Chương trình đào tạo' },
+  school: { plans: 'Kế hoạch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Học liệu đào tạo' },
 }
+/** Các bước triển khai đào tạo của một trường trong năm học (StepList, như Tiến độ triển khai PH1) */
+const STEPS = ['Được giao đợt đào tạo', 'Đã gửi danh sách giáo viên', 'Danh sách được duyệt', 'Có giáo viên Đạt', 'GV dạy STEM đạt chuẩn đủ']
 
 export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: string) => void }) {
+  const kdi = scope === 'kdi'
   const [year, setYear] = useState(currentYear())
   const [rep, setRep] = useState<Rep[] | null>(null)
   const [orgs, setOrgs] = useState<POrg[]>([])
   const [ready, setReady] = useState<ReadyRow[] | null>(null)
+  const [lib, setLib] = useState<{ mods: number; lessons: number; pub: number; codes: number; mapped: number } | null>(null)
   const [err, setErr] = useState('')
+  const [fLv, setFLv] = useState<string[]>([])
+  const [fProv, setFProv] = useState<string[]>([])
+  const [fWard, setFWard] = useState<string[]>([])
+  const [fOrg, setFOrg] = useState<string[]>([])
+  const [fPkg, setFPkg] = useState<string[]>([])
+  const [fStep, setFStep] = useState<number | null>(null)
   useEffect(() => {
     let off = false
     ;(async () => {
@@ -59,94 +75,206 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     supabase.rpc('teacher_training_state', { p_year: year, p_org: null }).then(({ data }) => { if (!off) setReady((data ?? []) as ReadyRow[]) })
     return () => { off = true }
   }, [year])
+  // Học liệu đào tạo (KDI): mô-đun, bài học đã ban hành của các gói đang dùng; tiêu chí đã ghép năng lực (240)
+  useEffect(() => {
+    if (!kdi) return
+    let off = false
+    ;(async () => {
+      const p = await supabase.from('training_programs').select('id').eq('is_package', true).eq('status', 'published')
+      const ids = ((p.data ?? []) as { id: string }[]).map(x => x.id)
+      const [u, c] = await Promise.all([
+        ids.length ? fetchAll(() => supabase.from('training_program_units').select('parent_id, kind, les_version').in('program_id', ids) as any) : { data: [], error: null },
+        supabase.from('training_competency_codes').select('comp_key').eq('active', true),
+      ])
+      if (off) return
+      const us = (u.data ?? []) as { parent_id: string | null; kind: string; les_version: number | null }[]
+      const cs = (c.data ?? []) as { comp_key: string | null }[]
+      const les = us.filter(x => x.parent_id && x.kind === 'content')
+      setLib({ mods: us.filter(x => !x.parent_id).length, lessons: les.length, pub: les.filter(x => x.les_version).length, codes: cs.length, mapped: cs.filter(x => x.comp_key).length })
+    })()
+    return () => { off = true }
+  }, [kdi])
 
   // Đợt chưa ghi năm học: lấy theo ngày bắt đầu; chưa có cả ngày thì tính vào mọi năm (không để mất đợt)
   const yearOf = (r: Rep) => r.year_name ?? (r.starts_on ? currentYear(new Date(r.starts_on + 'T00:00:00')) : null)
-  const rows = useMemo(() => (rep ?? []).filter(r => { const y = yearOf(r); return y == null || y === year }), [rep, year])
-  const planIds = new Set(rows.map(r => r.plan_id))
-  const plans = useMemo(() => {
-    const m = new Map<string, { id: string; name: string; starts: string | null; ends: string | null; closed: boolean; enrolled: number; passed: number; schools: number }>()
-    for (const r of rows) {
-      const a = m.get(r.plan_id) ?? { id: r.plan_id, name: r.plan_name, starts: r.starts_on, ends: r.ends_on, closed: r.closed, enrolled: 0, passed: 0, schools: 0 }
-      a.enrolled += r.enrolled; a.passed += r.passed; a.schools++; m.set(r.plan_id, a)
-    }
-    return [...m.values()]
-  }, [rows])
-  const running = plans.filter(p => !p.closed).sort((a, b) => (a.ends ?? '').localeCompare(b.ends ?? ''))
-  const enrolled = rows.reduce((a, r) => a + r.enrolled, 0), passed = rows.reduce((a, r) => a + r.passed, 0)
-  const certs = rows.reduce((a, r) => a + r.certs, 0)
-  const fbN = rows.reduce((a, r) => a + (r.fb_overall != null ? r.fb_n : 0), 0)
-  const fb = fbN ? Math.round(rows.reduce((a, r) => a + (r.fb_overall != null ? Number(r.fb_overall) * r.fb_n : 0), 0) / fbN * 10) / 10 : null
-  const yOrgs = orgs.filter(o => planIds.has(o.plan_id))
-  const waitApprove = yOrgs.filter(o => o.status === 'submitted').length
-  const waitPick = yOrgs.filter(o => o.status === 'assigned' || o.status === 'returned').length
-  // Đạt chuẩn: mỗi giáo viên một trạng thái (kém nhất), như màn Đáp ứng chương trình
-  const teachers = useMemo(() => {
-    const m = new Map<string, ReadyState>()
-    for (const r of ready ?? []) { const c = m.get(r.teacher_id); if (!c || WORST.indexOf(r.state) < WORST.indexOf(c)) m.set(r.teacher_id, r.state) }
+  const inYear = useMemo(() => (rep ?? []).filter(r => { const y = yearOf(r); return y == null || y === year }), [rep, year])
+  const prov = (r: Rep) => r.province ?? 'Chưa rõ tỉnh'
+  const ward = (r: Rep) => r.ward ?? 'Chưa ghi xã / phường'
+  const lvName = (c: string | null) => (c && levelOf(c)?.name) || 'Chưa ghi cấp'
+  const pkgKey = (r: Rep) => r.pkg_id ?? NOPKG
+  const pkgs = useMemo(() => { const m = new Map<string, string>(); inYear.forEach(r => m.set(pkgKey(r), r.pkg_title ?? 'Chương trình khác (không phải gói)')); return [...m] }, [inYear])
+  const pkgName = (k: string) => pkgs.find(p => p[0] === k)?.[1] ?? k
+  const pkgColor = (k: string) => k === NOPKG ? '#94a3b8' : COLORS[Math.max(0, pkgs.findIndex(p => p[0] === k)) % COLORS.length]
+  const orgName = new Map(inYear.map(r => [r.org_id, r.org_name]))
+  const orgOf = new Map(inYear.map(r => [r.org_id, r]))
+
+  // Đạt chuẩn: mỗi GV một trạng thái kém nhất, theo trường
+  const tByOrg = useMemo(() => {
+    const m = new Map<string, Map<string, ReadyState>>()
+    for (const r of ready ?? []) { const t = m.get(r.org_id) ?? new Map<string, ReadyState>(); const c = t.get(r.teacher_id)
+      if (!c || WORST.indexOf(r.state) < WORST.indexOf(c)) t.set(r.teacher_id, r.state); m.set(r.org_id, t) }
     return m
   }, [ready])
-  const tCount = (s: ReadyState) => [...teachers.values()].filter(x => x === s).length
-  const tTotal = teachers.size - tCount('noprog'), tOk = tCount('ok'), tNeed = [...teachers.values()].filter(needTrain).length
-  const open = (k: keyof typeof TO['kdi']) => () => go?.(TO[scope][k])
+  const yearPlans = new Set(inYear.map(r => r.plan_id))
+  const yOrgs = orgs.filter(o => yearPlans.has(o.plan_id))
+  // Bước của từng trường có đợt trong năm. Đợt ghi theo số lượng (cũ, trước 239) tính là đã gửi và đã duyệt.
+  const stepOf = (org: string) => {
+    const os = yOrgs.filter(o => o.org_id === org), rs = inYear.filter(r => r.org_id === org)
+    const list = rs.some(r => r.record_mode === 'list')
+    const t = tByOrg.get(org), tt = t ? [...t.values()].filter(s => s !== 'noprog') : []
+    return [rs.length > 0,
+      !list || os.some(o => o.status === 'submitted' || o.status === 'approved') || rs.some(r => r.enrolled > 0),
+      !list || os.some(o => o.status === 'approved') || rs.some(r => r.enrolled > 0),
+      rs.some(r => r.passed > 0),
+      tt.length > 0 && !tt.some(needTrain)]
+  }
+  const geo = (r: Rep) => (!fLv.length || fLv.includes(lvName(r.level))) && (!fProv.length || fProv.includes(prov(r))) && (!fWard.length || fWard.includes(ward(r)))
+    && (!fOrg.length || fOrg.includes(r.org_id)) && (!fPkg.length || fPkg.includes(pkgKey(r)))
+  const shown = inYear.filter(r => geo(r) && (fStep == null || !stepOf(r.org_id)[fStep]))
+  const orgSet = new Set(shown.map(r => r.org_id))
+  const oneProv = new Set(inYear.map(prov)).size <= 1
+  const oneSchool = scope === 'school' || new Set(inYear.map(r => r.org_id)).size <= 1
+  const anyGeo = fLv.length + fProv.length + fWard.length + fPkg.length > 0 || fStep != null
 
+  // Đợt
+  const plans = useMemo(() => {
+    const m = new Map<string, { id: string; name: string; ends: string | null; closed: boolean; enrolled: number; passed: number; schools: number }>()
+    for (const r of shown) { const a = m.get(r.plan_id) ?? { id: r.plan_id, name: r.plan_name, ends: r.ends_on, closed: r.closed, enrolled: 0, passed: 0, schools: 0 }
+      a.enrolled += r.enrolled; a.passed += r.passed; a.schools++; m.set(r.plan_id, a) }
+    return [...m.values()].sort((a, b) => Number(a.closed) - Number(b.closed) || (a.ends ?? '').localeCompare(b.ends ?? ''))
+  }, [shown])
+  const running = plans.filter(p => !p.closed)
+  const enrolled = shown.reduce((a, r) => a + r.enrolled, 0), passed = shown.reduce((a, r) => a + r.passed, 0)
+  // GV đang dạy STEM của các trường đang lọc (đạt chuẩn tính theo phân công dạy, không theo đợt)
+  const tAll = [...tByOrg.entries()].filter(([o]) => (!fOrg.length || fOrg.includes(o)) && (!anyGeo || orgSet.has(o)))
+    .flatMap(([, t]) => [...t.values()]).filter(s => s !== 'noprog')
+  const tOk = tAll.filter(s => s === 'ok').length, tNeed = tAll.filter(needTrain).length
+
+  // Trường cần hỗ trợ: chưa gửi danh sách, GV dạy STEM chưa đạt chuẩn, đợt đã hết hạn chưa có kết quả
+  const schools: School[] = [...new Set([...orgSet, ...[...tByOrg.keys()].filter(o => (!fOrg.length || fOrg.includes(o)) && (!anyGeo || orgSet.has(o)))])].map(o => {
+    const iss: Issue[] = []
+    const pick = yOrgs.filter(x => x.org_id === o && (x.status === 'assigned' || x.status === 'returned')).length
+    if (pick) iss.push({ kind: 'pick', text: `${pick} đợt chưa gửi danh sách` })
+    const t = tByOrg.get(o), nd = t ? [...t.values()].filter(needTrain).length : 0
+    if (nd) iss.push({ kind: 'ready', text: `${nd} GV chưa đạt chuẩn` })
+    const late = new Set(shown.filter(r => r.org_id === o && !r.closed && (days(r.ends_on) ?? 1) < 0 && r.passed + r.failed < r.enrolled).map(r => r.plan_id)).size
+    if (late) iss.push({ kind: 'late', text: `${late} đợt quá hạn nhập kết quả`, bad: true })
+    return { org_id: o, name: orgName.get(o) ?? 'Trường chưa có đợt', issues: iss }
+  }).filter(s => s.issues.length).sort((a, b) => Number(b.issues.some(i => i.bad)) - Number(a.issues.some(i => i.bad)) || b.issues.length - a.issues.length)
+  const open = (k: Dest) => () => go?.(TO[scope][k])
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  // Phân bố
+  const sum = (keyOf: (r: Rep) => string): Agg[] => {
+    const m = new Map<string, Rep[]>(); for (const r of shown) m.set(keyOf(r), [...(m.get(keyOf(r)) ?? []), r])
+    return [...m.entries()].map(([k, rs]) => ({ k, rs, schools: new Set(rs.map(r => r.org_id)).size, gv: rs.reduce((a, r) => a + r.enrolled, 0) }))
+      .sort((a, b) => b.gv - a.gv || a.k.localeCompare(b.k, 'vi'))
+  }
+  const parts = (rs: Rep[]) => pkgs.map(([k]) => ({ v: rs.filter(r => pkgKey(r) === k).reduce((a, r) => a + r.enrolled, 0), color: pkgColor(k), title: pkgName(k) }))
+  const legend = pkgs.filter(([k]) => shown.some(r => pkgKey(r) === k)).map(([k, l]) => ({ label: l, color: pkgColor(k) }))
+  const drill = oneProv || fProv.length === 1
+  const byPkg = sum(pkgKey), byArea = sum(drill ? ward : prov), byLv = sum(r => lvName(r.level))
+  const mx = (l: Agg[]) => Math.max(1, ...l.map(a => a.gv))
+  const stepOrgs = [...new Set(inYear.filter(geo).map(r => r.org_id))]
+  const stepN = STEPS.map((label, i) => ({ label, n: stepOrgs.filter(o => stepOf(o)[i]).length }))
+
+  // Việc cần làm (KDI), như PH1
   const tasks: Task[] = []
-  if (scope === 'kdi' && waitApprove) tasks.push({ key: 'ap', kind: 'Duyệt', title: `Duyệt danh sách giáo viên của ${waitApprove} trường`, sub: 'Trường đã gửi danh sách / số lượng, chờ KDI duyệt',
-    due: 'Cần làm ngay', tone: 'warn', act: 'Duyệt', go: open('people'), rank: 0 })
-  if (scope !== 'kdi' && waitPick) tasks.push({ key: 'pk', kind: 'Chọn GV', title: scope === 'school' ? `Chọn giáo viên cho ${waitPick} đợt được giao` : `${waitPick} lượt trường chưa gửi danh sách giáo viên`,
-    sub: 'Đợt đã giao nhưng chưa có danh sách gửi duyệt, hoặc bị trả lại', due: 'Trước ngày bắt đầu đợt', tone: 'warn', act: 'Mở', go: open(scope === 'school' ? 'plans' : 'people'), rank: 1 })
-  if (scope === 'kdi' && waitPick) tasks.push({ key: 'pk', kind: 'Theo dõi', title: `${waitPick} lượt trường chưa gửi danh sách giáo viên`, sub: 'Đợt đã giao, trường chưa chọn hoặc bị trả lại',
-    due: '—', tone: '', act: 'Xem', go: open('people'), rank: 3 })
-  const ended = plans.filter(p => !p.closed && p.ends && (days(p.ends) ?? 1) < 0 && p.passed < p.enrolled)
-  if (ended.length) tasks.push({ key: 'rs', kind: 'Kết quả', title: `Nhập kết quả ${ended.length} đợt đã hết hạn`, sub: ended.map(p => p.name).join(', '),
-    due: `Quá hạn từ ${vn(ended.map(p => p.ends!).sort()[0])}`, tone: 'bad', act: 'Nhập', go: open('results'), rank: 0 })
+  const waitApprove = yOrgs.filter(o => o.status === 'submitted' && orgSet.has(o.org_id)).length
+  const late = plans.filter(p => !p.closed && (days(p.ends) ?? 1) < 0 && p.passed < p.enrolled)
   const soon = running.filter(p => { const d = days(p.ends); return d != null && d >= 0 && d <= 14 })
+  if (waitApprove) tasks.push({ key: 'ap', kind: 'Duyệt', title: `Duyệt danh sách giáo viên của ${waitApprove} trường`, sub: 'Trường đã gửi danh sách, chờ KDI duyệt',
+    due: 'Cần làm ngay', tone: 'warn', act: 'Duyệt', go: open('people'), rank: 0 })
+  if (late.length) tasks.push({ key: 'rs', kind: 'Kết quả', title: `Nhập kết quả ${late.length} đợt đã hết hạn`, sub: late.map(p => p.name).join(', '),
+    due: `Quá hạn từ ${vn(late.map(p => p.ends!).sort()[0])}`, tone: 'bad', act: 'Nhập', go: open('results'), rank: 0 })
   if (soon.length) tasks.push({ key: 'sn', kind: 'Kết thúc', title: `${soon.length} đợt kết thúc trong 2 tuần`, sub: soon.map(p => `${p.name} (${vn(p.ends)})`).join(', '),
     due: vn(soon[0].ends), tone: 'warn', act: 'Xem', go: open('plans'), rank: 2 })
-  if (tNeed) tasks.push({ key: 'nd', kind: 'Đạt chuẩn', title: `${tNeed} giáo viên đang dạy STEM chưa đạt chuẩn`, sub: 'Chưa đào tạo, chưa đạt hoặc chứng nhận hết hạn; lập đợt hoặc đăng ký ở Đáp ứng chương trình',
-    due: `Năm học ${year.replace('-', '–')}`, tone: 'warn', act: 'Xem', go: open('ready'), rank: 2 })
+  if (tNeed) tasks.push({ key: 'nd', kind: 'Đạt chuẩn', title: `Lập đợt cho ${tNeed} giáo viên chưa đạt chuẩn`, sub: 'Giáo viên đang dạy STEM chưa đào tạo, chưa đạt hoặc chứng nhận hết hạn',
+    due: `Năm học ${year.replace('-', '–')}`, tone: 'warn', act: 'Lập đợt', go: open('ready'), rank: 1 })
+  if (lib && lib.lessons > lib.pub) tasks.push({ key: 'lib', kind: 'Học liệu', title: `Ban hành ${lib.lessons - lib.pub} bài học của gói đang dùng`, sub: `${lib.pub}/${lib.lessons} bài đã ban hành`,
+    due: '—', tone: '', act: 'Mở', go: open('lib'), rank: 3 })
+  if (lib && lib.codes > lib.mapped) tasks.push({ key: 'cd', kind: 'Năng lực', title: `Ghép ${lib.codes - lib.mapped} tiêu chí vào năng lực`, sub: 'Chương trình đào tạo › Mô-đun › ⋮ › Danh mục năng lực',
+    due: '—', tone: '', act: 'Mở', go: () => go?.('Chương trình đào tạo'), rank: 4 })
   tasks.sort((a, b) => a.rank - b.rank)
+  const filtered = fLv.length + fProv.length + fWard.length + fOrg.length + fPkg.length + (fStep != null ? 1 : 0)
+  const bar = (v: number, of: number) => [{ v: of ? v / of : 0, color: GOOD }, { v: of ? 1 - v / of : 1, color: REST }]
 
   if (!rep) return err ? <p className="msg">{err}</p> : <p className="sub">Đang tải…</p>
   return <div className="dash">
     <div className="dash-flt">
-      <MultiSelect single value={[year]} onChange={v => setYear(v[0] ?? currentYear())} options={[1, 0, -1].map(o => { const y = shiftYear(currentYear(), o); return [y, `Năm học ${y.replace('-', '–')}`] as [string, string] })}
-        placeholder="Năm học" ariaLabel="Năm học" compact />
+      <select aria-label="Năm học" value={year} onChange={e => setYear(e.target.value)}>
+        {[1, 0, -1].map(o => { const y = shiftYear(currentYear(), o); return <option key={y} value={y}>Năm học {y.replace('-', '–')}</option> })}</select>
+      <MultiSelect value={fLv} onChange={setFLv} options={[...new Set(inYear.map(r => lvName(r.level)))].map(l => [l, l] as [string, string])} placeholder="Cấp học" ariaLabel="Cấp học" compact />
+      {!oneProv && <MultiSelect value={fProv} onChange={v => { setFProv(v); setFWard([]) }} options={[...new Set(inYear.map(prov))].sort((a, b) => a.localeCompare(b, 'vi')).map(p => [p, p] as [string, string])} placeholder="Tỉnh / Thành phố" ariaLabel="Tỉnh / Thành phố" compact />}
+      {!oneSchool && <MultiSelect value={fOrg} onChange={setFOrg} options={[...orgName].sort((a, b) => a[1].localeCompare(b[1], 'vi')).map(([k, v]) => [k, v] as [string, string])} placeholder="Trường" ariaLabel="Trường" compact />}
+      <MultiSelect value={fPkg} onChange={setFPkg} options={pkgs.map(([k, l]) => [k, l] as [string, string])} placeholder="Gói đào tạo" ariaLabel="Gói đào tạo" compact />
+      {fWard.map(w => <span key={w} className="chip">{w}<button type="button" aria-label="Bỏ lọc" onClick={() => tog(setFWard, w)}>×</button></span>)}
+      {fStep != null && <span className="chip">Chưa: {STEPS[fStep].toLowerCase()}<button type="button" aria-label="Bỏ lọc" onClick={() => setFStep(null)}>×</button></span>}
+      {filtered > 0 && <button type="button" className="linkbtn" onClick={() => { setFLv([]); setFProv([]); setFWard([]); setFOrg([]); setFPkg([]); setFStep(null) }}>Bỏ lọc</button>}
     </div>
     {err && <p className="msg" role="alert">{err}</p>}
     <StatTiles items={[
+      ...(!oneSchool ? [{ label: 'Trường tham gia đào tạo', value: orgSet.size, unit: 'trường', sub: byPkg.map(p => `${pkgName(p.k)}: ${p.schools}`).join(' · ') }] : []),
       { label: 'Đợt đào tạo', value: plans.length, unit: 'đợt', sub: `${running.length} đang triển khai`, onClick: open('plans') },
-      { label: 'Giáo viên tham gia', value: num(enrolled), unit: 'lượt', sub: `${num(passed)} Đạt · ${num(certs)} chứng nhận`, onClick: open('report') },
+      { label: 'Giáo viên tham gia', value: num(enrolled), unit: 'lượt', sub: `${num(passed)} Đạt`, onClick: open('report') },
       { label: 'Tỉ lệ đạt', value: enrolled ? `${pct(passed, enrolled)}%` : '—', tone: !enrolled ? undefined : pct(passed, enrolled) >= 80 ? 'good' : pct(passed, enrolled) >= 50 ? 'warn' : 'bad', onClick: open('results') },
-      scope === 'kdi'
-        ? { label: 'Chờ duyệt danh sách', value: waitApprove, unit: 'trường', tone: waitApprove ? 'warn' : undefined, onClick: open('people') }
-        : { label: 'Chưa gửi danh sách', value: waitPick, unit: scope === 'school' ? 'đợt' : 'lượt trường', tone: waitPick ? 'warn' : undefined, onClick: open(scope === 'school' ? 'plans' : 'people') },
-      { label: 'Giáo viên đạt chuẩn', value: ready ? (tTotal ? `${tOk}/${tTotal}` : '—') : '…', sub: tNeed ? `${tNeed} cần đào tạo` : 'giáo viên đang dạy STEM',
-        tone: !tTotal ? undefined : tNeed ? 'warn' : 'good', onClick: open('ready') },
-      { label: 'Hài lòng chung', value: fb == null ? '—' : `${String(fb).replace('.', ',')}/5`, sub: fbN ? `${num(fbN)} phiếu` : 'Chưa có phiếu', tone: fb == null ? undefined : fb >= 4 ? 'good' : fb >= 3 ? 'warn' : 'bad' },
+      { label: 'Giáo viên đạt chuẩn', value: ready ? (tAll.length ? `${tOk}/${tAll.length}` : '—') : '…', sub: tAll.length ? (tNeed ? `${tNeed} cần đào tạo` : 'đủ chuẩn') : 'GV đang dạy STEM',
+        tone: !tAll.length ? undefined : tNeed ? 'warn' : 'good', onClick: open('ready') },
+      { label: oneSchool ? 'Việc cần xử lý' : 'Trường cần hỗ trợ', value: oneSchool ? schools.reduce((a, s) => a + s.issues.length, 0) : schools.length, unit: oneSchool ? 'việc' : 'trường',
+        sub: schools.some(s => s.issues.some(i => i.bad)) ? 'có đợt quá hạn kết quả' : undefined, tone: schools.length ? 'bad' : undefined, onClick: schools.length ? () => jump('ph2-help') : undefined },
     ]} />
-    <div className="dash-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
-      <DashCard title="Đợt đang triển khai" right={`${running.length} đợt`} info="Mỗi thanh là số giáo viên của đợt, phần xanh là Đạt. Đợt sắp kết thúc lên đầu. Bấm một đợt để mở Tổ chức đào tạo.">
-        {running.length ? <BarRows max={Math.max(1, ...running.map(p => p.enrolled))} legend={[{ label: 'Đạt', color: GOOD }, { label: 'Chưa có kết quả', color: REST }]}
-          rows={running.map(p => ({ key: p.id, label: p.name, onClick: open('plans'),
-            parts: [{ v: p.passed, color: GOOD, title: 'Đạt' }, { v: Math.max(0, p.enrolled - p.passed), color: REST, title: 'Chưa có kết quả' }],
-            right: `${p.passed}/${p.enrolled}`, note: `${p.schools} trường` + (p.ends ? ` · đến ${vn(p.ends)}` : '') }))} />
-          : <p className="sub">Không có đợt đang triển khai trong năm học này.</p>}
+    {/* Thứ tự như PH1: ai tham gia (gói, địa bàn, cấp) → triển khai tới đâu → kết quả → học liệu (KDI) → việc cần làm, trường cần hỗ trợ */}
+    {!oneSchool && <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.2fr 1.2fr' }}>
+      <DashCard title="Phân bố theo gói" right={`${orgSet.size} trường`} info="Số trường tham gia đào tạo theo gói đào tạo (dòng phụ: lượt giáo viên). Bấm một gói để lọc cả màn, bấm lại để bỏ.">
+        <BarRows max={Math.max(1, ...byPkg.map(p => p.schools))} rows={byPkg.map(p => ({ key: p.k, label: pkgName(p.k), onClick: () => tog(setFPkg, p.k), on: fPkg.includes(p.k),
+          parts: [{ v: p.schools, color: pkgColor(p.k), title: `${num(p.gv)} lượt GV` }], right: `${p.schools} trường` }))} />
       </DashCard>
-      <DashCard title="Giáo viên đang dạy STEM" right={ready ? `${teachers.size} giáo viên` : ''} info="Trạng thái đạt chuẩn của giáo viên được phân công dạy chương trình STEM (năm học đang chọn), cùng cách tính với Phân phối và Đáp ứng chương trình. Dạy nhiều loại chương trình thì lấy trạng thái kém nhất. Bấm để mở Đáp ứng chương trình.">
-        {!ready ? <p className="sub">Đang tải…</p> : !teachers.size ? <p className="sub">Chưa có phân công giảng dạy STEM trong năm học này.</p>
-          : <BarRows max={Math.max(1, ...ORDER.map(tCount))} rows={ORDER.filter(s => tCount(s)).map(s => ({ key: s, label: READY[s][0], onClick: open('ready'),
-            parts: [{ v: tCount(s), color: STATE_COLOR[s] }], right: `${tCount(s)} GV` }))} />}
+      <DashCard title={drill ? `Phân bố theo xã / phường${fProv.length === 1 ? ' · ' + fProv[0] : ''}` : 'Phân bố theo tỉnh'}
+        right={fProv.length === 1 && !oneProv ? <button type="button" className="linkbtn" onClick={() => { setFProv([]); setFWard([]) }}>‹ Tất cả tỉnh</button> : `${orgSet.size} trường`}
+        info="Lượt giáo viên theo địa bàn của trường, chia màu theo gói. Bấm một tỉnh để xem theo xã / phường; bấm xã / phường để lọc.">
+        <BarRows max={mx(byArea)} legend={legend} rows={byArea.map(a => ({ key: a.k, label: a.k, on: (drill ? fWard : fProv).includes(a.k),
+          onClick: () => drill ? tog(setFWard, a.k) : setFProv([a.k]), parts: parts(a.rs), right: `${a.schools} trường` }))} />
+      </DashCard>
+      <DashCard title="Phân bố theo cấp × gói" info="Lượt giáo viên theo cấp học của trường, chia màu theo gói. Bấm một cấp để lọc.">
+        <BarRows max={mx(byLv)} legend={legend} rows={byLv.map(a => ({ key: a.k, label: a.k, on: fLv.includes(a.k), onClick: () => tog(setFLv, a.k), parts: parts(a.rs), right: `${num(a.gv)} GV` }))} />
+      </DashCard>
+    </div>}
+    <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.4fr' }}>
+      <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước trong năm học: được giao đợt → gửi danh sách giáo viên → được duyệt → có giáo viên Đạt → giáo viên đang dạy STEM đạt chuẩn đủ. Bấm &quot;N trường chưa&quot; để chỉ xem các trường đó.">
+        {stepOrgs.length ? <StepList total={stepOrgs.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} /> : <p className="sub">Chưa có trường nào được giao đợt trong năm học này.</p>}
+      </DashCard>
+      <DashCard title="Kết quả theo đợt" right={`${plans.length} đợt`} info="Mỗi thanh là số giáo viên của đợt, phần xanh là Đạt. Đợt đang triển khai lên trước (sắp kết thúc lên đầu), rồi đến đợt đã kết thúc. Bấm để mở Tổ chức đào tạo.">
+        {plans.length ? <BarRows max={Math.max(1, ...plans.map(p => p.enrolled))} legend={[{ label: 'Đạt', color: GOOD }, { label: 'Chưa đạt / chưa có kết quả', color: REST }]}
+          rows={plans.map(p => ({ key: p.id, label: p.name, onClick: open('plans'),
+            parts: [{ v: p.passed, color: GOOD, title: 'Đạt' }, { v: Math.max(0, p.enrolled - p.passed), color: REST, title: 'Chưa đạt / chưa có kết quả' }],
+            right: `${p.passed}/${p.enrolled} · ${pct(p.passed, p.enrolled)}%` }))} />
+          : <p className="sub">Không có đợt nào trong năm học này.</p>}
       </DashCard>
     </div>
-    <DashCard title="Việc cần làm" right={`${tasks.length} việc`} info="Gom từ số liệu của năm học đang chọn; việc gấp lên đầu. Bấm một dòng để mở đúng chỗ xử lý.">
-      <DataTable<Task> id={'ph2-tasks-' + scope} className="ttwrap" fitCols simple noFoot noTools rows={tasks} rowKey={t => t.key} noun="việc" onRow={t => t.go()}
-        empty="Không có việc nào cần làm."
+    {kdi && lib && <DashCard title="Tình hình học liệu đào tạo" info="Học liệu của các gói đào tạo đang dùng: bài học đã ban hành; tiêu chí năng lực đã ghép vào khung năng lực nhà giáo. Bấm để mở chỗ xử lý.">
+      <BarRows max={1} rows={[
+        { key: 'les', label: 'Bài học đã ban hành', onClick: open('lib'), parts: bar(lib.pub, lib.lessons), right: `${lib.pub}/${lib.lessons} bài`, note: `${lib.mods} mô-đun` },
+        { key: 'cd', label: 'Tiêu chí đã ghép năng lực', onClick: () => go?.('Chương trình đào tạo'), parts: bar(lib.mapped, lib.codes), right: `${lib.mapped}/${lib.codes} tiêu chí` },
+      ]} />
+    </DashCard>}
+    {kdi && <DashCard title="Việc cần làm" right={`${tasks.length} việc`} info="Gom từ số liệu của màn theo bộ lọc; việc gấp lên đầu. Bấm một dòng để mở đúng chỗ xử lý.">
+      <DataTable<Task> id="ph2-tasks" className="ttwrap" fitCols simple noFoot noTools rows={tasks} rowKey={t => t.key} noun="việc" onRow={t => t.go()} empty="Không có việc nào cần làm."
         cols={[
           { key: 'k', label: 'Loại việc', w: '12%', text: t => t.kind, cell: t => <span className="pill">{t.kind}</span> },
           { key: 't', label: 'Việc', fixed: true, text: t => t.title, cell: t => <span className="dash-task"><b>{t.title}</b><small title={t.sub}>{t.sub}</small></span> },
           { key: 'd', label: 'Hạn', w: '18%', text: t => t.due, cell: t => <span className={t.tone ? 'dash-due ' + t.tone : 'sub'}>{t.due}</span> },
           { key: 'a', label: '', w: '9%', text: t => t.act, cell: t => <span className="linkbtn">{t.act} ›</span> },
+        ]} />
+    </DashCard>}
+    <DashCard id="ph2-help" title={oneSchool ? 'Việc cần xử lý' : 'Trường cần hỗ trợ'} right={oneSchool ? `${schools.reduce((a, s) => a + s.issues.length, 0)} việc` : `${schools.length} trường`}
+      info="Chưa gửi danh sách giáo viên cho đợt được giao, có giáo viên đang dạy STEM chưa đạt chuẩn, hoặc có đợt đã hết hạn mà chưa có kết quả. Bấm dòng để mở chỗ xử lý.">
+      <DataTable<School> id={'ph2-help-' + scope} className="ttwrap" fitCols simple noFoot noTools rows={schools} rowKey={s => s.org_id} noun="trường" empty={oneSchool ? 'Không có việc nào cần xử lý.' : 'Không có trường nào cần hỗ trợ.'}
+        onRow={s => { const k = s.issues[0]?.kind; (k === 'ready' ? open('ready') : k === 'late' ? open('results') : open(scope === 'school' ? 'plans' : 'people'))() }}
+        cols={[
+          ...(oneSchool ? [] : [{ key: 'n', label: 'Trường', fixed: true, text: (s: School) => s.name, cell: (s: School) => <b>{s.name}</b> },
+            { key: 'p', label: 'Tỉnh', text: (s: School) => orgOf.get(s.org_id)?.province ?? '', cell: (s: School) => orgOf.get(s.org_id)?.province ?? '—' }]),
+          { key: 'i', label: oneSchool ? 'Việc' : 'Cần hỗ trợ', text: s => s.issues.map(i => i.text).join(', '),
+            cell: s => <span className="mdchips">{s.issues.map(i => <span key={i.kind} className={'pill ' + (i.bad ? 'bad' : 'warn')}>{i.text} ›</span>)}</span> },
         ]} />
     </DashCard>
   </div>

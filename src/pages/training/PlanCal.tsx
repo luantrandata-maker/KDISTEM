@@ -70,8 +70,7 @@ export function PlanCal({ plans, onOpen, label }: { plans: TPlan[]; onOpen: (id:
       <div className="tplegf" role="group" aria-label="Lọc theo trạng thái">
         {([['', 'Tất cả'], ['published', 'Đã ban hành'], ['draft', 'Nháp'], ['archived', 'Ngừng dùng']] as const).map(([k, l]) =>
           <button key={l} type="button" className={'tplegb' + (stF === k ? ' on' : '')} aria-pressed={stF === k} onClick={() => setStF(k)}>
-            {k && <i className={TONE[k]} />}{l} <b>{k ? inRange.filter(p => p.pub_status === k).length : inRange.length}</b></button>)}
-        <small className="sub">trong {({ week: 'tuần', month: 'tháng', year: 'năm' })[view]}</small></div>
+            {k && <i className={TONE[k]} />}{l} <b>{k ? inRange.filter(p => p.pub_status === k).length : inRange.length}</b></button>)}</div>
     </div>
 
     <div ref={fill.ref} style={fill.style} className={'tptl ' + view} role="table" aria-label="Kế hoạch đào tạo theo thời gian">
@@ -95,7 +94,9 @@ export function PlanCal({ plans, onOpen, label }: { plans: TPlan[]; onOpen: (id:
       {!shown.length && <p className="sub tptlempty">Không có kế hoạch nào trong {view === 'week' ? 'tuần' : view === 'month' ? `tháng ${anchor.getMonth() + 1}/${y}` : `năm ${y}`}.</p>}
     </div>
 
-    {undated.length > 0 && <p className="sub" style={{ margin: 0 }}>Chưa có ngày ({undated.length}): {undated.map((p, k) => <span key={p.id}>{k > 0 && '; '}
-      <button type="button" className="namelink" onClick={() => onOpen(p.id)}>{p.name}</button></span>)}. Điền "Từ ngày / Đến ngày" trong thông tin kế hoạch để hiện trên lịch.</p>}
+    {/* Đợt chưa có ngày: một dòng gọn, bấm mở danh sách (21/12) */}
+    {undated.length > 0 && <details className="tpundated"><summary>{undated.length} đợt chưa có ngày, chưa hiện trên lịch</summary>
+      <div className="panel">{undated.map(p => <button key={p.id} type="button" className="namelink" onClick={() => onOpen(p.id)}>{p.name}</button>)}
+        <small className="sub">Điền Từ ngày / Đến ngày trong thông tin đợt để hiện trên lịch.</small></div></details>}
   </section>
 }

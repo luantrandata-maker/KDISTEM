@@ -42,7 +42,8 @@ const TO: Record<Scope, Record<Dest, string>> = {
   school: { plans: 'Kế hoạch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Học liệu đào tạo', packs: 'Trường áp dụng đào tạo', orders: 'Đề xuất mua gói' },
 }
 /** Các bước triển khai đào tạo của một trường trong năm học (StepList, như Tiến độ triển khai PH1) */
-const STEPS = ['Được giao đợt đào tạo', 'Đã gửi danh sách giáo viên', 'Danh sách được duyệt', 'Có giáo viên Đạt', 'GV dạy STEM đạt chuẩn đủ']
+// 242 (chốt 21/12): Chốt danh sách là ghi danh, gộp hai bước Gửi / Được duyệt
+const STEPS = ['Được giao đợt đào tạo', 'Đã chốt danh sách giáo viên', 'Có giáo viên Đạt', 'GV dạy STEM đạt chuẩn đủ']
 
 export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: string) => void }) {
   const kdi = scope === 'kdi'
@@ -125,14 +126,13 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
   }, [ready])
   const yearPlans = new Set(inYear.map(r => r.plan_id))
   const yOrgs = orgs.filter(o => yearPlans.has(o.plan_id))
-  // Bước của từng trường có đợt trong năm. Đợt ghi theo số lượng (cũ, trước 239) tính là đã gửi và đã duyệt.
+  // Bước của từng trường có đợt trong năm. Đợt ghi theo số lượng (cũ, trước 239) tính là đã chốt.
   const stepOf = (org: string) => {
     const os = yOrgs.filter(o => o.org_id === org), rs = inYear.filter(r => r.org_id === org)
     const list = rs.some(r => r.record_mode === 'list')
     const t = tByOrg.get(org), tt = t ? [...t.values()].filter(s => s !== 'noprog') : []
     return [rs.length > 0,
       !list || os.some(o => o.status === 'submitted' || o.status === 'approved') || rs.some(r => r.enrolled > 0),
-      !list || os.some(o => o.status === 'approved') || rs.some(r => r.enrolled > 0),
       rs.some(r => r.passed > 0),
       tt.length > 0 && !tt.some(needTrain)]
   }
@@ -217,11 +217,8 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
 
   // Việc cần làm (KDI), như PH1
   const tasks: Task[] = []
-  const waitApprove = yOrgs.filter(o => o.status === 'submitted' && orgSet.has(o.org_id)).length
   const late = plans.filter(p => !p.closed && (days(p.ends) ?? 1) < 0 && p.passed < p.enrolled)
   const soon = running.filter(p => { const d = days(p.ends); return d != null && d >= 0 && d <= 14 })
-  if (waitApprove) tasks.push({ key: 'ap', kind: 'Duyệt', title: `Duyệt danh sách giáo viên của ${waitApprove} trường`, sub: 'Trường đã gửi danh sách, chờ KDI duyệt',
-    due: 'Cần làm ngay', tone: 'warn', act: 'Duyệt', go: open('people'), rank: 0 })
   if (late.length) tasks.push({ key: 'rs', kind: 'Kết quả', title: `Nhập kết quả ${late.length} đợt đã hết hạn`, sub: late.map(p => p.name).join(', '),
     due: `Quá hạn từ ${vn(late.map(p => p.ends!).sort()[0])}`, tone: 'bad', act: 'Nhập', go: open('results'), rank: 0 })
   if (soon.length) tasks.push({ key: 'sn', kind: 'Kết thúc', title: `${soon.length} đợt kết thúc trong 2 tuần`, sub: soon.map(p => `${p.name} (${vn(p.ends)})`).join(', '),

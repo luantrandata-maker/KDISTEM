@@ -87,11 +87,11 @@ export function TeacherReady({ g, org, year, kdi, go }: { g: GradeReady; org: st
   const planFor = (t: ReadyTeacher) => plans.find(p => t.rows.some(r => needTrain(r.state) && fits(p, r)))
   const noPlan = lack.some(t => t.rows.some(r => needTrain(r.state) && !plans.some(p => fits(p, r))))
   const openPlan = (id: string) => { askPlanOpen({ plan: id, org }); go?.(kdi ? 'Kế hoạch & lịch đào tạo' : 'Kế hoạch đào tạo') }
-  // Đăng ký: đưa mọi giáo viên còn thiếu hợp với đợt vào danh sách rồi mở đợt để trường gửi duyệt
+  // Đăng ký: đưa mọi giáo viên còn thiếu hợp với đợt vào danh sách rồi mở đợt để trường Chốt danh sách (242)
   async function join(p: OpenPlan) {
     const ts = lack.filter(t => planFor(t)?.id === p.id)
     if (p.list) {
-      if (!confirm(`Thêm ${ts.map(t => t.name).join(', ')} vào danh sách đợt "${p.name}"? Màn đợt sẽ mở để kiểm tra rồi gửi duyệt.`)) return
+      if (!confirm(`Thêm ${ts.map(t => t.name).join(', ')} vào danh sách đợt "${p.name}"? Màn đợt sẽ mở để kiểm tra rồi Chốt danh sách.`)) return
       setBusy(true); setMsg(null)
       const { error } = await supabase.from('training_enrollments').upsert(ts.map(t => ({ org_id: org, plan_id: p.id, teacher_id: t.id })), { onConflict: 'plan_id,teacher_id', ignoreDuplicates: true })
       setBusy(false)

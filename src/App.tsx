@@ -57,7 +57,7 @@ import Packages from './pages/Packages'
 import EduPlan from './pages/EduPlan'
 import StemAssign from './pages/StemAssign'
 import { SchoolProfile } from './pages/School'
-import { TrainingPlans, TrainingLessons } from './pages/Training'
+import { TrainingLessons } from './pages/Training'
 import { TeacherHome, TeacherSchedule, TeacherClasses, TeacherBooking } from './pages/TeacherPortal'
 import { TeacherAssignments, TeacherGrading } from './pages/teacher/Assignments'
 import { TeacherClassroom, TeachPage } from './pages/teacher/Classroom'
@@ -144,8 +144,8 @@ const TrainingExamList = lazy(() => import('./pages/training/Exams').then(m => (
 const TrainingExamStats = lazy(() => import('./pages/training/Exams').then(m => ({ default: m.TrainingExamStats })))
 const SchoolTrainingLessons = lazy(() => import('./pages/training/Goi').then(m => ({ default: m.SchoolTrainingLessons })))
 const SchoolTrainingAssigned = lazy(() => import('./pages/training/Plans').then(m => ({ default: m.SchoolTrainingAssigned })))
-// Trường: kế hoạch được cấp trên giao (chọn GV, gửi duyệt) + kế hoạch riêng của trường
-const SchoolTrainingPlans = (p: any) => <TabbedPages {...p} tabs={[['Được giao', SchoolTrainingAssigned], ['Kế hoạch của trường', TrainingPlans]]} />
+// Trường: chỉ đợt KDI giao (242, chốt 21/12: chỉ KDI mở đợt; trường chọn giáo viên rồi Chốt danh sách là ghi danh)
+const SchoolTrainingPlans = (p: any) => <TabbedPages {...p} tabs={[['Được giao', SchoolTrainingAssigned]]} />
 const SchoolTeacherAssessments = lazy(() => import('./pages/competency').then(m => ({ default: m.SchoolTeacherAssessments })))
 // Đợt 6 (088): đợt đánh giá, khoảng thiếu hụt, khung năng lực, giám sát đào tạo
 const AssessmentRoundsPage = lazy(() => import('./pages/training/Competency').then(m => ({ default: m.AssessmentRoundsPage })))
@@ -326,7 +326,12 @@ const TEACHER_TAB: Record<string, [string, string, string?]> = {
   'Lịch đào tạo': ['Đào tạo của tôi', 'Lịch học'], 'Đăng ký đào tạo': ['Đào tạo của tôi', 'Đăng ký'], 'Chứng chỉ đào tạo': ['Đào tạo của tôi', 'Chứng chỉ'],
   'Bài giảng đào tạo': ['Đào tạo của tôi', 'Khoá học'],
 }
-const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : r === 'school_admin' || r === 'department' ? ORG_TAB[p] : r === 'teacher' ? TEACHER_TAB[p] : undefined) ?? PAGE_TAB[p]
+/** Cổng Sở (242, chốt 21/12): Sở chỉ theo dõi, không còn mục Tổ chức đào tạo; link cũ về Báo cáo đào tạo › Giám sát */
+const DEPT_TAB: Record<string, [string, string, string?]> = {
+  'Kế hoạch đào tạo': ['Báo cáo đào tạo', 'Giám sát'], 'Kết quả & chứng chỉ': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Báo cáo đào tạo', 'Giám sát'],
+  'Giáo viên tham gia đào tạo': ['Báo cáo đào tạo', 'Giám sát'], 'Đánh giá kết quả đào tạo': ['Báo cáo đào tạo', 'Giám sát'], 'Chứng chỉ đào tạo': ['Báo cáo đào tạo', 'Giám sát'],
+}
+const tabOf = (r: RoleKey, p: string) => (r === 'platform' ? PLATFORM_TAB[p] : r === 'department' ? DEPT_TAB[p] ?? ORG_TAB[p] : r === 'school_admin' ? ORG_TAB[p] : r === 'teacher' ? TEACHER_TAB[p] : undefined) ?? PAGE_TAB[p]
 const PlatformElearningPage = framed(PH2_TABS.elearning)
 function PlatformEduProgramsPage(p: any) {
   const [track, setTrack] = useState(false)
@@ -543,11 +548,7 @@ const DEPARTMENT: PageMap = {
   'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', TrainingReportPage], ['Giám sát', TrainingMonitorHub], ['Đáp ứng chương trình', ProgramReadinessPage], ['Theo năng lực', TrainingCompetencyReport]]} />,
   'Đánh giá năng lực nhà giáo': AuthorityCompetencyTabs,
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} view="dept" tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,   // G4 mục 4: như trường; số trường chỉ tính trường thuộc Sở
-  'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', TrainingPlansPage], ['Lịch đào tạo', TrainingCalendarPage], ['Giảng viên', TrainersPage],
-    ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])]]} />,
-  'Lịch đào tạo': TrainingCalendarPage,
-  'Đánh giá kết quả đào tạo': TrainingResultsPage,
-  'Chứng chỉ đào tạo': TrainingCertificatesPage,
+  // 242 (chốt 21/12): Sở chỉ theo dõi, bỏ mục Tổ chức đào tạo (Đợt, Lịch, Giảng viên, Kết quả); link cũ về Báo cáo › Giám sát (DEPT_TAB)
   'Hiệu quả Phòng STEM': DeptRoomEffect,
   'Phòng STEM & lịch phòng': RoomsOverview,
   'Thiết bị & kho': EquipmentOverview,

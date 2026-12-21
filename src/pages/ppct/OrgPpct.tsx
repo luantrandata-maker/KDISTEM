@@ -141,7 +141,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
       empty={years.some(y => !all[y]) ? 'Đang tải…' : orgsAll.length ? 'Không có trường khớp bộ lọc.' : 'Chưa có trường nào được gán gói. Gán gói ở Chương trình giáo dục › Trường áp dụng.'}
       colFilter
       cols={[
-        { key: 'name', label: 'Trường', fixed: true, w: '20%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
+        { key: 'name', label: 'Trường', fixed: true, w: '20%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }} onClick={() => { setYear(r.y); setOrg(r.o) }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
         { key: 'pkg', label: 'Gói được gán', w: '9%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
           cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
         { key: 'grades', label: 'Khối', w: '8%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },

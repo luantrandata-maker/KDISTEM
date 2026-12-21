@@ -201,7 +201,7 @@ export function TrainingExamList({ go }: { go?: (page: string) => void }) {
       onGo={(id, unit) => { setAdd(false); setOpen(unit ? { id, unit } : { id, unit: null, final: true }) }} />}
     {(msg || err) && <p className={msg?.[1] || err ? 'msg' : 'sub'} role="status"><b>{err || msg?.[0]}</b></p>}
     {!progs ? <p className="sub">Đang tải…</p> : <DataTable id="training-exams" fit noun="đề" rows={shown} rowKey={r => r.key} onRow={r => { setMsg(null); setView(r.key) }} cols={[
-      { key: 'title', label: 'Đề kiểm tra', fixed: true, values: r => [r.title], text: r => `${r.title} ${r.sub ?? ''}`, cell: r => <button type="button" className="namelink" title={r.sub || undefined}>{r.title}</button> },
+      { key: 'title', label: 'Đề kiểm tra', fixed: true, values: r => [r.title], text: r => `${r.title} ${r.sub ?? ''}`, cell: r => <button type="button" className="namelink" title={r.sub || undefined} onClick={() => { setMsg(null); setView(r.key) }}>{r.title}</button> },
       { key: 'kind', label: 'Loại', text: r => KIND[r.kind][0], cell: r => <Chip tone={KIND[r.kind][1]}>{KIND[r.kind][0]}</Chip> },
       { key: 'cfg', label: 'Cấu hình', text: r => r.cfg, cell: r => <span className={r.missing ? 'warnline' : undefined}>{r.cfg}</span> },
       { key: 'prog', label: 'Chương trình', text: r => String(progLabel(r.prog) ?? ''), cell: r => progLabel(r.prog) },
@@ -387,7 +387,7 @@ export function TrainingPracticeExams() {
       empty={all.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có đề luyện.'}
       cols={[
         { key: 'title', label: 'Đề luyện', fixed: true, values: x => [x.title], text: x => `${x.title} ${subjGrade(x)}`,
-          cell: x => <button type="button" className="namelink" title={subjGrade(x)}>{x.title}</button> },
+          cell: x => <button type="button" className="namelink" title={subjGrade(x)} onClick={() => { setMsg(null); setPv(x.id) }}>{x.title}</button> },
         { key: 'subj', label: 'Môn', values: x => listSubjects(x), text: x => listSubjects(x).join(', '), cell: x => listSubjects(x).join(', ') || '—' },
         { key: 'q', label: 'Câu hỏi', text: x => `${matrixTotal(x.matrix ?? [])} câu`, cell: x => <span title={matrixText(x.matrix ?? [])}>{matrixTotal(x.matrix ?? [])} câu</span> },
         { key: 'how', label: 'Cách làm', text: x => x.minutes ? `${x.minutes} phút` : 'Không giới hạn',
@@ -472,7 +472,7 @@ export function TrainingExamStats() {
         shown.map(s => [s.title, KIND[s.kind][0], progOf(s.program_id) ? `${progOf(s.program_id)!.code} · ${progOf(s.program_id)!.title}` : '', s.attempts, s.teachers, s.avg_score, s.best_avg, rate(s)]), 'Kết quả')}>Xuất Excel</button>}
       empty={stats.length ? 'Không có đề nào khớp bộ lọc.' : 'Chưa có lượt làm bài nào.'}
       cols={[
-        { key: 'title', label: 'Đề', fixed: true, values: s => [s.title], text: s => s.title, cell: s => <button type="button" className="namelink">{s.title}</button> },
+        { key: 'title', label: 'Đề', fixed: true, values: s => [s.title], text: s => s.title, cell: s => <button type="button" className="namelink" onClick={() => setOpen(s)}>{s.title}</button> },
         { key: 'kind', label: 'Loại', text: s => KIND[s.kind][0], cell: s => <Chip tone={KIND[s.kind][1]}>{KIND[s.kind][0]}</Chip> },
         { key: 'prog', label: 'Chương trình', text: s => progOf(s.program_id) ? `${progOf(s.program_id)!.code} · ${progOf(s.program_id)!.title}` : '', cell: s => progLabel(progOf(s.program_id)) },
         { key: 'n', label: 'Lượt làm', thClass: 'num', cell: s => <span className="num">{s.attempts}</span> },

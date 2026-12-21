@@ -53,7 +53,7 @@ export function ProgramExams({ p, units, edit, onOpen, save, autoStart }: { p: P
   }
 
   return <section className="panel" style={{ display: 'grid', gap: 14 }}>
-    <div><h3 style={{ margin: 0 }}>Bài test theo nội dung</h3></div>
+    <div><h3 style={{ margin: 0 }}>Bài kiểm tra theo nội dung</h3></div>
     <div className="wrap"><table>
       <thead><tr><th>Nội dung</th><th>Hình thức</th><th className="num">Số câu</th><th className="num">Phút</th><th className="num">Lượt</th><th className="num">Điểm đạt</th><th></th></tr></thead>
       <tbody>{tests.map(u => { const t = u.detail?.test as Record<string, unknown> | undefined; const link = t?.kind === 'link'
@@ -63,9 +63,9 @@ export function ProgramExams({ p, units, edit, onOpen, save, autoStart }: { p: P
           <td className="num">{link ? '—' : nq ? `${t?.count ?? nq}/${nq}` : <small className="warnline">chưa chọn</small>}</td>
           <td className="num">{link ? '—' : num(t?.minutes as number ?? null)}</td><td className="num">{link ? '—' : t?.attempts ? String(t.attempts) : 'Không giới hạn'}</td>
           <td className="num">{num((t?.pass as number) ?? p.pass_score ?? 5)}</td>
-          <td><span className="tools">{!link && nq > 0 && <TryButton orgId={p.org_id} spec={{ kind: 'sample', qids: t!.qids as string[], count: (t?.count as number) ?? null }} title={`Bài test: ${u.title}`}
+          <td><span className="tools">{!link && nq > 0 && <TryButton orgId={p.org_id} spec={{ kind: 'sample', qids: t!.qids as string[], count: (t?.count as number) ?? null }} title={`Bài kiểm tra: ${u.title}`}
             minutes={(t?.minutes as number) ?? null} pass={(t?.pass as number) ?? p.pass_score ?? 5} />}<button type="button" onClick={() => onOpen(u.id)}>Mở</button></span></td></tr> })}
-        {!tests.length && <tr><td colSpan={7}><small className="sub">Chưa nội dung nào có bài test. Bật "Có bài test" ở nội dung trong tab Cấu trúc.</small></td></tr>}</tbody>
+        {!tests.length && <tr><td colSpan={7}><small className="sub">Chưa nội dung nào có bài kiểm tra. Bật "Có bài kiểm tra" ở nội dung trong tab Cấu trúc.</small></td></tr>}</tbody>
     </table></div>
 
     <div className="bar" style={{ margin: '8px 0 0' }}><div><h3 style={{ margin: 0 }}>Đề cuối khoá</h3></div>
@@ -116,10 +116,10 @@ export function FinalExamForm({ org, f, setF, total, onSave, onCancel, lock = fa
 
 // ===== Khung đánh giá =====
 const COMP: [keyof Frame['weights'], string, string][] = [
-  ['att', 'Chuyên cần', 'Tỉ lệ có mặt các buổi (100% = 10 điểm)'], ['tests', 'Bài test nội dung', 'Trung bình điểm cao nhất các bài test, chưa làm tính 0'],
+  ['att', 'Chuyên cần', 'Tỉ lệ có mặt các buổi (100% = 10 điểm)'], ['tests', 'Bài kiểm tra nội dung', 'Trung bình điểm cao nhất các bài kiểm tra, chưa làm tính 0'],
   ['final', 'Đề cuối khoá', 'Điểm cao nhất của đề cuối khoá'], ['product', 'Sản phẩm cuối khoá', 'Điểm giảng viên chấm sản phẩm']]
 
-const FRAME_NOTE = 'Tổng điểm (thang 10) = trung bình có trọng số của các thành phần. Thành phần không có trong kế hoạch (VD chưa có đề cuối khoá) được bỏ ra, các thành phần còn lại chia lại theo tỉ lệ. Đạt khi đủ tất cả điều kiện bắt buộc; xếp loại theo tổng điểm. Đạt đủ điều kiện nhưng tổng điểm dưới mức thấp nhất thì xếp mức thấp nhất.'
+const FRAME_NOTE = 'Tổng điểm (thang 10) = trung bình có trọng số của các thành phần. Thành phần không có trong đợt (VD chưa có đề cuối khoá) được bỏ ra, các thành phần còn lại chia lại theo tỉ lệ. Đạt khi đủ tất cả điều kiện bắt buộc; xếp loại theo tổng điểm. Đạt đủ điều kiện nhưng tổng điểm dưới mức thấp nhất thì xếp mức thấp nhất.'
 export function ProgramEvalFrame({ p, edit, hasFinal, hasTests, save }: { p: Prog; edit: boolean; hasFinal: boolean; hasTests: boolean; save: Save }) {
   const [f, setF] = useState<Frame>(() => p.eval_frame ? { ...defaultFrame(p), ...p.eval_frame, req: { ...defaultFrame(p).req, ...p.eval_frame.req } } : defaultFrame(p))
   const [dirty, setDirty] = useState(false)
@@ -143,7 +143,7 @@ export function ProgramEvalFrame({ p, edit, hasFinal, hasTests, save }: { p: Pro
       <div className="wrap"><table>
         <thead><tr><th>Thành phần</th><th>Cách tính</th><th className="num">Trọng số</th><th className="num">Tỉ lệ</th></tr></thead>
         <tbody>{COMP.map(([k, l, d]) => <tr key={k} style={has[k] ? undefined : { opacity: .55 }}>
-          <td><b>{l}</b>{!has[k] && <><br /><small className="sub">{k === 'final' ? 'chưa có đề cuối khoá' : k === 'tests' ? 'chưa có bài test' : 'sản phẩm không bắt buộc'}</small></>}</td>
+          <td><b>{l}</b>{!has[k] && <><br /><small className="sub">{k === 'final' ? 'chưa có đề cuối khoá' : k === 'tests' ? 'chưa có bài kiểm tra' : 'sản phẩm không bắt buộc'}</small></>}</td>
           <td><small>{d}</small></td>
           <td className="num"><input type="number" min={0} max={100} disabled={dis} value={f.weights[k]} style={{ width: 80 }} aria-label={`Trọng số ${l}`}
             onChange={e => up({ weights: { ...f.weights, [k]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } })} /></td>
@@ -164,7 +164,7 @@ export function ProgramEvalFrame({ p, edit, hasFinal, hasTests, save }: { p: Pro
         {p.need_product && <label className="field"><span>Điểm sản phẩm tối thiểu</span><input type="number" min={0} max={10} step={0.5} disabled={dis} value={f.req.product ?? ''} placeholder="5"
           onChange={e => up({ req: { ...f.req, product: nOrNull(e.target.value) } })} /></label>}
         <div className="field"><span>Nội dung</span><label><input type="checkbox" disabled={dis} checked={f.req.units} onChange={e => up({ req: { ...f.req, units: e.target.checked } })} /> Học xong tất cả nội dung</label></div>
-        <div className="field"><span>Bài test</span><label><input type="checkbox" disabled={dis} checked={f.req.tests} onChange={e => up({ req: { ...f.req, tests: e.target.checked } })} /> Đạt tất cả bài test nội dung</label></div>
+        <div className="field"><span>Bài kiểm tra</span><label><input type="checkbox" disabled={dis} checked={f.req.tests} onChange={e => up({ req: { ...f.req, tests: e.target.checked } })} /> Đạt tất cả bài kiểm tra nội dung</label></div>
       </div>
       {p.need_product && <small className="sub">Sản phẩm bắt buộc phải được nhận (đạt) theo cấu hình chương trình.</small>}
     </fieldset>

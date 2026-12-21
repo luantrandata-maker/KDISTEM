@@ -267,7 +267,7 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
   async function enroll(planId: string, teacherId: string, name: string) {
     const { error } = await supabase.from('training_enrollments').insert({ org_id: orgId, plan_id: planId, teacher_id: teacherId })
     if (error) return setMsg([errText(error.message), true])
-    setMsg([`Đã ghi danh ${name} vào kế hoạch. Nhớ gửi danh sách duyệt ở mục Kế hoạch đào tạo.`, false]); loadPlans()
+    setMsg([`Đã ghi danh ${name} vào đợt. Nhớ gửi danh sách duyệt ở mục Tổ chức đào tạo.`, false]); loadPlans()
   }
   function excel() {
     downloadXlsx(`khoang-thieu-hut-${year}`, [{ key: 't', label: 'Nhà giáo', width: 26 }, { key: 'o', label: 'Trường', width: 28 }, { key: 'c', label: 'Năng lực', width: 30 },

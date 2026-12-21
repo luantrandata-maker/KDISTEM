@@ -181,7 +181,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
     setRk(k => k + 1)
   }
   function excel() {
-    downloadXlsx(`giam-sat-tap-huan${year ? '-' + year : ''}`, [{ key: 'c', label: 'Mã KH' }, { key: 'p', label: 'Kế hoạch', width: 34 }, { key: 'u', label: 'Đơn vị lập', width: 22 },
+    downloadXlsx(`giam-sat-tap-huan${year ? '-' + year : ''}`, [{ key: 'c', label: 'Mã đợt' }, { key: 'p', label: 'Đợt', width: 34 }, { key: 'u', label: 'Đơn vị lập', width: 22 },
       { key: 'y', label: 'Năm học' }, { key: 's', label: 'Bắt đầu' }, { key: 'e', label: 'Kết thúc' }, { key: 'o', label: 'Trường', width: 28 }, { key: 'ph', label: 'Phòng / đơn vị quản lý', width: 24 },
       { key: 'tn', label: 'Tỉnh', width: 16 }, { key: 'st', label: 'Danh sách' }, { key: 'q', label: 'Chỉ tiêu' }, { key: 'n', label: 'Đã chọn GV' }, { key: 'ss', label: 'Buổi đã chốt / tổng' },
       { key: 'a', label: 'Chuyên cần %' }, { key: 'la', label: 'GV vắng nhiều' }, { key: 'on', label: 'Hoàn thành học trực tuyến' }, { key: 'ps', label: 'Đạt' }, { key: 'fl', label: 'Chưa đạt' },

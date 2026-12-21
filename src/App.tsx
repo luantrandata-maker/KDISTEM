@@ -152,6 +152,8 @@ const AssessmentRoundsPage = lazy(() => import('./pages/training/Competency').th
 const CompetencyGapsPage = lazy(() => import('./pages/training/Competency').then(m => ({ default: m.CompetencyGapsPage })))
 const CompetencyFrameworkPage = lazy(() => import('./pages/training/Competency').then(m => ({ default: m.CompetencyFrameworkPage })))
 const TeacherFramework = (p: any) => <CompetencyFrameworkPage {...p} audience="teacher" />
+/** Khung năng lực nhà giáo một màn (chốt 21/12): Năng lực (5 năng lực × 4 mức) · Tiêu chí (A1.1… ghép vào năng lực, gắn mô-đun) */
+const TeacherFrameworkOne = (p: any) => <TabbedPages {...p} actsInRow start={p.subStart} tabs={[['Năng lực', TeacherFramework], ['Tiêu chí', (q: any) => <CompetencyCodesPage {...q} embedded />]]} />
 const StudentFramework = (p: any) => <CompetencyFrameworkPage {...p} audience="student" />
 const TrainingMonitorHub = lazy(() => import('./pages/training/Monitor').then(m => ({ default: m.TrainingMonitorHub })))
 const TrainingReportPage = lazy(() => import('./pages/training/Report').then(m => ({ default: m.TrainingReportPage })))
@@ -187,7 +189,7 @@ function WithSide({ main: Main, side, menu, ...p }: { main: ComponentType<any>; 
 const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][], menu?: boolean) => (p: any) => <WithSide {...p} main={main} side={s} menu={menu} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
 const PlatformCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', PH1_TABS.profiles],
-  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage], ['Khung năng lực', TeacherFramework]]} />
+  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage], ['Khung năng lực', TeacherFrameworkOne]]} />
 const PlatformSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.PlatformSupport })))
 // Đợt 2 (025): triển khai khách hàng, danh mục gói, đơn đặt gói, thông báo hàng loạt, tích hợp
 const PlatformRollout = lazy(() => import('./pages/platform/Rollout').then(m => ({ default: m.PlatformRollout })))
@@ -313,6 +315,7 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Mô-đun đào tạo': ['Chương trình đào tạo', 'Mô-đun'], 'Kiểm tra & luyện tập': ['Học liệu đào tạo', 'Đề kiểm tra'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
+  'Danh mục năng lực': ['Đánh giá năng lực nhà giáo', 'Khung năng lực', 'Tiêu chí'], 'Khung năng lực nhà giáo': ['Đánh giá năng lực nhà giáo', 'Khung năng lực'],
 }
 /** Cổng Trường, Sở (menu đào tạo 18/12, cùng khuôn KDI): trang cũ nay là tab */
 const ORG_TAB: Record<string, [string, string, string?]> = {
@@ -609,8 +612,8 @@ const PLATFORM: PageMap = {
   //   · Tổ chức đào tạo · Báo cáo đào tạo · Đánh giá năng lực nhà giáo.
   //   Mỗi mục một hàng tab; màn phụ mở bằng nút chữ (side). Trang cũ thành tab: PLATFORM_TAB (link cũ, thông báo vẫn mở đúng tab).
   // Như Chương trình giáo dục PH1 (Loại chương trình → Gói STEM → Trường áp dụng), chốt 18/12: Mô-đun → Gói đào tạo → Trường áp dụng, mở vào Mô-đun.
-  // ⋮ Danh mục năng lực sau "+ Thêm mô-đun" (chốt 18/12; tiêu chí năng lực gắn mô-đun; Goi.tsx noMore)
-  'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun', side(TrainingModulesPage, [['Danh mục năng lực', CompetencyCodesPage, 'self']], true)],
+  // Danh mục năng lực (tiêu chí) chuyển sang Đánh giá năng lực nhà giáo › Khung năng lực › Tiêu chí (chốt 21/12; Goi.tsx noMore)
+  'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun', TrainingModulesPage],
     ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage]]} />,
   // Như Học liệu PH1 (chốt 18/12): Bài học (danh sách bài, cây Gói › Mô-đun, 5 phần) · Đề kiểm tra · Ngân hàng câu hỏi. Đề luyện cho GV, khuôn học liệu 27/10: bỏ khỏi giao diện
   'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Bài học', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,

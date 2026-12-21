@@ -178,7 +178,10 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     return { t, live: new Set(ps.filter(p => !isExpiring(p)).map(p => p.org_id)).size, exp: new Set(ps.filter(isExpiring).map(p => p.org_id)).size,
       seats: ps.reduce((a, p) => a + (p.seats ?? 0), 0), used: ps.reduce((a, p) => a + (p.seats ? p.seats_used ?? 0 : 0), 0) } })
     .sort((a, b) => b.live + b.exp - a.live - a.exp)
-  const myPack = oneSchool ? liveP[0] : undefined
+  // 21/12: ô "Gói đào tạo" của một trường chỉ ở cổng trường hoặc khi lọc đúng một trường; KDI / Sở luôn đếm "Trường có gói" theo mọi trường
+  // (trước đây KDI chỉ có một trường có đợt trong năm thì hiện gói của trường đó, lệch với việc "Gia hạn gói cho N trường")
+  const packOne = scope === 'school' || scopeOrgs.size <= 1
+  const myPack = packOne ? liveP[0] : undefined
 
   // Trường cần hỗ trợ: chưa gửi danh sách, GV dạy STEM chưa đạt chuẩn, đợt đã hết hạn chưa có kết quả
   const schools: School[] = [...new Set([...orgSet, ...pOrgs, ...noPackTeach, ...[...tByOrg.keys()].filter(o => (!fOrg.length || fOrg.includes(o)) && (!anyGeo || orgSet.has(o)))])].map(o => {
@@ -257,7 +260,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     </div>
     {err && <p className="msg" role="alert">{err}</p>}
     <StatTiles items={[
-      oneSchool
+      packOne
         ? { label: 'Gói đào tạo', value: myPack ? (isExpiring(myPack) ? 'Sắp hết hạn' : 'Đang dùng') : 'Chưa có gói', sub: myPack ? `${myPack.title} · đến ${(myPack.to_year ?? '').replace('-', '–')}` : 'Đề xuất gói đào tạo ›',
             tone: !myPack ? 'bad' : isExpiring(myPack) ? 'warn' : undefined, onClick: open(myPack ? 'packs' : 'orders') }
         : { label: 'Trường có gói đào tạo', value: `${pOrgs.length}/${scopeOrgs.size}`, sub: noPack.length ? `${noPack.length} trường chưa có gói` : 'mọi trường đã có gói',
@@ -273,7 +276,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
         : { label: 'Gói sắp hết hạn', value: expiringOrgs.size, unit: 'trường', sub: 'hết năm học này', tone: expiringOrgs.size ? 'warn' : undefined, onClick: open('packs') },
     ]} />
     {/* 21/12: Gói đào tạo của trường (tab Trường áp dụng): mỗi gói một dòng — trường đang dùng / sắp hết hạn, GV đã tham gia / GV theo hợp đồng */}
-    {!oneSchool && byPack.length > 0 && <DashCard title="Gói đào tạo của trường" right={`${pOrgs.length} trường · ${byPack.length} gói`}
+    {!packOne && byPack.length > 0 && <DashCard title="Gói đào tạo của trường" right={`${pOrgs.length} trường · ${byPack.length} gói`}
       info="Gói đào tạo KDI đã gán cho trường (Chương trình đào tạo › Trường áp dụng). Trường: đang dùng (xanh), hết hạn trong năm học này (vàng). Giáo viên theo hợp đồng: số GV đã tham gia đợt của gói / số GV trường được đào tạo theo hợp đồng (hợp đồng không giới hạn không tính). Bấm một gói để lọc cả màn.">
       <div className="pkgrows">
         <BarRows max={Math.max(1, ...byPack.map(p => p.live + p.exp))}

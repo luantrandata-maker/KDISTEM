@@ -914,8 +914,8 @@ function AssignSchools({ plan, taken, onBack, onDone }: { plan: TPlan; taken: Se
     // 237: trường đặt số suất giáo viên cho gói: đã dùng + chỉ tiêu đợt vượt suất thì cảnh báo, không chặn
     const q = quota === '' ? null : Math.max(0, Math.round(Number(quota)))
     const { data: over } = await supabase.rpc('training_plan_over_seats', { p_plan: plan.id, p_orgs: [...sel], p_quota: q })
-    const ov = ((over as { org_id: string; used: number; seats: number }[] | null) ?? []).map(o => `${schools?.find(s => s.id === o.org_id)?.name ?? o.org_id}: đã dùng ${o.used}/${o.seats} suất`)
-    if (ov.length && !confirm(`${ov.length} trường vượt số suất giáo viên của gói${q ? ` (tính cả chỉ tiêu ${q} của đợt)` : ''}:\n${ov.slice(0, 5).join('\n')}${ov.length > 5 ? '\n…' : ''}\n\nVẫn gán?`)) return setBusy(false)
+    const ov = ((over as { org_id: string; used: number; seats: number }[] | null) ?? []).map(o => `${schools?.find(s => s.id === o.org_id)?.name ?? o.org_id}: ${o.used}/${o.seats} giáo viên theo hợp đồng`)
+    if (ov.length && !confirm(`${ov.length} trường vượt số giáo viên theo hợp đồng của gói${q ? ` (tính cả chỉ tiêu ${q} của đợt)` : ''}:\n${ov.slice(0, 5).join('\n')}${ov.length > 5 ? '\n…' : ''}\n\nVẫn gán?`)) return setBusy(false)
     const { error } = await supabase.rpc('training_plan_assign', { p_plan: plan.id, p_orgs: [...sel], p_quota: q })
     setBusy(false)
     if (error) return setErr(errText(error.message))

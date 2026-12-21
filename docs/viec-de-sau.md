@@ -57,6 +57,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (18/12, 238) Báo cáo › Tổng hợp: xem theo Xã / phường (`organizations.ward`), lọc Xã / phường, mức hài lòng (phiếu đánh giá sau khoá 114) ở ô số, theo đợt, theo trường, Excel.
 - [x] (19/12, 240) Năng lực › Tiêu chí: `training_competency_codes.comp_key` (một năng lực / tiêu chí, không ghi mức); Danh mục năng lực có cây 5 năng lực + Chưa ghép, nhập Excel có cột Năng lực; mô-đun có cột Năng lực; gói đào tạo gợi ý năng lực đích từ tiêu chí của mô-đun (người soạn vẫn chọn).
 - [x] (19/12) Báo cáo đào tạo › Theo năng lực (KDI, Sở, trường): gói, mức cần đạt, đợt, lượt GV, Đạt, tiêu chí, mô-đun theo từng năng lực.
+- [x] (21/12) Gói đào tạo của trường trong Tổng quan đào tạo và Báo cáo › Tổng hợp (`training/schoolPacks.ts`, từ `school_training_list`): ô Trường có gói, GV theo hợp đồng (đã tham gia · còn), Gói sắp hết hạn; thẻ "Gói đào tạo của trường"; việc Gia hạn / Sắp đủ GV / Chưa có gói / Duyệt đề xuất / Phiên bản mới; Báo cáo lọc Trạng thái gói, cột gói ở xem theo Trường / Gói (trường có gói chưa có đợt vẫn hiện). Không dùng chữ "suất", "mua" trên các màn này. "Đã tham gia" chỉ đếm đợt ghi theo danh sách (239).
 - [ ] Nhóm nội dung ghép các mã còn "Chưa ghép" (KDI › Chương trình đào tạo › Mô-đun › ⋮ › Danh mục năng lực).
 - Đã chốt 18/12: Đánh giá năng lực nhà giáo giữ như hiện tại; không xuất dữ liệu đào tạo theo QĐ 2768/QĐ-BGDĐT (từ điển dữ liệu ngành).
 

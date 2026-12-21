@@ -309,6 +309,7 @@ const PAGE_TAB: Record<string, [string, string, string?]> = { 'Đáp ứng chư�
   'Đề xuất mua gói': ['Chương trình giáo dục', 'Đề xuất mua gói'] }
 /** Riêng cổng KDI (menu đào tạo 18/12): trang cũ nay là tab (cổng trường, Sở còn trang cùng tên nên không đặt ở PAGE_TAB) */
 const PLATFORM_TAB: Record<string, [string, string, string?]> = {
+  'Trường áp dụng đào tạo': ['Chương trình đào tạo', 'Trường áp dụng'],
   'Mô-đun đào tạo': ['Chương trình đào tạo', 'Mô-đun'], 'Kiểm tra & luyện tập': ['Học liệu đào tạo', 'Đề kiểm tra'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
@@ -318,6 +319,7 @@ const ORG_TAB: Record<string, [string, string, string?]> = {
   'Kết quả & chứng chỉ': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'], 'Giám sát đào tạo': ['Báo cáo đào tạo', 'Giám sát'],
   'Giám sát Đào tạo GV': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Kế hoạch đào tạo', 'Lịch đào tạo'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch đào tạo', 'Giáo viên tham gia'],
+  'Trường áp dụng đào tạo': ['Chương trình đào tạo', 'Trường áp dụng'],
 }
 /** Cổng Giáo viên (19/12): trang đào tạo cũ nay là tab của Đào tạo của tôi */
 const TEACHER_TAB: Record<string, [string, string, string?]> = {

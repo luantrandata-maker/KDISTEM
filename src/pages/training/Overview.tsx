@@ -12,13 +12,15 @@ import { MultiSelect } from '../../components/MultiSelect'
 import { DataTable } from '../../components/DataTable'
 import { BarRows, DashCard, StatTiles, StepList } from '../../components/Dash'
 import { needTrain, type ReadyRow, type ReadyState } from '../ppct/TeacherReady'
+import { loadSchoolTraining, type SchoolTraining } from './TruongApDung'
+import { isExpiring, nearFull, orgPacks } from './schoolPacks'
 
 type Scope = 'kdi' | 'dept' | 'school'
 type Rep = { plan_id: string; plan_name: string; year_name: string | null; starts_on: string | null; ends_on: string | null; closed: boolean
   org_id: string; org_name: string; level: string | null; province: string | null; ward: string | null; pkg_id: string | null; pkg_title: string | null
   record_mode: 'list' | 'count'; enrolled: number; passed: number; failed: number; certs: number }
 type POrg = { plan_id: string; org_id: string; status: 'assigned' | 'submitted' | 'approved' | 'returned' }
-type Issue = { kind: 'pick' | 'ready' | 'late'; text: string; bad?: boolean }
+type Issue = { kind: 'pick' | 'ready' | 'late' | 'expire' | 'full' | 'nopack' | 'newer'; text: string; bad?: boolean }
 type School = { org_id: string; name: string; issues: Issue[] }
 type Task = { key: string; kind: string; title: string; sub: string; due: string; tone: 'bad' | 'warn' | ''; act: string; go: () => void; rank: number }
 type Agg = { k: string; rs: Rep[]; schools: number; gv: number }
@@ -33,11 +35,11 @@ const days = (s: string | null) => s ? Math.round((new Date(s + 'T00:00:00').get
 const tog = (set: (f: (x: string[]) => string[]) => void, k: string) => set(x => x.includes(k) ? x.filter(y => y !== k) : [...x, k])
 
 /** Trang đích theo cổng (tên trang cũ, App.tsx đưa về đúng tab) */
-type Dest = 'plans' | 'people' | 'results' | 'ready' | 'report' | 'lib'
+type Dest = 'plans' | 'people' | 'results' | 'ready' | 'report' | 'lib' | 'packs' | 'orders'
 const TO: Record<Scope, Record<Dest, string>> = {
-  kdi: { plans: 'Kế hoạch & lịch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Giám sát & kết quả đào tạo', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Học liệu đào tạo' },
-  dept: { plans: 'Kế hoạch đào tạo', people: 'Giám sát đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Chương trình đào tạo' },
-  school: { plans: 'Kế hoạch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Học liệu đào tạo' },
+  kdi: { plans: 'Kế hoạch & lịch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Giám sát & kết quả đào tạo', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Học liệu đào tạo', packs: 'Trường áp dụng đào tạo', orders: 'Đề xuất mua gói' },
+  dept: { plans: 'Kế hoạch đào tạo', people: 'Giám sát đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Chương trình đào tạo', packs: 'Trường áp dụng đào tạo', orders: 'Đề xuất mua gói' },
+  school: { plans: 'Kế hoạch đào tạo', people: 'Giáo viên tham gia đào tạo', results: 'Kết quả & chứng chỉ', ready: 'Đáp ứng chương trình', report: 'Báo cáo đào tạo', lib: 'Học liệu đào tạo', packs: 'Trường áp dụng đào tạo', orders: 'Đề xuất mua gói' },
 }
 /** Các bước triển khai đào tạo của một trường trong năm học (StepList, như Tiến độ triển khai PH1) */
 const STEPS = ['Được giao đợt đào tạo', 'Đã gửi danh sách giáo viên', 'Danh sách được duyệt', 'Có giáo viên Đạt', 'GV dạy STEM đạt chuẩn đủ']
@@ -47,6 +49,8 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
   const [year, setYear] = useState(currentYear())
   const [rep, setRep] = useState<Rep[] | null>(null)
   const [orgs, setOrgs] = useState<POrg[]>([])
+  const [packs, setPacks] = useState<SchoolTraining[]>([])
+  const [orders, setOrders] = useState(0)
   const [ready, setReady] = useState<ReadyRow[] | null>(null)
   const [lib, setLib] = useState<{ mods: number; lessons: number; pub: number; codes: number; mapped: number } | null>(null)
   const [err, setErr] = useState('')
@@ -59,11 +63,14 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
   useEffect(() => {
     let off = false
     ;(async () => {
-      const [r, o] = await Promise.all([
+      const [r, o, pk, od] = await Promise.all([
         supabase.rpc('training_report_ph2', { p_year: null }),
         fetchAll<POrg>(() => supabase.from('training_plan_orgs').select('plan_id, org_id, status') as any),
+        loadSchoolTraining(),
+        kdi ? supabase.from('package_orders').select('id', { count: 'exact', head: true }).eq('kind', 'training').eq('status', 'pending') : Promise.resolve({ count: 0 }),
       ])
       if (off) return
+      setPacks(pk.rows); setOrders((od as { count: number | null }).count ?? 0)
       setErr(r.error ? (/does not exist|schema cache/i.test(r.error.message) ? 'Hãy chạy migration 238 trên Supabase.' : r.error.message) : '')
       setRep((r.data ?? []) as Rep[]); setOrgs((o.data ?? []) as POrg[])
     })()
@@ -101,8 +108,9 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
   const prov = (r: Rep) => r.province ?? 'Chưa rõ tỉnh'
   const ward = (r: Rep) => r.ward ?? 'Chưa ghi xã / phường'
   const lvName = (c: string | null) => (c && levelOf(c)?.name) || 'Chưa ghi cấp'
-  const pkgKey = (r: Rep) => r.pkg_id ?? NOPKG
-  const pkgs = useMemo(() => { const m = new Map<string, string>(); inYear.forEach(r => m.set(pkgKey(r), r.pkg_title ?? 'Chương trình khác (không phải gói)')); return [...m] }, [inYear])
+  // Gói theo tên gói đào tạo (đợt và gói của trường cùng một danh sách để lọc chung)
+  const pkgKey = (r: Rep) => r.pkg_title ?? NOPKG
+  const pkgs = useMemo(() => { const m = new Map<string, string>(); inYear.forEach(r => m.set(pkgKey(r), r.pkg_title ?? 'Chương trình khác (không phải gói)')); packs.forEach(p => m.set(p.title, p.title)); return [...m] }, [inYear, packs])
   const pkgName = (k: string) => pkgs.find(p => p[0] === k)?.[1] ?? k
   const pkgColor = (k: string) => k === NOPKG ? '#94a3b8' : COLORS[Math.max(0, pkgs.findIndex(p => p[0] === k)) % COLORS.length]
   const orgName = new Map(inYear.map(r => [r.org_id, r.org_name]))
@@ -150,8 +158,30 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     .flatMap(([, t]) => [...t.values()]).filter(s => s !== 'noprog')
   const tOk = tAll.filter(s => s === 'ok').length, tNeed = tAll.filter(needTrain).length
 
+  // Gói đào tạo của trường (21/12): trường trong phạm vi = có đợt trong năm, có gói, hoặc có GV dạy STEM; lọc theo cùng bộ lọc của màn
+  const packOk = (p: SchoolTraining) => (!fLv.length || fLv.includes(lvName(p.level))) && (!fProv.length || fProv.includes(p.province_name ?? 'Chưa rõ tỉnh'))
+    && (!fWard.length || (!!orgOf.get(p.org_id) && fWard.includes(ward(orgOf.get(p.org_id)!)))) && (!fOrg.length || fOrg.includes(p.org_id)) && (!fPkg.length || fPkg.includes(p.title))
+  const pShown = packs.filter(packOk)
+  const op = orgPacks(pShown)
+  const noPkgFilter = !fPkg.length && fStep == null
+  const scopeOrgs = new Set([...orgSet, ...pShown.map(p => p.org_id), ...(noPkgFilter && !fLv.length && !fProv.length && !fWard.length ? [...tByOrg.keys()].filter(o => !fOrg.length || fOrg.includes(o)) : [])])
+  const pOrgs = [...scopeOrgs].filter(o => op.get(o)?.live.length)
+  const noPack = [...scopeOrgs].filter(o => !op.get(o)?.live.length)
+  const liveP = pShown.filter(p => p.state === 'live')
+  const seats = liveP.reduce((a, p) => a + (p.seats ?? 0), 0), used = liveP.reduce((a, p) => a + (p.seats ? p.seats_used ?? 0 : 0), 0)
+  const expiringOrgs = new Set(liveP.filter(isExpiring).map(p => p.org_id))
+  const fullOrgs = new Set(liveP.filter(nearFull).map(p => p.org_id))
+  const newerOrgs = new Set(liveP.filter(p => p.latest_no != null && p.latest_no > p.version_no).map(p => p.org_id))
+  const noPackGv = noPack.reduce((a, o) => a + [...(tByOrg.get(o)?.values() ?? [])].filter(x => x === 'noprog').length, 0)
+  const noPackTeach = noPack.filter(o => [...(tByOrg.get(o)?.values() ?? [])].some(x => x === 'noprog'))
+  const byPack = [...new Set(liveP.map(p => p.title))].map(t => { const ps = liveP.filter(p => p.title === t)
+    return { t, live: new Set(ps.filter(p => !isExpiring(p)).map(p => p.org_id)).size, exp: new Set(ps.filter(isExpiring).map(p => p.org_id)).size,
+      seats: ps.reduce((a, p) => a + (p.seats ?? 0), 0), used: ps.reduce((a, p) => a + (p.seats ? p.seats_used ?? 0 : 0), 0) } })
+    .sort((a, b) => b.live + b.exp - a.live - a.exp)
+  const myPack = oneSchool ? liveP[0] : undefined
+
   // Trường cần hỗ trợ: chưa gửi danh sách, GV dạy STEM chưa đạt chuẩn, đợt đã hết hạn chưa có kết quả
-  const schools: School[] = [...new Set([...orgSet, ...[...tByOrg.keys()].filter(o => (!fOrg.length || fOrg.includes(o)) && (!anyGeo || orgSet.has(o)))])].map(o => {
+  const schools: School[] = [...new Set([...orgSet, ...pOrgs, ...noPackTeach, ...[...tByOrg.keys()].filter(o => (!fOrg.length || fOrg.includes(o)) && (!anyGeo || orgSet.has(o)))])].map(o => {
     const iss: Issue[] = []
     const pick = yOrgs.filter(x => x.org_id === o && (x.status === 'assigned' || x.status === 'returned')).length
     if (pick) iss.push({ kind: 'pick', text: `${pick} đợt chưa gửi danh sách` })
@@ -159,7 +189,11 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     if (nd) iss.push({ kind: 'ready', text: `${nd} GV chưa đạt chuẩn` })
     const late = new Set(shown.filter(r => r.org_id === o && !r.closed && (days(r.ends_on) ?? 1) < 0 && r.passed + r.failed < r.enrolled).map(r => r.plan_id)).size
     if (late) iss.push({ kind: 'late', text: `${late} đợt quá hạn nhập kết quả`, bad: true })
-    return { org_id: o, name: orgName.get(o) ?? 'Trường chưa có đợt', issues: iss }
+    if (expiringOrgs.has(o)) iss.push({ kind: 'expire', text: 'Gói hết hạn năm học này' })
+    if (fullOrgs.has(o)) iss.push({ kind: 'full', text: 'Sắp đủ số GV theo hợp đồng', bad: true })
+    if (noPackTeach.includes(o)) iss.push({ kind: 'nopack', text: 'Dạy STEM, chưa có gói đào tạo' })
+    if (newerOrgs.has(o)) iss.push({ kind: 'newer', text: 'Có phiên bản gói mới' })
+    return { org_id: o, name: orgName.get(o) ?? packs.find(p => p.org_id === o)?.org_name ?? 'Trường chưa có đợt', issues: iss }
   }).filter(s => s.issues.length).sort((a, b) => Number(b.issues.some(i => i.bad)) - Number(a.issues.some(i => i.bad)) || b.issues.length - a.issues.length)
   const open = (k: Dest) => () => go?.(TO[scope][k])
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -195,6 +229,15 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     due: '—', tone: '', act: 'Mở', go: open('lib'), rank: 3 })
   if (lib && lib.codes > lib.mapped) tasks.push({ key: 'cd', kind: 'Năng lực', title: `Ghép ${lib.codes - lib.mapped} tiêu chí vào năng lực`, sub: 'Chương trình đào tạo › Mô-đun › ⋮ › Danh mục năng lực',
     due: '—', tone: '', act: 'Mở', go: () => go?.('Chương trình đào tạo'), rank: 4 })
+  if (expiringOrgs.size) tasks.push({ key: 'ex', kind: 'Gia hạn', title: `Gia hạn gói đào tạo cho ${expiringOrgs.size} trường`, sub: 'Gói đang dùng hết hạn trong năm học này',
+    due: `Hết năm học ${currentYear().replace('-', '–')}`, tone: 'warn', act: 'Xem', go: open('packs'), rank: 1 })
+  if (fullOrgs.size) tasks.push({ key: 'fu', kind: 'Sắp đủ GV', title: `${fullOrgs.size} trường còn dưới 10% số GV theo hợp đồng`, sub: 'Cần bổ sung hợp đồng nếu trường cử thêm giáo viên',
+    due: 'Cần làm ngay', tone: 'bad', act: 'Xem', go: open('packs'), rank: 0 })
+  if (noPackTeach.length) tasks.push({ key: 'np', kind: 'Chưa có gói', title: `${noPackTeach.length} trường dạy STEM chưa có gói đào tạo · ${noPackGv} GV`, sub: 'Giáo viên đang dạy STEM chưa có gói đào tạo để đạt chuẩn',
+    due: '—', tone: 'warn', act: 'Xem', go: open('ready'), rank: 2 })
+  if (orders) tasks.push({ key: 'od', kind: 'Đề xuất', title: `Duyệt ${orders} đề xuất gói đào tạo của trường`, sub: 'Trường / Sở đã gửi đề xuất', due: '—', tone: '', act: 'Mở', go: open('orders'), rank: 2 })
+  if (newerOrgs.size) tasks.push({ key: 'nv', kind: 'Phiên bản', title: `${newerOrgs.size} trường có thể chuyển lên phiên bản gói mới`, sub: 'Gói đào tạo đã ban hành bản mới, trường còn dùng bản cũ',
+    due: '—', tone: '', act: 'Xem', go: open('packs'), rank: 3 })
   tasks.sort((a, b) => a.rank - b.rank)
   const filtered = fLv.length + fProv.length + fWard.length + fOrg.length + fPkg.length + (fStep != null ? 1 : 0)
   const bar = (v: number, of: number) => [{ v: of ? v / of : 0, color: GOOD }, { v: of ? 1 - v / of : 1, color: REST }]
@@ -214,21 +257,36 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     </div>
     {err && <p className="msg" role="alert">{err}</p>}
     <StatTiles items={[
-      ...(!oneSchool ? [{ label: 'Trường tham gia đào tạo', value: orgSet.size, unit: 'trường', sub: byPkg.map(p => `${pkgName(p.k)}: ${p.schools}`).join(' · ') }] : []),
-      { label: 'Đợt đào tạo', value: plans.length, unit: 'đợt', sub: `${running.length} đang triển khai`, onClick: open('plans') },
-      { label: 'Giáo viên tham gia', value: num(enrolled), unit: 'lượt', sub: `${num(passed)} Đạt`, onClick: open('report') },
-      { label: 'Tỉ lệ đạt', value: enrolled ? `${pct(passed, enrolled)}%` : '—', tone: !enrolled ? undefined : pct(passed, enrolled) >= 80 ? 'good' : pct(passed, enrolled) >= 50 ? 'warn' : 'bad', onClick: open('results') },
+      oneSchool
+        ? { label: 'Gói đào tạo', value: myPack ? (isExpiring(myPack) ? 'Sắp hết hạn' : 'Đang dùng') : 'Chưa có gói', sub: myPack ? `${myPack.title} · đến ${(myPack.to_year ?? '').replace('-', '–')}` : 'Đề xuất gói đào tạo ›',
+            tone: !myPack ? 'bad' : isExpiring(myPack) ? 'warn' : undefined, onClick: open(myPack ? 'packs' : 'orders') }
+        : { label: 'Trường có gói đào tạo', value: `${pOrgs.length}/${scopeOrgs.size}`, sub: noPack.length ? `${noPack.length} trường chưa có gói` : 'mọi trường đã có gói',
+            tone: noPack.length ? 'warn' : 'good', onClick: open('packs') },
+      { label: 'Giáo viên theo hợp đồng', value: seats ? `${num(used)}/${num(seats)}` : '—', sub: seats ? `đã tham gia · còn ${num(Math.max(0, seats - used))}` : 'Hợp đồng không giới hạn số GV',
+        tone: fullOrgs.size ? 'warn' : undefined, onClick: open('packs') },
+      { label: 'Đợt đào tạo', value: plans.length, unit: 'đợt', sub: `${running.length} đang triển khai · ${num(enrolled)} lượt GV`, onClick: open('plans') },
+      { label: 'Tỉ lệ đạt', value: enrolled ? `${pct(passed, enrolled)}%` : '—', sub: `${num(passed)} Đạt`, tone: !enrolled ? undefined : pct(passed, enrolled) >= 80 ? 'good' : pct(passed, enrolled) >= 50 ? 'warn' : 'bad', onClick: open('results') },
       { label: 'Giáo viên đạt chuẩn', value: ready ? (tAll.length ? `${tOk}/${tAll.length}` : '—') : '…', sub: tAll.length ? (tNeed ? `${tNeed} cần đào tạo` : 'đủ chuẩn') : 'GV đang dạy STEM',
         tone: !tAll.length ? undefined : tNeed ? 'warn' : 'good', onClick: open('ready') },
-      { label: oneSchool ? 'Việc cần xử lý' : 'Trường cần hỗ trợ', value: oneSchool ? schools.reduce((a, s) => a + s.issues.length, 0) : schools.length, unit: oneSchool ? 'việc' : 'trường',
-        sub: schools.some(s => s.issues.some(i => i.bad)) ? 'có đợt quá hạn kết quả' : undefined, tone: schools.length ? 'bad' : undefined, onClick: schools.length ? () => jump('ph2-help') : undefined },
+      oneSchool
+        ? { label: 'Việc cần xử lý', value: schools.reduce((a, s) => a + s.issues.length, 0), unit: 'việc', tone: schools.length ? 'bad' : undefined, onClick: schools.length ? () => jump('ph2-help') : undefined }
+        : { label: 'Gói sắp hết hạn', value: expiringOrgs.size, unit: 'trường', sub: 'hết năm học này', tone: expiringOrgs.size ? 'warn' : undefined, onClick: open('packs') },
     ]} />
+    {/* 21/12: Gói đào tạo của trường (tab Trường áp dụng): mỗi gói một dòng — trường đang dùng / sắp hết hạn, GV đã tham gia / GV theo hợp đồng */}
+    {!oneSchool && byPack.length > 0 && <DashCard title="Gói đào tạo của trường" right={`${pOrgs.length} trường · ${byPack.length} gói`}
+      info="Gói đào tạo KDI đã gán cho trường (Chương trình đào tạo › Trường áp dụng). Trường: đang dùng (xanh), hết hạn trong năm học này (vàng). Giáo viên theo hợp đồng: số GV đã tham gia đợt của gói / số GV trường được đào tạo theo hợp đồng (hợp đồng không giới hạn không tính). Bấm một gói để lọc cả màn.">
+      <div className="pkgrows">
+        <BarRows max={Math.max(1, ...byPack.map(p => p.live + p.exp))}
+          rows={byPack.map(p => ({ key: p.t, label: p.t, on: fPkg.includes(p.t), onClick: () => tog(setFPkg, p.t),
+            parts: [{ v: p.live, color: '#1f5bb8', title: 'Đang dùng' }, { v: p.exp, color: '#f59e0b', title: 'Sắp hết hạn' }], right: p.exp ? `${p.live + p.exp} trường · ${p.exp} sắp hết hạn` : `${p.live} trường` }))} />
+        <BarRows max={1}
+          rows={byPack.map(p => ({ key: p.t, label: p.t, on: fPkg.includes(p.t), onClick: () => tog(setFPkg, p.t),
+            parts: p.seats ? [{ v: Math.min(1, p.used / p.seats), color: GOOD }, { v: Math.max(0, 1 - p.used / p.seats), color: REST }] : [{ v: 0, color: REST }],
+            right: p.seats ? `${num(p.used)}/${num(p.seats)} GV đã tham gia` : 'Không giới hạn GV' }))} />
+      </div>
+    </DashCard>}
     {/* Thứ tự như PH1: ai tham gia (gói, địa bàn, cấp) → triển khai tới đâu → kết quả → học liệu (KDI) → việc cần làm, trường cần hỗ trợ */}
-    {!oneSchool && <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.2fr 1.2fr' }}>
-      <DashCard title="Phân bố theo gói" right={`${orgSet.size} trường`} info="Số trường tham gia đào tạo theo gói đào tạo (dòng phụ: lượt giáo viên). Bấm một gói để lọc cả màn, bấm lại để bỏ.">
-        <BarRows max={Math.max(1, ...byPkg.map(p => p.schools))} rows={byPkg.map(p => ({ key: p.k, label: pkgName(p.k), onClick: () => tog(setFPkg, p.k), on: fPkg.includes(p.k),
-          parts: [{ v: p.schools, color: pkgColor(p.k), title: `${num(p.gv)} lượt GV` }], right: `${p.schools} trường` }))} />
-      </DashCard>
+    {!oneSchool && <div className="dash-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
       <DashCard title={drill ? `Phân bố theo xã / phường${fProv.length === 1 ? ' · ' + fProv[0] : ''}` : 'Phân bố theo tỉnh'}
         right={fProv.length === 1 && !oneProv ? <button type="button" className="linkbtn" onClick={() => { setFProv([]); setFWard([]) }}>‹ Tất cả tỉnh</button> : `${orgSet.size} trường`}
         info="Lượt giáo viên theo địa bàn của trường, chia màu theo gói. Bấm một tỉnh để xem theo xã / phường; bấm xã / phường để lọc.">
@@ -267,9 +325,9 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
         ]} />
     </DashCard>}
     <DashCard id="ph2-help" title={oneSchool ? 'Việc cần xử lý' : 'Trường cần hỗ trợ'} right={oneSchool ? `${schools.reduce((a, s) => a + s.issues.length, 0)} việc` : `${schools.length} trường`}
-      info="Chưa gửi danh sách giáo viên cho đợt được giao, có giáo viên đang dạy STEM chưa đạt chuẩn, hoặc có đợt đã hết hạn mà chưa có kết quả. Bấm dòng để mở chỗ xử lý.">
+      info="Chưa gửi danh sách giáo viên cho đợt được giao, có giáo viên đang dạy STEM chưa đạt chuẩn, có đợt đã hết hạn mà chưa có kết quả, gói hết hạn năm học này, sắp đủ số giáo viên theo hợp đồng, dạy STEM mà chưa có gói đào tạo, hoặc có phiên bản gói mới. Bấm dòng để mở chỗ xử lý.">
       <DataTable<School> id={'ph2-help-' + scope} className="ttwrap" fitCols simple noFoot noTools rows={schools} rowKey={s => s.org_id} noun="trường" empty={oneSchool ? 'Không có việc nào cần xử lý.' : 'Không có trường nào cần hỗ trợ.'}
-        onRow={s => { const k = s.issues[0]?.kind; (k === 'ready' ? open('ready') : k === 'late' ? open('results') : open(scope === 'school' ? 'plans' : 'people'))() }}
+        onRow={s => { const k = s.issues[0]?.kind; (k === 'ready' || k === 'nopack' ? open('ready') : k === 'late' ? open('results') : k === 'expire' || k === 'full' || k === 'newer' ? open(scope === 'school' && k !== 'newer' ? 'orders' : 'packs') : open(scope === 'school' ? 'plans' : 'people'))() }}
         cols={[
           ...(oneSchool ? [] : [{ key: 'n', label: 'Trường', fixed: true, text: (s: School) => s.name, cell: (s: School) => <b>{s.name}</b> },
             { key: 'p', label: 'Tỉnh', text: (s: School) => orgOf.get(s.org_id)?.province ?? '', cell: (s: School) => orgOf.get(s.org_id)?.province ?? '—' }]),

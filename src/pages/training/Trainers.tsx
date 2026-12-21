@@ -6,7 +6,9 @@ import { HeadAction } from '../../components/PageFrame'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { OrgPick, useAllMode, useOrgName } from '../../components/OrgScope'
-import { ElView, HeadSave } from '../../components/ElView'
+import { SplitPane, SplitForm, SpInfo, SpSection } from '../../components/SplitPane'
+import { StatusSwitch, onOffSteps } from '../../components/StatusSwitch'
+import { ActionBar, type Act } from '../../components/ActionBar'
 import { MultiSelect } from '../../components/MultiSelect'
 import { Chip } from '../dist/Editor'
 import { score } from './Feedback'
@@ -72,20 +74,22 @@ const toRow = (f: Form) => ({ full_name: f.full_name.trim(), title: f.title.trim
 
 export function TrainersPage({ orgId }: { orgId: string }) {
   // Quản trị hệ thống: giảng viên của tất cả đơn vị trong một danh sách, sửa thẳng
+  // 21/12: khung chia đôi (CLAUDE.md §5): bấm dòng mở khung phải (xem, Ngừng mời ⇄ Mời lại, ✎ 🗑), thêm / sửa ở khung phải
   const every = useAllMode(), orgName = useOrgName()
   const ofl = useOrgFilter()
   const { list, reload } = useTrainers(orgId, !!every)
   const [can, setCan] = useState(false)
   const [use, setUse] = useState<Map<string, number>>(new Map())
-  const [view, setView] = useState<{ kind: 'new' } | { kind: 'edit'; t: Trainer } | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const [form, setForm] = useState<(Form & { id?: string; org: string }) | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [q, setQ] = useState('')
-  const [fs, setFs] = useState<'' | 'active' | 'off'>('active')
+  const [fs, setFs] = useState<string[]>([])
   // Điểm nhà giáo chấm giảng viên sau khoá (114)
   const [rate, setRate] = useState<Map<string, TRate>>(new Map())
   useEffect(() => { supabase.rpc('trainer_feedback_stats', { p_year: null }).then(({ data, error }) => { if (!error) setRate(new Map(((data as TRate[]) ?? []).map(r => [r.trainer_id, r]))) }) }, [orgId])
   useEffect(() => { supabase.rpc('training_can_write', { p_org: orgId }).then(({ data }) => setCan(!!data)) }, [orgId])
-  // Số chương trình trong kế hoạch + buổi đào tạo đã phân công mỗi giảng viên
+  // Số chương trình trong đợt + buổi đào tạo đã phân công mỗi giảng viên
   useEffect(() => {
     (async () => {
       const [i, s] = await Promise.all([
@@ -98,28 +102,66 @@ export function TrainersPage({ orgId }: { orgId: string }) {
     })()
   }, [orgId, list])
 
-  if (view) return <TrainerForm orgId={orgId} t={view.kind === 'edit' ? view.t : null} onBack={() => setView(null)}
-    onDone={m => { setView(null); setMsg([m, false]); reload() }} />
-
   const all = list ?? []
-  const shown = all.filter(t => (!fs || (fs === 'active') === t.active) && ofl.fit(t.org_id)
+  const stOf = (t: Trainer) => t.active ? 'active' : 'off'
+  // Đang mời lên trước
+  const shown = all.filter(t => (!fs.length || fs.includes(stOf(t))) && ofl.fit(t.org_id)
     && (!q || `${t.full_name} ${t.title ?? ''} ${t.workplace ?? ''} ${t.expertise ?? ''}`.toLowerCase().includes(q.toLowerCase())))
-  async function toggle(t: Trainer) {
-    const { error } = await supabase.from('trainers').update({ active: !t.active }).eq('id', t.id)
-    setMsg(error ? [errText(error.message), true] : [t.active ? `Đã chuyển ${t.full_name} sang Ngừng mời.` : `Đã mời lại ${t.full_name}.`, false]); reload()
+    .sort((a, b) => Number(b.active) - Number(a.active))
+  async function setActive(t: Trainer, v: boolean) {
+    const { error } = await supabase.from('trainers').update({ active: v }).eq('id', t.id)
+    if (error) return errText(error.message)
+    setMsg([v ? `Đã mời lại ${t.full_name}.` : `Đã chuyển ${t.full_name} sang Ngừng mời.`, false]); reload()
   }
   async function del(t: Trainer) {
+    if (use.get(t.id)) return setMsg(['Giảng viên đã được phân công nên không xoá được; chuyển sang Ngừng mời để ẩn khỏi ô chọn.', true])
     if (!confirm(`Xoá giảng viên "${t.full_name}"?`)) return
     const { error } = await supabase.from('trainers').delete().eq('id', t.id)
-    setMsg(error ? [errText(error.message), true] : ['Đã xoá giảng viên.', false]); reload()
+    if (error) return setMsg([errText(error.message), true])
+    setOpen(null); setMsg(['Đã xoá giảng viên.', false]); reload()
   }
+  async function save() {
+    if (!form) return
+    if (!form.full_name.trim()) return setMsg(['Nhập họ tên giảng viên.', true])
+    if (!form.org) return setMsg(['Chọn danh sách giảng viên của đơn vị nào.', true])
+    const { data, error } = form.id ? await supabase.from('trainers').update(toRow(form)).eq('id', form.id).select('id').single()
+      : await supabase.from('trainers').insert({ ...toRow(form), org_id: form.org }).select('id').single()
+    if (error) return setMsg([errText(error.message), true])
+    setMsg([form.id ? 'Đã lưu giảng viên. Tên ở đợt và lịch đã cập nhật theo.' : `Đã thêm giảng viên ${form.full_name.trim()}.`, false])
+    setForm(null); setOpen((data as { id: string }).id); reload()
+  }
+  const setF = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => form && setForm({ ...form, [k]: e.target.value })
+  const cur = open ? all.find(t => t.id === open) : undefined
+  const stPill = (t: Trainer) => <Chip tone={t.active ? 'good' : ''}>{t.active ? 'Đang mời' : 'Ngừng mời'}</Chip>
+  const close = () => { setOpen(null); setForm(null); setMsg(null) }
+  const pane = form
+    ? <SplitForm title={form.id ? `Sửa ${form.full_name || 'giảng viên'}` : 'Thêm giảng viên'} onCancel={() => { setForm(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      {!form.id && <div className="wide"><OrgPick kind="unit" value={form.org} onChange={v => setForm({ ...form, org: v })} title="Thuộc danh sách giảng viên của" /></div>}
+      <label className="field wide"><span>Họ tên *</span><input required autoFocus maxLength={120} value={form.full_name} onChange={setF('full_name')} placeholder="VD: Nguyễn Văn An" /></label>
+      <label className="field"><span>Học hàm, học vị</span><input maxLength={40} value={form.title} onChange={setF('title')} placeholder="VD: TS., ThS." list="trainer-titles" />
+        <datalist id="trainer-titles">{['GS.TS.', 'PGS.TS.', 'TS.', 'ThS.', 'CN.'].map(x => <option key={x} value={x} />)}</datalist></label>
+      <label className="field s2"><span>Chuyên môn</span><input maxLength={300} value={form.expertise} onChange={setF('expertise')} placeholder="VD: Giáo dục STEM, Robotics" /></label>
+      <label className="field wide"><span>Đơn vị công tác</span><input maxLength={200} value={form.workplace} onChange={setF('workplace')} placeholder="VD: Trường ĐHSP Hà Nội" /></label>
+      <label className="field"><span>Điện thoại</span><input maxLength={30} value={form.phone} onChange={setF('phone')} /></label>
+      <label className="field s2"><span>Email</span><input type="email" maxLength={200} value={form.email} onChange={setF('email')} /></label>
+      <label className="field wide"><span>Ghi chú</span><textarea rows={2} maxLength={500} value={form.note} onChange={setF('note')} /></label>
+    </SplitForm>
+    : cur ? <SplitPane key={cur.id} title={trainerName(cur)} extra={!can && stPill(cur)} onClose={close}
+      actions={can && <><StatusSwitch {...onOffSteps(cur.active, `giảng viên ${cur.full_name}`, v => setActive(cur, v), { on: 'Đang mời', off: 'Ngừng mời', stop: 'Ngừng mời', back: 'Mời lại' })} onError={m => setMsg([m, true])} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setForm({ id: cur.id, org: cur.org_id, full_name: cur.full_name, title: cur.title ?? '', workplace: cur.workplace ?? '', expertise: cur.expertise ?? '', email: cur.email ?? '', phone: cur.phone ?? '', note: cur.note ?? '' }) } },
+          { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => del(cur) }] satisfies Act[]} /></>}>
+      <SpInfo items={[...(every ? [['Thuộc danh sách', orgName(cur.org_id)] as [string, string]] : []), ['Học hàm, học vị', cur.title ?? ''], ['Đơn vị công tác', cur.workplace ?? ''],
+        ['Chuyên môn', cur.expertise ?? ''], ['Điện thoại', cur.phone ?? ''], ['Email', cur.email ?? ''], ['Ghi chú', cur.note ?? '']]} />
+      <SpSection title="Phân công"><p className="sub" style={{ margin: 0 }}>{use.get(cur.id) ? `${use.get(cur.id)} chương trình trong đợt / buổi đào tạo` : 'Chưa được phân công.'}</p></SpSection>
+      <SpSection title="Đánh giá của giáo viên">{(r => r ? <p style={{ margin: 0 }}><Chip tone={r.overall >= 4 ? 'good' : r.overall >= 3 ? 'warn' : 'bad'}>{score(r.overall)}★</Chip> {r.responses} phiếu · {r.plans} khoá
+        <br /><small className="sub">Chuyên môn {score(r.expertise)} · Truyền đạt {score(r.delivery)} · Tương tác {score(r.interaction)}</small></p>
+        : <p className="sub" style={{ margin: 0 }}>Chưa có phiếu đánh giá.</p>)(rate.get(cur.id))}</SpSection>
+    </SplitPane> : null
   return <>
-    <div className="distfilter">
-      {([['active', 'Đang mời', all.filter(t => t.active).length], ['off', 'Ngừng mời', all.filter(t => !t.active).length], ['', 'Tất cả', all.length]] as ['' | 'active' | 'off', string, number][]).map(([s, l, c]) =>
-        <button key={l} type="button" className={'distfchip' + (fs === s ? ' on' : '')} aria-pressed={fs === s} onClick={() => setFs(s)}>{l} <b>{c}</b></button>)}
-    </div>
-    {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-trainers" fit noun="giảng viên" onRow={can ? t => { setMsg(null); setView({ kind: 'edit', t }) } : undefined} rows={shown} rowKey={t => t.id} cols={[
+    {can && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setOpen(null); setForm({ ...BLANK, org: orgId }) }}>+ Thêm giảng viên</button></HeadAction>}
+    {msg && !(form && msg[1]) && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
+    {!list ? <p className="sub">Đang tải…</p> : <DataTable id="training-trainers" fit noun="giảng viên" onRow={t => { setMsg(null); setForm(null); setOpen(t.id) }} rows={shown} rowKey={t => t.id}
+      pane={pane} paneCols={['name', 'work', 'st']} selKey={form ? form.id ?? null : open} cols={[
       { key: 'name', label: 'Giảng viên', fixed: true, values: t => [trainerName(t)], text: t => `${trainerName(t)} ${t.note ?? ''}`,
         cell: t => <b title={[every && 'Danh sách của ' + orgName(t.org_id), t.note].filter(Boolean).join(' · ') || undefined}>{trainerName(t)}</b> },
       { key: 'work', label: 'Đơn vị công tác', text: t => t.workplace ?? '', cell: t => t.workplace || '—' },
@@ -127,49 +169,15 @@ export function TrainersPage({ orgId }: { orgId: string }) {
       { key: 'title', label: 'Học hàm · chức danh', off: true, text: t => t.title ?? '', cell: t => t.title || '—' },
       { key: 'email', label: 'Email', off: true, text: t => t.email ?? '', cell: t => t.email || '—' },
       { key: 'phone', label: 'Điện thoại', off: true, text: t => t.phone ?? '', cell: t => t.phone || '—' },
-      { key: 'note', label: 'Ghi chú', off: true, text: t => t.note ?? '', cell: t => t.note || '—' },
       { key: 'contact', label: 'Liên hệ', values: t => [t.phone ?? '', t.email ?? ''], text: t => [t.phone, t.email].filter(Boolean).join(' '), cell: t => [t.phone, t.email].filter(Boolean).join(' · ') || '—' },
-      { key: 'use', label: 'Phân công', cell: t => use.get(t.id) ?? 0 },
-      { key: 'rate', label: 'Đánh giá của GV', cell: t => (r => r ? <span title={`${r.responses} phiếu · ${r.plans} khoá · Chuyên môn ${score(r.expertise)} · Truyền đạt ${score(r.delivery)} · Tương tác ${score(r.interaction)}`}><Chip tone={r.overall >= 4 ? 'good' : r.overall >= 3 ? 'warn' : 'bad'}>{score(r.overall)}★</Chip> {r.responses} phiếu</span> : '—')(rate.get(t.id)) },
-      { key: 'st', label: 'Trạng thái', text: t => t.active ? 'Đang mời' : 'Ngừng mời', cell: t => <Chip tone={t.active ? 'good' : ''}>{t.active ? 'Đang mời' : 'Ngừng mời'}</Chip> },
+      { key: 'use', label: 'Phân công', num: true, text: t => String(use.get(t.id) ?? 0), cell: t => use.get(t.id) || '—' },
+      { key: 'rate', label: 'Đánh giá của GV', cell: t => (r => r ? <span title={`${r.responses} phiếu · ${r.plans} khoá`}><Chip tone={r.overall >= 4 ? 'good' : r.overall >= 3 ? 'warn' : 'bad'}>{score(r.overall)}★</Chip> {r.responses} phiếu</span> : '—')(rate.get(t.id)) },
+      { key: 'st', label: 'Trạng thái', text: t => t.active ? 'Đang mời' : 'Ngừng mời', cell: stPill },
     ] as Col<Trainer>[]}
-      rowMenu={can ? t => [{ label: t.active ? 'Ngừng mời' : 'Mời lại', onClick: () => toggle(t) }, ...(!use.get(t.id) ? [{ label: 'Xoá', onClick: () => del(t), danger: true }] : [])] : undefined}
       empty={all.length ? 'Không có giảng viên nào khớp.' : 'Chưa có giảng viên nào.'}
-      left={<><input placeholder="Tìm họ tên, đơn vị công tác, chuyên môn…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm giảng viên" />
+      left={<span className="tschedf"><input type="search" className="ttsearch" placeholder="Tìm họ tên, đơn vị công tác, chuyên môn…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm giảng viên" />
+        <MultiSelect value={fs} onChange={setFs} options={[['active', `Đang mời (${all.filter(t => t.active).length})`], ['off', `Ngừng mời (${all.filter(t => !t.active).length})`]]} placeholder="Trạng thái" ariaLabel="Trạng thái" compact />
         <MoreFilters active={ofl.active}>{ofl.node(all.map(t => t.org_id))}</MoreFilters>
-        <InfoTip>Danh sách giảng viên dùng chung cho tất cả đợt và buổi đào tạo của đơn vị. Ở đợt và lịch, ô Giảng viên chọn được nhiều người từ danh sách này; gõ họ tên chưa có thì thêm nhanh. Giảng viên đã phân công không xoá được, chuyển sang "Ngừng mời" để ẩn khỏi ô chọn.</InfoTip></>}
-      right={can && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setView({ kind: 'new' }) }}>+ Thêm giảng viên</button></HeadAction>} />}
+        <InfoTip bare>Danh sách giảng viên dùng chung cho tất cả đợt và buổi đào tạo của đơn vị. Ở đợt và lịch, ô Giảng viên chọn được nhiều người từ danh sách này; gõ họ tên chưa có thì thêm nhanh. Giảng viên đã phân công không xoá được, chuyển sang "Ngừng mời" để ẩn khỏi ô chọn.</InfoTip></span>} />}
   </>
-}
-
-function TrainerForm({ orgId, t, onBack, onDone }: { orgId: string; t: Trainer | null; onBack: () => void; onDone: (m: string) => void }) {
-  const [f, setF] = useState<Form>(t ? { full_name: t.full_name, title: t.title ?? '', workplace: t.workplace ?? '', expertise: t.expertise ?? '', email: t.email ?? '', phone: t.phone ?? '', note: t.note ?? '' } : BLANK)
-  const [org, setOrg] = useState(orgId)
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value })
-  async function save(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setErr('')
-    const { error } = t ? await supabase.from('trainers').update(toRow(f)).eq('id', t.id) : await supabase.from('trainers').insert({ ...toRow(f), org_id: org })
-    setBusy(false)
-    if (error) return setErr(errText(error.message))
-    onDone(t ? 'Đã lưu giảng viên. Tên ở kế hoạch và lịch đã cập nhật theo.' : `Đã thêm giảng viên ${f.full_name.trim()}.`)
-  }
-  return <ElView back="Giảng viên" onBack={onBack} title={t ? trainerName(t) : 'Thêm giảng viên'}
-    actions={<HeadSave onCancel={onBack} form="trainer-form" label={t ? 'Lưu' : 'Thêm giảng viên'} />}>
-    <form id="trainer-form" className="panel" onSubmit={e => { if (busy || !org || !f.full_name.trim()) { e.preventDefault(); return } save(e) }}>
-      {!t && <OrgPick kind="unit" value={org} onChange={setOrg} title="Thuộc danh sách giảng viên của" />}
-      <div className="formgrid">
-        <label className="field"><span>Họ tên *</span><input required maxLength={120} value={f.full_name} onChange={set('full_name')} placeholder="VD: Nguyễn Văn An" /></label>
-        <label className="field"><span>Học hàm, học vị</span><input maxLength={40} value={f.title} onChange={set('title')} placeholder="VD: TS., ThS." list="trainer-titles" />
-          <datalist id="trainer-titles">{['GS.TS.', 'PGS.TS.', 'TS.', 'ThS.', 'CN.'].map(x => <option key={x} value={x} />)}</datalist></label>
-        <label className="field"><span>Đơn vị công tác</span><input maxLength={200} value={f.workplace} onChange={set('workplace')} placeholder="VD: Trường ĐHSP Hà Nội" /></label>
-        <label className="field"><span>Chuyên môn</span><input maxLength={300} value={f.expertise} onChange={set('expertise')} placeholder="VD: Giáo dục STEM, Robotics" /></label>
-        <label className="field"><span>Điện thoại</span><input maxLength={30} value={f.phone} onChange={set('phone')} /></label>
-        <label className="field"><span>Email</span><input type="email" maxLength={200} value={f.email} onChange={set('email')} /></label>
-        <label className="field" style={{ gridColumn: '1/-1' }}><span>Ghi chú</span><textarea rows={2} maxLength={500} value={f.note} onChange={set('note')} /></label>
-      </div>
-      {err && <p className="msg">{err}</p>}
-    </form>
-  </ElView>
 }

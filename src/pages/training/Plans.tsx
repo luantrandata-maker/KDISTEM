@@ -15,8 +15,9 @@ import { MultiSelect } from '../../components/MultiSelect'
 import { SchoolPicker, useRegionFilter } from '../../components/SchoolPicker'
 import { norm } from '../../lib/sheet'
 import { ElView, HeadSave } from '../../components/ElView'
-import { Chip, STATUS } from '../dist/Editor'
-import { ClsTree } from '../dist/ClsTree'
+import { Chip, STATUS as DIST_STATUS } from '../dist/Editor'
+// Đợt đào tạo ghi "Đã ban hành" (một chữ Ban hành, 14/12); nhãn chung của phân phối cũ giữ nguyên tới khi soát lại
+const STATUS: typeof DIST_STATUS = { ...DIST_STATUS, published: ['Đã ban hành', 'good'] }
 import { useCls, type ClsNode } from '../dist/cls'
 import { ScheduleStep, PlanSessions, checks, useSchedule } from './PlanSchedule'
 import { colorOf } from '../dist/Grid'
@@ -100,7 +101,6 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
   const [orgs, setOrgs] = useState<POrg[]>([])
   const [can, setCan] = useState(false)
   const [rk, setRk] = useState(0)
-  const [tab, setTab] = useState<'tree' | 'list'>('list')
   // Danh sách kế hoạch: xem dạng bảng hoặc dạng lịch (nhớ trên trình duyệt này)
   const [look, setLookS] = useState<'table' | 'cal'>(() => { try { return localStorage.getItem('tplan.look') === 'cal' ? 'cal' : 'table' } catch { return 'table' } })
   const setLook = (v: 'table' | 'cal') => { setLookS(v); try { localStorage.setItem('tplan.look', v) } catch { /* chỉ đổi trong phiên */ } }
@@ -176,31 +176,23 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
   return (
     <>
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-      {!list ? <p className="sub">Đang tải…</p> : tab === 'tree'
-        ? <>
-          <div className="bar"><button type="button" onClick={() => { setTab('list'); setMsg(null) }}>‹ Danh sách kế hoạch</button></div>
-          <ClsTree scope="training" items={ofl.active ? list.filter(p => ofl.fit([p.org_id, ...orgs.filter(o => o.plan_id === p.id).map(o => o.org_id)])) : list}
-            header={({ sel, isFinal }) => <>
-              {ofl.node([...list.map(p => p.org_id), ...orgs.map(o => o.org_id)])}
-              {can && isFinal && sel && <button type="button" className="primary" onClick={() => setCreate({ node: sel })}>+ Lập kế hoạch đào tạo</button>}</>}>
-            {(rows, { isFinal, unsorted }) => table(rows, unsorted ? 'Không có kế hoạch nào.' : isFinal && can ? 'Chưa có kế hoạch nào trong mục này. Bấm “+ Lập kế hoạch đào tạo”.' : 'Chưa có kế hoạch nào trong mục này.')}
-          </ClsTree></>
+      {!list ? <p className="sub">Đang tải…</p>
         : <>
           {(() => {
             const f = ofl.node([...list.map(p => p.org_id), ...orgs.map(o => o.org_id)])
             const left = <>
-              <input placeholder="Tìm mã, tên, đơn vị đào tạo…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
+              <input type="search" className="ttsearch" placeholder="Tìm mã, tên, đơn vị đào tạo…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
               {look === 'cal' && <MultiSelect value={yr} onChange={setYr} options={years.map(y => [y, y] as [string, string])} placeholder="Năm học" ariaLabel="Năm học" compact />}
               {f && <details className="morefilt"><summary>Bộ lọc{ofl.active && <b> •</b>}</summary><div className="panel">{f}</div></details>}
               {waiting > 0 && <span className="pill warn" title={`${schools} trường được gán`}>{waiting} danh sách chờ duyệt</span>}</>
             const toggle = <span className="segmented viewtoggle" role="group" aria-label="Kiểu xem">{([['table', 'Bảng'], ['cal', 'Lịch']] as const).map(([k, l]) =>
               <button key={k} type="button" className={look === k ? 'on' : ''} aria-pressed={look === k} onClick={() => setLook(k)}>{l}</button>)}</span>
+            // 21/12: bỏ nút Khung phân loại khỏi màn đợt (thiết lập ít dùng)
             const add = <>
-              {/* Khung phân loại nằm cùng hàng công cụ, cạnh Bảng / Lịch */}
-              <button type="button" onClick={() => { setTab('tree'); setMsg(null) }}>Khung phân loại</button>
               {can && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setCreate({ node: null }) }}>+ Tạo đợt</button></HeadAction>}</>
             return look === 'cal' ? <>
-              <div className="bar"><div className="tools">{left}</div><div className="tools">{toggle}{add}</div></div>
+              {/* Một hàng công cụ như hàng công cụ của DataTable (21/12) */}
+              <div className="tttools tpcaltools"><div className="ttleft">{left}</div><span className="ttgap" />{toggle}{add}</div>
               <PlanCal plans={shown} label={p => [multiOrg && orgName(p.org_id), p.plan_code].filter(Boolean).join(' · ')} onOpen={id => { setMsg(null); setOpen(id) }} /></>
               : (() => {
                 // Cây năm học chạy theo bộ lọc của bảng (CLAUDE.md › 4)
@@ -224,10 +216,10 @@ const badDates = (f: Info) => !!(f.starts_on && f.ends_on && f.ends_on < f.start
 function InfoFields({ f, set }: { f: Info; set: (f: Info) => void }) {
   const years = [...new Set([...yearOptions(), ...(f.year_name ? [f.year_name] : [])])]
   return <div className="formgrid">
-    <label className="field" style={{ gridColumn: '1/-1' }}><span>Tên kế hoạch đào tạo *</span><input required maxLength={200} value={f.name} onChange={e => set({ ...f, name: e.target.value })} placeholder="VD: Đào tạo STEM hè 2027 cho nhà giáo THCS" /></label>
+    <label className="field" style={{ gridColumn: '1/-1' }}><span>Tên đợt *</span><input required maxLength={200} value={f.name} onChange={e => set({ ...f, name: e.target.value })} placeholder="VD: Đào tạo STEM hè 2027 cho nhà giáo THCS" /></label>
     <label className="field"><span>Năm học *</span><select value={f.year_name} onChange={e => set({ ...f, year_name: e.target.value })}><option value="">— Chọn năm học —</option>
       {years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
-    <label className="field"><span>Đợt</span><select value={f.term} onChange={e => set({ ...f, term: e.target.value as Term | '' })}><option value="">— Không chọn —</option>
+    <label className="field"><span>Thời điểm</span><select value={f.term} onChange={e => set({ ...f, term: e.target.value as Term | '' })}><option value="">— Không chọn —</option>
       {(Object.keys(TERM) as Term[]).map(t => <option key={t} value={t}>{TERM[t]}</option>)}</select></label>
     <label className="field"><span>Hình thức</span><select value={f.mode} onChange={e => set({ ...f, mode: e.target.value as Mode })}>
       {(Object.keys(MODE) as Mode[]).map(m => <option key={m} value={m}>{MODE[m]}</option>)}</select></label>
@@ -235,7 +227,7 @@ function InfoFields({ f, set }: { f: Info; set: (f: Info) => void }) {
     <label className="field"><span>Từ ngày</span><input type="date" value={f.starts_on} onChange={e => set({ ...f, starts_on: e.target.value })} /></label>
     <label className="field"><span>Đến ngày</span><input type="date" value={f.ends_on} onChange={e => set({ ...f, ends_on: e.target.value })} /></label>
     <label className="field"><span>Kinh phí dự kiến (đồng)</span><input type="number" min={0} step={100000} value={f.budget} onChange={e => set({ ...f, budget: e.target.value })} /></label>
-    <label className="field"><span>Số lượng tối đa (GV, cả kế hoạch)</span><input type="number" min={1} value={f.max_learners} onChange={e => set({ ...f, max_learners: e.target.value })} placeholder="Để trống = không giới hạn" /></label>
+    <label className="field"><span>Số giáo viên tối đa (cả đợt)</span><input type="number" min={1} value={f.max_learners} onChange={e => set({ ...f, max_learners: e.target.value })} placeholder="Để trống = không giới hạn" /></label>
     <label className="field" style={{ gridColumn: '1/-1' }}><span>Ghi chú</span><textarea rows={2} maxLength={2000} value={f.note} onChange={e => set({ ...f, note: e.target.value })} /></label>
     {badDates(f) && <p className="warnline" style={{ gridColumn: '1/-1' }}>Ngày kết thúc phải sau ngày bắt đầu.</p>}
   </div>
@@ -249,44 +241,41 @@ function useFinalNodes() {
 }
 
 function PlanCreate({ orgId, node, onClose, onSaved }: { orgId: string; node: ClsNode | null; onClose: () => void; onSaved: (id: string) => void }) {
-  const { cls, finals } = useFinalNodes()
   const [f, setF] = useState<Info>({ ...BLANK, year_name: yearOptions()[1] })
-  const [nodeId, setNodeId] = useState(node?.id ?? '')
   const [org, setOrg] = useState(orgId)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const missing = [!org && 'Đơn vị lập kế hoạch', !f.name.trim() && 'Tên kế hoạch', !f.year_name && 'Năm học'].filter(Boolean) as string[]
+  const missing = [!org && 'Đơn vị lập', !f.name.trim() && 'Tên đợt', !f.year_name && 'Năm học'].filter(Boolean) as string[]
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (missing.length || badDates(f)) return
     setBusy(true); setErr('')
-    const { data, error } = await supabase.from('training_plans').insert({ ...toRow(f), node_id: nodeId || null, org_id: org, pub_status: 'draft', status: 'planned' }).select('id').single()
+    const { data, error } = await supabase.from('training_plans').insert({ ...toRow(f), node_id: node?.id ?? null, org_id: org, pub_status: 'draft', status: 'planned' }).select('id').single()
     setBusy(false)
     if (error) return setErr(errText(error.message))
     onSaved((data as { id: string }).id)
   }
   const S = (n: number) => ({ gridColumn: `span ${n}` })
   const years = yearOptions()
-  return <ElView back="Kế hoạch đào tạo" onBack={onClose} title="Lập kế hoạch đào tạo"
+  return <ElView back="Đợt đào tạo" onBack={onClose} title="Tạo đợt đào tạo"
     actions={<HeadSave onCancel={onClose} form="plan-new" label={busy ? 'Đang tạo…' : 'Tạo và soạn tiếp'} />}>
     <form id="plan-new" className="pform pfwrap nonav noside" onSubmit={e => { if (busy || missing.length || badDates(f)) { e.preventDefault(); return } save(e) }}>
       <div className="pfmain">
         <section className="panel pfcard">
           <div className="pgrid">
-            <div style={S(12)}><OrgPick kind="unit" value={org} onChange={setOrg} title="Đơn vị lập kế hoạch" /></div>
-            <label className="field" style={S(12)}><span>Tên kế hoạch đào tạo *</span><input autoFocus required maxLength={200} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="VD: Đào tạo STEM hè 2027 cho nhà giáo THCS" /></label>
+            {/* 21/12: theo chữ "Đợt"; bỏ Phân loại (đã bỏ Khung phân loại); lưới 3 cột */}
+            <label className="field" style={S(8)}><span>Tên đợt *</span><input autoFocus required maxLength={200} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="VD: Đào tạo STEM hè 2027 cho nhà giáo THCS" /></label>
+            <div style={S(4)}><OrgPick kind="unit" value={org} onChange={setOrg} title="Đơn vị lập" /></div>
             <label className="field" style={S(4)}><span>Năm học *</span><select value={f.year_name} onChange={e => setF({ ...f, year_name: e.target.value })}>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
-            <label className="field" style={S(4)}><span>Đợt</span><select value={f.term} onChange={e => setF({ ...f, term: e.target.value as Term | '' })}><option value="">— Không chọn —</option>
+            <label className="field" style={S(4)}><span>Thời điểm</span><select value={f.term} onChange={e => setF({ ...f, term: e.target.value as Term | '' })}><option value="">— Không chọn —</option>
               {(Object.keys(TERM) as Term[]).map(t => <option key={t} value={t}>{TERM[t]}</option>)}</select></label>
-            <label className="field" style={S(4)}><span>Phân loại</span>{node ? <input disabled value={cls.path(node.id).map(x => x.name).join(' › ')} />
-              : <select value={nodeId} onChange={e => setNodeId(e.target.value)}><option value="">— Chưa phân loại —</option>{finals.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>}</label>
             <label className="field" style={S(4)}><span>Hình thức</span><select value={f.mode} onChange={e => setF({ ...f, mode: e.target.value as Mode })}>
               {(Object.keys(MODE) as Mode[]).map(m => <option key={m} value={m}>{MODE[m]}</option>)}</select></label>
             <label className="field" style={S(4)}><span>Từ ngày</span><input type="date" value={f.starts_on} onChange={e => setF({ ...f, starts_on: e.target.value })} /></label>
             <label className="field" style={S(4)}><span>Đến ngày</span><input type="date" value={f.ends_on} onChange={e => setF({ ...f, ends_on: e.target.value })} /></label>
             <label className="field" style={S(4)}><span>Đơn vị đào tạo</span><input maxLength={200} value={f.provider} onChange={e => setF({ ...f, provider: e.target.value })} placeholder="VD: KDI Education STEM" /></label>
             <label className="field" style={S(4)}><span>Kinh phí dự kiến (đồng)</span><input type="number" min={0} step={100000} value={f.budget} onChange={e => setF({ ...f, budget: e.target.value })} placeholder="Không bắt buộc" /></label>
-            <label className="field" style={S(4)}><span>Số lượng tối đa (GV)</span><input type="number" min={1} value={f.max_learners} onChange={e => setF({ ...f, max_learners: e.target.value })} placeholder="Không giới hạn" /></label>
+            <label className="field" style={S(4)}><span>Số giáo viên tối đa</span><input type="number" min={1} value={f.max_learners} onChange={e => setF({ ...f, max_learners: e.target.value })} placeholder="Không giới hạn" /></label>
             <label className="field" style={S(12)}><span>Ghi chú</span><textarea rows={2} maxLength={2000} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder="Mục tiêu, đối tượng…" /></label>
             {badDates(f) && <p className="warnline" style={S(12)}>Ngày kết thúc phải sau ngày bắt đầu.</p>}
             {err && <p className="msg" style={S(12)}>{err}</p>}
@@ -315,7 +304,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const [tab, setTab] = useState<Tab>('sched')
   const [busy, setBusy] = useState(false)
   const progs = usePrograms()
-  const { cls, finals } = useFinalNodes()
+  const { cls } = useFinalNodes()
   async function load() {
     const [a, b, c, d, r] = await Promise.all([
       supabase.from('training_plans').select(SEL).eq('id', id).single(),
@@ -553,8 +542,6 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
       <summary><b>Thông tin đợt</b>{infoDirty && <small className="distunsaved"> · chưa lưu</small>}</summary>
       {edit ? <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
           <InfoFields f={f} set={setF} />
-          <label className="field"><span>Phân loại</span><select value={p.node_id ?? ''} onChange={e => run(supabase.from('training_plans').update({ node_id: e.target.value || null }).eq('id', p.id), 'Đã đổi phân loại.')}>
-            <option value="">— Chưa phân loại —</option>{finals.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
           <label className="field"><span>Cách làm bài kiểm tra</span><select value={p.exam_mode ?? 'content'} onChange={e => run(supabase.from('training_plans').update({ exam_mode: e.target.value }).eq('id', p.id), 'Đã đổi cách làm bài kiểm tra.')}>
             {EXAM_MODE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         </div> : <div className="formgrid" style={{ marginTop: 12 }}><label className="field"><span>Cách làm bài kiểm tra</span>{examSel}</label></div>}

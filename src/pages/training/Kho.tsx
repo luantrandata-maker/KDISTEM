@@ -10,6 +10,7 @@ import { DataTable, type Col, type TreeOut } from '../../components/DataTable'
 import { GroupTree, useGroupSel, type TreeNode } from '../../components/GroupTree'
 import { HeadAction } from '../../components/PageFrame'
 import { ElView, HeadSave } from '../../components/ElView'
+import { SplitForm } from '../../components/SplitPane'
 import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { MultiSelect } from '../../components/MultiSelect'
@@ -157,27 +158,37 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
   if (modForm) return <ModuleForm m={modForm === 'new' ? null : modForm} refs={refs} seq={(mods[mods.length - 1]?.seq ?? 0) + 1} back={modForm === 'new' ? 'Mô-đun' : modForm.title}
     onBack={() => setModForm(null)} onSaved={(id, t) => { setModForm(null); setMsg([t, false]); if (id) setOpen(id); reload() }} />
   const m = open ? mods.find(x => x.id === open) : undefined
-  if (m && newLesson) return <LessonNew mods={mods} lib={lib ?? null} def={m.id} lessons={lessons} back={m.title}
-    onBack={() => setNewLesson(false)} onSaved={id => { setNewLesson(false); reload(); setLesson(id) }} />
   const cur = lesson ? lessons.find(l => l.id === lesson) : undefined
   if (m && cur) return <LessonPage key={cur.id} l={cur} mod={m} uses={usesOfMod(uses, m.id)} back={m.title}
     onBack={() => setLesson(null)} onChanged={reload} onDeleted={() => { setLesson(null); reload() }} />
   if (m) {
     const ls = lesOf(m.id)
     const lcols: Col<KUnit>[] = [
-      { key: 'seq', label: 'TT', num: true, text: r => String(ls.indexOf(r) + 1), cell: r => ls.indexOf(r) + 1 },
+      // key 'no': cột thứ tự không nhận phần chiều ngang dư (dư dồn cho cột Bài học)
+      { key: 'no', label: 'TT', num: true, text: r => String(ls.indexOf(r) + 1), cell: r => ls.indexOf(r) + 1 },
       { key: 'title', label: 'Bài học', fixed: true, text: r => r.title, cell: r => <b title={r.title}>{r.title}</b> },
       { key: 'h', label: 'Giờ', num: true, text: r => String(r.hours), cell: r => num(r.hours) },
       { key: 'mode', label: 'Hình thức', text: r => MODE[r.mode ?? ''] ?? '', cell: r => MODE[r.mode ?? ''] ?? '—' },
       { key: 'parts', label: 'Học liệu', text: r => `${partsHave(r.detail)}/${PARTS.length}`, cell: r => <LessonChips d={r.detail} /> },
       { key: 'st', label: 'Trạng thái', text: r => lessonState(r)[0], cell: r => { const [t, c] = lessonState(r); return <span className={'pill ' + c}>{t}</span> } },
     ]
+    const mUses = usesOfMod(uses, m.id)
+    async function delMod() {
+      if (!m || !confirm(`Xoá mô-đun "${m.title}"${ls.length ? ` và ${ls.length} bài` : ''}?`)) return
+      const { error } = await supabase.from('training_program_units').delete().eq('id', m.id)
+      if (error) return setMsg([errText(error.message), true])
+      setOpen(null); setMsg([`Đã xoá mô-đun "${m.title}".`, false]); reload()
+    }
+    // 21/12: ✎ 🗑 của mô-đun trên đầu trang cạnh + Thêm bài; thêm bài ở khung phải của bảng bài
     return <ElView back="Mô-đun" onBack={() => { setOpen(null); setMsg(null) }} title={m.title}
-      actions={<button type="button" className="primary ttadd" onClick={() => setNewLesson(true)}>+ Thêm bài</button>}>
+      actions={<><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setNewLesson(true) }}>+ Thêm bài</button>
+        <ActionBar items={[{ key: 'e', label: 'Sửa mô-đun', icon: 'pencil', onClick: () => setModForm(m) },
+          !mUses.length && { key: 'd', label: 'Xoá mô-đun', icon: 'trash', kind: 'danger', onClick: delMod }]} /></>}>
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-      <ModulePanel m={m} lessons={ls} refs={refs} uses={usesOfMod(uses, m.id)}
-        onEdit={() => setModForm(m)} onDeleted={t => { setOpen(null); setMsg([t, false]); reload() }} onErr={t => setMsg([t, true])} />
-      <DataTable id="modun-bai" simple fitCols className="ttwrap" rows={ls} rowKey={r => r.id} cols={lcols} noun="bài" onRow={r => setLesson(r.id)}
+      <ModulePanel m={m} lessons={ls} refs={refs} uses={mUses} />
+      <DataTable id="modun-bai" simple fitCols className="ttwrap" rows={ls} rowKey={r => r.id} cols={lcols} noun="bài" onRow={r => { setNewLesson(false); setLesson(r.id) }}
+        pane={newLesson ? <LessonNew split mods={mods} lib={lib ?? null} def={m.id} lessons={lessons} onBack={() => setNewLesson(false)}
+          onSaved={id => { setNewLesson(false); reload(); setLesson(id) }} /> : null} paneCols={['no', 'title', 'h', 'st']} selKey={null}
         empty="Mô-đun chưa có bài. Bấm &quot;+ Thêm bài&quot;." />
     </ElView>
   }
@@ -212,28 +223,19 @@ function codeChips(codes: string[] | null, refs: Refs) {
   return codes?.length ? <span className="mdchips">{codes.map(c => { const x = refs.codes.find(y => y.code === c)
     return <span key={c} className={'pill ' + (x && !x.comp_key ? 'warn' : 'blue')} title={x ? x.name + (x.comp_key ? '' : '\nChưa ghép năng lực') : undefined}>{c}</span> })}</span> : <>—</>
 }
-function ModulePanel({ m, lessons, refs, uses, onEdit, onDeleted, onErr }: { m: KUnit; lessons: KUnit[]; refs: Refs; uses: Use[]
-  onEdit: () => void; onDeleted: (t: string) => void; onErr: (t: string) => void }) {
+function ModulePanel({ m, lessons, refs, uses }: { m: KUnit; lessons: KUnit[]; refs: Refs; uses: Use[] }) {
   const hours = lessons.reduce((a, l) => a + (Number(l.hours) || 0), 0)
-  async function del() {
-    if (!confirm(`Xoá mô-đun "${m.title}"${lessons.length ? ` và ${lessons.length} bài` : ''}?`)) return
-    const { error } = await supabase.from('training_program_units').delete().eq('id', m.id)
-    if (error) return onErr(errText(error.message))
-    onDeleted(`Đã xoá mô-đun "${m.title}".`)
-  }
   const link = [...(m.equipment_type_ids ?? []).map(id => refs.kits.find(k => k.id === id)?.name ?? '…'),
     ...(m.topic_ids ?? []).map(id => { const t = refs.topics.find(x => x.id === id); return t ? `Khối ${t.grade} · ${t.title}` : '…' })]
+  // Thông tin chung: tên ở đầu trang, ở đây nhãn + giá trị xếp 2 cột (21/12)
   return <div className="panel mdhead">
-    <div className="mdhead-t"><b title={m.mod_code ?? undefined}>{m.title}</b><small className="sub">{m.mod_code} · {lessons.length} bài · {num(hours)} giờ</small>
-      <span style={{ flex: 1 }} />
-      <ActionBar items={[{ key: 'e', label: 'Sửa mô-đun', icon: 'pencil', onClick: onEdit },
-        !uses.length && { key: 'd', label: 'Xoá mô-đun', icon: 'trash', kind: 'danger', onClick: del }]} /></div>
-    <dl className="mdkv">
-      <dt>Mục tiêu</dt><dd>{m.objective || '—'}</dd>
-      <dt>Tiêu chí năng lực</dt><dd>{codeChips(m.competency_codes, refs)}</dd>
+    <dl className="mdkv mdkv2">
+      <dt>Mã</dt><dd>{[m.mod_code, `${lessons.length} bài`, `${num(hours)} giờ`].filter(Boolean).join(' · ')}</dd>
       <dt>Yêu cầu tối thiểu</dt><dd>{m.min_req || '—'}</dd>
-      <dt>Liên kết</dt><dd title={link.join('\n') || undefined}>{link.length ? link.join(' · ') : '—'}</dd>
+      <dt>Tiêu chí năng lực</dt><dd>{codeChips(m.competency_codes, refs)}</dd>
       <dt>Gói đang dùng</dt><dd>{uses.length ? uses.map(u => u.title).join(', ') : '—'}</dd>
+      <dt>Mục tiêu</dt><dd>{m.objective || '—'}</dd>
+      <dt>Liên kết</dt><dd title={link.join('\n') || undefined}>{link.length ? link.join(' · ') : '—'}</dd>
     </dl>
   </div>
 }
@@ -278,7 +280,9 @@ function ModuleForm({ m, refs, seq, onBack, onSaved, back = 'Mô-đun' }: { m: K
 }
 
 // ----- Thêm bài -----
-function LessonNew({ mods, lib, def, lessons, onBack, onSaved, back = 'Học liệu' }: { mods: KUnit[]; lib: string | null; def?: string; lessons: KUnit[]; onBack: () => void; onSaved: (id: string) => void; back?: string }) {
+function LessonNew({ mods, lib, def, lessons, onBack, onSaved, back = 'Học liệu', split }: { mods: KUnit[]; lib: string | null; def?: string; lessons: KUnit[]; onBack: () => void; onSaved: (id: string) => void; back?: string
+  /** Mở ở khung phải của bảng bài trong mô-đun (21/12) */
+  split?: boolean }) {
   const [f, setF] = useState({ title: '', mod: def ?? mods[0]?.id ?? '', hours: 2, mode: 'offline' as Mode, test: false })
   const [err, setErr] = useState('')
   async function save() {
@@ -290,19 +294,20 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved, back = 'Học li�
     if (error) return setErr(errText(error.message))
     onSaved(data.id)
   }
+  const fields = <>
+    <label className="field wide"><span>Tên bài *</span><input autoFocus maxLength={200} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="VD: Thiết kế bài học STEM theo quy trình" /></label>
+    <label className={'field ' + (split ? 'wide' : '')}><span>Mô-đun *</span><select value={f.mod} onChange={e => setF({ ...f, mod: e.target.value })}>{mods.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
+    <label className="field"><span>Số giờ</span><input type="number" min={0} max={500} step={0.5} value={f.hours} onChange={e => setF({ ...f, hours: Number(e.target.value) })} /></label>
+    <label className="field"><span>Hình thức</span><select value={f.mode ?? ''} onChange={e => setF({ ...f, mode: (e.target.value || null) as Mode })}>
+      <option value="offline">Trực tiếp</option><option value="online">Trực tuyến</option></select></label>
+    <label className="field"><span>Bài kiểm tra</span><select value={f.test ? 'y' : 'n'} onChange={e => setF({ ...f, test: e.target.value === 'y' })}>
+      <option value="n">Không có</option><option value="y">Có bài kiểm tra</option></select></label>
+  </>
+  if (split) return <SplitForm title="Thêm bài học" onCancel={onBack} onSave={save} err={err || null}>{fields}</SplitForm>
   return <ElView back={back} onBack={onBack} title="Thêm bài học" actions={<HeadSave onCancel={onBack} onSave={save} />}>
-    <section className="panel"><div className="formgrid g3">
-      <label className="field s2"><span>Tên bài *</span><input autoFocus maxLength={200} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="VD: Thiết kế bài học STEM theo quy trình" /></label>
-      <label className="field"><span>Mô-đun *</span><select value={f.mod} onChange={e => setF({ ...f, mod: e.target.value })}>{mods.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
-      <label className="field"><span>Số giờ</span><input type="number" min={0} max={500} step={0.5} value={f.hours} onChange={e => setF({ ...f, hours: Number(e.target.value) })} /></label>
-      <label className="field"><span>Hình thức</span><select value={f.mode ?? ''} onChange={e => setF({ ...f, mode: (e.target.value || null) as Mode })}>
-        <option value="offline">Trực tiếp</option><option value="online">Trực tuyến</option></select></label>
-      <label className="field"><span>Bài test</span><select value={f.test ? 'y' : 'n'} onChange={e => setF({ ...f, test: e.target.value === 'y' })}>
-        <option value="n">Không có</option><option value="y">Có bài test</option></select></label>
-    </div>{err && <p className="warnline">{err}</p>}</section>
+    <section className="panel"><div className="formgrid g3">{fields}</div>{err && <p className="warnline">{err}</p>}</section>
   </ElView>
 }
-
 // ----- Trang bài học (kiểu chi tiết chủ đề PH1) -----
 type Draft = { title: string; hours: number; mode: Mode; has_test: boolean; detail: Detail }
 export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnly, plain, back = 'Học liệu' }: { l: KUnit; mod?: KUnit; uses: Use[]; onBack: () => void; onChanged: () => void; onDeleted: () => void
@@ -396,8 +401,8 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
               <label className="field"><span>Số giờ</span><input type="number" min={0} max={500} step={0.5} value={ed.hours} onChange={e => setEd({ ...ed, hours: Number(e.target.value) })} /></label>
               <label className="field"><span>Hình thức</span><select value={ed.mode ?? ''} onChange={e => setEd({ ...ed, mode: (e.target.value || null) as Mode })}>
                 <option value="">—</option><option value="offline">Trực tiếp</option><option value="online">Trực tuyến</option></select></label>
-              <label className="field"><span>Bài test</span><select value={ed.has_test ? 'y' : 'n'} onChange={e => setEd({ ...ed, has_test: e.target.value === 'y' })}>
-                <option value="n">Không có</option><option value="y">Có bài test</option></select></label>
+              <label className="field"><span>Bài kiểm tra</span><select value={ed.has_test ? 'y' : 'n'} onChange={e => setEd({ ...ed, has_test: e.target.value === 'y' })}>
+                <option value="n">Không có</option><option value="y">Có bài kiểm tra</option></select></label>
               <label className="field wide"><span>Mục tiêu</span><textarea rows={2} value={body.goal ?? ''} onChange={e => setD({ ...d, body: { ...body, goal: e.target.value } })} placeholder="Học xong bài, giáo viên làm được gì" /></label>
               <label className="field wide"><span>Nội dung chính</span><textarea rows={4} value={body.text ?? ''} onChange={e => setD({ ...d, body: { ...body, text: e.target.value } })} /></label>
               <label className="field wide"><span>Yêu cầu cần đạt (mỗi dòng một yêu cầu)</span><textarea rows={3} value={(body.reqs ?? []).join('\n')} onChange={e => setD({ ...d, body: { ...body, reqs: e.target.value.split('\n') } })} /></label>
@@ -420,7 +425,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
                   : partN(d, p.key) ? `${partN(d, p.key)} mục` : 'Chưa có'}</small></div>
               {p.key === 'test' ? (view.has_test || d.test?.qids?.length || d.test?.url
                 ? <TestEditor topic={view.title} t={d.test ?? {}} edit={!!ed} passScore={null} hasTest={view.has_test} onChange={t => setD({ ...d, test: t })} />
-                : <p className="tcempty">Bài không có test.{ed ? ' Chọn "Có bài test" ở Thông tin chung.' : ''}</p>)
+                : <p className="tcempty">Bài không có bài kiểm tra.{ed ? ' Chọn "Có bài kiểm tra" ở Thông tin chung.' : ''}</p>)
                 : listSec(p.key)}
             </section>)}
           </div>

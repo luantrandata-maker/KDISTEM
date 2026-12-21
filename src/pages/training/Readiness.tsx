@@ -65,7 +65,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     const k = rows.filter(r => pre!.orgs.includes(r.org_id) && r.teachers.some(t => needTrain(t.state))).map(key)
     if (k.length) { setSel(new Set(k)); setPlan(true) }
   }, [auto, rows, can])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { supabase.rpc('training_can_write', { p_org: orgId }).then(({ data }) => setCan(!!data)) }, [orgId])
+  useEffect(() => { supabase.rpc('training_can_open', { p_org: orgId }).then(({ data }) => setCan(!!data)) }, [orgId])
 
   const all = rows ?? []
   const key = (r: Row) => r.org_id + '|' + r.ct_code

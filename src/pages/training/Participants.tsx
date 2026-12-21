@@ -1,6 +1,7 @@
 // Phân hệ 2 · Tổ chức đào tạo › Giáo viên tham gia (menu đào tạo 18/12, thay tab Giám sát của KDI).
-// Một chỗ duyệt danh sách / số lượng giáo viên của mọi đợt: mỗi dòng một trường × đợt, nút lọc nhanh "Chờ duyệt · n".
-// Bấm dòng mở khung phải: thông tin, giáo viên (danh sách) hoặc số lượng, Duyệt / Trả lại (lý do) bằng training_plan_review (cùng hàm với tab
+// Một chỗ xem danh sách / số lượng giáo viên của mọi đợt: mỗi dòng một trường × đợt, nút lọc nhanh "Chưa chốt · n".
+// 242 (chốt 21/12): trường Chốt danh sách là ghi danh, không còn Duyệt. Bấm dòng mở khung phải: thông tin, giáo viên (danh sách) hoặc số lượng,
+// Trả lại (lý do) bằng training_plan_review (cùng hàm với tab
 // Giáo viên tham gia trong đợt), "Mở đợt ›" sang đúng đợt + trường. Chỉnh sửa danh sách vẫn làm trong đợt.
 import { useEffect, useMemo, useState } from 'react'
 import { fetchAll, supabase } from '../../lib/supabase'
@@ -26,7 +27,7 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
   const [plans, setPlans] = useState<Map<string, Plan>>(new Map())
   const [names, setNames] = useState<Map<string, string>>(new Map())
   const [enr, setEnr] = useState<Enr[]>([])
-  const [only, setOnly] = useState<boolean | null>(null)      // null = mặc định: bật khi có dòng chờ duyệt
+  const [only, setOnly] = useState(false)      // chỉ hiện trường chưa chốt
   const [open, setOpen] = useState<string | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -55,11 +56,12 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
     const plan = plans.get(o.plan_id), mode = modeOf(o, plan?.record_mode)
     const n = mode === 'count' ? (o.headcount ?? 0) : enr.filter(x => x.plan_id === o.plan_id && x.teachers?.org_id === o.org_id).length
     return { ...o, key: o.plan_id + ':' + o.org_id, plan, org: names.get(o.org_id) ?? '…', mode, n }
-  }).sort((a, b) => (a.status === 'submitted' ? 0 : 1) - (b.status === 'submitted' ? 0 : 1) || (b.submitted_at ?? '').localeCompare(a.submitted_at ?? '')
+  }).sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? '')
     || a.org.localeCompare(b.org, 'vi')), [orgs, plans, names, enr])
-  const nWait = rows.filter(r => r.status === 'submitted').length
-  const onlyWait = only ?? nWait > 0
-  const shown = onlyWait ? rows.filter(r => r.status === 'submitted') : rows
+  const todo = (r: Row) => r.status === 'assigned' || r.status === 'returned'
+  const nWait = rows.filter(todo).length
+  const onlyWait = only
+  const shown = onlyWait ? rows.filter(todo) : rows
   const cur = open ? rows.find(r => r.key === open) : undefined
 
   async function review(r: Row, ok: boolean) {
@@ -68,7 +70,7 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
     setBusy(true)
     const { error } = await supabase.rpc('training_plan_review', { p_plan: r.plan_id, p_org: r.org_id, p_approve: ok, p_note: note })
     setBusy(false)
-    setMsg(error ? [errText(error.message), true] : [ok ? `Đã duyệt ${r.org}.` : `Đã trả lại ${r.org}.`, false])
+    setMsg(error ? [errText(error.message), true] : [ok ? `Đã chốt ${r.org}.` : `Đã trả lại ${r.org}.`, false])
     if (!error) { setRet(null); setRk(k => k + 1) }
   }
   const openPlan = (r: Row) => { askPlanOpen({ plan: r.plan_id, org: r.org_id }); go?.('Kế hoạch & lịch đào tạo') }
@@ -80,8 +82,8 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
     { key: 'mode', label: 'Cách ghi nhận', text: r => MODE_L[r.mode], cell: r => MODE_L[r.mode] },
     { key: 'n', label: 'Số GV', num: true, text: r => String(r.n), cell: r => r.n },
     { key: 'q', label: 'Chỉ tiêu', num: true, text: r => String(r.quota ?? ''), cell: r => r.quota ?? '—' },
-    { key: 'at', label: 'Gửi lúc', text: r => vnt(r.submitted_at), cell: r => vnt(r.submitted_at) },
-    { key: 'st', label: 'Trạng thái', vfirst: ['Chờ duyệt', 'Trả lại', 'Chờ trường chọn GV', 'Đã duyệt'], text: r => ORG_ST2[r.status][0],
+    { key: 'at', label: 'Chốt lúc', text: r => vnt(r.submitted_at), cell: r => vnt(r.submitted_at) },
+    { key: 'st', label: 'Trạng thái', vfirst: ['Chưa chốt', 'Trả lại', 'Đã chốt'], text: r => ORG_ST2[r.status][0],
       cell: r => <span className={'pill ' + ORG_ST2[r.status][1]}>{ORG_ST2[r.status][0]}</span> },
   ]
 
@@ -90,7 +92,6 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
   const pane = cur && <SplitPane key={cur.key} title={cur.org} onClose={() => setOpen(null)}
     extra={<span className={'pill ' + ORG_ST2[cur.status][1]}>{ORG_ST2[cur.status][0]}</span>}
     actions={<>
-      {cur.status === 'submitted' && <button type="button" className="primary" disabled={busy} onClick={() => review(cur, true)}>Duyệt</button>}
       {(cur.status === 'submitted' || cur.status === 'approved') && ret === null && <button type="button" className="danger" disabled={busy} onClick={() => setRet('')}>Trả lại</button>}
       {go && <button type="button" onClick={() => openPlan(cur)}>Mở đợt ›</button>}
     </>}>
@@ -101,7 +102,7 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
     </SpSection>}
     <SpInfo items={[
       ['Đợt', cur.plan?.name ?? '—'], ['Thời gian', cur.plan ? `${vn(cur.plan.starts_on)} – ${vn(cur.plan.ends_on)}` : '—'], ['Cách ghi nhận', MODE_L[cur.mode]],
-      ['Chỉ tiêu', cur.quota ?? '—'], ['Gửi lúc', vnt(cur.submitted_at)], ['Duyệt / trả lại lúc', vnt(cur.decided_at)],
+      ['Chỉ tiêu', cur.quota ?? '—'], ['Chốt lúc', vnt(cur.decided_at ?? cur.submitted_at)],
       ...(cur.note ? [[cur.status === 'returned' ? 'Lý do trả lại' : 'Ghi chú', cur.note] as [string, string]] : []),
     ]} />
     {cur.mode === 'count'
@@ -118,9 +119,9 @@ export function TrainingParticipantsPage({ go }: { go?: (page: string) => void }
   return <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     <DataTable fit id="gv-tham-gia" rows={shown} rowKey={r => r.key} cols={cols} noun="trường" onRow={r => { setMsg(null); setRet(null); setOpen(r.key) }}
-      left={nWait > 0 || onlyWait ? <button type="button" className={'tdd pcquick' + (onlyWait ? ' on' : '')} aria-pressed={onlyWait} onClick={() => setOnly(!onlyWait)}>Chờ duyệt · {nWait}</button> : undefined}
+      left={nWait > 0 || onlyWait ? <button type="button" className={'tdd pcquick' + (onlyWait ? ' on' : '')} aria-pressed={onlyWait} onClick={() => setOnly(!onlyWait)}>Chưa chốt · {nWait}</button> : undefined}
       pane={pane || null} paneCols={['org', 'plan', 'st']} selKey={open}
-      empty={orgs === null ? 'Đang tải…' : onlyWait ? 'Không có danh sách chờ duyệt.' : 'Chưa có đợt nào gán trường.'} />
+      empty={orgs === null ? 'Đang tải…' : onlyWait ? 'Mọi trường đã chốt danh sách.' : 'Chưa có đợt nào gán trường.'} />
   </>
 }
 

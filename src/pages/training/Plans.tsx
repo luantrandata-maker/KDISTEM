@@ -1,6 +1,6 @@
 // Phân hệ 1 — Kế hoạch đào tạo (084, 101). Khuôn Phân phối chương trình: khung phân loại (mặc định chỉ cấp Chương trình, cấu hình thêm cấp),
 // tạo kế hoạch ở trang riêng rồi soạn theo mục: 1 Chương trình → 2 Xếp lịch (ngày, giờ, địa điểm) → 3 Lịch đào tạo → 4 Gán trường.
-// Sau ban hành: gán trường → trường chọn nhà giáo, gửi danh sách → đơn vị lập kế hoạch duyệt hoặc trả lại.
+// Sau ban hành: gán trường → trường chọn nhà giáo, Chốt danh sách là ghi danh (242, chốt 21/12: chỉ KDI mở đợt, không còn bước duyệt; KDI vẫn trả lại được).
 // TrainingPlansPage: KDI và Sở / Phòng (kế hoạch của đơn vị mình). SchoolTrainingAssigned: trường (kế hoạch được giao).
 import { takePlanOpen } from './openTarget'
 import { useOrgFilter } from '../../components/OrgFilters'
@@ -60,7 +60,8 @@ const RSEL = 'plan_id, teacher_id, org_id, units, exempt_units, note, warnings, 
 
 const MODE: Record<Mode, string> = { online: 'Trực tuyến', offline: 'Trực tiếp', hybrid: 'Kết hợp' }
 const TERM: Record<Term, string> = { summer: 'Dịp hè', hk1: 'Học kỳ I', hk2: 'Học kỳ II', other: 'Khác' }
-export const ORG_ST: Record<OrgSt, [string, string]> = { assigned: ['Chờ trường chọn GV', ''], submitted: ['Chờ duyệt', 'warn'], approved: ['Đã duyệt', 'good'], returned: ['Trả lại', 'bad'] }
+// 242: 'submitted' không còn xảy ra (máy chủ đổi thẳng thành 'approved'), giữ nhãn cho đủ kiểu
+export const ORG_ST: Record<OrgSt, [string, string]> = { assigned: ['Chưa chốt', ''], submitted: ['Đã chốt', 'good'], approved: ['Đã chốt', 'good'], returned: ['Trả lại', 'bad'] }
 const SEL = 'id, org_id, plan_code, name, pub_status, status, year_name, term, mode, provider, starts_on, ends_on, budget, note, hours, updated_at, published_at, self_register, register_until, node_id, max_learners, register_approval, closed_at, close_note, exam_mode, record_mode, result_source'
 // Cách làm bài kiểm tra của cả khoá (129)
 type ExamMode = 'content' | 'self' | 'trainer'
@@ -117,7 +118,8 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
   // Lọc Tỉnh / Sở, trường: khớp đơn vị lập kế hoạch hoặc trường được giao
   const ofl = useOrgFilter()
   const reload = () => setRk(k => k + 1)
-  useEffect(() => { supabase.rpc('training_can_write', { p_org: orgId }).then(({ data }) => setCan(!!data)) }, [orgId])
+  // 242: chỉ KDI tạo / sửa đợt
+  useEffect(() => { supabase.rpc('training_can_open', { p_org: orgId }).then(({ data }) => setCan(!!data)) }, [orgId])
   useEffect(() => {
     (async () => {
       const base = supabase.from('training_plans').select(SEL)
@@ -134,7 +136,7 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
     })()
   }, [rk, orgId])
 
-  const wait = (id: string) => orgs.filter(o => o.plan_id === id && o.status === 'submitted').length
+  const done = (id: string) => orgs.filter(o => o.plan_id === id && o.status === 'approved').length
   // Theo đơn vị, ô tìm; năm học chỉ lọc ở dạng Lịch (dạng Bảng dùng bộ lọc theo cột)
   const shown = useMemo(() => (list ?? []).filter(p => (look !== 'cal' || !yr.length || yr.includes(p.year_name ?? '')) && ofl.fit([p.org_id, ...orgs.filter(o => o.plan_id === p.id).map(o => o.org_id)])
     && (!q || `${p.plan_code ?? ''} ${p.name} ${p.provider ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [list, orgs, yr, q, ofl, look])
@@ -144,7 +146,6 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
 
   const baseIds = new Set(shown.map(p => p.id))
   const baseOrgs = orgs.filter(o => baseIds.has(o.plan_id))
-  const waiting = baseOrgs.filter(o => o.status === 'submitted').length
   const years = [...new Set((list ?? []).map(p => p.year_name).filter(Boolean) as string[])].sort().reverse()
   const crumb = (p: TPlan) => cls.path(p.node_id).map(x => x.name).join(' › ')
   // Tên đơn vị chỉ cần khi danh sách có kế hoạch của nhiều đơn vị
@@ -158,8 +159,9 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
     { key: 'prog', label: 'Chương trình', values: p => items.filter(i => i.plan_id === p.id).map(i => i.training_programs?.title ?? ''), text: p => items.filter(i => i.plan_id === p.id).map(i => i.training_programs?.title ?? '').join(' '),
       cell: p => { const titles = items.filter(i => i.plan_id === p.id).sort((a, b) => a.seq - b.seq).map(i => i.training_programs?.title ?? '—')
         return <span title={[...titles, p.hours ? `${p.hours} giờ` : ''].filter(Boolean).join('\n')}>{titles.length ? <>{titles[0]}{titles.length > 1 && <small className="tpmore"> +{titles.length - 1}</small>}</> : '—'}</span> } },
-    { key: 'orgs', label: 'Trường', text: p => wait(p.id) > 0 ? 'Có danh sách chờ duyệt' : 'Không có danh sách chờ duyệt', cell: p => { const os = orgs.filter(o => o.plan_id === p.id), w = wait(p.id)
-      return <span className="nowrap">{os.length ? <>{os.length} trường{w > 0 && <> <Chip tone="warn">{w} chờ duyệt</Chip></>}</> : '—'}</span> } },
+    { key: 'orgs', label: 'Trường', text: p => { const os = orgs.filter(o => o.plan_id === p.id); return os.length && done(p.id) === os.length ? 'Đã chốt hết' : 'Còn trường chưa chốt' },
+      cell: p => { const os = orgs.filter(o => o.plan_id === p.id), d = done(p.id)
+      return <span className="nowrap">{os.length ? <Chip tone={d === os.length ? 'good' : 'warn'}>{d}/{os.length} đã chốt</Chip> : '—'}</span> } },
     { key: 'mode', label: 'Hình thức', off: true, values: p => [MODE[p.mode]], text: p => MODE[p.mode], cell: p => MODE[p.mode] },
     { key: 'provider', label: 'Đơn vị tổ chức', off: true, text: p => p.provider ?? '', cell: p => p.provider || '—' },
     { key: 'hours', label: 'Số giờ', off: true, text: p => String(p.hours ?? ''), cell: p => p.hours ?? '—' },
@@ -172,7 +174,6 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
   const table = (rows: TPlan[], empty: string, left?: ReactNode, right?: ReactNode, tree?: (shown: TPlan[], all: TPlan[]) => TreeOut<TPlan>) =>
     <DataTable id="training-plans" className="tplist" fit rows={rows} rowKey={p => p.id} cols={planCols} empty={empty} left={left} right={right} tree={tree}
       onRow={p => { setMsg(null); setOpen(p.id) }} noun="đợt" />
-  const schools = new Set(baseOrgs.map(o => o.org_id)).size
   return (
     <>
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
@@ -183,8 +184,7 @@ export function TrainingPlansPage({ orgId }: { orgId: string }) {
             const left = <>
               <input type="search" className="ttsearch" placeholder="Tìm mã, tên, đơn vị đào tạo…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm" />
               {look === 'cal' && <MultiSelect value={yr} onChange={setYr} options={years.map(y => [y, y] as [string, string])} placeholder="Năm học" ariaLabel="Năm học" compact />}
-              {f && <details className="morefilt"><summary>Bộ lọc{ofl.active && <b> •</b>}</summary><div className="panel">{f}</div></details>}
-              {waiting > 0 && <span className="pill warn" title={`${schools} trường được gán`}>{waiting} danh sách chờ duyệt</span>}</>
+              {f && <details className="morefilt"><summary>Bộ lọc{ofl.active && <b> •</b>}</summary><div className="panel">{f}</div></details>}</>
             const toggle = <span className="segmented viewtoggle" role="group" aria-label="Kiểu xem">{([['table', 'Bảng'], ['cal', 'Lịch']] as const).map(([k, l]) =>
               <button key={k} type="button" className={look === k ? 'on' : ''} aria-pressed={look === k} onClick={() => setLook(k)}>{l}</button>)}</span>
             // 21/12: bỏ nút Khung phân loại khỏi màn đợt (thiết lập ít dùng)
@@ -427,7 +427,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const review = (o: POrg, ok: boolean) => {
     const note = ok ? null : prompt(`Lý do trả lại danh sách của ${names.get(o.org_id) ?? 'trường'}:`)
     if (!ok && !note?.trim()) return
-    run(supabase.rpc('training_plan_review', { p_plan: p!.id, p_org: o.org_id, p_approve: ok, p_note: note }), ok ? 'Đã duyệt danh sách.' : 'Đã trả lại danh sách cho trường.')
+    run(supabase.rpc('training_plan_review', { p_plan: p!.id, p_org: o.org_id, p_approve: ok, p_note: note }), ok ? 'Đã chốt danh sách.' : 'Đã trả lại danh sách cho trường.')
   }
   const unassign = (o: POrg) => confirm(`Bỏ gán ${names.get(o.org_id) ?? 'trường'}? ${enrOf(o.org_id).length} nhà giáo đã chọn cũng bị bỏ khỏi kế hoạch.`)
     && run(supabase.rpc('training_plan_unassign', { p_plan: p!.id, p_org: o.org_id }), 'Đã bỏ gán trường.')
@@ -502,7 +502,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         onMode={async (o, m) => { const { error } = await supabase.rpc('training_plan_org_update', { p_plan: p.id, p_org: o.org_id, p_mode: m })
           if (error) return errText(error.message)
           setMsg([`Đã đổi ${names.get(o.org_id) ?? 'trường'} sang ghi theo ${m === 'count' ? 'số lượng' : 'danh sách'}.`, false]); await load() }}
-        onHeadcount={(o, n) => run(supabase.rpc('training_plan_org_update', { p_plan: p.id, p_org: o.org_id, p_headcount: n }), `Đã ghi ${n} giáo viên cho ${names.get(o.org_id) ?? 'trường'}, chờ duyệt.`)} />
+        onHeadcount={(o, n) => run(supabase.rpc('training_plan_org_update', { p_plan: p.id, p_org: o.org_id, p_headcount: n }), `Đã ghi ${n} giáo viên cho ${names.get(o.org_id) ?? 'trường'}.`)} />
     </div>
   const tabs: [Tab, string][] = [['sched', 'Lịch đào tạo'], ['exams', 'Đề kiểm tra'], ['reg', `Giáo viên tham gia${orgs.length ? ` (${orgs.length} trường)` : ''}`], ['results', 'Kết quả & chứng chỉ']]
   const tabBar = <div className="segmented pdtabs tpdtabs" role="tablist">{tabs.map(([k, l]) =>
@@ -598,8 +598,8 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   </div>
 }
 
-// ===== Đơn vị lập kế hoạch thêm thẳng nhà giáo (104): danh sách của trường thành Chờ duyệt rồi duyệt như trường gửi
-//      (chốt 12/12/2026: bỏ ô Duyệt luôn); chọn từng người hoặc tải file Excel (khớp theo họ tên); tự ghi danh mình =====
+// ===== Đơn vị lập kế hoạch thêm thẳng nhà giáo (104): danh sách của trường tính là đã chốt (242, chốt 21/12);
+//      chọn từng người hoặc tải file Excel (khớp theo họ tên); tự ghi danh mình =====
 type PoolT = { id: string; full_name: string; subject: string | null; enrolled: boolean }
 function DirectAdd({ planId, enr, onDone }: { planId: string; enr: Enr[]; onDone: (m: [string, boolean]) => void }) {
   const [schools, setSchools] = useState<{ org_id: string; name: string; assigned: boolean }[]>([])
@@ -625,10 +625,10 @@ function DirectAdd({ planId, enr, onDone }: { planId: string; enr: Enr[]; onDone
   const free = shown.filter(t => !t.enrolled)
   async function add() {
     setBusy(true)
-    const { data, error } = await supabase.rpc('training_plan_add_teachers', { p_plan: planId, p_teachers: [...pick], p_approve: false })
+    const { data, error } = await supabase.rpc('training_plan_add_teachers', { p_plan: planId, p_teachers: [...pick], p_approve: true })
     setBusy(false)
     if (error) return onDone([errText(error.message), true])
-    onDone([`Đã thêm ${data ?? pick.size} giáo viên. Danh sách của trường đang Chờ duyệt.`, false])
+    onDone([`Đã ghi danh ${data ?? pick.size} giáo viên.`, false])
   }
   async function addMe() {
     setBusy(true)
@@ -778,7 +778,7 @@ function SelfRegister({ p, can, regs, orgs, names, onSave, onInvite, onReview }:
   const pend = regs.filter(r => r.status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at))
   if (!can && !p.self_register) return null
   return <section className="panel" style={{ display: 'grid', gap: 10 }}>
-    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{`Nhà giáo đăng ký ở mục Đăng ký đào tạo (hoặc bấm link mời). Hệ thống kiểm tra hạn đăng ký, chương trình tiên quyết, chỉ tiêu của trường và trùng lịch; nội dung đã đạt ở kế hoạch trước được đề xuất miễn. Trường gửi danh sách duyệt như thường lệ.${p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy kế hoạch sau khi ban hành và gán trường.' : ''}`}</InfoTip></h3>
+    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{`Nhà giáo đăng ký ở mục Đăng ký đào tạo (hoặc bấm link mời). Hệ thống kiểm tra hạn đăng ký, chương trình tiên quyết, chỉ tiêu của trường và trùng lịch; nội dung đã đạt ở kế hoạch trước được đề xuất miễn. Trường chốt danh sách như thường lệ.${p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy kế hoạch sau khi ban hành và gán trường.' : ''}`}</InfoTip></h3>
       {p.self_register && <small className="sub">{regs.length} lượt đăng ký · {n('pending')} chờ duyệt{n('waitlist') ? ` · ${n('waitlist')} trong danh sách chờ` : ''} · {n('accepted')} đã duyệt · {n('rejected')} không duyệt</small>}</div>
     {can ? <>
       <div className="tools" style={{ flexWrap: 'wrap', alignItems: 'end' }}>
@@ -855,7 +855,7 @@ function SchoolRegs({ regs, unitTitle, total, edit, onReview }: { regs: Reg[]; u
   const wait = regs.filter(r => r.status === 'waitlist').sort((a, b) => a.created_at.localeCompare(b.created_at))
   const shown = all ? [...regs].sort((a, b) => (open(a) ? 0 : 1) - (open(b) ? 0 : 1) || b.created_at.localeCompare(a.created_at)) : [...pend, ...wait]
   return <section className="panel" style={{ display: 'grid', gap: 12 }}>
-    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{"Duyệt thì nhà giáo có tên trong danh sách (chỉ học nội dung đã chọn) và nhận thông báo; không duyệt thì nhà giáo nhận thông báo kèm lý do. Cần xử lý hết đăng ký chờ duyệt trước khi gửi danh sách. Danh sách chờ: nhà giáo đăng ký khi đã hết chỗ, xếp theo thứ tự gửi; có chỗ trống thì nhận được."}</InfoTip></h3>
+    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{"Duyệt thì nhà giáo có tên trong danh sách (chỉ học nội dung đã chọn) và nhận thông báo; không duyệt thì nhà giáo nhận thông báo kèm lý do. Cần xử lý hết đăng ký chờ duyệt trước khi chốt danh sách. Danh sách chờ: nhà giáo đăng ký khi đã hết chỗ, xếp theo thứ tự gửi; có chỗ trống thì nhận được."}</InfoTip></h3>
       <div className="tools"><small className="sub">{pend.length} chờ duyệt{wait.length ? ` · ${wait.length} danh sách chờ` : ''} · {regs.length} lượt</small>
         {regs.length > pend.length + wait.length && <button type="button" className="linkbtn" onClick={() => setAll(!all)}>{all ? 'Chỉ hiện chờ duyệt' : 'Xem cả đã xử lý'}</button>}</div></div>
     <DataTable id="plan-school-regs" simple noTools fitCols className="ttwrap" rows={shown} rowKey={r => r.teacher_id} cols={[regWho,
@@ -933,7 +933,7 @@ function AssignSchools({ plan, taken, onBack, onDone }: { plan: TPlan; taken: Se
   </ElView>
 }
 
-// ===== Trường: kế hoạch được giao, chọn nhà giáo, gửi duyệt =====
+// ===== Trường: đợt được giao, chọn nhà giáo, Chốt danh sách (là ghi danh) =====
 type Assigned = POrg & { training_plans: TPlan | null }
 export function SchoolTrainingAssigned({ orgId }: { orgId: string }) {
   const [rows, setRows] = useState<Assigned[] | null>(null)
@@ -943,7 +943,7 @@ export function SchoolTrainingAssigned({ orgId }: { orgId: string }) {
   const [open, setOpen] = useState<string | null>(() => { const t = takePlanOpen(); return t ? t.plan + ':' + t.org : null })   // 227: mở thẳng đợt từ Phân phối chương trình
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rk, setRk] = useState(0)
-  // Quản trị hệ thống: kế hoạch giao cho tất cả trường trong một danh sách; mở một dòng để chọn GV, gửi duyệt thay trường
+  // Quản trị hệ thống: kế hoạch giao cho tất cả trường trong một danh sách; mở một dòng để chọn GV, chốt thay trường
   const all = useAllMode(), orgName = useOrgName()
   const provOf = useProvinceOf()
   // Bộ lọc chọn nhiều: năm học, tỉnh, trường, chương trình đào tạo (rỗng = tất cả)
@@ -987,8 +987,8 @@ export function SchoolTrainingAssigned({ orgId }: { orgId: string }) {
   return <>
     <StatCards active={fs || null} onPick={k => setFs((k ?? '') as typeof fs)} items={[
       { icon: 'layers', value: rows ? (rows ?? []).filter(fitBase).length : '…', label: 'Đợt được giao' },
-      { k: 'todo', icon: 'edit', tone: n('assigned') + n('returned') ? 'warn' : 'good', value: n('assigned') + n('returned'), label: 'Cần chọn nhà giáo', sub: `${n('returned')} bị trả lại` },
-      { k: 'sent', icon: 'checkCircle', tone: 'good', value: n('approved'), label: 'Đã duyệt', sub: `${n('submitted')} chờ duyệt` },
+      { k: 'todo', icon: 'edit', tone: n('assigned') + n('returned') ? 'warn' : 'good', value: n('assigned') + n('returned'), label: 'Chưa chốt danh sách', sub: `${n('returned')} bị trả lại` },
+      { k: 'sent', icon: 'checkCircle', tone: 'good', value: n('approved'), label: 'Đã chốt danh sách' },
     ]} />
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {!rows ? <p className="sub">Đang tải…</p> : <DataTable<Assigned> id="school-training-assigned" fit noun="đợt" rows={rows.filter(fit)} rowKey={key}
@@ -1048,13 +1048,13 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState(false)
-  // Cách ghi nhận của trường (210–211): danh sách hoặc số lượng; số lượng thì chỉ nhập số giáo viên rồi gửi duyệt
+  // Cách ghi nhận của trường (210–211): danh sách hoặc số lượng; số lượng thì chỉ nhập số giáo viên rồi chốt
   const [mode, setMode] = useState<RecMode>(modeOf(row, p.record_mode))
   const [hc, setHc] = useState<number | null>(row.headcount ?? null)
   async function changeMode(m: RecMode) {
     const { error } = await supabase.rpc('training_plan_org_update', { p_plan: row.plan_id, p_org: orgId, p_mode: m })
     if (error) return errText(error.message)
-    setMode(m); setMsg([m === 'count' ? 'Đã chuyển sang ghi theo số lượng: nhập số giáo viên rồi gửi duyệt.' : 'Đã chuyển sang ghi theo danh sách: chọn giáo viên rồi gửi duyệt.', false])
+    setMode(m); setMsg([m === 'count' ? 'Đã chuyển sang ghi theo số lượng: nhập số giáo viên rồi chốt.' : 'Đã chuyển sang ghi theo danh sách: chọn giáo viên rồi Chốt danh sách.', false])
   }
   async function saveHc(v: number) {
     setMsg(null)
@@ -1106,7 +1106,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
     const { error } = await supabase.rpc('training_plan_submit', { p_plan: row.plan_id, p_org: orgId })
     setBusy(false)
     if (error) return setMsg([errText(error.message), true])
-    onMsg([mode === 'count' ? `Đã gửi số lượng ${hc} giáo viên để duyệt.` : `Đã gửi danh sách ${chosen.size} nhà giáo để duyệt.`, false])
+    onMsg([mode === 'count' ? `Đã chốt ${hc} giáo viên tham gia.` : `Đã chốt danh sách, ${chosen.size} nhà giáo được ghi danh.`, false])
   }
   const shown = (teachers ?? []).filter(t => !q || `${t.full_name} ${t.subject ?? ''}`.toLowerCase().includes(q.toLowerCase()))
   // Tên nội dung để hiện đăng ký của GV
@@ -1127,13 +1127,13 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
   return <ElView back={backLabel} onBack={onBack} title={p.name}
     sub={<>{p.plan_code} · <Chip tone={ORG_ST[row.status][1]}>{ORG_ST[row.status][0]}</Chip> · {isCount ? `${hc ?? 0}${row.quota != null ? ` / ${row.quota}` : ''} giáo viên (số lượng)` : <>{chosen.size}{row.quota != null && ` / ${row.quota}`} nhà giáo</>}</>}
     actions={edit && (isCount
-      ? <button type="button" className="primary" disabled={busy || !hc || hcOver} onClick={submit}>{row.status === 'returned' ? 'Gửi lại số lượng' : 'Gửi số lượng duyệt'}</button>
-      : <button type="button" className="primary" disabled={busy || !chosen.size || over || pendN > 0} title={pendN ? 'Xử lý hết đăng ký của nhà giáo trước' : undefined} onClick={submit}>{row.status === 'returned' ? 'Gửi lại danh sách' : 'Gửi danh sách duyệt'}</button>)}>
+      ? <button type="button" className="primary" disabled={busy || !hc || hcOver} onClick={submit}>Chốt số lượng</button>
+      : <button type="button" className="primary" disabled={busy || !chosen.size || over || pendN > 0} title={pendN ? 'Xử lý hết đăng ký của nhà giáo trước' : undefined} onClick={submit}>Chốt danh sách</button>)}>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {row.status === 'returned' && row.note && <p className="warnline">Bị trả lại: {row.note}</p>}
     {!isCount && over && <p className="warnline">Đã chọn {chosen.size} nhà giáo, vượt chỉ tiêu {row.quota}.</p>}
     {hcOver && <p className="warnline">Số giáo viên {hc} vượt chỉ tiêu {row.quota}.</p>}
-    {edit && pendN > 0 && <p className="warnline">Còn {pendN} đăng ký của nhà giáo chờ duyệt: duyệt hoặc không duyệt trước khi gửi danh sách.</p>}
+    {edit && pendN > 0 && <p className="warnline">Còn {pendN} đăng ký của nhà giáo chờ duyệt: duyệt hoặc không duyệt trước khi chốt danh sách.</p>}
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
       <h3 style={{ margin: 0 }}>Thông tin kế hoạch</h3>
       <dl className="tpkv">
@@ -1154,7 +1154,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
       <h3 style={{ margin: 0 }}>Cách ghi nhận giáo viên</h3>
       {/* 239 (chốt 19/12): chỉ còn ghi theo danh sách; bản đang ghi số lượng đổi về danh sách được */}
       {edit && isCount ? <StatusSwitch now={isCount ? 'Số lượng' : 'Danh sách'} onError={m => setMsg([m, true])} steps={[{ label: isCount ? 'Đổi sang Danh sách' : 'Đổi sang Số lượng', run: () => changeMode(isCount ? 'list' : 'count'),
-        confirm: isCount ? 'Đổi sang ghi theo danh sách? Trường chọn từng giáo viên rồi gửi duyệt.' : 'Đổi sang ghi theo số lượng? Chỉ nhập số giáo viên tham gia, không cần danh sách; kết quả ghi theo mô-đun. Giáo viên đã chọn vẫn giữ nhưng không dùng.' }]} />
+        confirm: isCount ? 'Đổi sang ghi theo danh sách? Trường chọn từng giáo viên rồi Chốt danh sách.' : 'Đổi sang ghi theo số lượng? Chỉ nhập số giáo viên tham gia, không cần danh sách; kết quả ghi theo mô-đun. Giáo viên đã chọn vẫn giữ nhưng không dùng.' }]} />
         : <span>{isCount ? 'Số lượng' : 'Danh sách'}</span>}
       {isCount && <label className="ptcount"><span>Số giáo viên tham gia</span>
         {edit ? <input type="number" min={1} defaultValue={hc ?? ''} key={'hc' + hc} aria-label="Số giáo viên tham gia" className="ptnum"

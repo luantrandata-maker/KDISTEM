@@ -14,7 +14,8 @@ export type PtOrg = { plan_id: string; org_id: string; quota: number | null; dec
 export type PtEnr = { plan_id: string; teacher_id: string; source?: string; units?: string[] | null; exempt_units?: string[]
   teachers: { full_name: string; subject: string | null; org_id: string } | null }
 
-export const ORG_ST2: Record<PtOrg['status'], [string, string]> = { assigned: ['Chờ trường chọn GV', ''], submitted: ['Chờ duyệt', 'warn'], approved: ['Đã duyệt', 'good'], returned: ['Trả lại', 'bad'] }
+// 242 (chốt 21/12): trường Chốt danh sách là ghi danh, không còn Chờ duyệt ('submitted' máy chủ đổi thành 'approved')
+export const ORG_ST2: Record<PtOrg['status'], [string, string]> = { assigned: ['Chưa chốt', ''], submitted: ['Đã chốt', 'good'], approved: ['Đã chốt', 'good'], returned: ['Trả lại', 'bad'] }
 const SRC: Record<string, string> = { self: 'Tự đăng ký', admin: 'KDI thêm', school: 'Trường chọn' }
 export const modeOf = (o: PtOrg | undefined, planMode: RecMode | null | undefined): RecMode => o?.record_mode ?? planMode ?? 'list'
 const MODE_L: Record<RecMode, string> = { list: 'Danh sách', count: 'Số lượng' }
@@ -59,7 +60,7 @@ export function PlanTeachers({ planId, planMode, can, open, orgs, enr, names, un
     { key: 'src', label: 'Nguồn', text: e => SRC[e.source ?? 'school'] ?? 'Trường chọn', cell: e => SRC[e.source ?? 'school'] ?? 'Trường chọn' },
   ]
 
-  // Thanh của trường đang chọn trên cây: trạng thái, cách ghi nhận, chỉ tiêu, số GV (số lượng), duyệt / trả lại
+  // Thanh của trường đang chọn trên cây: trạng thái, cách ghi nhận, chỉ tiêu, số GV (số lượng), trả lại
   const bar = cur ? (() => {
     const m = modeOf(cur, planMode), to: RecMode = m === 'list' ? 'count' : 'list'
     return <div className="ptbar">
@@ -70,8 +71,8 @@ export function PlanTeachers({ planId, planMode, can, open, orgs, enr, names, un
       {/* 239 (chốt 19/12): chỉ còn ghi theo danh sách; trường đang ghi số lượng thì chỉ còn nút đổi về danh sách */}
       {can && open && m === 'count' ? <StatusSwitch now={MODE_L[m]} steps={[{ label: `Đổi sang ${MODE_L[to]}`, run: () => onMode(cur, to),
         confirm: to === 'count'
-          ? `Đổi ${nameOf(cur.org_id)} sang ghi theo số lượng?\n\nChỉ nhập số giáo viên tham gia, kết quả ghi theo mô-đun. Danh sách giáo viên đã chọn vẫn giữ nhưng không dùng.${cur.status === 'submitted' || cur.status === 'approved' ? '\nTrường phải gửi lại số lượng để duyệt.' : ''}`
-          : `Đổi ${nameOf(cur.org_id)} sang ghi theo danh sách?\n\nTrường chọn từng giáo viên.${cur.status === 'submitted' || cur.status === 'approved' ? '\nTrường phải gửi lại danh sách để duyệt.' : ''}` }]} />
+          ? `Đổi ${nameOf(cur.org_id)} sang ghi theo số lượng?\n\nChỉ nhập số giáo viên tham gia, kết quả ghi theo mô-đun. Danh sách giáo viên đã chọn vẫn giữ nhưng không dùng.${cur.status === 'submitted' || cur.status === 'approved' ? '\nTrường phải chốt lại số lượng.' : ''}`
+          : `Đổi ${nameOf(cur.org_id)} sang ghi theo danh sách?\n\nTrường chọn từng giáo viên.${cur.status === 'submitted' || cur.status === 'approved' ? '\nTrường phải chốt lại danh sách.' : ''}` }]} />
         : <span>{MODE_L[m]}</span>}
       <span className="sub">Chỉ tiêu:</span>
       {can && open ? <input type="number" min={0} defaultValue={cur.quota ?? ''} key={'q' + cur.org_id + cur.quota} aria-label="Chỉ tiêu của trường" className="ptnum"
@@ -82,14 +83,13 @@ export function PlanTeachers({ planId, planMode, can, open, orgs, enr, names, un
           : <b>{cur.headcount ?? '—'}</b>}</>}
       <span className="sp" />
       {can && <ActionBar items={[
-        cur.status === 'submitted' && { key: 'ok', label: 'Duyệt', kind: 'primary', onClick: () => onReview(cur, true) },
         (cur.status === 'submitted' || cur.status === 'approved') && { key: 'back', label: 'Trả lại', onClick: () => onReview(cur, false) },
         { key: 'un', label: 'Bỏ gán trường', rank: 4, onClick: () => onUnassign(cur) },
       ]} max={2} />}
     </div>
   })() : <div className="ptbar"><span className="sub">{orgs.length} trường · {rows.length} giáo viên theo danh sách
     {orgs.some(o => modeOf(o, planMode) === 'count') && ` · ${orgs.filter(o => modeOf(o, planMode) === 'count').reduce((a, o) => a + (o.headcount ?? 0), 0)} giáo viên theo số lượng`}
-    {' · '}{orgs.filter(o => o.status === 'submitted').length} chờ duyệt</span></div>
+    {' · '}{orgs.filter(o => o.status === 'approved' || o.status === 'submitted').length}/{orgs.length} trường đã chốt</span></div>
 
   return <div className="ptwrap">
     {add}

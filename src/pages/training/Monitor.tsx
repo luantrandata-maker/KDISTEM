@@ -37,7 +37,8 @@ function FbCell({ a }: { a: FbAgg }) {
 }
 type Alert = { kind: 'quota' | 'att' | 'ready'; row: Row; text: string }
 
-const ORG_ST: Record<string, [string, string]> = { assigned: ['Chưa gửi DS', 'warn'], submitted: ['Chờ duyệt DS', ''], returned: ['Bị trả lại', 'bad'], approved: ['Đã duyệt DS', 'good'] }
+// 242 (chốt 21/12): trường Chốt danh sách là ghi danh, không còn Chờ duyệt
+const ORG_ST: Record<string, [string, string]> = { assigned: ['Chưa chốt DS', 'warn'], submitted: ['Đã chốt DS', 'good'], returned: ['Bị trả lại', 'bad'], approved: ['Đã chốt DS', 'good'] }
 const vnDate = (d: string | null) => d ? new Date(d).toLocaleDateString('vi-VN') : '—'
 const num = (n: number | null | undefined) => n == null ? '—' : String(n).replace('.', ',')
 const pct = (a: number, b: number) => b ? Math.round(a * 100 / b) : 0
@@ -80,7 +81,7 @@ function AlertCounts({ alerts }: { alerts: Alert[] }) {
 type View = 'school' | 'unit' | 'province' | 'plan'
 const VIEWS: [View, string][] = [['school', 'Trường'], ['unit', 'Phòng / đơn vị quản lý'], ['province', 'Tỉnh'], ['plan', 'Đợt']]
 type St = '' | 'todo' | 'submitted' | 'approved'
-const ST_OPTS: [St, string][] = [['', 'Tất cả trạng thái danh sách'], ['todo', 'Cần chọn GV / bị trả lại'], ['submitted', 'Chờ duyệt danh sách'], ['approved', 'Đã duyệt danh sách']]
+const ST_OPTS: [St, string][] = [['', 'Tất cả trạng thái danh sách'], ['todo', 'Chưa chốt / bị trả lại'], ['approved', 'Đã chốt danh sách']]
 function ancestors(orgs: ScopeOrg[] | null) {
   const byId = new Map((orgs ?? []).map(o => [o.id, o]))
   return (id: string) => {
@@ -177,7 +178,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
     const note = ok ? null : prompt(`Lý do trả lại danh sách của ${r.org_name}:`)
     if (!ok && !note?.trim()) return
     const { error } = await supabase.rpc('training_plan_review', { p_plan: r.plan_id, p_org: r.org_id, p_approve: ok, p_note: note })
-    setMsg(error ? [error.message, true] : [ok ? `Đã duyệt danh sách của ${r.org_name}.` : `Đã trả lại danh sách cho ${r.org_name}.`, false])
+    setMsg(error ? [error.message, true] : [ok ? `Đã chốt danh sách của ${r.org_name}.` : `Đã trả lại danh sách cho ${r.org_name}.`, false])
     setRk(k => k + 1)
   }
   function excel() {
@@ -191,14 +192,14 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
         alertsOf(r).map(a => a.text).join('; ')]), 'Giám sát')
   }
   const filtered = !!(years.length || provs.length || units.length || sts.length || q || f !== 'all')
-  const listCell = (s: School) => { const todo = s.rows.filter(r => r.org_status === 'assigned' || r.org_status === 'returned').length, sub = s.rows.filter(r => r.org_status === 'submitted').length
-    return todo ? <span className="pill warn">{todo} cần chọn GV</span> : sub ? <span className="pill">{sub} chờ duyệt</span> : <span className="tlok">Đã xong</span> }
+  const listCell = (s: School) => { const todo = s.rows.filter(r => r.org_status === 'assigned' || r.org_status === 'returned').length
+    return todo ? <span className="pill warn">{todo} chưa chốt</span> : <span className="tlok">Đã chốt</span> }
   const fbText = (a: FbAgg) => a.n ? `${score(a.overall)}★ · ${a.n}/${a.enrolled} phiếu` : 'Chưa có phiếu'
   const schoolCols: Col<School>[] = [
     { key: 'n', label: 'Trường', fixed: true, text: s => s.org_name, cell: s => <b title={[anc(s.org_id).unit?.name, anc(s.org_id).prov?.name].filter(Boolean).join(' · ')}>{s.org_name}</b> },
     { key: 'p', label: 'Đợt', text: s => String(s.rows.length), cell: s => s.rows.length },
     { key: 'q', label: 'GV / chỉ tiêu', text: s => String(pct(s.enrolled, s.quota)), cell: s => <span className="nowrap"><Bar v={pct(s.enrolled, s.quota)} warnBelow={100} /> {s.enrolled}/{s.quota}</span> },
-    { key: 'l', label: 'Danh sách GV', text: s => s.rows.some(r => r.org_status === 'assigned' || r.org_status === 'returned') ? 'Cần chọn GV' : s.rows.some(r => r.org_status === 'submitted') ? 'Chờ duyệt' : 'Đã xong', cell: listCell },
+    { key: 'l', label: 'Danh sách GV', text: s => s.rows.some(r => r.org_status === 'assigned' || r.org_status === 'returned') ? 'Chưa chốt' : 'Đã chốt', cell: listCell },
     { key: 'a', label: 'Chuyên cần', text: s => String(s.att ?? ''), cell: s => <span title={s.low_att ? `${s.low_att} GV vắng nhiều` : undefined} className={s.low_att ? 'warnline' : undefined}>{s.att == null ? '—' : `${s.att}%`}</span> },
     { key: 'ps', label: 'Đạt', text: s => String(s.passed), cell: s => `${s.passed} (${pct(s.passed, s.enrolled)}%)` },
     { key: 'c', label: 'Chứng chỉ', text: s => String(s.certs), cell: s => s.certs },
@@ -236,7 +237,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
     <StatCards active={sts.length === 1 && sts[0] === 'todo' ? 'todo' : null} onPick={k => setSts(k ? [k as St] : [])} items={[
       { icon: 'clipboard', value: rows ? new Set(shown.map(r => r.plan_id)).size : '…', label: 'Đợt đang theo dõi', sub: `${shown.length} lượt giao · ${schools.length} trường` },
       { icon: 'users', tone: pct(sum('enrolled'), quota) >= 90 ? 'good' : 'warn', value: `${sum('enrolled')}${quota ? `/${quota}` : ''}`, label: 'GV đã chọn / chỉ tiêu', sub: `${full}/${schools.length} trường đủ chỉ tiêu` },
-      { k: 'todo', icon: 'edit', tone: nSt('assigned', 'returned') ? 'warn' : 'good', value: nSt('assigned', 'returned'), label: `Lượt cần chọn GV · ${nSt('returned')} bị trả lại`, sub: `${nSt('submitted')} chờ duyệt · ${nSt('approved')} đã duyệt` },
+      { k: 'todo', icon: 'edit', tone: nSt('assigned', 'returned') ? 'warn' : 'good', value: nSt('assigned', 'returned'), label: `Lượt chưa chốt danh sách · ${nSt('returned')} bị trả lại`, sub: `${nSt('approved', 'submitted')} đã chốt` },
       { icon: 'checkCircle', tone: 'good', value: sum('passed'), label: `GV Đạt · ${pct(sum('passed'), sum('enrolled'))}% · ${sum('certs')} chứng chỉ`, sub: `Chuyên cần ${attAvg == null ? '—' : `${attAvg}%`} · ${sum('low_att')} GV vắng nhiều` },
     ]} />
     {err && <p className="msg" role="alert">{err}</p>}
@@ -326,8 +327,7 @@ function SchoolDetail({ s, year, fb, onClose, work, manage, onWork, onReview }: 
       rowMenu={r => { const todo = r.org_status === 'assigned' || r.org_status === 'returned'
         return [
           work && { label: todo ? 'Chọn nhà giáo' : 'Danh sách nhà giáo', onClick: () => onWork(r) },
-          manage && r.org_status === 'submitted' && { label: 'Duyệt danh sách', onClick: () => onReview(r, true) },
-          manage && r.org_status === 'submitted' && { label: 'Trả lại danh sách', danger: true, onClick: () => onReview(r, false) },
+          manage && (r.org_status === 'submitted' || r.org_status === 'approved') && { label: 'Trả lại danh sách', danger: true, onClick: () => onReview(r, false) },
           fbOf(r).comments > 0 && { label: cm === r.plan_id ? 'Ẩn góp ý' : `Xem ${fbOf(r).comments} góp ý`, onClick: () => setCm(cm === r.plan_id ? null : r.plan_id) },
         ].filter(Boolean) as { label: string; danger?: boolean; onClick: () => void }[] }}
       cols={[

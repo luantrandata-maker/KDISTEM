@@ -18,7 +18,7 @@ export const LABEL: Partial<Record<RoleKey | '*', Record<string, string>>> = {
   '*': { 'Chương trình CT1–CT5': 'Chương trình CT1–CT4', 'Bài giảng': 'Bài giảng & kho hoạt động', 'Tổng quan đào tạo': 'Tổng quan' },   // 21/12: menu đào tạo ghi Tổng quan (nhóm đã là Đào tạo)   // 147: còn 4 loại chương trình. 08/12: mục Bài giảng gồm cả Kho hoạt động
   school_admin: { 'Quản lý Phòng STEM': 'Quản lý phòng', 'Năm học & học kỳ': 'Năm học & ngày nghỉ', 'Kế hoạch đào tạo': 'Tổ chức đào tạo', 'Đánh giá năng lực GV': 'Đánh giá năng lực nhà giáo' },   // 056: phòng STEM, phòng học, kho
   student: { 'Giáo dục STEM': 'Vào lớp học' },   // 17/12: học sinh vào màn này để nhập mã tiết đang mở; cổng Giáo viên giữ Giáo dục STEM
-  department: { 'Kế hoạch đào tạo': 'Tổ chức đào tạo' },   // 18/12: menu đào tạo theo khuôn KDI   // 13/12 (PR D): menu đào tạo Đợt · Kết quả & chứng chỉ · Báo cáo
+  department: {},   // 242: bỏ mục Tổ chức đào tạo của Sở. 18/12: menu đào tạo theo khuôn KDI   // 13/12 (PR D): menu đào tạo Đợt · Kết quả & chứng chỉ · Báo cáo
   platform: { 'Theo dõi chương trình CT1–CT5 (Môn học)': 'Theo dõi Chương trình/Môn học', 'Tổng quan chương trình': 'Tổng quan',
     'Kế hoạch & lịch đào tạo': 'Tổ chức đào tạo' },   // 18/12: menu đào tạo 5 mục theo khuôn PH1   // 13/12 (PR B): menu đào tạo 3 mục chính Gói · Đợt · Báo cáo; giữ khoá trang cũ để liên kết cũ vẫn mở   // 183: mục Tổng quan đầu phân hệ 1. Theo dõi…: theo video demo Phân hệ 2 (23/10). Tạm thời mở từ nút góc phải trang Chương trình giáo dục (không có trong menu)
 }
@@ -83,8 +83,8 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
     { title: 'Tổng quan', items: ['Dashboard toàn Sở', 'Danh sách Trường', 'Hộp phê duyệt', 'Trợ lý AI'] },
     { title: 'Điều hành & báo cáo', items: ['Chỉ số STEM', 'So sánh trường / địa bàn', 'KPI & Xếp hạng Xã/Phường', 'Cảnh báo & trường cần chú ý', 'Giao chỉ tiêu', 'Bộ chỉ số', 'Sự kiện', 'Khảo sát', 'Báo cáo Bộ GD&ĐT', 'Điều hành & Cấu hình'] },
     { title: 'Dự án & cuộc thi', items: ['Cuộc thi', 'Dự án STEM', 'Chấm thi'] },
-    // Chốt 18/12: 4 mục, không có Học liệu
-    { title: 'Đào tạo & đánh giá năng lực nhà giáo', items: ['Tổng quan đào tạo', 'Chương trình đào tạo', 'Kế hoạch đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực nhà giáo'] },
+    // Chốt 18/12: không có Học liệu. 242 (chốt 21/12): Sở chỉ theo dõi, bỏ Tổ chức đào tạo (khoá "Kế hoạch đào tạo")
+    { title: 'Đào tạo & đánh giá năng lực nhà giáo', items: ['Tổng quan đào tạo', 'Chương trình đào tạo', 'Báo cáo đào tạo', 'Đánh giá năng lực nhà giáo'] },
     { title: 'Chương trình & học liệu', items: ['Tổng quan chương trình', 'Chương trình giáo dục', 'Phân phối chương trình', 'Học liệu', 'Bài giảng', 'E-learning & luyện thi'] },
     { title: 'Phòng & thiết bị STEM', items: ['Hiệu quả Phòng STEM', 'Phòng STEM & lịch phòng', 'Thiết bị & kho'] },
     { title: 'Giảng dạy', items: ['Dashboard điểm danh'] },

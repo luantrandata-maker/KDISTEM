@@ -79,7 +79,7 @@ export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {})
     { key: 'term', label: 'Thời hạn', text: r => term(...span(r)), cell: r => term(...span(r)) },
     { key: 'ver', label: 'Phiên bản', text: r => `v${r.version_no}`, values: r => hasNew(r) ? [`v${r.version_no}`, 'Có bản mới'] : [`v${r.version_no}`],
       cell: r => <>v{r.version_no}{hasNew(r) && <> <span className="pill warn">Có v{r.latest_no} ›</span></>}</> },
-    { key: 'seat', label: 'Suất GV', num: true, text: r => seatText(r), cell: r => r.seats && (r.seats_used ?? 0) > r.seats ? <b className="due bad" title="Vượt số suất">{seatText(r)}</b> : seatText(r) },
+    { key: 'seat', label: 'GV theo HĐ', num: true, text: r => seatText(r), cell: r => r.seats && (r.seats_used ?? 0) > r.seats ? <b className="due bad" title="Vượt số giáo viên theo hợp đồng">{seatText(r)}</b> : seatText(r) },
     { key: 'st', label: 'Trạng thái', text: r => stLabel(r)[0], vfirst: [...Object.values(STATE).map(x => x[0]), 'Chưa kích hoạt'], cell: r => <span className={'pill ' + stLabel(r)[1]}>{stLabel(r)[0]}</span> },
     { key: 'hd', label: 'Số hợp đồng', off: true, text: r => r.contract_no ?? '', cell: r => r.contract_no ?? '—' },
     { key: 'at', label: 'Ngày gán', off: true, text: r => day(r.created_at), cell: r => day(r.created_at) },
@@ -142,7 +142,7 @@ function Detail({ r, admin, view, msg, onBack, onUpgrade, onDone }: { r: SchoolT
         <dt>Gán riêng</dt><dd>{own ? term(r.from_year, r.to_year) : '—'}</dd>
         {own && view !== 'school' && <><dt>Số hợp đồng / phụ lục</dt><dd>{r.contract_no ?? '—'}</dd></>}
         {own && r.activated_on && <><dt>Ngày kích hoạt</dt><dd>{day(r.activated_on)}{notActive(r) ? ' (chưa tới ngày)' : ''}</dd></>}
-        {own && <><dt>Suất giáo viên</dt><dd>{r.seats ? `${r.seats_used ?? 0}/${r.seats} đã dùng` : 'Không giới hạn'}</dd></>}
+        {own && <><dt>Giáo viên theo hợp đồng</dt><dd>{r.seats ? `${r.seats_used ?? 0}/${r.seats} đã tham gia` : 'Không giới hạn'}</dd></>}
         <dt>Kèm gói STEM</dt><dd>{r.stem.length ? r.stem.map((s, i) => <div key={i}>{s.name} · {term(s.from_year, s.to_year)}{s.live ? '' : s.pending ? ' (sắp áp dụng)' : ' (hết hiệu lực)'}</div>) : '—'}</dd>
         {r.stop_reason && <><dt>Đã ngừng</dt><dd>{day(r.stopped_on)} · {r.stop_reason}</dd></>}
         <dt>Ngày gán</dt><dd>{day(r.created_at)}</dd>
@@ -199,7 +199,7 @@ function AssignForm({ rows, onBack, onSaved }: { rows: SchoolTraining[]; onBack:
     if (!orgs.length) return setErr('Chọn ít nhất một trường.')
     if (have.length && !confirm(`${have.length} trường đã được gán riêng gói này (${have.slice(0, 3).map(r => r.org_name).join(', ')}${have.length > 3 ? '…' : ''}). Thay thời hạn cũ bằng ${term(from, to)}?`)) return
     const n = seats.trim() === '' ? null : Math.round(Number(seats))
-    if (n !== null && !(n >= 1)) return setErr('Số suất giáo viên phải lớn hơn 0, hoặc để trống.')
+    if (n !== null && !(n >= 1)) return setErr('Số giáo viên theo hợp đồng phải lớn hơn 0, hoặc để trống.')
     saveRef.current = true; setBusy(true); setErr('')
     const { data, error } = await supabase.rpc('school_training_assign', { p_family: fam, p_orgs: orgs, p_from: from, p_to: to, p_note: note,
       p_contract: contract.trim() || null, p_activate: act || null, p_seats: n })
@@ -217,7 +217,7 @@ function AssignForm({ rows, onBack, onSaved }: { rows: SchoolTraining[]; onBack:
       <label className="field"><span>Thời hạn</span><select value={years} onChange={e => setYears(Number(e.target.value))}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} năm học</option>)}</select></label>
       <div className="field"><span>Hiệu lực tới</span><b>hết năm học {yearLabel(to)}</b></div>
       <label className="field"><span>Ngày kích hoạt</span><input type="date" value={act} onChange={e => setAct(e.target.value)} title="Để trống = dùng ngay" /></label>
-      <label className="field"><span>Số suất giáo viên / trường</span><input type="number" min={1} value={seats} onChange={e => setSeats(e.target.value)} placeholder="Không giới hạn" /></label>
+      <label className="field"><span>Số giáo viên theo hợp đồng / trường</span><input type="number" min={1} value={seats} onChange={e => setSeats(e.target.value)} placeholder="Không giới hạn" /></label>
       <span />
       <label className="field wide"><span>Ghi chú</span><input maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>
     </div>{err && <p className="warnline">{err}</p>}</section>

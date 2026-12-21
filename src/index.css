@@ -5899,3 +5899,6 @@ main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{paddi
 /* Xem theo của Báo cáo › Tổng hợp: ô chọn kiểu xem (không phải bộ lọc), cao 32 */
 .main[data-ui="std"] .rptby{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:calc(13px * var(--fz,1));color:var(--muted);white-space:nowrap}
 .main[data-ui="std"] .rptby select{height:calc(32px * var(--fz,1));font-weight:600;color:var(--text)}
+/* Tổng quan đào tạo › Gói đào tạo của trường (21/12): hai cột — trường theo gói | giáo viên theo hợp đồng */
+.main[data-ui="std"] .pkgrows{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.app.narrow .main[data-ui="std"] .pkgrows{grid-template-columns:1fr}

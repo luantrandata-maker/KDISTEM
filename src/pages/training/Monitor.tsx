@@ -352,7 +352,7 @@ type Metrics = { sessions: number; present: number; excused: number; att_pct: nu
   ok_att: boolean; ok_tests: boolean; ok_units: boolean; ok_product: boolean; suggest: 'pass' | 'fail' }
 type TRow = { plan_id: string; plan_code: string | null; plan_name: string; teacher_id: string; teacher_name: string; metrics: Metrics; result: string | null; cert: boolean }
 const PROD: Record<string, string> = { submitted: 'đã nộp, chờ duyệt', accepted: 'đã duyệt', returned: 'bị trả lại' }
-const missing = (m: Metrics) => [!m.ok_att && 'chuyên cần', !m.ok_units && 'bài học', !m.ok_tests && 'bài kiểm tra', !m.ok_product && 'sản phẩm'].filter(Boolean).join(', ')
+const missing = (m: Metrics) => [!m.ok_att && 'chuyên cần', !m.ok_units && 'nội dung', !m.ok_tests && 'bài kiểm tra', !m.ok_product && 'sản phẩm'].filter(Boolean).join(', ')
 function SchoolTeachers({ orgId, year }: { orgId: string; year: string }) {
   const [rows, setRows] = useState<TRow[] | null>(null)
   const [err, setErr] = useState('')
@@ -377,7 +377,7 @@ function SchoolTeachers({ orgId, year }: { orgId: string; year: string }) {
         { key: 'n', label: 'Nhà giáo', fixed: true, w: '30%', text: r => r.teacher_name, cell: r => <b title={`${r.plan_code ?? ''} · ${r.plan_name}`}>{r.teacher_name}</b> },
         { key: 'a', label: 'Chuyên cần', text: r => String(r.metrics.att_pct ?? ''), cell: r => { const m = r.metrics
           return <span className={m.ok_att ? undefined : 'warnline'} title={`${m.present}/${m.sessions - m.excused} buổi · cần ${m.att_req}%`}>{m.att_pct == null ? '—' : `${num(m.att_pct)}%`}</span> } },
-        { key: 'u', label: 'Bài học', text: r => String(r.metrics.done), cell: r => <span className={r.metrics.ok_units ? undefined : 'warnline'}>{r.metrics.done}/{r.metrics.units}</span> },
+        { key: 'u', label: 'Nội dung', text: r => String(r.metrics.done), cell: r => <span className={r.metrics.ok_units ? undefined : 'warnline'}>{r.metrics.done}/{r.metrics.units}</span> },
         { key: 't', label: 'Kiểm tra', text: r => String(r.metrics.tests_passed), cell: r => { const m = r.metrics
           return <span className={m.ok_tests ? undefined : 'warnline'} title={m.need_product ? `Sản phẩm: ${m.product_status ? PROD[m.product_status] ?? m.product_status : 'chưa nộp'}` : undefined}>{m.tests ? `${m.tests_passed}/${m.tests}` : '—'}</span> } },
         { key: 'k', label: 'Kết quả', text: r => r.result ?? r.metrics.suggest, cell: r => { const m = r.metrics

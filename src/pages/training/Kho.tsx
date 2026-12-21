@@ -105,7 +105,7 @@ export function TrainingLibraryPage() {
     onBack={() => setOpen(null)} onChanged={reload} onDeleted={() => { setOpen(null); reload() }} />
 
   const cols: Col<KUnit>[] = [
-    { key: 'title', label: 'Bài học', fixed: true, text: r => r.title, cell: r => <b title={r.title}>{r.title}</b> },
+    { key: 'title', label: 'Nội dung', fixed: true, text: r => r.title, cell: r => <b title={r.title}>{r.title}</b> },
     { key: 'mod', label: 'Mô-đun', text: r => modOf(r.parent_id)?.title ?? '', cell: r => <span title={modOf(r.parent_id)?.title}>{modOf(r.parent_id)?.mod_code || modOf(r.parent_id)?.title || '—'}</span> },
     { key: 'h', label: 'Giờ', num: true, text: r => String(r.hours), cell: r => num(r.hours) },
     { key: 'have', label: 'Các phần', text: r => PARTS.filter(p => partN(r.detail, p.key) > 0).map(p => p.label).join(' '), cell: r => <LessonChips d={r.detail} /> },
@@ -131,7 +131,7 @@ export function TrainingLibraryPage() {
   return <>
     {mods.length > 0 && <HeadAction><button type="button" className="primary ttadd" onClick={() => setNewLesson(true)}>+ Thêm bài</button></HeadAction>}
     <DataTable fit id="kho-hoc-lieu" rows={lessons} rowKey={r => r.id} cols={cols} noun="bài" tree={tree}
-      onRow={r => setOpen(r.id)} empty={lib === undefined ? 'Đang tải…' : mods.length ? 'Chưa có bài học.' : 'Chưa có mô-đun: thêm ở màn Mô-đun.'} />
+      onRow={r => setOpen(r.id)} empty={lib === undefined ? 'Đang tải…' : mods.length ? 'Chưa có nội dung.' : 'Chưa có mô-đun: thêm ở màn Mô-đun.'} />
   </>
 }
 
@@ -166,7 +166,7 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
     const lcols: Col<KUnit>[] = [
       // key 'no': cột thứ tự không nhận phần chiều ngang dư (dư dồn cho cột Bài học)
       { key: 'no', label: 'TT', num: true, text: r => String(ls.indexOf(r) + 1), cell: r => ls.indexOf(r) + 1 },
-      { key: 'title', label: 'Bài học', fixed: true, text: r => r.title, cell: r => <b title={r.title}>{r.title}</b> },
+      { key: 'title', label: 'Nội dung', fixed: true, text: r => r.title, cell: r => <b title={r.title}>{r.title}</b> },
       { key: 'h', label: 'Giờ', num: true, text: r => String(r.hours), cell: r => num(r.hours) },
       { key: 'mode', label: 'Hình thức', text: r => MODE[r.mode ?? ''] ?? '', cell: r => MODE[r.mode ?? ''] ?? '—' },
       { key: 'parts', label: 'Học liệu', text: r => `${partsHave(r.detail)}/${PARTS.length}`, cell: r => <LessonChips d={r.detail} /> },
@@ -195,7 +195,7 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
   const cols: Col<KUnit>[] = [
     { key: 'title', label: 'Mô-đun', fixed: true, text: r => `${r.title} ${r.mod_code ?? ''}`, cell: r => <b title={r.objective ?? r.title}>{r.title}</b> },
     { key: 'code', label: 'Mã', text: r => r.mod_code ?? '', cell: r => r.mod_code || '—' },
-    { key: 'n', label: 'Bài học', num: true, text: r => String(lesOf(r.id).length), cell: r => lesOf(r.id).length },
+    { key: 'n', label: 'Nội dung', num: true, text: r => String(lesOf(r.id).length), cell: r => lesOf(r.id).length },
     { key: 'h', label: 'Giờ', num: true, text: r => String(hoursOf(r.id)), cell: r => num(hoursOf(r.id)) },
     // 240: Năng lực (khung nhà giáo) suy ra từ tiêu chí đã ghép; lọc theo cột được
     { key: 'nl', label: 'Năng lực', text: r => compsOfCodes(r.competency_codes, refs.codes).map(compName).join(', '), values: r => compsOfCodes(r.competency_codes, refs.codes).map(compName),
@@ -295,7 +295,7 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved, back = 'Học li�
     onSaved(data.id)
   }
   const fields = <>
-    <label className="field wide"><span>Tên bài *</span><input autoFocus maxLength={200} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="VD: Thiết kế bài học STEM theo quy trình" /></label>
+    <label className="field wide"><span>Tên nội dung *</span><input autoFocus maxLength={200} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="VD: Thiết kế bài học STEM theo quy trình" /></label>
     <label className={'field ' + (split ? 'wide' : '')}><span>Mô-đun *</span><select value={f.mod} onChange={e => setF({ ...f, mod: e.target.value })}>{mods.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
     <label className="field"><span>Số giờ</span><input type="number" min={0} max={500} step={0.5} value={f.hours} onChange={e => setF({ ...f, hours: Number(e.target.value) })} /></label>
     <label className="field"><span>Hình thức</span><select value={f.mode ?? ''} onChange={e => setF({ ...f, mode: (e.target.value || null) as Mode })}>
@@ -303,8 +303,8 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved, back = 'Học li�
     <label className="field"><span>Bài kiểm tra</span><select value={f.test ? 'y' : 'n'} onChange={e => setF({ ...f, test: e.target.value === 'y' })}>
       <option value="n">Không có</option><option value="y">Có bài kiểm tra</option></select></label>
   </>
-  if (split) return <SplitForm title="Thêm bài học" onCancel={onBack} onSave={save} err={err || null}>{fields}</SplitForm>
-  return <ElView back={back} onBack={onBack} title="Thêm bài học" actions={<HeadSave onCancel={onBack} onSave={save} />}>
+  if (split) return <SplitForm title="Thêm nội dung" onCancel={onBack} onSave={save} err={err || null}>{fields}</SplitForm>
+  return <ElView back={back} onBack={onBack} title="Thêm nội dung" actions={<HeadSave onCancel={onBack} onSave={save} />}>
     <section className="panel"><div className="formgrid g3">{fields}</div>{err && <p className="warnline">{err}</p>}</section>
   </ElView>
 }
@@ -397,7 +397,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
           <section className="tcsec tcbox" ref={el => { refs.current.ov = el }}>
             <div className="tcsech"><span className="tcno ov">i</span><h3>Thông tin chung</h3>{ed && <><span style={{ flex: 1 }} /><small className="tcediting">Đang chỉnh sửa</small></>}</div>
             {ed ? <div className="formgrid g3">
-              <label className="field s2"><span>Tên bài *</span><input maxLength={200} value={ed.title} onChange={e => setEd({ ...ed, title: e.target.value })} /></label>
+              <label className="field s2"><span>Tên nội dung *</span><input maxLength={200} value={ed.title} onChange={e => setEd({ ...ed, title: e.target.value })} /></label>
               <label className="field"><span>Số giờ</span><input type="number" min={0} max={500} step={0.5} value={ed.hours} onChange={e => setEd({ ...ed, hours: Number(e.target.value) })} /></label>
               <label className="field"><span>Hình thức</span><select value={ed.mode ?? ''} onChange={e => setEd({ ...ed, mode: (e.target.value || null) as Mode })}>
                 <option value="">—</option><option value="offline">Trực tiếp</option><option value="online">Trực tuyến</option></select></label>

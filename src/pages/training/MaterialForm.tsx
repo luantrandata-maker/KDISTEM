@@ -146,8 +146,8 @@ export function TrainingItemForm({ orgId, part, progs, units: allUnits, initialP
           <label className="field" style={{ gridColumn: '1 / -1' }}><span>Mục tiêu</span><textarea rows={2} value={f.goal ?? ''} onChange={e => set('goal', e.target.value)} placeholder="Sau nội dung này, nhà giáo…" /></label>
           <label className="field"><span>Số giờ</span><input inputMode="decimal" value={f.hours ?? ''} onChange={e => set('hours', e.target.value)} /></label>
           <label className="field"><span>Hình thức</span><select value={f.mode ?? ''} onChange={e => set('mode', e.target.value)}>
-            <option value="">Theo kế hoạch</option><option value="online">Trực tuyến</option><option value="offline">Trực tiếp</option></select></label>
-          <div className="field"><span>Bài test</span><label><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Có bài test</label></div>
+            <option value="">Theo đợt</option><option value="online">Trực tuyến</option><option value="offline">Trực tiếp</option></select></label>
+          <div className="field"><span>Bài kiểm tra</span><label><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Có bài kiểm tra</label></div>
           <label className="field" style={{ gridColumn: '1 / -1' }}><span>Ghi chú</span><input value={f.note ?? ''} onChange={e => set('note', e.target.value)} /></label>
         </div>
       </>}

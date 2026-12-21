@@ -293,7 +293,7 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
       </section>
 
       <section id="tf-5" className="panel pfcard">
-        <h4><i>5</i>Đơn vị, phạm vi & hiệu lực</h4><p className="pfhint">Vẫn sửa được sau khi ban hành. Đơn vị trong phạm vi (và đơn vị trực thuộc) mới thấy và chọn được chương trình khi lập kế hoạch.</p>
+        <h4><i>5</i>Đơn vị, phạm vi & hiệu lực</h4><p className="pfhint">Vẫn sửa được sau khi ban hành. Đơn vị trong phạm vi (và đơn vị trực thuộc) mới thấy và chọn được chương trình khi lập đợt.</p>
         <div className="pgrid">
           <label className="field" style={S(6)}><span>Đơn vị xây dựng <small className="sub">(nơi biên soạn nội dung)</small></span>
             <input disabled={dis} maxLength={200} list="tp-builders" value={f.builder ?? ''} onChange={e => set({ ...f, builder: e.target.value })} placeholder="KDI Education, Sở GD&ĐT…, Trường ĐHSP…" />
@@ -446,7 +446,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
       notice={oc.source_id ? 'Bài lấy từ kho dùng chung: sửa và ban hành ở Chương trình đào tạo › Mô-đun & bài học.' : undefined}
       initialTab={initialContent === oc.id ? 'test' : undefined} onBack={() => setOpenC(null)} onSave={dd => run(supabase.from('training_program_units').update({ detail: dd }).eq('id', oc.id))} />
   }
-  const warn = [!contents.length && 'chưa có nội dung đào tạo nào', p.pass_score != null && !contents.some(u => u.has_test) && 'có điều kiện điểm bài test nhưng chưa nội dung nào có bài test',
+  const warn = [!contents.length && 'chưa có nội dung đào tạo nào', p.pass_score != null && !contents.some(u => u.has_test) && 'có điều kiện điểm bài kiểm tra nhưng chưa nội dung nào có bài kiểm tra',
     subjs.some(s => !kids(s.id).length) && 'có môn chưa có nội dung'].filter(Boolean) as string[]
 
   const t: 'info' | 'assign' = tab === 'assign' ? 'assign' : 'info'
@@ -464,7 +464,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
       sub={[p.code, ctsOf(p).join(', '), lvsOf(p).length ? lvsOf(p).map(levelName).join(', ') : 'Mọi cấp học', MODE[p.mode], `${num(hours)} giờ`].filter(Boolean).join(' · ')}
       actions={<div className="tools">{!editInfo && <TrainingVersionActions lead={[t === 'info' && edit && { key: 'edit', label: 'Sửa thông tin', icon: 'pencil', rank: 1, onClick: () => setEditInfo(true) }]} p={p} admin={admin} warn={warn} onOpen={onOpen} onChanged={onVer} onDelete={admin && p.status === 'draft' ? del : undefined} />}</div>} />
     <div className="segmented pdtabs">
-      {([['info', 'Chương trình'], ['assign', 'Kế hoạch triển khai']] as [PTab, string][]).map(([k, l]) => <button key={k} type="button" className={t === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+      {([['info', 'Chương trình'], ['assign', 'Đợt triển khai']] as [PTab, string][]).map(([k, l]) => <button key={k} type="button" className={t === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
     </div>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {t === 'info' && edit && warn.length > 0 && !editInfo && <p className="warnline">Chưa ban hành được: {warn.join('; ')}.</p>}
@@ -570,7 +570,7 @@ function TrainingVersionActions({ p, admin, warn, onOpen, onChanged, onDelete, l
     (s === 'published' || s === 'superseded') && { key: 'ver', label: 'Tạo phiên bản mới', kind: 'primary', disabled: busy, onClick: newVersion },
     onDelete && { key: 'del', label: 'Xoá bản nháp', icon: 'trash', kind: 'danger', disabled: busy, onClick: onDelete },
     ['published', 'superseded', 'approved', 'rejected', 'draft'].includes(s) && { key: 'arch', label: 'Ngừng dùng', kind: 'danger', rank: 4, disabled: busy,
-      onClick: () => { if (confirm('Ngừng dùng phiên bản này? Kế hoạch đã có vẫn giữ nguyên.')) setStatus('archived', 'Lý do ngừng dùng (không bắt buộc):') } },
+      onClick: () => { if (confirm('Ngừng dùng phiên bản này? Đợt đã có vẫn giữ nguyên.')) setStatus('archived', 'Lý do ngừng dùng (không bắt buộc):') } },
     s === 'archived' && { key: 'reuse', label: 'Dùng lại', disabled: busy, onClick: () => setStatus('published', 'Ghi chú (không bắt buộc):') },
   ]} />
 }

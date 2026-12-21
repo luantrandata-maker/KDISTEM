@@ -73,9 +73,9 @@ export function PlanCal({ plans, onOpen, label }: { plans: TPlan[]; onOpen: (id:
             {k && <i className={TONE[k]} />}{l} <b>{k ? inRange.filter(p => p.pub_status === k).length : inRange.length}</b></button>)}</div>
     </div>
 
-    <div ref={fill.ref} style={fill.style} className={'tptl ' + view} role="table" aria-label="Kế hoạch đào tạo theo thời gian">
+    <div ref={fill.ref} style={fill.style} className={'tptl ' + view} role="table" aria-label="Đợt đào tạo theo thời gian">
       <div className="tptlrow head" role="row">
-        <div className="tptlname" role="columnheader">Kế hoạch</div>
+        <div className="tptlname" role="columnheader">Đợt</div>
         <div className="tptltrack" style={tpl}>{view === 'year'
           ? Array.from({ length: 12 }, (_, m) => <span key={m} className={'tptlcol' + (today.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`) ? ' today' : '')}>Th{m + 1}</span>)
           : days.map((d, k) => <span key={k} className={'tptlcol' + (d.getDay() % 6 === 0 ? ' wkend' : '') + (ds[k] === today ? ' today' : '')}>
@@ -91,7 +91,7 @@ export function PlanCal({ plans, onOpen, label }: { plans: TPlan[]; onOpen: (id:
           {bar(p)}
         </div>
       </div>)}
-      {!shown.length && <p className="sub tptlempty">Không có kế hoạch nào trong {view === 'week' ? 'tuần' : view === 'month' ? `tháng ${anchor.getMonth() + 1}/${y}` : `năm ${y}`}.</p>}
+      {!shown.length && <p className="sub tptlempty">Không có đợt nào trong {view === 'week' ? 'tuần' : view === 'month' ? `tháng ${anchor.getMonth() + 1}/${y}` : `năm ${y}`}.</p>}
     </div>
 
     {/* Đợt chưa có ngày: một dòng gọn, bấm mở danh sách (21/12) */}

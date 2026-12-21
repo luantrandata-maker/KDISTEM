@@ -27,7 +27,7 @@ const IMPORT: Column[] = [
   { key: 'type', label: 'Loại', required: true, aliases: ['Cấp', 'Loại mục'], width: 12 },
   { key: 'title', label: 'Tên', required: true, aliases: ['Tên môn / nội dung', 'Nội dung đào tạo', 'Tên môn'], width: 44 },
   { key: 'hours', label: 'Số giờ', aliases: ['Giờ'], width: 8 },
-  { key: 'test', label: 'Bài test', aliases: ['Có bài test', 'Kiểm tra'], width: 10 },
+  { key: 'test', label: 'Bài kiểm tra', aliases: ['Bài test', 'Có bài test', 'Có bài kiểm tra', 'Kiểm tra'], width: 10 },
   { key: 'mode', label: 'Hình thức', width: 14 },
   { key: 'note', label: 'Mục tiêu', aliases: ['Ghi chú'], width: 40 },
 ]
@@ -87,7 +87,7 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
   }
   const cols: DCol<TF>[] = [
     { label: 'Số giờ', width: 90, cell: (r, set) => r.type === 'content' ? <input type="number" min={0} max={500} step={0.5} value={r.f.hours} onChange={e => set({ hours: Math.max(0, Number(e.target.value) || 0) })} aria-label="Số giờ" style={{ width: 76 }} /> : null },
-    { label: 'Bài test', width: 70, cell: (r, set) => r.type === 'content' ? <input type="checkbox" checked={r.f.has_test} onChange={e => set({ has_test: e.target.checked })} aria-label="Có bài test" /> : null },
+    { label: 'Bài kiểm tra', width: 70, cell: (r, set) => r.type === 'content' ? <input type="checkbox" checked={r.f.has_test} onChange={e => set({ has_test: e.target.checked })} aria-label="Có bài kiểm tra" /> : null },
     { label: 'Hình thức', width: 150, cell: (r, set) => r.type === 'content' ? <select value={r.f.mode ?? ''} onChange={e => set({ mode: (e.target.value || null) as TF['mode'] })} aria-label="Hình thức">
       <option value="">Theo chương trình</option><option value="online">Trực tuyến</option><option value="offline">Trực tiếp</option></select> : null },
   ]
@@ -233,19 +233,19 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
     { key: 'hours', label: 'Số giờ', thClass: 'c-per', text: r => num(Number(r.u.hours)), cell: r => cell(r.u, 'hours') },
     { key: 'goal', label: 'Mục tiêu', thClass: 'c-outs', off: true, text: r => goalOf(r.u), cell: r => cell(r.u, 'goal') },
     { key: 'reqs', label: 'Yêu cầu cần đạt', thClass: 'c-outs', cell: r => cell(r.u, 'reqs') },
-    { key: 'test', label: 'Bài test', thClass: 'c-test', text: r => r.u.has_test ? 'Có' : '', cell: r => editable
-      ? <input type="checkbox" checked={r.u.has_test} aria-label={`Bài test ${r.u.title}`} onChange={e => upd(r.u, { has_test: e.target.checked })} /> : r.u.has_test ? 'Có' : '—' },
+    { key: 'test', label: 'Bài kiểm tra', thClass: 'c-test', text: r => r.u.has_test ? 'Có' : '', cell: r => editable
+      ? <input type="checkbox" checked={r.u.has_test} aria-label={`Bài kiểm tra ${r.u.title}`} onChange={e => upd(r.u, { has_test: e.target.checked })} /> : r.u.has_test ? 'Có' : '—' },
     { key: 'mode', label: 'Hình thức', thClass: 'c-mode', off: true, text: r => r.u.mode ? MODE[r.u.mode] : MODE[programMode], cell: r => editable
       ? <select className="slcell" value={r.u.mode ?? ''} aria-label={`Hình thức ${r.u.title}`} onChange={e => upd(r.u, { mode: (e.target.value || null) as TUnit['mode'] })}>
           <option value="">{MODE[programMode]} (theo CT)</option><option value="online">Trực tuyến</option><option value="offline">Trực tiếp</option></select>
       : r.u.mode ? MODE[r.u.mode] : <small className="sub">{MODE[programMode]}</small> },
     { key: 'mat', label: 'Học liệu', thClass: 'c-mat', off: true, text: r => kit.get(r.u.id) === 'published' ? 'Đã ban hành' : kit.get(r.u.id) ? 'Đang soạn' : 'Chưa có',
-      cell: r => <button type="button" className="slopen" onClick={() => onOpen(r.u.id)} title={editable ? 'Soạn nội dung: bài giảng, tài liệu, hoạt động, bài test' : 'Xem nội dung'}>{kitChip(r.u)}<span className="slmore">{editable ? 'Soạn ›' : 'Xem ›'}</span></button> },
+      cell: r => <button type="button" className="slopen" onClick={() => onOpen(r.u.id)} title={editable ? 'Soạn nội dung: bài giảng, tài liệu, hoạt động, bài kiểm tra' : 'Xem nội dung'}>{kitChip(r.u)}<span className="slmore">{editable ? 'Soạn ›' : 'Xem ›'}</span></button> },
     ...(editable ? [{ key: 'act', label: '', thClass: 'c-act', fixed: true, cell: (r: CRow) =>
       <span className="slact"><span className="sldrag" draggable title="Kéo để đổi vị trí" aria-label={`Kéo ${r.u.title} để đổi vị trí`}
         onDragStart={e => { setDrag(r.u.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.u.id); const tr = (e.target as HTMLElement).closest('tr'); if (tr) e.dataTransfer.setDragImage(tr, 20, 20) }}
         onDragEnd={() => { setDrag(null); setOver(null) }}>⠿</span>
-        <button type="button" className="slgo" title="Soạn nội dung: bài giảng, tài liệu, hoạt động, bài test" aria-label={`Soạn nội dung ${r.u.title}`} onClick={() => onOpen(r.u.id)}>›</button>
+        <button type="button" className="slgo" title="Soạn nội dung: bài giảng, tài liệu, hoạt động, bài kiểm tra" aria-label={`Soạn nội dung ${r.u.title}`} onClick={() => onOpen(r.u.id)}>›</button>
         <button type="button" disabled={busy} aria-label={`Nhân bản ${r.u.title}`} title="Nhân bản: tạo ngay một nội dung giống hệt bên dưới" onClick={() => duplicate(r)}>⧉</button>
         <button type="button" className="danger" aria-label={`Xoá ${r.u.title}`} onClick={() => removeContent(r)}>×</button></span> }] : []),
   ]
@@ -255,7 +255,7 @@ export function TrainingUnits({ programId, programTitle, programMode, units, edi
       {pkg ? <button type="button" className={'slnavi slnav1' + (on ? ' on' : '')} title={s?.title} onClick={() => setCur(s?.id ?? '')}>
         <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{hrs} giờ</span></button>
       : <button type="button" className={'slnavi' + (on ? ' on' : '')} onClick={() => setCur(s?.id ?? '')}>
-        <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{!s ? `${subjs.length} ${sj} · ` : ''}{rs.length} nội dung{!s ? ` · ${rs.filter(r => r.u.has_test).length} bài test` : ''} · {hrs} giờ</span></button>}
+        <span className="slnm">{s ? s.title : 'Tất cả'}</span><span className="slcnt">{!s ? `${subjs.length} ${sj} · ` : ''}{rs.length} nội dung{!s ? ` · ${rs.filter(r => r.u.has_test).length} bài kiểm tra` : ''} · {hrs} giờ</span></button>}
       {editable && s && <button type="button" className="slnavx" title={`Xoá ${sj} ${s.title}`} aria-label={`Xoá ${sj} ${s.title}`} onClick={() => removeSubject(s)}>×</button>}</div> }
   const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addContent() } }
   // ---- Lưới kiểu Excel (Enter/↑↓/←→/Esc, dán vùng ô từ Excel) ----

@@ -908,15 +908,6 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
             <div className="pp-ckt"><b>{c.label}</b>{(c.note || (c.week && c.lv !== 'ok')) && <div>{c.note}{c.week && c.lv !== 'ok' ? <> <button type="button" className="linkbtn" onClick={() => goWeek(c.week!)}>Xem Tuần {c.week}</button></> : null}</div>}</div>
             {c.val && <span className="v">{c.val}</span>}</div>)}
         </section>}
-        {!isNew && (vers.length > 0 || drafting) && <section className="panel pp-vers"><h4>Phiên bản</h4>
-          {(drafting || live == null) && <div className="pp-vrow"><b>v{ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
-            <span className="sub">Lưu {fmtDay(plan.updated_at)}</span></div>}
-          {vers.map(v => <div key={v.version} className="pp-vrow"><b>v{v.version}</b>
-            <span className={'pp-pill ' + (v.version === live ? 'ok' : 'muted')}>{v.version === live ? 'Đang dùng' : 'Đã thay'}</span>
-            <span className="sub">Ban hành {fmtDay(v.approved_at)}{v.approved_by_name ? ' · ' + v.approved_by_name : ''}</span>
-            <button type="button" className="linkbtn" onClick={() => setSub({ k: 'view', v: v.version })}>Xem</button>
-            {verList.length > 1 && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v === v.version ? (verList[1]?.v ?? v.version) : verList[0].v })}>So sánh</button>}</div>)}
-        </section>}
         </div>
         <div className="pp-col">
         <section className="panel"><h4>Phân bổ theo loại</h4>
@@ -937,6 +928,15 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
           {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>
             <span className={'pp-pill ' + LOG_NAME[l.action][1]} style={{ marginLeft: 0 }}>{LOG_NAME[l.action][0]}</span> {l.by_name || '—'}{l.by_kdi ? ' (KDI)' : ''} · {fmtAt(l.at)}
             {l.note && <div className="sub">{l.note}</div>}</div>)}</div>}
+        </section>}
+        {!isNew && (vers.length > 0 || drafting) && <section className="panel pp-vers"><h4>Phiên bản</h4>
+          {(drafting || live == null) && <div className="pp-vrow"><b>v{ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
+            <span className="sub">Lưu {fmtDay(plan.updated_at)}</span></div>}
+          {vers.map(v => <div key={v.version} className="pp-vrow"><b>v{v.version}</b>
+            <span className={'pp-pill ' + (v.version === live ? 'ok' : 'muted')}>{v.version === live ? 'Đang dùng' : 'Đã thay'}</span>
+            <span className="sub">Ban hành {fmtDay(v.approved_at)}{v.approved_by_name ? ' · ' + v.approved_by_name : ''}</span>
+            <button type="button" className="linkbtn" onClick={() => setSub({ k: 'view', v: v.version })}>Xem</button>
+            {verList.length > 1 && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v === v.version ? (verList[1]?.v ?? v.version) : verList[0].v })}>So sánh</button>}</div>)}
         </section>}
         </div>
       </aside>

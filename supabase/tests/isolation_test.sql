@@ -3194,7 +3194,7 @@ select pg_temp.chk('kdi', 'SL 113: đơn vị lập kế hoạch xem GV của tr
 select pg_temp.chk('admin_ph', 'SL 113: trường khác không xem GV của trường được gán', $q$select count(*) from training_monitor_teachers((select id from organizations where code = 'THCS-KB'))$q$, '0');
 insert into teacher_assessments (org_id, teacher_id, school_year, kind, levels, status, comment)
   select t.org_id, t.id, k.year_name, 'manager', '{"gv_thiet_ke":3}', 'submitted', 'ISO trường ĐG' from teachers t, training_plans k where t.full_name = 'GV thử B' and k.name = 'ISO KH';
-select pg_temp.chk('admin_kb', 'Hiệu quả: mức năng lực trước / sau tập huấn', $q$select teachers || ':' || before_avg || ':' || after_avg from training_competency_effect() where competency = 'gv_thiet_ke'$q$, '1:1.00:3.00');
+select pg_temp.chk('admin_kb', 'Hiệu quả (249): năng lực Đạt trước / sau tập huấn', $q$select teachers || ':' || before_pass || '/' || before_n || ':' || after_pass || '/' || after_n from training_competency_effect() where competency = 'gv_thiet_ke'$q$, '1:0/1:1/1');
 select pg_temp.chk('admin_ph', 'Hiệu quả: trường khác không tính GV trường này', $q$select count(*) from training_competency_effect()$q$, '0');
 
 -- ===== 089: chương trình giáo dục nhiều nhóm / cấp học / môn chủ đạo =====

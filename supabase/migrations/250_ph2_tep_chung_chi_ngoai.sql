@@ -1,4 +1,4 @@
--- 249 (22/12/2026): Phân hệ 2 · Chứng chỉ ngoài tải tệp minh chứng (chốt 22/12).
+-- 250 (22/12/2026): Phân hệ 2 · Chứng chỉ ngoài tải tệp minh chứng (chốt 22/12).
 -- • Mỗi chứng chỉ ngoài giữ tối đa 5 tệp (ảnh, PDF, ≤ 10 MB) trong kho riêng "cert-files"; vẫn giữ ô link (file_url) cho ai đã có link.
 -- • Đường dẫn tệp: <teacher_id>/<ngẫu nhiên>-<tên tệp>. Tải lên / xoá: chính giáo viên hoặc người làm đào tạo của trường (như quyền sửa chứng chỉ).
 --   Mở tệp: ai đọc được chứng chỉ có tệp đó (giáo viên, trường, Sở theo cây, KDI xác nhận).

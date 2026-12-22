@@ -1,7 +1,7 @@
 // Giám sát đào tạo (088, 113): một màn duy nhất — bộ lọc, số tổng quan, cảnh báo và một bảng đổi cách xem (trường / phòng / tỉnh / kế hoạch).
 // Bấm một trường mở chi tiết: từng kế hoạch, từng GV, và việc cần làm (chọn GV, duyệt / trả lại danh sách).
 // KDI / Sở / Phòng thấy các trường trong phạm vi, trường thấy dòng của mình.
-// Cảnh báo: trường chưa chọn đủ GV theo chỉ tiêu, GV vắng nhiều, khoá sắp kết thúc mà còn GV chưa đủ điều kiện. Hiệu quả: mức năng lực trước / sau.
+// Cảnh báo: trường chưa chọn đủ GV theo chỉ tiêu, GV vắng nhiều, khoá sắp kết thúc mà còn GV chưa đủ điều kiện. Hiệu quả: tỉ lệ năng lực Đạt trước / sau (249).
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { downloadXlsx } from '../../lib/sheet'
@@ -19,7 +19,8 @@ import { MultiSelect } from '../../components/MultiSelect'
 type Row = { plan_id: string; plan_code: string | null; plan_name: string; plan_org: string | null; year_name: string | null; starts_on: string | null; ends_on: string | null
   org_id: string; org_name: string; quota: number | null; org_status: string; enrolled: number; sessions: number; sessions_closed: number
   att_pct: number | null; low_att: number; online_done: number; passed: number; failed: number; not_ready: number; certs: number }
-type Eff = { competency: string; competency_name: string; teachers: number; before_avg: number | null; after_avg: number | null }
+const pctOf = (p: number, n: number) => n ? Math.round(p * 100 / n) : null
+type Eff = { competency: string; competency_name: string; teachers: number; before_n: number; before_pass: number; after_n: number; after_pass: number }
 // Phiếu đánh giá sau khoá (114): theo kế hoạch × trường
 type Fb = { plan_id: string; org_id: string; enrolled: number; responses: number; comments: number } & Record<typeof FB_CRIT[number][0], number | null>
 type FbAgg = { n: number; enrolled: number; comments: number } & Record<typeof FB_CRIT[number][0], number | null>
@@ -254,7 +255,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
         <button type="button" onClick={excel} disabled={!shown.length}>Xuất Excel</button>
       </div>
     </section>
-    <div style={{ marginTop: 14 }}><Tabs value={sec} onChange={setSec} items={[['track', 'Theo dõi tiến độ'], ['fb', 'Mức hài lòng', fbAll.n], ['eff', 'Năng lực trước / sau', eff.length]]} /></div>
+    <div style={{ marginTop: 14 }}><Tabs value={sec} onChange={setSec} items={[['track', 'Theo dõi tiến độ'], ['fb', 'Mức hài lòng', fbAll.n], ['eff', 'Năng lực Đạt trước / sau', eff.length]]} /></div>
     {sec === 'track' && alerts.length > 0 && <section className="panel monalerts" style={{ marginTop: 14 }}>
       <div className="monhead">
         <h3 style={{ margin: 0 }}>Cảnh báo ({alerts.length})</h3>
@@ -290,10 +291,10 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
       <DataTable<Eff> id="mon-eff" fitCols simple className="ttwrap" rows={eff} rowKey={e => e.competency} noun="năng lực" empty="Chưa có nhà giáo Đạt khoá đào tạo có năng lực đích." cols={[
         { key: 'n', label: 'Năng lực', fixed: true, w: '40%', text: e => e.competency_name, cell: e => e.competency_name },
         { key: 't', label: 'Số GV', text: e => String(e.teachers), cell: e => e.teachers },
-        { key: 'b', label: 'Trước', text: e => String(e.before_avg ?? ''), cell: e => num(e.before_avg) },
-        { key: 'a', label: 'Sau', text: e => String(e.after_avg ?? ''), cell: e => num(e.after_avg) },
-        { key: 'd', label: 'Thay đổi', text: e => '', cell: e => { const d = e.before_avg != null && e.after_avg != null ? Number(e.after_avg) - Number(e.before_avg) : null
-          return d == null ? '—' : <Chip tone={d > 0 ? 'good' : d < 0 ? 'bad' : ''}>{d > 0 ? '+' : ''}{num(Math.round(d * 100) / 100)}</Chip> } },
+        { key: 'b', label: 'Đạt trước', text: e => String(pctOf(e.before_pass, e.before_n) ?? ''), cell: e => e.before_n ? `${e.before_pass}/${e.before_n} · ${pctOf(e.before_pass, e.before_n)}%` : '—' },
+        { key: 'a', label: 'Đạt sau', text: e => String(pctOf(e.after_pass, e.after_n) ?? ''), cell: e => e.after_n ? `${e.after_pass}/${e.after_n} · ${pctOf(e.after_pass, e.after_n)}%` : '—' },
+        { key: 'd', label: 'Thay đổi', text: e => '', cell: e => { const b = pctOf(e.before_pass, e.before_n), a = pctOf(e.after_pass, e.after_n); const d = b != null && a != null ? a - b : null
+          return d == null ? '—' : <Chip tone={d > 0 ? 'good' : d < 0 ? 'bad' : ''}>{d > 0 ? '+' : ''}{d} điểm %</Chip> } },
       ]} />
     </section>}
     {sel && <SchoolDetail s={sel} year={year} fb={fb} onClose={() => setSchool(null)} work={work} manage={manage}

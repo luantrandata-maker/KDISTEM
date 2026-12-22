@@ -13,6 +13,7 @@ const TeacherCertList = lazy(() => import('./training/Certificates').then(m => (
 import { useMultiFilters, MultiFilters, opts, type FilterDef } from '../components/MultiFilters'
 import { InfoTip } from '../components/InfoTip'
 import { FramedTabs, HeadAction } from '../components/PageFrame'
+import { CriteriaForm, PassChip, critMissing, passCount, prefill, useCompCodes, useTrained, type Side } from './training/Criteria'
 
 // Đánh giá năng lực (migration 042): khung năng lực, hồ sơ năng lực HS (từ chấm theo tiêu chí), đánh giá năng lực GV.
 export type Comp = { key: string; audience: 'student' | 'teacher'; grp: string; name: string; description: string | null; levels: string[]; sort: number }
@@ -156,7 +157,7 @@ export function ClassCompetencies({ teacherId }: { teacherId: string | null }) {
 }
 
 // ================= Đánh giá năng lực nhà giáo =================
-type TA = { id: string; org_id: string; teacher_id: string; school_year: string; kind: 'self' | 'manager'; levels: Record<string, number>; comment: string | null; plan: string | null; status: 'draft' | 'submitted'; submitted_at: string | null; round_id?: string | null }
+type TA = { id: string; org_id: string; teacher_id: string; school_year: string; kind: 'self' | 'manager'; levels: Record<string, number>; criteria?: Record<string, boolean>; comment: string | null; plan: string | null; status: 'draft' | 'submitted'; submitted_at: string | null; round_id?: string | null }
 type Evd = Record<string, number>
 const EV_LABEL: [string, string][] = [['training_completed', 'Khoá đào tạo hoàn thành'], ['training_present', 'Buổi đào tạo có mặt'], ['certificates', 'Chứng chỉ'], ['test_avg', 'Điểm kiểm tra đào tạo TB'],
   ['stem_taught_12m', 'Tiết STEM đã dạy (12 tháng)'], ['lesson_plans', 'Giáo án / bài giảng tự soạn'], ['rubric_assignments', 'Bài giao có chấm theo tiêu chí']]
@@ -401,7 +402,7 @@ const avgLv = (l: Record<string, number>) => { const v = Object.values(l); retur
  *  Minh chứng (minh chứng, chứng chỉ, mức đạt qua đào tạo, chương trình đáp ứng, lịch sử, tiến bộ). Chú thích vào ⓘ, không dòng mô tả. */
 type TCP = { teacherId: string | null; orgId: string | null }
 export function TeacherCompetencyProfile(p: TCP) {
-  return <FramedTabs {...p} tabs={[['Tự đánh giá', TcSelf], ['Trường xác nhận', TcManager], ['Minh chứng', TcEvidence]]} />
+  return <FramedTabs {...p} tabs={[['Tự đánh giá', TcSelf], ['Nhà trường phê duyệt', TcManager], ['Minh chứng', TcEvidence]]} />
 }
 function TcSelf({ teacherId, orgId }: TCP) {
   const comps = useCompetencies('teacher')
@@ -409,12 +410,16 @@ function TcSelf({ teacherId, orgId }: TCP) {
   const [mine, setMine] = useState<Partial<TA> | null>(null)
   const rounds = useRounds(year)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  const trained = useTrained(teacherId)
+  const { of } = useCompCodes()
   async function load() {
     if (!teacherId) return
     const { data } = await supabase.from('teacher_assessments').select('*').eq('teacher_id', teacherId).eq('school_year', year).eq('kind', 'self')
-    setMine(((data as TA[]) ?? [])[0] ?? { levels: {}, comment: '', status: 'draft' })
+    setMine(((data as TA[]) ?? [])[0] ?? { levels: {}, criteria: {}, comment: '', status: 'draft' })
   }
   useEffect(() => { load() }, [teacherId])
+  // 249: tiêu chí đạt qua đào tạo điền sẵn Đạt ở bản nháp
+  useEffect(() => { if (mine && trained && mine.status !== 'submitted') { const f = prefill(mine as Side, trained); if (Object.keys(f.criteria).length !== Object.keys(mine.criteria ?? {}).length) setMine({ ...mine, ...f }) } }, [trained, mine?.id])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!teacherId) return <p className="sub">Tài khoản chưa liên kết hồ sơ nhà giáo.</p>
   if (!mine || !rounds) return <p className="sub">Đang tải…</p>
   const round = (mine.round_id && rounds.find(r => r.id === mine.round_id)) || pickRound(rounds)
@@ -422,25 +427,26 @@ function TcSelf({ teacherId, orgId }: TCP) {
   const locked = mine.status === 'submitted' || !live
   async function save(submit: boolean) {
     if (!round || !live) return setMsg([roundWhy(round), true])
-    if (submit && comps.some(c => !mine!.levels?.[c.key])) return setMsg([`Chọn mức cho đủ ${comps.length} năng lực trước khi nộp.`, true])
-    if (submit && !confirm('Nộp bản tự đánh giá? Sau khi nộp, muốn sửa phải nhờ quản trị trường mở lại.')) return
-    const row = { org_id: orgId, teacher_id: teacherId, school_year: year, kind: 'self', round_id: round.id, levels: mine!.levels ?? {}, comment: mine!.comment || null, status: submit ? 'submitted' : 'draft' }
+    const miss = critMissing(comps, mine!.criteria ?? {}, mine!.levels ?? {}, of)
+    if (submit && miss) return setMsg([`Còn ${miss} tiêu chí chưa chấm Đạt / Chưa đạt.`, true])
+    if (submit && !confirm('Nộp bản tự đánh giá? Sau khi nộp, muốn sửa phải nhờ nhà trường mở lại.')) return
+    const row = { org_id: orgId, teacher_id: teacherId, school_year: year, kind: 'self', round_id: round.id, levels: mine!.levels ?? {}, criteria: mine!.criteria ?? {}, comment: mine!.comment || null, status: submit ? 'submitted' : 'draft' }
     const { error } = mine!.id ? await supabase.from('teacher_assessments').update(row).eq('id', mine!.id) : await supabase.from('teacher_assessments').insert(row)
     if (error) return setMsg([error.message, true])
     setMsg([submit ? 'Đã nộp bản tự đánh giá.' : 'Đã lưu nháp.', false]); load()
   }
   return <div className="tcbody tlstack">
-    <HeadAction><InfoTip bare>Năm học {year}. Tự đánh giá theo {comps.length} năng lực của nhà giáo STEM (mức như chuẩn nghề nghiệp: Chưa đạt / Đạt / Khá / Tốt), sau đó trường xác nhận hoặc điều chỉnh. Kết quả để tham khảo khi lập kế hoạch đào tạo, không thay cho chứng nhận đào tạo. Minh chứng ở tab Minh chứng do hệ thống tự tổng hợp.</InfoTip>
+    <HeadAction><InfoTip bare>Năm học {year}. Chấm Đạt / Chưa đạt từng tiêu chí của {comps.length} năng lực; năng lực Đạt khi đủ số tiêu chí đạt. Tiêu chí đã đạt qua đào tạo được điền sẵn. Sau khi nộp, nhà trường phê duyệt hoặc điều chỉnh. Kết quả để tham khảo khi lập kế hoạch đào tạo, không thay cho chứng nhận đào tạo.</InfoTip>
       {mine.status === 'submitted' ? <span className="pill good">Đã nộp</span> : live && <><button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Nộp</button></>}</HeadAction>
     {round ? <div className={'panel roundbanner' + (!live && mine.status !== 'submitted' ? ' late' : '')}>
       <b>{round.name}</b>
-      <span>Từ {new Date(round.opens_on).toLocaleDateString('vi-VN')} đến {new Date(round.due_on).toLocaleDateString('vi-VN')} · mức yêu cầu: Mức {round.target_level} ({LV_NAME[round.target_level - 1]})
+      <span>Từ {new Date(round.opens_on).toLocaleDateString('vi-VN')} đến {new Date(round.due_on).toLocaleDateString('vi-VN')}
         {mine.status === 'submitted' ? ' · đã nộp' : !live ? ` · ${roundWhy(round).toLowerCase()}, không nộp được nữa` : ''}</span>
       {round.note && <small className="sub">{round.note}</small>}
     </div> : <p className="sub">Chưa có đợt đánh giá nào trong năm học {year}.</p>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role={msg[1] ? 'alert' : 'status'}><b>{msg[0]}</b></p>}
     <section className="panel pdcard tlstack">
-      <AssessForm comps={comps} value={mine.levels ?? {}} disabled={locked} onChange={v => setMine({ ...mine, levels: v })} />
+      <CriteriaForm comps={comps} trained={trained} self={{ criteria: mine.criteria ?? {}, levels: mine.levels ?? {} }} edit={locked ? undefined : 'self'} onChange={v => setMine({ ...mine, ...v })} />
       <label className="field"><span>Tự nhận xét, nhu cầu đào tạo</span>
         <textarea rows={3} disabled={locked} value={mine.comment ?? ''} onChange={e => setMine({ ...mine, comment: e.target.value })} /></label>
     </section>
@@ -450,6 +456,7 @@ function TcManager({ teacherId }: TCP) {
   const comps = useCompetencies('teacher')
   const year = schoolYear()
   const [mgr, setMgr] = useState<TA | null | undefined>(undefined)
+  const trained = useTrained(teacherId)
   useEffect(() => {
     if (!teacherId) return
     supabase.from('teacher_assessments').select('*').eq('teacher_id', teacherId).eq('school_year', year).eq('kind', 'manager').eq('status', 'submitted').order('submitted_at', { ascending: false }).limit(1)
@@ -458,9 +465,9 @@ function TcManager({ teacherId }: TCP) {
   if (!teacherId) return <p className="sub">Tài khoản chưa liên kết hồ sơ nhà giáo.</p>
   if (mgr === undefined) return <p className="sub">Đang tải…</p>
   return <div className="tcbody">{mgr ? <section className="panel pdcard tlstack">
-    <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
+    <CriteriaForm comps={comps} trained={trained} mgr={{ criteria: mgr.criteria ?? {}, levels: mgr.levels }} />
     {mgr.comment && <p><b>Nhận xét:</b> {mgr.comment}</p>}{mgr.plan && <p><b>Kế hoạch đào tạo:</b> {mgr.plan}</p>}
-  </section> : <p className="sub">Nhà trường chưa xác nhận năm học {year}.</p>}</div>
+  </section> : <p className="sub">Nhà trường chưa phê duyệt năm học {year}.</p>}</div>
 }
 function TcEvidence({ teacherId }: TCP) {
   const comps = useCompetencies('teacher')
@@ -530,7 +537,7 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
     { key: 'school', label: 'Trường', placeholder: 'Tất cả trường', options: opts(teachers.filter(t => fit(t, 'school')).map(t => [t.org_id, t.organizations?.name])), hidden: !!orgId },
     { key: 'teacher', label: 'Nhà giáo', placeholder: 'Tất cả nhà giáo', hidden: true, options: opts(teachers.filter(t => fit(t, 'teacher')).map(t => [t.id, orgId ? t.full_name : `${t.full_name} · ${t.organizations?.name ?? ''}`])) },
     { key: 'subj', label: 'Môn', placeholder: 'Tất cả môn', hidden: true, options: opts(teachers.filter(t => fit(t, 'subj')).map(t => [t.subject, t.subject])) },
-    { key: 'st', label: 'Tình trạng đánh giá', placeholder: 'Tất cả tình trạng', hidden: true, options: [['mgr', 'Trường đã đánh giá'], ['self', 'Mới tự đánh giá'], ['draft', 'Đang làm nháp'], ['none', 'Chưa đánh giá']] },
+    { key: 'st', label: 'Tình trạng đánh giá', placeholder: 'Tất cả tình trạng', hidden: true, options: [['mgr', 'Đã phê duyệt'], ['self', 'Chờ phê duyệt'], ['draft', 'Đang làm nháp'], ['none', 'Chưa đánh giá']] },
   ]
   const tql = normText(tq.trim()).toLowerCase()
   const matched0 = teachers.filter(t => fit(t) && (!tql || normText([t.full_name, t.email, t.organizations?.name, t.subject].join(' ')).toLowerCase().includes(tql)))
@@ -560,22 +567,40 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
     { icon: 'users', value: matched.length, label: 'Nhà giáo', sub: matched.length < teachers.length ? `Trong ${teachers.length} nhà giáo` : `Năm học ${year}` },
     { k: 'assessed', icon: 'clipboard', tone: nOf('assessed') ? 'good' : '', value: nOf('assessed'), label: 'Đã có đánh giá', sub: `${matched.length - nOf('assessed')} chưa có` },
     { k: 'cert', icon: 'award', value: nOf('cert'), label: 'Có chứng chỉ', sub: `${matched.reduce((n, t) => n + (certs.get(t.id) ?? 0), 0)} chứng chỉ đào tạo` },
-    { k: 'meets', icon: 'target', tone: nOf('meets') ? 'good' : '', value: nOf('meets'), label: 'Đạt mức yêu cầu', sub: `Tất cả năng lực từ Mức ${REQ}` },
-    { k: 'wait', icon: 'hourglass', tone: nOf('wait') ? 'warn' : 'good', value: nOf('wait'), label: 'Chờ trường đánh giá', sub: 'Đã tự đánh giá, trường chưa đánh giá' },
+    { k: 'meets', icon: 'target', tone: nOf('meets') ? 'good' : '', value: nOf('meets'), label: 'Đạt tất cả năng lực', sub: 'Theo kết quả đánh giá năm học' },
+    { k: 'wait', icon: 'hourglass', tone: nOf('wait') ? 'warn' : 'good', value: nOf('wait'), label: 'Chờ phê duyệt', sub: 'Đã tự đánh giá, nhà trường chưa phê duyệt' },
   ]} /> : <StatCards active={card} onPick={setCard} items={[
     { icon: 'layers', value: list.filter(a => ids.has(a.teacher_id)).length, label: 'Số bản đánh giá', sub: `Năm học ${year} · ${matched.length} nhà giáo` },
     { k: 'self', icon: 'user', value: nOf('self'), label: 'Tự đánh giá', sub: 'Nhà giáo đã nộp' },
-    { k: 'mgr', icon: 'school', tone: nOf('mgr') ? 'good' : '', value: nOf('mgr'), label: 'Trường đánh giá', sub: 'Đã lưu đánh giá' },
-    { k: 'wait', icon: 'hourglass', tone: nOf('wait') ? 'warn' : 'good', value: nOf('wait'), label: 'Chờ trường đánh giá', sub: 'Đã tự đánh giá, trường chưa đánh giá' },
+    { k: 'mgr', icon: 'school', tone: nOf('mgr') ? 'good' : '', value: nOf('mgr'), label: 'Đã phê duyệt', sub: 'Nhà trường đã phê duyệt' },
+    { k: 'wait', icon: 'hourglass', tone: nOf('wait') ? 'warn' : 'good', value: nOf('wait'), label: 'Chờ phê duyệt', sub: 'Đã tự đánh giá, nhà trường chưa phê duyệt' },
   ]} />
   // Bộ lọc bên trái, Xuất Excel bên phải trên cùng một hàng (bỏ dòng tiêu đề mô tả)
   const filterBar = <div className="bar" style={{ margin: 0, alignItems: 'flex-start' }}>
     <div className="tools" style={{ flexWrap: 'wrap', flex: 1 }}><input style={{ width: 220 }} placeholder="Tìm tên, email, trường, môn…" value={tq} onChange={e => setTq(e.target.value)} aria-label="Tìm nhà giáo" /><MultiFilters defs={filterDefs} f={mf} count={`${shownAll.length}/${teachers.length} GV${shownAll.length > CAP ? ` · hiện ${CAP} đầu` : ''}`} />
       <button type="button" style={{ marginLeft: 'auto' }} onClick={excel} disabled={!teachers.length}>Xuất Excel</button></div>
   </div>
+  // 249: tick nhiều giáo viên đã nộp tự đánh giá → Phê duyệt theo kết quả tự đánh giá một lần
+  const canBulk = canEdit && !!orgId
+  async function approveMany(rs: TRow[], clear: () => void) {
+    const ok = rs.filter(t => sub(t, 'self') && !sub(t, 'manager'))
+    if (!ok.length) return setMsg(['Chọn giáo viên đã nộp tự đánh giá và chưa được phê duyệt.', true])
+    if (!confirm(`Phê duyệt kết quả của ${ok.length} giáo viên theo bản tự đánh giá?`)) return
+    let n = 0; const bad: string[] = []
+    for (const t of ok) {
+      const s = of(t.id, 'self')!, m = of(t.id, 'manager')
+      const { data } = await supabase.rpc('teacher_criteria_trained', { p_teacher: t.id })
+      const criteria = { ...(s.criteria ?? {}) }; for (const r of (data ?? []) as { code: string }[]) if (!(r.code in criteria)) criteria[r.code] = true
+      const row = { org_id: t.org_id, teacher_id: t.id, school_year: year, kind: 'manager', round_id: s.round_id ?? null, levels: s.levels ?? {}, criteria, comment: m?.comment ?? null, plan: m?.plan ?? null, status: 'submitted' }
+      const { error } = m ? await supabase.from('teacher_assessments').update(row).eq('id', m.id) : await supabase.from('teacher_assessments').insert(row)
+      if (error) bad.push(`${t.full_name}: ${error.message}`); else n++
+    }
+    setMsg([bad.length ? `Đã phê duyệt ${n} giáo viên. Chưa phê duyệt được: ${bad.join('; ')}` : `Đã phê duyệt ${n} giáo viên.`, bad.length > 0]); clear(); await load()
+  }
   // Hồ sơ năng lực: bảng dạng mới (phân hệ 2) — bấm dòng mở hồ sơ, bộ lọc nhiều lựa chọn của trang nằm trên thanh công cụ bảng
   if (profile) return <>{cards}{msg && <p className={msg[1] ? 'msg' : 'sub'}><b>{msg[0]}</b></p>}
-    <DataTable id="hs-nang-luc" noun="nhà giáo" rows={shownT} rowKey={t => t.id} onRow={t => { setMsg(null); setSel(t.id) }}
+    <DataTable id="hs-nang-luc" noun="nhà giáo" rows={shownT} rowKey={t => t.id} onRow={t => { setMsg(null); setSel(t.id) }} className={canBulk ? 'ttpick' : undefined}
+      bulk={canBulk ? (rs, clear) => <button type="button" className="primary" onClick={() => approveMany(rs, clear)}>Phê duyệt theo kết quả tự đánh giá</button> : undefined}
       aside={useTree && matched0.length ? <GroupTree nodes={onodes} total={matched0.length} sel={ocur} onSel={setOsel} label="Tỉnh, thành phố › Trường" /> : undefined}
       left={<><input style={{ width: 240 }} placeholder="Tìm tên, email, trường, môn…" value={tq} onChange={e => setTq(e.target.value)} aria-label="Tìm nhà giáo" />
         <MultiFilters defs={filterDefs} f={mf} count={`${shownAll.length}/${teachers.length} GV${shownAll.length > CAP ? ` · hiện ${CAP} đầu` : ''}`} /></>}
@@ -583,16 +608,17 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
       empty={<small className="sub">{teachers.length ? 'Không có nhà giáo nào khớp.' : 'Chưa có nhà giáo.'}</small>}
       cols={[
         { key: 'name', label: 'Nhà giáo', fixed: true, text: t => t.full_name,
-          cell: t => <><button title={t.email ?? undefined} type="button" className="namelink" onClick={() => { setMsg(null); setSel(t.id) }}>{t.full_name}</button>{canEdit && sub(t, 'self') && !sub(t, 'manager') && <> <span className="plbadge warn">Chờ đánh giá</span></>}</> },
+          cell: t => <><button title={t.email ?? undefined} type="button" className="namelink" onClick={() => { setMsg(null); setSel(t.id) }}>{t.full_name}</button>{canEdit && sub(t, 'self') && !sub(t, 'manager') && <> <span className="plbadge warn">Chờ phê duyệt</span></>}</> },
         // 22/12: mỗi dòng một hàng, email thành cột riêng (ẩn sẵn, bật ở Cột)
         { key: 'email', label: 'Email', off: true, text: (t: TRow) => t.email ?? '', cell: (t: TRow) => t.email || '—' },
         ...(!orgId ? [{ key: 'org', label: 'Trường', text: (t: TRow) => t.organizations?.name ?? '', cell: (t: TRow) => t.organizations?.name ?? '—' }] : []),
         { key: 'subj', label: 'Môn', text: t => t.subject ?? '', cell: t => t.subject || '—' },
         { key: 'grade', label: 'Khối', text: t => t.grade ? String(t.grade) : '', cell: t => t.grade || '—' },
-        { key: 'lv', label: `Mức năng lực (${year})`, cell: t => { const s = of(t.id, 'self'), m = of(t.id, 'manager'); const lv = m?.status === 'submitted' ? m.levels : s?.status === 'submitted' ? s.levels : {}
-          return Object.keys(lv).length ? <><LevelChip v={avgLv(lv)} /> <small className="sub">{m?.status === 'submitted' ? 'trường ĐG' : 'tự ĐG'}</small></> : <span className="sub">chưa đánh giá</span> } },
-        ...comps.map(c => ({ key: 'c-' + c.key, label: c.name, cell: (t: TRow) => { const s = of(t.id, 'self'), m = of(t.id, 'manager'); const lv = m?.status === 'submitted' ? m.levels : s?.status === 'submitted' ? s.levels : {}
-          return <LevelChip v={lv[c.key] ?? null} comp={c} /> } })),
+        // 249: kết quả Đạt / Chưa đạt theo năng lực (tính từ tiêu chí); ưu tiên bản nhà trường đã phê duyệt
+        { key: 'lv', label: `Kết quả (${year})`, text: t => { const lv = lvOf(t); return lv ? String(passCount(comps, lv).pass) : '' }, cell: t => { const m = of(t.id, 'manager'); const lv = lvOf(t)
+          if (!lv) return <span className="sub">Chưa đánh giá</span>; const x = passCount(comps, lv)
+          return <>{x.pass}/{x.n} năng lực Đạt <small className="sub">{m?.status === 'submitted' ? '· đã phê duyệt' : '· tự đánh giá'}</small></> } },
+        ...comps.map(c => ({ key: 'c-' + c.key, label: c.name, cell: (t: TRow) => <PassChip v={lvOf(t)?.[c.key] ?? null} /> })),
         { key: 'cert', label: 'Chứng chỉ', text: t => String(certs.get(t.id) ?? 0), cell: t => certs.get(t.id) ?? <small className="sub">0</small> },
       ]} />
   </>
@@ -620,7 +646,7 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
   )
 }
 
-const TA_ST = (a: TA | undefined): [string, string] => !a ? ['Chưa có', 'off'] : a.status === 'submitted' ? ['Đã nộp', 'good'] : ['Nháp', 'warn']
+const TA_ST = (a: TA | undefined, mgr?: boolean): [string, string] => !a ? [mgr ? 'Chờ phê duyệt' : 'Chưa nộp', 'off'] : a.status === 'submitted' ? [mgr ? 'Đã phê duyệt' : 'Đã nộp', 'good'] : ['Nháp', 'warn']
 const StChip = ({ v }: { v: [string, string] }) => <span className={`plbadge ${v[1] === 'good' ? 'ok' : v[1] === 'warn' ? 'warn' : 'mute'}`}>{v[0]}</span>
 
 /** Trang riêng của một nhà giáo: xem đánh giá; bấm "Đánh giá" / "Sửa đánh giá" để chỉnh (giống các trang phân hệ 2). */
@@ -635,15 +661,27 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit: canEdit0, rou
   const [form, setForm] = useState<Partial<TA> | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [hk, setHk] = useState(0)
-  const startEdit = () => { setMsg(null); setTab('assess'); setForm(mgr ? { ...mgr, levels: { ...mgr.levels } } : { levels: { ...(self?.levels ?? {}) }, comment: '', plan: '', status: 'draft' }) }
-  async function save(submit: boolean) {
-    if (!form) return
-    if (submit && comps.some(c => !form.levels?.[c.key])) return setMsg([`Chọn mức cho đủ ${comps.length} năng lực.`, true])
+  const trained = useTrained(t.id)
+  const { of } = useCompCodes()
+  const side = (a?: TA): Side | null => a ? { criteria: a.criteria ?? {}, levels: a.levels ?? {} } : null
+  // 249: bản nhà trường điền sẵn theo bản tự đánh giá (+ tiêu chí đạt qua đào tạo); chỉ sửa chỗ khác
+  const startEdit = () => { setMsg(null); setTab('assess'); const f = prefill(side(mgr), trained, side(self))
+    setForm(mgr ? { ...mgr, ...f } : { ...f, comment: '', plan: '', status: 'draft' }) }
+  async function save(submit: boolean, src?: Partial<TA>) {
+    const fm = src ?? form
+    if (!fm) return
+    const miss = critMissing(comps, fm.criteria ?? {}, fm.levels ?? {}, of)
+    if (submit && miss) return setMsg([`Còn ${miss} tiêu chí chưa chấm Đạt / Chưa đạt.`, true])
     if (!round) return setMsg([roundWhy(round), true])
-    const row = { org_id: t.org_id, teacher_id: t.id, school_year: year, kind: 'manager', round_id: round.id, levels: form.levels ?? {}, comment: form.comment?.trim() || null, plan: form.plan?.trim() || null, status: submit ? 'submitted' : 'draft' }
+    const row = { org_id: t.org_id, teacher_id: t.id, school_year: year, kind: 'manager', round_id: round.id, levels: fm.levels ?? {}, criteria: fm.criteria ?? {}, comment: fm.comment?.trim() || null, plan: fm.plan?.trim() || null, status: submit ? 'submitted' : 'draft' }
     const { error } = mgr ? await supabase.from('teacher_assessments').update(row).eq('id', mgr.id) : await supabase.from('teacher_assessments').insert(row)
-    if (error) return setMsg([/row-level/i.test(error.message) ? 'Chỉ Hiệu trưởng / QTV của trường xác nhận được.' : error.message, true])
-    setForm(null); setMsg([submit ? 'Đã xác nhận.' : 'Đã lưu nháp.', false]); setHk(k => k + 1); await onChanged()
+    if (error) return setMsg([/row-level/i.test(error.message) ? 'Chỉ Ban giám hiệu / quản trị của trường phê duyệt được.' : error.message, true])
+    setForm(null); setMsg([submit ? 'Đã phê duyệt.' : 'Đã lưu nháp.', false]); setHk(k => k + 1); await onChanged()
+  }
+  /** Phê duyệt theo kết quả tự đánh giá: một lần bấm */
+  async function approveSelf() {
+    if (!self || !confirm(`Phê duyệt kết quả của ${t.full_name} theo bản tự đánh giá?`)) return
+    await save(true, { ...prefill(null, trained, side(self)), comment: mgr?.comment ?? '', plan: mgr?.plan ?? '' })
   }
   async function reopen() {
     if (!self || !confirm('Mở lại bản tự đánh giá để nhà giáo sửa?')) return
@@ -651,11 +689,13 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit: canEdit0, rou
     if (error) return setMsg([error.message, true]); setMsg(['Đã mở lại để nhà giáo sửa bản tự đánh giá.', false]); await onChanged()
   }
   const editing = !!form
+  const res = (a?: TA) => { if (a?.status !== 'submitted') return null; const r = passCount(comps, a.levels); return `${r.pass}/${r.n} năng lực Đạt` }
   return <ElView back={back} onBack={onBack} title={t.full_name}
-    sub={<>{t.organizations?.name ?? '—'} · {round ? round.name : `năm học ${year}`}{canEdit0 && round && !roundLive(round) ? ` (${roundWhy(round).toLowerCase()})` : ''} · tự đánh giá <StChip v={TA_ST(self)} /> · trường xác nhận <StChip v={TA_ST(mgr)} /></>}
-    actions={canEdit && !editing && <>
-      {self?.status === 'submitted' && <button type="button" onClick={reopen}>Mở lại cho GV sửa</button>}
-      <button type="button" className="primary" onClick={startEdit}>{mgr ? 'Sửa xác nhận' : 'Xác nhận'}</button></>}>
+    sub={<>{t.organizations?.name ?? '—'} · {round ? round.name : `năm học ${year}`}{canEdit0 && round && !roundLive(round) ? ` (${roundWhy(round).toLowerCase()})` : ''} · tự đánh giá <StChip v={TA_ST(self)} /> · nhà trường <StChip v={TA_ST(mgr, true)} /></>}
+    actions={canEdit && (editing ? <><button type="button" onClick={() => { setForm(null); setMsg(null) }}>Huỷ</button> <button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Phê duyệt</button></>
+      : <>{self?.status === 'submitted' && <button type="button" onClick={reopen}>Mở lại cho giáo viên sửa</button>}
+        {self?.status === 'submitted' && mgr?.status !== 'submitted' && <button type="button" onClick={approveSelf}>Phê duyệt theo kết quả tự đánh giá</button>}
+        <button type="button" className="primary" onClick={startEdit}>{mgr ? 'Điều chỉnh' : 'Nhà trường đánh giá'}</button></>)}>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     <div className="segmented" style={{ marginBottom: 12 }}>
       {([['profile', 'Hồ sơ năng lực'], ['assess', 'Đánh giá năm học'], ['evidence', 'Minh chứng'], ['training', 'Đào tạo & tiến bộ']] as const).map(([k, l]) =>
@@ -663,26 +703,15 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit: canEdit0, rou
     </div>
     {tab === 'assess' && <>
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
-        <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Trường xác nhận</h3>{!editing && <StChip v={TA_ST(mgr)} />}</div>
-        {editing ? <>
-          <p className="sub" style={{ margin: 0 }}>{mgr ? 'Sửa mức từng năng lực, nhận xét và kế hoạch đào tạo. Mỗi lần lưu được ghi vào lịch sử.' : 'Mức ban đầu lấy theo bản tự đánh giá của nhà giáo: giữ nguyên là xác nhận, sửa là điều chỉnh.'}</p>
-          <AssessForm comps={comps} value={form!.levels ?? {}} onChange={v => setForm({ ...form!, levels: v })} />
-          <div className="formgrid">
-            <label className="field"><span>Nhận xét</span><textarea rows={3} value={form!.comment ?? ''} onChange={e => setForm({ ...form!, comment: e.target.value })} /></label>
-            <label className="field"><span>Kế hoạch đào tạo</span><textarea rows={3} value={form!.plan ?? ''} onChange={e => setForm({ ...form!, plan: e.target.value })} placeholder="VD: tham gia khoá Thiết kế bài học STEM HK2; dự giờ tiết mẫu…" /></label>
-          </div>
-          <div className="formactions"><button type="button" onClick={() => { setForm(null); setMsg(null) }}>Huỷ thay đổi</button> <button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Xác nhận</button></div>
-        </> : mgr ? <>
-          <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
-          <dl className="tpkv"><dt>Nhận xét</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.comment || '—'}</dd><dt>Kế hoạch đào tạo</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.plan || '—'}</dd></dl>
-        </> : <p className="sub" style={{ margin: 0 }}>Nhà trường chưa xác nhận.{canEdit ? ' Bấm "Xác nhận" để bắt đầu.' : ''}</p>}
-      </section>
-      <section className="panel" style={{ display: 'grid', gap: 12, marginTop: 14 }}>
-        <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Tự đánh giá của nhà giáo</h3><StChip v={TA_ST(self)} /></div>
-        {self ? <>
-          <AssessForm comps={comps} value={self.levels} onChange={() => {}} disabled />
-          <dl className="tpkv"><dt>GV tự nhận xét</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{self.comment || '—'}</dd></dl>
-        </> : <p className="sub" style={{ margin: 0 }}>Nhà giáo chưa tự đánh giá.</p>}
+        <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Phiếu đánh giá</h3>
+          {res(mgr) ? <span>Kết quả phê duyệt: <b>{res(mgr)}</b></span> : res(self) && <span>Kết quả tự đánh giá: <b>{res(self)}</b></span>}</div>
+        <CriteriaForm comps={comps} trained={trained} self={side(self)} mgr={editing ? { criteria: form!.criteria ?? {}, levels: form!.levels ?? {} } : side(mgr)}
+          edit={editing ? 'mgr' : undefined} onChange={v => setForm({ ...form!, ...v })} />
+        {editing ? <div className="formgrid">
+          <label className="field"><span>Nhận xét của nhà trường</span><textarea rows={3} value={form!.comment ?? ''} onChange={e => setForm({ ...form!, comment: e.target.value })} /></label>
+          <label className="field"><span>Kế hoạch đào tạo</span><textarea rows={3} value={form!.plan ?? ''} onChange={e => setForm({ ...form!, plan: e.target.value })} placeholder="VD: tham gia khoá Thiết kế bài học STEM HK2; dự giờ tiết mẫu…" /></label>
+        </div> : <dl className="tpkv"><dt>Giáo viên tự nhận xét</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{self?.comment || '—'}</dd>
+          <dt>Nhận xét của nhà trường</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr?.comment || '—'}</dd><dt>Kế hoạch đào tạo</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr?.plan || '—'}</dd></dl>}
       </section>
       <AssessHistory ids={[self?.id, mgr?.id].filter(Boolean) as string[]} comps={comps} k={hk} />
     </>}
@@ -713,9 +742,10 @@ function AssessHistory({ ids, comps, k }: { ids: string[]; comps: Comp[]; k: num
       empty="Chưa có lần lưu nào." cols={[
         { key: 'at', label: 'Lúc', text: r => r.changed_at, cell: r => new Date(r.changed_at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) },
         { key: 'who', label: 'Người lưu', text: r => r.profiles?.full_name ?? '', cell: r => r.profiles?.full_name ?? '—' },
-        { key: 'k', label: 'Bản', text: r => r.kind === 'self' ? 'Tự đánh giá' : 'Trường xác nhận', cell: r => r.kind === 'self' ? 'Tự đánh giá' : 'Trường xác nhận' },
-        { key: 'st', label: 'Trạng thái', text: r => r.status, cell: r => r.status === 'submitted' ? (r.kind === 'self' ? 'Đã nộp' : 'Đã xác nhận') : 'Nháp' },
-        ...comps.map(c => ({ key: 'c-' + c.key, label: c.name, cell: (r: ALog) => <LevelChip v={r.levels[c.key] ?? null} comp={c} /> })),
+        { key: 'k', label: 'Bản', text: r => r.kind === 'self' ? 'Tự đánh giá' : 'Nhà trường', cell: r => r.kind === 'self' ? 'Tự đánh giá' : 'Nhà trường' },
+        { key: 'st', label: 'Trạng thái', text: r => r.status, cell: r => r.status === 'submitted' ? (r.kind === 'self' ? 'Đã nộp' : 'Đã phê duyệt') : 'Nháp' },
+        { key: 'res', label: 'Kết quả', cell: r => { const x = passCount(comps, r.levels); return x.any ? `${x.pass}/${x.n} năng lực Đạt` : '—' } },
+        ...comps.map(c => ({ key: 'c-' + c.key, label: c.name, cell: (r: ALog) => <PassChip v={r.levels[c.key] ?? null} /> })),
       ]} />}
   </section>
 }

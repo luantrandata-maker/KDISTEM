@@ -25,7 +25,7 @@ import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { StatusSwitch, type StatusStep } from '../../components/StatusSwitch'
 import { CourseCard } from '../../components/ContentCard'
-import { useSource } from '../../components/SourceSwitch'
+import { useElSource } from './source'
 import { StatCards } from '../../components/StatCards'
 import { useSubjects } from '../subjects'
 import { ExamMatrix, matrixTotal, type MRow } from '../../components/ExamMatrix'
@@ -47,18 +47,19 @@ export default function ElearningManage({ orgId }: { orgId: string | null }) {
   const [tab, setTab] = useState<'exam' | 'course' | 'hard' | 'review' | 'bank'>('course')
   // Quản trị hệ thống (PH2, tất cả đơn vị): giữ tab trong trang. Các vai trò khác dùng ELEARNING_TABS ở hàng tab của khung (192)
   return <>
-    <HeadTabs><Tabs value={tab} onChange={setTab} items={[['course', 'Khoá học e-learning'], ['exam', 'Đề luyện'], ['hard', 'Câu hỏi khó'], ['review', 'Nội dung cần ôn'], ['bank', 'Ngân hàng câu hỏi']]} /></HeadTabs>
+    <HeadTabs><Tabs value={tab} onChange={setTab} items={[['course', 'Khoá học e-learning'], ['exam', 'Đề luyện'], ['bank', 'Ngân hàng câu hỏi'], ['hard', 'Câu hỏi khó'], ['review', 'Nội dung cần ôn']]} /></HeadTabs>
     {tab === 'exam' ? <Exams orgId={orgId} /> : tab === 'course' ? <Courses orgId={orgId} /> : tab === 'hard' || tab === 'review' ? <Analytics key={tab} orgId={orgId} kind={tab} />
       : <QuestionBank orgId={orgId} />}
   </>
 }
-/** 5 tab E-learning cho FramedTabs (192): tab con thẳng hàng tab của khung, không lồng tab trong trang */
+/** 5 tab E-learning cho FramedTabs (192): tab con thẳng hàng tab của khung, không lồng tab trong trang.
+ *  Thứ tự (22/12): nội dung soạn (Khoá học · Đề luyện · Ngân hàng câu hỏi) rồi kết quả làm bài (Câu hỏi khó · Nội dung cần ôn) */
 export const ELEARNING_TABS: [string, ComponentType<any>][] = [
   ['Khoá học', ({ orgId }: { orgId: string | null }) => <Courses orgId={orgId} />],
   ['Đề luyện', ({ orgId }: { orgId: string | null }) => <Exams orgId={orgId} />],
+  ['Ngân hàng câu hỏi', QuestionBank],
   ['Câu hỏi khó', ({ orgId }: { orgId: string | null }) => <Analytics orgId={orgId} kind="hard" />],
   ['Nội dung cần ôn', ({ orgId }: { orgId: string | null }) => <Analytics orgId={orgId} kind="review" />],
-  ['Ngân hàng câu hỏi', QuestionBank],
 ]
 
 function useOrgCtx(orgId: string | null) {
@@ -429,13 +430,6 @@ function VerHistory({ rows, cur, onOpen, onClose }: { rows: { id: string; n: num
 }
 
 // ================= Khoá học =================
-/** Tên đơn vị soạn đề / khoá. Đơn vị không đọc được tên (ngoài cây Sở › Trường) = KDI */
-/** Công tắc nguồn của Khoá học, Đề luyện (16/12): đơn vị mình | nơi khác | tất cả; mặc định Tất cả vì phần lớn nội dung là của KDI */
-function useElSource<T extends { org_id: string }>(orgId: string | null, isSchool: boolean, kdi: boolean) {
-  const unitName = useUnitName()
-  return useSource<T>(x => kdi ? unitName(x.org_id) === 'KDI' : x.org_id === orgId, { init: 'all', mine: kdi ? 'Của KDI' : isSchool ? 'Của trường' : 'Của đơn vị', shared: isSchool && !kdi ? 'Kho chung' : 'Đơn vị khác' })
-}
-
 type CForm = Omit<Course, 'id' | 'org_id' | 'created_by' | 'created_at'> & { id?: string; org?: string }
 const CEMPTY: CForm = { title: '', description: '', subject: '', grade: null, subjects: [], grades: [], cover_url: null, class_ids: null, group_ids: null, student_ids: null, due_at: null, shared: false, status: 'draft', sequential: false, no_seek: false, max_rate: null }
 

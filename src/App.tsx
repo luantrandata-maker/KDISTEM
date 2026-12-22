@@ -163,7 +163,7 @@ const SchoolTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} profi
 const AllTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} orgId={null} profile readOnly />
 const SchoolCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', SchoolTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage],
   // 22/12: Chứng chỉ (chứng nhận KDI + chứng chỉ ngoài) chuyển từ Tổ chức đào tạo về đây
-  ['Dự giờ', (q: any) => <ObservationsPage {...q} mode="school" />], ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="school" />]]} />
+  ['Dự giờ', (q: any) => <ObservationsPage {...q} mode="school" />], ['Chứng nhận', (q: any) => <ExternalCertsPage {...q} mode="school" />]]} />
 const AuthorityCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', AllTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
 // Quản trị hệ thống thao tác như người dùng (26/10): màn bọc AllOrgs hiện dữ liệu tất cả đơn vị trong một danh sách, sửa thẳng;
 // thêm mới thì chọn đơn vị ngay trong form
@@ -194,7 +194,7 @@ const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?]
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
 const PlatformCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', PH1_TABS.profiles],
   ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage],
-  ['Dự giờ', (q: any) => <ObservationsPage {...q} mode="kdi" />], ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="kdi" />]]} />
+  ['Dự giờ', (q: any) => <ObservationsPage {...q} mode="kdi" />], ['Chứng nhận', (q: any) => <ExternalCertsPage {...q} mode="kdi" />]]} />
 const PlatformSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.PlatformSupport })))
 // Đợt 2 (025): triển khai khách hàng, danh mục gói, đơn đặt gói, thông báo hàng loạt, tích hợp
 const PlatformRollout = lazy(() => import('./pages/platform/Rollout').then(m => ({ default: m.PlatformRollout })))
@@ -321,7 +321,7 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
   // 22/12: trang cũ về chứng nhận / kết quả thành tab, để bỏ khỏi LEGACY_PAGES
-  'Chứng chỉ ngoài': ['Đánh giá năng lực nhà giáo', 'Chứng chỉ'], 'Chứng chỉ': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
+  'Chứng chỉ ngoài': ['Đánh giá năng lực nhà giáo', 'Chứng nhận'], 'Chứng chỉ': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   // 22/12: Khung năng lực nhà giáo chuyển sang Chương trình đào tạo (KDI soạn gói cạnh khung)
   'Danh mục năng lực': ['Chương trình đào tạo', 'Khung năng lực', 'Tiêu chí'], 'Khung năng lực nhà giáo': ['Chương trình đào tạo', 'Khung năng lực'],
 }
@@ -335,7 +335,7 @@ const ORG_TAB: Record<string, [string, string, string?]> = {
 }
 /** Cổng Giáo viên (19/12): trang đào tạo cũ nay là tab của Đào tạo của tôi */
 const TEACHER_TAB: Record<string, [string, string, string?]> = {
-  'Lịch đào tạo': ['Đào tạo của tôi', 'Lịch đào tạo'], 'Đăng ký đào tạo': ['Đào tạo của tôi', 'Đăng ký'], 'Chứng chỉ đào tạo': ['Đào tạo của tôi', 'Chứng chỉ'],
+  'Lịch đào tạo': ['Đào tạo của tôi', 'Lịch đào tạo'], 'Đăng ký đào tạo': ['Đào tạo của tôi', 'Đăng ký'], 'Chứng chỉ đào tạo': ['Đào tạo của tôi', 'Chứng nhận'],
   'Bài giảng đào tạo': ['Đào tạo của tôi', 'Khoá đào tạo'],
 }
 /** Cổng Sở (242, chốt 21/12): Sở chỉ theo dõi, không còn mục Tổ chức đào tạo; link cũ về Báo cáo đào tạo › Giám sát */
@@ -508,7 +508,7 @@ const TEACHER: PageMap = {
   'Đào tạo của tôi': (p: any) => <FramedTabs {...p} tabs={[['Đợt của tôi', TeacherTrainingMine], ['Khoá đào tạo', side(TeacherTrainingLearn, [['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons]])],
     ['Lịch đào tạo', TeacherTrainingSchedule], ['Đăng ký', TeacherTrainingRegister],
     // 22/12: một tab Chứng chỉ gộp chứng nhận KDI + chứng chỉ ngoài
-    ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="teacher" />]]} />,
+    ['Chứng nhận', (q: any) => <ExternalCertsPage {...q} mode="teacher" />]]} />,
   'Lịch đào tạo': TeacherTrainingSchedule,
   'Đăng ký đào tạo': TeacherTrainingRegister,
   'Chứng chỉ đào tạo': TeacherCertificates,

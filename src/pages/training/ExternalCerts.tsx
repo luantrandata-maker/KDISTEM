@@ -143,11 +143,11 @@ export function ExternalCertsPage({ orgId, teacherId, mode }: { orgId: string | 
     setOpen(null); reload(['Đã xoá chứng chỉ.', false])
   }
 
-  if (view) return <CertView id={view} back="Chứng chỉ" onBack={() => setView(null)} />
+  if (view) return <CertView id={view} back="Chứng nhận" onBack={() => setView(null)} />
   const cols: Col<Row>[] = [
     ...(mode !== 'teacher' ? [{ key: 't', label: 'Giáo viên', fixed: true, text: (r: Row) => r.teacher, cell: (r: Row) => <b>{r.teacher || '—'}</b> }] : []),
     ...(mode === 'kdi' ? [{ key: 'o', label: 'Trường', text: (r: Row) => r.org, cell: (r: Row) => r.org || '—' }] : []),
-    { key: 'title', label: 'Chứng chỉ', fixed: mode === 'teacher', text: r => `${r.title} ${r.x?.cert_no ?? r.k?.code ?? ''}`, cell: r => <span title={r.x?.cert_no ?? r.k?.code ?? undefined}>{r.title}</span> },
+    { key: 'title', label: 'Tên', fixed: mode === 'teacher', text: r => `${r.title} ${r.x?.cert_no ?? r.k?.code ?? ''}`, cell: r => <span title={r.x?.cert_no ?? r.k?.code ?? undefined}>{r.title}</span> },
     { key: 'src', label: 'Nguồn', text: r => r.src, cell: r => <span className={'pill certsrc' + (r.src === 'KDI' ? ' kdi' : '')}>{r.src}</span> },
     { key: 'issuer', label: 'Nơi cấp', text: r => r.issuer, cell: r => r.issuer },
     { key: 'ct', label: 'Được dạy', off: true, values: r => (r.x?.ct_codes ?? []).map(trackName), text: r => (r.x?.ct_codes ?? []).map(trackName).join(', '),
@@ -184,13 +184,13 @@ export function ExternalCertsPage({ orgId, teacherId, mode }: { orgId: string | 
   return <>
     {canAdd && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setOpen(null); setErr(''); setForm(blank(mode === 'teacher' ? teacherId ?? '' : '')) }}>+ Thêm chứng chỉ ngoài</button></HeadAction>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    <DataTable id={'certs-' + mode} fit rows={shown} rowKey={r => r.key} cols={cols} noun="chứng chỉ" onRow={r => { setForm(null); setMsg(null); setOpen(r.key) }}
+    <DataTable id={'certs-' + mode} fit rows={shown} rowKey={r => r.key} cols={cols} noun="mục" onRow={r => { setForm(null); setMsg(null); setOpen(r.key) }}
       left={<>{mode !== 'teacher' && nWait > 0 && <button type="button" className={'tdd pcquick' + (only ? ' on' : '')} aria-pressed={only} onClick={() => setOnly(!only)}>{ST[waitKey][0]} · {nWait}</button>}
         <InfoTip bare>{mode === 'teacher' ? 'Chứng nhận KDI cấp sau đợt đào tạo và chứng chỉ STEM do đơn vị khác cấp. Chứng chỉ ngoài cần trường xác nhận và chọn loại chương trình anh/chị được dạy; khi được chấp nhận và còn hạn, anh/chị tính là đạt chuẩn như học gói đào tạo của KDI.'
           : mode === 'school' ? 'Chứng nhận KDI cấp (chỉ xem; cấp, thu hồi ở Tổ chức đào tạo › Đánh giá và kết quả) và chứng chỉ ngoài: giáo viên đã học STEM ở đơn vị khác, trường xác nhận và chọn loại chương trình, cấp học được dạy. Hạn trống là không thời hạn. Đã chấp nhận, còn hạn thì giáo viên tính là Đạt chuẩn. KDI xác nhận thêm nếu bật ở Quy trình phê duyệt.'
           : 'Chứng nhận KDI cấp và chứng chỉ ngoài của mọi trường. Chứng chỉ ngoài trường đã xác nhận chờ KDI xác nhận khi bật ở Quy trình phê duyệt › Chứng chỉ ngoài.'}</InfoTip></>}
       pane={pane} paneCols={mode === 'teacher' ? ['title', 'src', 'st'] : ['t', 'title', 'st']} selKey={form ? null : open}
-      empty={all === null ? 'Đang tải…' : 'Chưa có chứng chỉ nào.'} />
+      empty={all === null ? 'Đang tải…' : 'Chưa có chứng nhận, chứng chỉ nào.'} />
   </>
 }
 

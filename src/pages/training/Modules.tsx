@@ -24,7 +24,8 @@ const ST: Record<string, [string, string]> = { draft: ['Nháp', 'warn'], pending
   published: ['Đang dùng', 'good'], superseded: ['Đã thay thế', ''], archived: ['Ngừng dùng', ''] }
 
 // ===== Danh mục năng lực =====
-export function CompetencyCodes({ onBack }: { onBack: () => void }) {
+/** embedded (chốt 21/12): tab Tiêu chí của Khung năng lực (một màn với Năng lực), không có nút ← */
+export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; embedded?: boolean }) {
   const [rk, setRk] = useState(0)
   const codes = useCompetencyCodes(rk)
   const [used, setUsed] = useState<Map<string, number>>(new Map())
@@ -54,7 +55,7 @@ export function CompetencyCodes({ onBack }: { onBack: () => void }) {
       : supabase.from('training_competency_codes').insert(row), `Đã lưu ${row.code}.`)
     if (ok) setForm(null)
   }
-  if (form) return <ElView back="Danh mục năng lực" onBack={() => setForm(null)} title={form.old ? `Sửa ${form.old}` : 'Thêm tiêu chí'} actions={<HeadSave onCancel={() => setForm(null)} onSave={save} />}>
+  if (form) return <ElView back={embedded ? 'Tiêu chí' : 'Danh mục năng lực'} onBack={() => setForm(null)} title={form.old ? `Sửa ${form.old}` : 'Thêm tiêu chí'} actions={<HeadSave onCancel={() => setForm(null)} onSave={save} />}>
     {msg && msg[1] && <p className="msg" role="status"><b>{msg[0]}</b></p>}
     <div className="formgrid g3">
       <label className="field"><span>Mã *</span><input value={form.code} disabled={!!form.old && (used.get(form.old) ?? 0) > 0} maxLength={20} placeholder="A1.1" onChange={e => setForm({ ...form, code: e.target.value })} /></label>
@@ -81,8 +82,8 @@ export function CompetencyCodes({ onBack }: { onBack: () => void }) {
       keep: c => sel === 'all' || (sel === 'a:none' ? !c.comp_key : sel === 'a:' + c.comp_key) }
   }
   const unmapped = codes.filter(c => c.active && !c.comp_key).length
-  return <ElView back="Gói đào tạo" onBack={onBack} title={<>Danh mục năng lực {unmapped > 0 && <span className="pill warn">{unmapped} tiêu chí chưa ghép năng lực</span>}</>}
-    actions={admin ? <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ old: null, code: '', name: '', grp: '', seq: String(codes.length + 1), comp: sel.startsWith('a:') && sel !== 'a:none' ? sel.slice(2) : '' }) }}>+ Thêm tiêu chí</button> : undefined}>
+  const addBtn = admin ? <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ old: null, code: '', name: '', grp: '', seq: String(codes.length + 1), comp: sel.startsWith('a:') && sel !== 'a:none' ? sel.slice(2) : '' }) }}>+ Thêm tiêu chí</button> : undefined
+  const body = <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {/* 240 (chốt 19/12): Năng lực › Tiêu chí — cây 5 năng lực của khung nhà giáo + Chưa ghép; mỗi tiêu chí thuộc một năng lực */}
     <DataTable id="competency-codes" rows={codes} cols={cols} rowKey={c => c.code} fit noun="tiêu chí" tree={tree}
@@ -108,7 +109,10 @@ export function CompetencyCodes({ onBack }: { onBack: () => void }) {
             setRk(k => k + 1); return `Đã nhập ${rows.length} tiêu chí.`
           }} />
       </span>} />
-  </ElView>
+  </>
+  if (embedded) return <>{addBtn && <HeadAction>{addBtn}</HeadAction>}{body}</>
+  return <ElView back="Gói đào tạo" onBack={onBack ?? (() => {})} title={<>Danh mục năng lực {unmapped > 0 && <span className="pill warn">{unmapped} tiêu chí chưa ghép năng lực</span>}</>}
+    actions={addBtn}>{body}</ElView>
 }
 
 // ===== Tab Gói đào tạo =====
@@ -162,7 +166,7 @@ export function TrainingPackagesPage({ go }: { go?: (page: string) => void } = {
   return <>
     {admin && <HeadAction><span className="tools">
       <button type="button" className="primary ttadd" onClick={() => setView({ kind: 'new' })}>+ Thêm gói</button>
-      <MoreMenu label="⋮"><button type="button" onClick={() => setView({ kind: 'codes' })}>Danh mục năng lực</button></MoreMenu></span></HeadAction>}
+</span></HeadAction>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {!list ? <p className="sub">Đang tải…</p> : !cards.length ? <p className="sub">Chưa có gói đào tạo. {admin ? 'Bấm "+ Thêm gói", hoặc mở một chương trình ở tab Tất cả chương trình và tick "Là gói đào tạo".' : ''}</p>
       : <div className="tpkgs">{cards.map(({ fam, p }, k) => {

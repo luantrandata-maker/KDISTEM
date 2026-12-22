@@ -23,7 +23,7 @@ type Sug = { id: string; code: string | null; title: string }
 type Row = { org_id: string; org_name: string; org_level: string | null; ct_code: string; ct_name: string | null; classes: number; grades: number[]
   edu_programs: string[]; teachers: T[]; assigned: number; qualified: number; suggest: Sug[] }
 type Verdict = 'none' | 'short' | 'ok'
-/** Số lớp tối đa một GV dạy của dòng (243): trường sửa › KDI mặc định › 6 */
+/** Số lớp tối đa một GV dạy của dòng (246): trường sửa › KDI mặc định › 6 */
 type Per = (r: Row) => number
 
 function schoolYear(off = 0) { const d = new Date(), y = (d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1) + off; return `${y}-${y + 1}` }

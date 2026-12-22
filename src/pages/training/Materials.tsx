@@ -221,7 +221,7 @@ export function TrainingMaterials({ part, orgId }: { part: Part; orgId?: string 
       empty={contents.length ? 'Không có nội dung nào khớp bộ lọc.' : 'Chưa có nội dung đào tạo.'} left={toolLeft} right={toolRight} cols={[
         { key: 'n', label: 'Nội dung đào tạo', fixed: true, text: u => `${u.title} ${crumb(u)}`, cell: u => <b title={crumb(u)}>{u.title}</b> },
         { key: 'h', label: 'Số giờ', text: u => String(u.hours), cell: u => String(u.hours).replace('.', ',') },
-        { key: 'm', label: 'Học liệu', text: u => detailCount(u.detail), cell: u => <>{detailCount(u.detail) || '—'}{u.has_test && !detailCount(u.detail).includes('kiểm tra') ? ' · Có bài test' : ''}</> },
+        { key: 'm', label: 'Học liệu', text: u => detailCount(u.detail), cell: u => <>{detailCount(u.detail) || '—'}{u.has_test && !detailCount(u.detail).includes('kiểm tra') ? ' · Có bài kiểm tra' : ''}</> },
         { key: 'l', label: 'Bài giảng', text: u => lessonsOf(u).map(l => l.title).join(', '), values: u => lessonsOf(u).map(l => l.title),
           cell: u => { const ls = lessonsOf(u); return ls.length ? <span title={ls.map(l => `${l.title} · ${LSTATUS[l.status]?.[0] ?? l.status}`).join('\n')}>{ls[0].title}{ls.length > 1 ? ` +${ls.length - 1}` : ''}</span> : '—' } },
         { key: 'p', label: 'Chương trình', text: u => progOf(u.program_id)?.code ?? '', values: u => [progOf(u.program_id)?.code ?? ''],

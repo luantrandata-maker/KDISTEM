@@ -50,14 +50,14 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
       p_rows: dirty.map(([r, u]) => ({ teacher_id: r.teacher_id, unit_id: u.id, score: parseScore(edit[key(r.teacher_id, u.id)]) })) })
     setBusy(false)
     if (error) return setMsg([error.message, true])
-    setMsg([`Đã lưu ${data} điểm bài test.`, false]); load(); onSaved()
+    setMsg([`Đã lưu ${data} điểm bài kiểm tra.`, false]); load(); onSaved()
   }
 
   function template() {
     downloadXlsx(`Diem-bai-test-${planCode}.xlsx`,
       [{ key: 'n', label: 'Nhà giáo', width: 26 }, { key: 'e', label: 'Email', width: 28 }, { key: 'o', label: 'Trường', width: 26 },
        ...units.map(u => ({ key: u.id, label: label(u), width: Math.min(40, Math.max(14, label(u).length + 2)) })), { key: 'id', label: 'Mã hệ thống (không sửa)', width: 38 }],
-      (d?.rows ?? []).map(r => [r.teacher_name, r.email, r.org_name, ...units.map(u => (r.units.includes(u.id) ? cur(r, u) : 'không học')), r.teacher_id]), 'Điểm bài test')
+      (d?.rows ?? []).map(r => [r.teacher_name, r.email, r.org_name, ...units.map(u => (r.units.includes(u.id) ? cur(r, u) : 'không học')), r.teacher_id]), 'Điểm bài kiểm tra')
   }
 
   async function importFile(f: File) {
@@ -73,7 +73,7 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
     const cols = new Map<string, number>()
     units.forEach(u => { const i = head.findIndex(h => h === norm(label(u)) || h === norm(u.title)); if (i >= 0) cols.set(u.id, i) })
     if (!cols.size && units.length === 1) { const i = col(/^(diem|score|total score|tong diem|diem so|ket qua)$/); if (i >= 0) cols.set(units[0].id, i) }
-    if (!cols.size) return setMsg([`Không thấy cột điểm. Đặt tiêu đề cột trùng tên bài test (${units.map(label).join('; ')}) hoặc dùng file mẫu.`, true])
+    if (!cols.size) return setMsg([`Không thấy cột điểm. Đặt tiêu đề cột trùng tên bài kiểm tra (${units.map(label).join('; ')}) hoặc dùng file mẫu.`, true])
     const all = d?.rows ?? []
     const byEmail = new Map(all.filter(r => r.email).map(r => [r.email!.trim().toLowerCase(), r]))
     const byName = new Map<string, TRow | null>()
@@ -95,19 +95,19 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
       })
     })
     setEdit(next)
-    setMsg([`Đã đọc ${n} điểm từ file, kiểm tra rồi bấm "Lưu điểm bài test".`
+    setMsg([`Đã đọc ${n} điểm từ file, kiểm tra rồi bấm "Lưu điểm bài kiểm tra".`
       + (miss.length ? ` Không khớp nhà giáo ${miss.length} dòng: ${miss.slice(0, 4).join('; ')}${miss.length > 4 ? '…' : ''}.` : '')
       + (bad.length ? ` Bỏ qua ${bad.length} điểm không hợp lệ: ${bad.slice(0, 3).join('; ')}.` : ''), miss.length + bad.length > 0])
   }
 
   if (!d) return <p className="sub">Đang tải…</p>
-  if (!units.length) return <p className="sub">Kế hoạch chưa có bài test. Bật "Có bài test" cho nội dung ở Chương trình đào tạo, chọn làm trong hệ thống hoặc làm qua link.</p>
+  if (!units.length) return <p className="sub">Đợt chưa có bài kiểm tra. Bật "Có bài kiểm tra" cho nội dung ở Chương trình đào tạo, chọn làm trong hệ thống hoặc làm qua link.</p>
   return <div style={{ display: 'grid', gap: 10 }}>
     <div className="tools" style={{ flexWrap: 'wrap' }}>
       <button type="button" onClick={template}>Tải file mẫu (Excel)</button>
       {can && <><button type="button" onClick={() => file.current?.click()}>Nhập điểm từ file…</button>
         <input ref={file} type="file" accept=".xlsx,.csv" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f) }} />
-        <button type="button" className="primary" disabled={!dirty.length || busy} onClick={save}>{busy ? 'Đang lưu…' : `Lưu điểm bài test${dirty.length ? ` (${dirty.length})` : ''}`}</button>
+        <button type="button" className="primary" disabled={!dirty.length || busy} onClick={save}>{busy ? 'Đang lưu…' : `Lưu điểm bài kiểm tra${dirty.length ? ` (${dirty.length})` : ''}`}</button>
         {dirty.length > 0 && <button type="button" onClick={() => { setEdit({}); setMsg(null) }}>Huỷ thay đổi</button>}</>}
     </div>
     {msg && <p className={msg[1] ? 'warnline' : 'sub'} role="status"><b>{msg[0]}</b></p>}
@@ -128,6 +128,6 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
         {!rows.length && <tr><td colSpan={units.length + 1}><small className="sub">Không có nhà giáo nào khớp.</small></td></tr>}</tbody>
     </table></div>
     <small className="sub">Thang 10, nhận cả dạng "8/10" của Google Forms. Ô để trống rồi lưu thì bỏ điểm nhập tay (bài làm trong hệ thống quay về điểm cao nhất nhà giáo tự làm).
-      Nhập từ file: khớp nhà giáo theo cột Email (hoặc Nhà giáo), cột điểm đặt tên trùng tên bài test.</small>
+      Nhập từ file: khớp nhà giáo theo cột Email (hoặc Nhà giáo), cột điểm đặt tên trùng tên bài kiểm tra.</small>
   </div>
 }

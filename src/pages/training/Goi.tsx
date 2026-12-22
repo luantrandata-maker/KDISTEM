@@ -304,7 +304,7 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
   const outs = lines(p.outcomes)
   const locked = ro && ls.length > 0 && !ls.some(l => l.open)   // gói đơn vị chưa có: chỉ xem tên bài
   const compCodes = [...new Set(ms.flatMap(m => m.competency_codes ?? []))]
-  const cond = [`chuyên cần ≥ ${p.pass_attendance}%`, p.pass_score != null && `bài test ≥ ${num(p.pass_score)}`, p.need_product && 'nộp sản phẩm cuối khoá'].filter(Boolean).join(' · ')
+  const cond = [`chuyên cần ≥ ${p.pass_attendance}%`, p.pass_score != null && `bài kiểm tra ≥ ${num(p.pass_score)}`, p.need_product && 'nộp sản phẩm cuối khoá'].filter(Boolean).join(' · ')
   return <section className="pkgdet" style={{ '--c': color } as React.CSSProperties} aria-label={'Chi tiết ' + p.title}>
     <div className="pkgdet-h">
       <h3>{p.title}</h3>{base && !ro && <small className="pdver">v{base.version_no}</small>}

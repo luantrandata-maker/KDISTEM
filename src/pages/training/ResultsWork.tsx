@@ -3,6 +3,7 @@
 //  2. Kết luận: chọn nhiều nhà giáo, kết luận Đạt / Chưa đạt / huỷ; xác nhận Đạt cho người đủ điều kiện.
 //  3. Chứng chỉ: duyệt cấp hàng loạt, in hàng loạt (mỗi chứng chỉ một trang A4 ngang).
 // Dùng ở mục Đánh giá kết quả đào tạo và bước 5 của chi tiết kế hoạch. Dữ liệu và quy tắc ở migration 087.
+import { MultiSelect } from '../../components/MultiSelect'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -69,7 +70,8 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
   const [att, setAtt] = useState<Att[]>([])
   const [tab, setTab] = useState<Tab>('grade')
   const [view, setView] = useState<'sum' | 'att' | 'test'>('sum')
-  const [f, setF] = useState<F>('all')
+  // 21/12: lọc trạng thái chọn nhiều giá trị (thay 2 hàng nút lọc)
+  const [fs, setFs] = useState<F[]>([])
   const [q, setQ] = useState('')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [scores, setScores] = useState<Record<string, string>>({})
@@ -115,7 +117,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
   const is = (r: ResRow, k: F) => k === 'all' || (k === 'ready' ? ready(r) : k === 'product' ? r.metrics.product_status === 'submitted'
     : k === 'none' || k === 'doing' || k === 'done' ? learnOf(r) === k : r.result === k)
   const cnt = (k: F) => base.filter(r => is(r, k)).length
-  const shown = base.filter(r => is(r, f))
+  const shown = base.filter(r => !fs.length || fs.some(k => is(r, k)))
   const baseT = new Set(base.map(r => r.teacher_id))
   const issued = certs.filter(c => c.status === 'issued' && baseT.has(c.teacher_id)).length
   const name = (r: ResRow) => <><button type="button" className="namelink" onClick={() => setOpen(r.teacher_id)}>{r.teacher_name}</button><br /><small className="sub">{r.org_name ?? '—'}</small></>
@@ -204,13 +206,13 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
     ['cert', 'Cấp chứng chỉ', `${issued} đã cấp · ${certs.filter(c => c.status === 'pending').length} chờ duyệt`]]
   // Lọc Tỉnh / Sở, trường chỉ hiện khi nhà giáo đến từ 2 trường trở lên
   const orgNode = new Set([...orgOf.values()].filter(Boolean)).size > 1 ? of.node([...orgOf.values()], () => setSel(new Set())) : null
-  const filters = <div className="distfilter">
+  const filters = <span className="tschedf">
+    <input type="search" className="ttsearch" placeholder="Tìm nhà giáo, trường…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm nhà giáo" />
     {orgNode}
-    <input placeholder="Tìm nhà giáo, trường…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm nhà giáo" />
-    {([['all', 'Tất cả'], ...(tab === 'grade' ? [['none', 'Chưa học'], ['doing', 'Đang học'], ['done', 'Đã học xong'], ['product', 'Sản phẩm chờ nhận xét']] : []),
-      ['ready', 'Đủ điều kiện, chờ kết luận'], ['pending', 'Chờ kết luận'], ['pass', 'Đạt'], ['fail', 'Chưa đạt']] as [F, string][])
-      .map(([k, l]) => <button key={k} type="button" className={`distfchip${f === k ? ' on' : ''}`} onClick={() => { setF(k); setSel(new Set()) }}>{l} <b>{cnt(k)}</b></button>)}
-  </div>
+    <MultiSelect value={fs} onChange={v => { setFs(v as F[]); setSel(new Set()) }} placeholder="Trạng thái" ariaLabel="Trạng thái" compact
+      options={([...(tab === 'grade' ? [['none', 'Chưa học'], ['doing', 'Đang học'], ['done', 'Đã học xong'], ['product', 'Sản phẩm chờ nhận xét']] : []),
+        ['ready', 'Đủ điều kiện, chờ kết luận'], ['pending', 'Chờ kết luận'], ['pass', 'Đạt'], ['fail', 'Chưa đạt']] as [F, string][]).map(([k, l]) => [k, `${l} (${cnt(k)})`] as [string, string])} />
+  </span>
 
   const hasFinal = all.some(r => r.metrics.finals)
   const sumCols: Col<ResRow>[] = [
@@ -236,24 +238,25 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
   ]
   return <div style={{ display: 'grid', gap: 12 }}>
     <ol className="diststeps">{steps.map(([k, t, s], i) => <li key={k}><button type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'step' : undefined}
-      onClick={() => { setTab(k); setSel(new Set()); if (k !== 'grade') setF(x => ['none', 'doing', 'done', 'product'].includes(x) ? 'all' : x) }}><i>{i + 1}</i><span><b>{t}</b><small>{s}</small></span></button></li>)}</ol>
+      onClick={() => { setTab(k); setSel(new Set()); if (k !== 'grade') setFs(x => x.filter(y => !['none', 'doing', 'done', 'product'].includes(y))) }}><i>{i + 1}</i><span><b>{t}</b><small>{s}</small></span></button></li>)}</ol>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {busy && <p className="sub" role="status">{busy}</p>}
-    {!can && <small className="sub">Kế hoạch của đơn vị khác: chỉ xem kết quả nhà giáo trong phạm vi của mình.</small>}
+    {!can && <small className="sub">Đợt của đơn vị khác: chỉ xem kết quả nhà giáo trong phạm vi của mình.</small>}
     {!rows ? <p className="sub">Đang tải…</p> : <>
 
     {tab === 'grade' && <section className="panel" style={{ display: 'grid', gap: 12 }}>
+      {/* 21/12: hàng tab con (kiểu xem) + Xuất Excel · Lưu điểm; ô tìm, lọc nằm trên hàng công cụ của bảng */}
       <div className="bar trbar" style={{ margin: 0 }}>
-        {filters}
         <div className="distpills" role="tablist" style={{ margin: 0 }}>
-          {([['sum', 'Bảng tổng hợp'], ['test', 'Điểm bài test'], ['att', `Điểm danh theo buổi (${sess.length})`]] as ['sum' | 'att' | 'test', string][]).map(([k, l]) =>
+          {([['sum', 'Bảng tổng hợp'], ['test', 'Điểm bài kiểm tra'], ['att', `Điểm danh theo buổi (${sess.length})`]] as ['sum' | 'att' | 'test', string][]).map(([k, l]) =>
             <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}
         </div>
         <div className="tools"><button type="button" onClick={exportXlsx} disabled={!all.length}>Xuất Excel</button>
           {can && view === 'sum' && <button type="button" className="primary" disabled={!dirty.length || !!busy} onClick={saveScores}>Lưu điểm{dirty.length ? ` (${dirty.length})` : ''}</button>}</div>
       </div>
-      {view === 'sum' ? <DataTable id="training-results-sum" className="trestable" rows={shown} rowKey={r => r.teacher_id} cols={sumCols}
-        empty={<small className="sub">{all.length ? 'Không có nhà giáo nào khớp.' : 'Kế hoạch chưa có nhà giáo ghi danh.'}</small>} />
+      {view !== 'sum' && <div className="bar" style={{ margin: 0 }}>{filters}</div>}
+      {view === 'sum' ? <DataTable id="training-results-sum" className="trestable" rows={shown} rowKey={r => r.teacher_id} cols={sumCols} left={filters}
+        empty={<small className="sub">{all.length ? 'Không có nhà giáo nào khớp.' : 'Đợt chưa có nhà giáo ghi danh.'}</small>} />
       : view === 'test' ? <TestScores planId={plan.id} planCode={plan.plan_code ?? plan.name.slice(0, 30)} can={can} only={new Set(shown.map(r => r.teacher_id))} onSaved={load} />
       : <AttGrid rows={shown} sess={sess} att={att} />}
       <small className="sub">Điểm sản phẩm từ 5 trở lên mới tính đạt. <span className="tlok">✓</span> đạt điều kiện · <span className="warnline">✗</span> chưa đạt · ⚠️ n: rê chuột để xem cảnh báo. Bấm tên nhà giáo để xem chi tiết, nhận xét.</small>
@@ -322,7 +325,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
 function AttGrid({ rows, sess, att }: { rows: ResRow[]; sess: Sess[]; att: Att[] }) {
   const key = useMemo(() => new Map(att.map(a => [a.session_id + '|' + a.teacher_id, a])), [att])
   const now = Date.now()
-  if (!sess.length) return <p className="sub">Kế hoạch chưa có buổi học. Xếp lịch ở bước 2 của kế hoạch.</p>
+  if (!sess.length) return <p className="sub">Đợt chưa có buổi học. Xếp lịch ở bước 2 của đợt.</p>
   const cell = (s: Sess, t: string) => {
     const a = key.get(s.id + '|' + t)
     if (a?.present) return <span className="tratt ok" title="Có mặt">✓</span>

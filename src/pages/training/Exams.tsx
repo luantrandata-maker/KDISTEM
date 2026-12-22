@@ -27,7 +27,7 @@ type TUnit = { id: string; program_id: string; parent_id: string | null; title: 
   detail: { test?: { kind?: string; qids?: string[]; count?: number; minutes?: number; attempts?: number; pass?: number; url?: string; due?: string | null; note?: string } } | null }
 type Stat = { kind: Kind; ref: string; program_id: string; title: string; attempts: number; teachers: number; avg_score: number | null; best_avg: number | null; pass: number | null; passed: number }
 type Kind = 'unit' | 'final' | 'practice'
-const KIND: Record<Kind, [string, string]> = { unit: ['Bài test nội dung', ''], final: ['Đề cuối khoá', 'warn'], practice: ['Đề luyện', 'good'] }
+const KIND: Record<Kind, [string, string]> = { unit: ['Bài kiểm tra nội dung', ''], final: ['Đề cuối khoá', 'warn'], practice: ['Đề luyện', 'good'] }
 const OLD: Status[] = ['superseded', 'archived']
 const num = (n: number | null | undefined) => (n == null ? '—' : String(Math.round(Number(n) * 100) / 100).replace('.', ','))
 const ord = (p: Prog) => `${p.code} v${String(p.version_no).padStart(3, '0')}`
@@ -193,7 +193,7 @@ export function TrainingExamList({ go }: { go?: (page: string) => void }) {
 
   return <>
     <StatCards active={card} onPick={setCard} items={[
-      { k: 'unit', icon: 'clipboard', value: nUnit, label: 'Bài test nội dung', sub: `${base.filter(r => r.missing).length} chưa chọn câu hỏi` },
+      { k: 'unit', icon: 'clipboard', value: nUnit, label: 'Bài kiểm tra nội dung', sub: `${base.filter(r => r.missing).length} chưa chọn câu hỏi` },
       { k: 'final', icon: 'award', tone: 'warn', value: nFinal, label: 'Đề cuối khoá', sub: `${(progs ?? []).filter(p => baseProgs.has(p.id) && !p.final_exam).length} chương trình chưa có` },
       { icon: 'checkCircle', tone: 'good', value: stats.filter(s => s.kind !== 'practice' && base.some(r => statOf(r) === s)).reduce((a, s) => a + s.attempts, 0), label: 'Lượt làm bài đã nộp' },
     ]} />
@@ -261,15 +261,15 @@ function AddExam({ progs, onClose, onGo, onErr }: { progs: Prog[]; onClose: () =
         {sorted.map(x => <option key={x.id} value={x.id}>{x.code} · v{x.version_no} · {x.title} ({STATUS[x.status]?.[0]})</option>)}</select></label>
       {p && !editable && <p className="warnline">Chương trình đang ở trạng thái "{STATUS[p.status]?.[0]}": mở ra rồi bấm "Tạo phiên bản mới" để soạn đề.</p>}
       <div className="field"><span>Loại đề</span>
-        <label><input type="radio" name="kind" checked={kind === 'unit'} onChange={() => setKind('unit')} /> Bài test của một nội dung <small className="sub">(chọn câu từ ngân hàng hoặc làm qua link)</small></label>
+        <label><input type="radio" name="kind" checked={kind === 'unit'} onChange={() => setKind('unit')} /> Bài kiểm tra của một nội dung <small className="sub">(chọn câu từ ngân hàng hoặc làm qua link)</small></label>
         <label><input type="radio" name="kind" checked={kind === 'final'} onChange={() => setKind('final')} /> Đề cuối khoá <small className="sub">(rút ngẫu nhiên theo ma trận, làm sau khi học xong)</small></label></div>
       {kind === 'unit' && <label className="field"><span>Nội dung *</span>
         {!units ? <small className="sub">Đang tải…</small> : contents.length ? <select value={uid} onChange={e => setUid(e.target.value)}>
           <option value="">— Chọn nội dung —</option>
           {subjects.map(sj => <optgroup key={sj.id} label={sj.title}>{contents.filter(c => c.parent_id === sj.id).sort((a, b) => a.seq - b.seq)
-            .map(c => <option key={c.id} value={c.id}>{c.title}{c.has_test ? ' · đã có bài test' : ''}</option>)}</optgroup>)}
+            .map(c => <option key={c.id} value={c.id}>{c.title}{c.has_test ? ' · đã có bài kiểm tra' : ''}</option>)}</optgroup>)}
         </select> : <small className="warnline">Chương trình chưa có nội dung nào.</small>}</label>}
-      {kind === 'unit' && cur && !cur.has_test && <small className="sub">{editable ? 'Nội dung sẽ được bật "Có bài test" rồi mở phần Bài kiểm tra để chọn câu hỏi.' : 'Nội dung chưa bật "Có bài test".'}</small>}
+      {kind === 'unit' && cur && !cur.has_test && <small className="sub">{editable ? 'Nội dung sẽ được bật "Có bài kiểm tra" rồi mở phần Bài kiểm tra để chọn câu hỏi.' : 'Nội dung chưa bật "Có bài kiểm tra".'}</small>}
       {kind === 'final' && p?.final_exam && <small className="sub">Chương trình đã có đề cuối khoá: mở ra để xem hoặc sửa.</small>}
     </div>
   </Drawer>

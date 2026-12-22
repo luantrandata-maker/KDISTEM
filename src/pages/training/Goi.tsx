@@ -366,7 +366,9 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, hist, editing, onE
         {outs.map((o, i) => <div key={i} className="pkgc-row"><span className="pkgtick" style={{ background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span><div>{o}</div></div>)}</div>}
       <dl className="pgkv">
         {!outs.length && <><dt>Học xong gói, GV có thể</dt><dd>{admin ? <span className="sub">Chưa ghi (⋮ của thẻ › Sửa)</span> : '—'}</dd></>}
-        <dt>Dạy được loại chương trình</dt><dd>{p.ct_codes?.length ? p.ct_codes.map(trackName).join(', ') : '—'}</dd>
+        <dt>Dạy được loại chương trình</dt><dd>{p.ct_codes?.length ? p.ct_codes.map(trackName).join(', ') : admin
+          // 22/12: chưa chọn thì chứng nhận của gói không làm giáo viên Đạt chuẩn ở loại nào
+          ? <span className="warnline">Chưa chọn: giáo viên học xong gói vẫn chưa Đạt chuẩn</span> : '—'}</dd>
         <dt>Đối tượng</dt><dd>{p.audience || '—'}</dd>
         <dt>Hình thức</dt><dd>{MODE[p.mode] ?? '—'}</dd>
         <dt>Điều kiện tham gia</dt><dd>{p.entry_conditions || '—'}</dd>
@@ -457,6 +459,7 @@ function PkgForm({ f, topicIds, defColor, onBack, onSaved }: { f: Fam | null; to
           options={levels.map(l => [l.code, l.name] as [string, string])} /></div>
         <div className="field s2"><span>Dạy được loại chương trình</span><MultiSelect value={x.cts} onChange={v => setX({ ...x, cts: v })} ariaLabel="Dạy được loại chương trình" placeholder="Chưa chọn"
           options={tracks.filter(t => t.active !== false || x.cts.includes(t.code)).map(t => [t.code, t.name] as [string, string])} />
+          {!x.cts.length && <small className="warnline">Chưa chọn thì chứng nhận của gói không tính Đạt chuẩn cho loại chương trình nào.</small>}
           {sug.some(c => !x.cts.includes(c)) && <small className="sub">Gợi ý từ mô-đun: {sug.filter(c => !x.cts.includes(c)).map(trackName).join(', ')} <button type="button" className="linkbtn" onClick={() => setX({ ...x, cts: [...new Set([...x.cts, ...sug])] })}>+ Thêm</button></small>}</div>
         <label className="field"><span>Hình thức</span><select value={x.mode} onChange={e => setX({ ...x, mode: e.target.value as Pkg['mode'] })}>
           {Object.entries(MODE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>

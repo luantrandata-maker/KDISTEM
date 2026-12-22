@@ -228,7 +228,22 @@ export function TeacherCertificates({ teacherId }: { teacherId: string | null })
   const [rows, setRows] = useState<Cert[] | null>(null)
   const [err, setErr] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-  useEffect(() => { if (teacherId) supabase.rpc('training_cert_list', { p_mine: true }).then(({ data, error }) => { if (error) setErr(errText(error.message)); else setRows((data as Cert[]) ?? []) }) }, [teacherId])
+  useEffect(() => {
+    if (!teacherId) return
+    let off = false
+    ;(async () => {
+      // 22/12: p_mine theo tài khoản đăng nhập; KDI "Xem như" giáo viên thì lấy danh sách theo quyền rồi lọc theo hồ sơ đang xem
+      const a = await supabase.rpc('training_cert_list', { p_mine: true })
+      let xs = ((a.data as Cert[]) ?? []).filter(c => c.teacher_id === teacherId)
+      if (!xs.length) {
+        const b = await supabase.rpc('training_cert_list', { p_mine: false })
+        xs = ((b.data as Cert[]) ?? []).filter(c => c.teacher_id === teacherId && c.status === 'issued')
+      }
+      if (off) return
+      if (a.error && !xs.length) setErr(errText(a.error.message)); else setRows(xs)
+    })()
+    return () => { off = true }
+  }, [teacherId])
   if (!teacherId) return <p className="sub">Tài khoản này chưa được liên kết với hồ sơ nhà giáo.</p>
   if (open) return <CertView id={open} back="Chứng chỉ của tôi" onBack={() => setOpen(null)} />
   if (!rows) return err ? <p className="sub" role="alert">{err}</p> : <p className="sub">Đang tải…</p>

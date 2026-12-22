@@ -604,7 +604,8 @@ export function SessionDetail({ id, plan, can, onBack, onMsg }: { id: string; pl
     {conf.size > 0 && <p className="warnline">{conf.size} nhà giáo bị trùng lịch (xem cột Ghi chú).</p>}
 
     <div className="tsgrid">
-      {can && s.mode === 'offline' && code && <section className="panel tscode">
+      {/* 22/12: buổi đã chốt điểm danh thì không còn đưa mã / QR */}
+      {can && s.mode === 'offline' && code && !closed && <section className="panel tscode">
         <h3 style={{ margin: 0 }}>Mã điểm danh</h3>
         <b className="tscodenum">{code}</b>
         {qr && <img src={qr} alt={`QR mã điểm danh ${code}`} width={150} height={150} />}
@@ -647,7 +648,8 @@ export function SessionDetail({ id, plan, can, onBack, onMsg }: { id: string; pl
         { key: 'n', label: 'Nhà giáo', fixed: true, text: a => a.teachers?.full_name ?? '', cell: a => <><b>{a.teachers?.full_name ?? '—'}</b>{a.teachers?.subject && <small className="sub"> · {a.teachers.subject}</small>}</> },
         { key: 'o', label: 'Trường', text: a => a.teachers?.organizations?.name ?? '', cell: a => a.teachers?.organizations?.name ?? '—' },
         { key: 'p', label: 'Điểm danh', text: a => a.present == null ? 'Chưa ghi' : a.present ? 'Có mặt' : 'Vắng', cell: a => <>
-          {can && !closed ? <select value={a.present == null ? '' : a.present ? '1' : '0'} aria-label={`Điểm danh ${a.teachers?.full_name ?? ''}`} onChange={e => mark(a, e.target.value)}>
+          {/* 22/12: quản lý chỉ ghi điểm danh khi buổi đã bắt đầu (nhà giáo vẫn tự điểm danh sớm trong khung giờ) */}
+          {can && !closed && st !== 'upcoming' ? <select value={a.present == null ? '' : a.present ? '1' : '0'} aria-label={`Điểm danh ${a.teachers?.full_name ?? ''}`} onChange={e => mark(a, e.target.value)}>
             <option value="">Chưa ghi</option><option value="1">Có mặt</option><option value="0">Vắng</option></select>
             : a.present == null ? '—' : a.present ? <Chip tone="good">Có mặt</Chip> : <Chip tone={a.excuse_status === 'approved' ? 'warn' : 'bad'}>{a.excuse_status === 'approved' ? 'Vắng có phép' : 'Vắng'}</Chip>}
           {a.checked_in_at && <small className="sub"> {hm(a.checked_in_at)} · {ckPhase(a.checked_in_at, s)}{how(a) ? ` · ${how(a)}` : ''}</small>}</> },

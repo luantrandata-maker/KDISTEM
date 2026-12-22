@@ -467,7 +467,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
           onClick: () => run(supabase.from('training_plans').update(toRow(f)).eq('id', p.id), 'Đã lưu thông tin.') },
         editing && editSched && { key: 'save', label: busy ? 'Đang lưu…' : 'Lưu lịch', kind: sched.dirty ? 'primary' : undefined, rank: 1, disabled: !sched.dirty || busy, onClick: saveSched },
         can && p.pub_status === 'draft' && { key: 'pub', label: 'Ban hành', kind: 'primary', rank: 1, disabled: warn.length > 0 || scErr.length > 0 || busy,
-          title: warn.length ? 'Chưa ban hành được: ' + warn.join('; ') : scErr.length ? 'Lịch còn lỗi' : undefined, onClick: () => setStatus('published', `Đã ban hành ${p.plan_code}.`) },
+          title: warn.length ? 'Chưa ban hành được: ' + warn.join('; ') : scErr.length ? 'Lịch còn lỗi' : undefined, onClick: () => { if (confirm(`Ban hành ${p.plan_code}? Đợt đã ban hành không xoá được (chỉ Ngừng dùng), trường được gán sẽ thấy đợt.`)) setStatus('published', `Đã ban hành ${p.plan_code}.`) } },
         can && p.pub_status === 'published' && { key: 'assign', label: 'Gán trường', kind: 'primary', onClick: () => setAssign(true) },
         can && p.pub_status === 'published' && !p.closed_at && { key: 'close', label: 'Kết thúc đợt', rank: 4, onClick: closePlan },
         can && !!p.closed_at && { key: 'reopen', label: 'Mở lại đợt', rank: 4, onClick: reopenPlan },
@@ -558,7 +558,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
             return <div key={g.id} className={'distprogcard' + (on ? ' on' : '') + (fits(g) ? '' : ' off')}>
               <label className="distproghead"><input type="checkbox" checked={on} onChange={() => toggleProg(g, !on)} />
                 <span>{g.ct_code && <Chip tone="ct">{g.ct_code}</Chip>} <b>{g.code} · {g.title}</b><br />
-                  <small className="sub">{g.subjects.length} môn · {g.subjects.reduce((a, sj) => a + sj.contents.length, 0)} nội dung · {num(g.hours)} giờ{!fits(g) ? ' · khác cấp học' : ''}</small></span></label>
+                  <small className="sub">{g.subjects.length} mô-đun · {g.subjects.reduce((a, sj) => a + sj.contents.length, 0)} nội dung · {num(g.hours)} giờ{!fits(g) ? ' · khác cấp học' : ''}</small></span></label>
             </div> })}
           {!progs.some(g => g.status === 'published') && <p className="sub">Chưa có chương trình đào tạo nào được ban hành.</p>}
         </div>}
@@ -890,10 +890,15 @@ function AssignSchools({ plan, taken, onBack, onDone }: { plan: TPlan; taken: Se
   useEffect(() => {
     if (!schools?.length) return
     supabase.rpc('training_plan_out_of_scope', { p_plan: plan.id, p_orgs: schools.map(s => s.id) }).then(({ data }) => setOut(new Set((data as string[] | null) ?? [])))
+    supabase.rpc('training_plan_no_package', { p_plan: plan.id, p_orgs: schools.map(s => s.id) }).then(({ data, error }) => setNoPkg(error ? null : new Set((data as string[] | null) ?? [])))
   }, [schools, plan.id])
+  // 22/12: mặc định chỉ hiện trường đã có gói đào tạo của đợt (bỏ tick để thấy mọi trường, vẫn hỏi lại khi gán trường chưa có gói)
+  const [noPkg, setNoPkg] = useState<Set<string> | null>(null)
+  const [onlyPkg, setOnlyPkg] = useState(true)
+  const pkgOn = onlyPkg && !!noPkg && (schools?.length ?? 0) > noPkg.size
   const reg = useRegionFilter(schools ?? [])
   const fold = (x: string) => norm(x).toLowerCase(), fq = fold(q.trim())
-  const match = reg.shown.filter(s => !taken.has(s.id) && (!fq || fold(`${s.name} ${s.parent ?? ''}`).includes(fq)))
+  const match = reg.shown.filter(s => !taken.has(s.id) && (!pkgOn || !noPkg!.has(s.id)) && (!fq || fold(`${s.name} ${s.parent ?? ''}`).includes(fq)))
   const shown = match.filter(s => !out.has(s.id)), outShown = match.filter(s => out.has(s.id))
   async function save() {
     setBusy(true); setErr('')
@@ -919,6 +924,7 @@ function AssignSchools({ plan, taken, onBack, onDone }: { plan: TPlan; taken: Se
           {reg.select}
           <input type="search" placeholder="Tìm trường, đơn vị quản lý…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm trường" />
           <input type="number" min={0} value={quota} onChange={e => setQuota(e.target.value)} placeholder="Chỉ tiêu GV mỗi trường" title="Để trống = không giới hạn" style={{ width: 190 }} aria-label="Chỉ tiêu mỗi trường" />
+          {noPkg && (schools?.length ?? 0) > noPkg.size && <label className="chk"><input type="checkbox" checked={onlyPkg} onChange={e => setOnlyPkg(e.target.checked)} /> Chỉ trường có gói của đợt</label>}
         </div>
         <div className="tools"><button type="button" onClick={() => setSel(new Set(shown.map(s => s.id)))} disabled={!shown.length}>Chọn tất cả ({shown.length})</button>
           <button type="button" onClick={() => setSel(new Set())} disabled={!sel.size}>Bỏ chọn</button></div>

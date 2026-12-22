@@ -161,7 +161,7 @@ function RegisterView({ r, onBack, onDone }: { r: Row; onBack: () => void; onDon
     {chk && !chk.errors.length && full.length > 0 && <div className="panel pdcard tlstack" role="alert"><b>{full.join('. ')}</b>
       <span className="sub">{r.reg_status === 'waitlist' ? `Bạn đang ở danh sách chờ${r.wait_pos ? `, thứ ${r.wait_pos}` : ''}.` : 'Bạn vẫn có thể gửi đăng ký chờ.'} Khi có người huỷ hoặc không được nhận, đơn vị tổ chức nhận người trong danh sách chờ theo thứ tự và bạn sẽ nhận thông báo.</span></div>}
     <section className="panel pdcard tlstack">
-      <div className="bar flat"><h3>Nội dung muốn bồi dưỡng</h3>
+      <div className="bar flat"><h3>Nội dung muốn đào tạo</h3>
         <small className="sub">{learn.length}/{units?.length ?? 0} nội dung · {num(hours)} giờ{exempt.length ? ` · đề nghị miễn ${exempt.length}` : ''}</small></div>
       {!units ? <p className="sub">Đang tải…</p> : <div className="tpunittree">
         {groups.map(([g, us]) => <fieldset key={g}>
@@ -179,7 +179,7 @@ function RegisterView({ r, onBack, onDone }: { r: Row; onBack: () => void; onDon
       {chk && chk.warnings.length > 0 && <div className="tlstack"><b>Lưu ý trùng lịch</b>
         {chk.warnings.map((w, k) => <small key={k} className="warnline">{w}</small>)}
         <small className="sub">Vẫn gửi được; trường sẽ thấy các lưu ý này khi xét.</small></div>}
-      <label className="field"><span>Ghi chú cho trường</span><textarea rows={2} maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Em muốn bồi dưỡng phần Robotics để dạy CLB" /></label>
+      <label className="field"><span>Ghi chú cho trường</span><textarea rows={2} maxLength={500} value={note} onChange={e => setNote(e.target.value)} placeholder="VD: Em muốn học phần Robotics để dạy CLB" /></label>
     </section>
   </ElView>
 }

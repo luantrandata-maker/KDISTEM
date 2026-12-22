@@ -138,4 +138,4 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 **Trước khi nhiều trường dùng thật**
 - [ ] Kiểm tra đã cài máy chủ thư riêng (SMTP) ở Supabase chưa: máy chủ thư mặc định chỉ gửi vài thư mỗi giờ (README, *Cấu hình Supabase cho đăng nhập và lời mời*).
 
-- **Đổi chữ PH2** (21/12): cấp 3 của gói đào tạo (Gói › Mô-đun › …) ghi **Nội dung**, không ghi "Bài học" (bảng, cột, tab Học liệu đào tạo › Nội dung). Chữ cho giáo viên dùng **bồi dưỡng** thay cho "học": tab Đào tạo của tôi › Bồi dưỡng, Lịch bồi dưỡng; Đang bồi dưỡng, Tiếp tục / Bắt đầu. Mã trong code (`lessons`, `units`) giữ nguyên.
+- **Đổi chữ PH2** (21/12): cấp 3 của gói đào tạo (Gói › Mô-đun › …) ghi **Nội dung**, không ghi "Bài học" (bảng, cột, tab Học liệu đào tạo › Nội dung). Chữ cho giáo viên dùng **đào tạo** thay cho "học" (22/12, không dùng "bồi dưỡng"): tab Đào tạo của tôi › Khoá đào tạo, Lịch đào tạo; Đang đào tạo, Tiếp tục / Bắt đầu. Mã trong code (`lessons`, `units`) giữ nguyên.

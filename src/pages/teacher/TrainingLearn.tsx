@@ -36,7 +36,7 @@ type Gate = { mode: 'self' | 'trainer'; open: boolean; closes_at: string | null 
 type Gates = Record<string, Gate>
 function GateNote({ g }: { g: Gate }) {
   return g.open ? <small className="tlok"><b>Giảng viên đã mở đề</b>{g.closes_at ? `, đóng lúc ${fmtTime(g.closes_at)}` : ''}.</small>
-    : <small className="sub">Bài này do giảng viên mở đề trong hoặc sau buổi bồi dưỡng. Chờ giảng viên mở đề rồi vào làm.</small>
+    : <small className="sub">Bài này do giảng viên mở đề trong hoặc sau buổi đào tạo. Chờ giảng viên mở đề rồi vào làm.</small>
 }
 type Metrics = { total: number | null; grade: string; suggest: 'pass' | 'fail'; scores: Record<'att' | 'tests' | 'final' | 'product', number | null>; weights: Record<'att' | 'tests' | 'final' | 'product', number> }
 type Finals = { finals: Final[]; metrics: Metrics; frame: { grades?: { label: string; min: number }[] } }
@@ -73,7 +73,7 @@ export function TeacherTrainingLearn({ teacherId }: TProps) {
   const done = rows.filter(r => r.units > 0 && r.done >= r.units).length
   return <>
     <StatCards items={[
-      { icon: 'book', value: rows.length, label: 'Khoá đang tham gia' }, { icon: 'clock', value: rows.length - done, label: 'Đang bồi dưỡng' },
+      { icon: 'book', value: rows.length, label: 'Khoá đang tham gia' }, { icon: 'clock', value: rows.length - done, label: 'Đang đào tạo' },
       { icon: 'check', tone: 'good', value: done, label: 'Đã xong nội dung' },
       { icon: 'upload', tone: rows.some(r => r.need_product && r.product_status !== 'accepted') ? 'warn' : '', value: rows.filter(r => r.need_product && r.product_status !== 'accepted').length, label: 'Sản phẩm cần nộp / sửa' },
     ]} />
@@ -237,7 +237,7 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
   const now = Date.now()
   return <section className="panel pdcard tlstack">
     <div className="bar flat"><div><small className="sub">{u.subject} · Nội dung {u.ord}</small><h3>{u.title}</h3></div>
-      {u.done ? <span className="pill active">Đã hoàn thành</span> : <span className="pill maintenance">Đang bồi dưỡng</span>}</div>
+      {u.done ? <span className="pill active">Đã hoàn thành</span> : <span className="pill maintenance">Đang đào tạo</span>}</div>
     {(body.goal || body.text || body.reqs?.length) && <dl className="tpkv">
       {body.goal && <><dt>Mục tiêu</dt><dd className="prewrap">{body.goal}</dd></>}
       {body.text && <><dt>Nội dung</dt><dd className="prewrap">{body.text}</dd></>}
@@ -256,7 +256,7 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
       </li>)}</ul>
     </div>}
 
-    {!!u.sessions.length && <div><b>Buổi bồi dưỡng / lớp trực tuyến</b>
+    {!!u.sessions.length && <div><b>Buổi đào tạo / lớp trực tuyến</b>
       <ul className="tlitems">{u.sessions.map(s => {
         const live = now >= new Date(s.starts_at).getTime() - OPEN_MS && now <= new Date(s.ends_at).getTime() + OPEN_MS && !s.closed
         return <li key={s.id}>

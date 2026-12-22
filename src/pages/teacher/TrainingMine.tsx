@@ -91,7 +91,7 @@ function MinePlan({ row, teacherId, onBack, onCert }: { row: Row; teacherId: str
     {!mods ? <p className="sub">Đang tải…</p> : <DataTable<(typeof mods)[number]> id="teacher-training-mine-mods" fitCols simple noFoot className="ttwrap" rows={mods} rowKey={m => m.id} noun="mô-đun"
       empty="Đợt chưa có mô-đun." cols={[
         { key: 'n', label: 'Mô-đun', fixed: true, w: '40%', text: m => m.title, cell: m => <b>{m.title}</b> },
-        { key: 'h', label: 'Giờ đã bồi dưỡng / giờ mô-đun', text: m => String(m.res?.hours ?? ''), cell: m => `${num(m.res?.hours)} / ${num(m.total)}` },
+        { key: 'h', label: 'Giờ đã đào tạo / giờ mô-đun', text: m => String(m.res?.hours ?? ''), cell: m => `${num(m.res?.hours)} / ${num(m.total)}` },
         { key: 's', label: 'Điểm', text: m => String(m.res?.score ?? ''), cell: m => num(m.res?.score) },
         { key: 'r', label: 'Kết quả', text: m => m.res?.passed == null ? 'Chưa có' : m.res.passed ? 'Đạt' : 'Chưa đạt',
           cell: m => m.res?.passed == null ? '—' : <span className={'pill ' + (m.res.passed ? 'good' : 'bad')}>{m.res.passed ? 'Đạt' : 'Chưa đạt'}</span> },

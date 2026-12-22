@@ -537,8 +537,9 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
   // Cây Tỉnh / Sở → Trường (chỉ khi xem nhiều trường): đếm theo các bộ lọc khác, bấm để lọc tiếp
   const useTree = profile && !orgId
   const onodes = useTree ? groupNodes(matched0, t => [provOf(t.org_id)?.id ?? '', t.org_id], { none: 'Khác',
-    label1: k => provOf(matched0.find(t => provOf(t.org_id)?.id === k)?.org_id ?? '')?.name ?? k,
-    label2: k => matched0.find(t => t.org_id === k)?.organizations?.name ?? '…', sort2: k => matched0.find(t => t.org_id === k)?.organizations?.name ?? k }) : []
+    // 22/12: cây hẹp, bỏ chữ "Tỉnh / Thành phố", "Trường" ở đầu tên (tiêu đề cây đã ghi)
+    label1: k => (provOf(matched0.find(t => provOf(t.org_id)?.id === k)?.org_id ?? '')?.name ?? k).replace(/^(Tỉnh|Thành phố)\s+/, ''),
+    label2: k => (matched0.find(t => t.org_id === k)?.organizations?.name ?? '…').replace(/^Trường\s+/, ''), sort2: k => matched0.find(t => t.org_id === k)?.organizations?.name ?? k }) : []
   const ocur = osel === 'all' || onodes.some(n => 'a:' + n.key === osel || n.kids?.some(c => `b:${n.key}|${c.key}` === osel)) ? osel : 'all'
   const matched = useTree ? matched0.filter(t => inGroup(ocur, provOf(t.org_id)?.id ?? '', t.org_id)) : matched0
   // Thẻ tổng số: tính trên nhà giáo khớp bộ lọc; bấm thẻ để lọc thêm danh sách, bấm lại để bỏ
@@ -575,7 +576,7 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
   // Hồ sơ năng lực: bảng dạng mới (phân hệ 2) — bấm dòng mở hồ sơ, bộ lọc nhiều lựa chọn của trang nằm trên thanh công cụ bảng
   if (profile) return <>{cards}{msg && <p className={msg[1] ? 'msg' : 'sub'}><b>{msg[0]}</b></p>}
     <DataTable id="hs-nang-luc" noun="nhà giáo" rows={shownT} rowKey={t => t.id} onRow={t => { setMsg(null); setSel(t.id) }}
-      aside={useTree && matched0.length ? <GroupTree nodes={onodes} total={matched0.length} sel={ocur} onSel={setOsel} label="Lọc theo Tỉnh / Sở và trường" /> : undefined}
+      aside={useTree && matched0.length ? <GroupTree nodes={onodes} total={matched0.length} sel={ocur} onSel={setOsel} label="Tỉnh, thành phố › Trường" /> : undefined}
       left={<><input style={{ width: 240 }} placeholder="Tìm tên, email, trường, môn…" value={tq} onChange={e => setTq(e.target.value)} aria-label="Tìm nhà giáo" />
         <MultiFilters defs={filterDefs} f={mf} count={`${shownAll.length}/${teachers.length} GV${shownAll.length > CAP ? ` · hiện ${CAP} đầu` : ''}`} /></>}
       right={<button type="button" onClick={excel} disabled={!teachers.length}>Xuất Excel</button>}

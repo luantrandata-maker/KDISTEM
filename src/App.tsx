@@ -321,7 +321,7 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
   // 22/12: trang cũ về chứng nhận / kết quả thành tab, để bỏ khỏi LEGACY_PAGES
-  'Chứng chỉ ngoài': ['Đánh giá năng lực nhà giáo', 'Chứng nhận'], 'Chứng chỉ': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
+  'Chứng chỉ ngoài': ['Đánh giá năng lực nhà giáo', 'Chứng nhận'], 'Chứng chỉ': ['Kế hoạch & lịch đào tạo', 'Chứng nhận'], 'Chứng chỉ đào tạo': ['Kế hoạch & lịch đào tạo', 'Chứng nhận'], 'Đánh giá kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   // 22/12: Khung năng lực nhà giáo chuyển sang Chương trình đào tạo (KDI soạn gói cạnh khung)
   'Danh mục năng lực': ['Chương trình đào tạo', 'Khung năng lực', 'Tiêu chí'], 'Khung năng lực nhà giáo': ['Chương trình đào tạo', 'Khung năng lực'],
 }
@@ -331,7 +331,7 @@ const ORG_TAB: Record<string, [string, string, string?]> = {
   'Giám sát Đào tạo GV': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Kế hoạch đào tạo', 'Lịch đào tạo'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch đào tạo', 'Giáo viên tham gia'],
   'Trường áp dụng đào tạo': ['Chương trình đào tạo', 'Trường áp dụng'],
-  'Chứng chỉ': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'],
+  'Chứng chỉ': ['Kế hoạch đào tạo', 'Chứng nhận'], 'Chứng chỉ đào tạo': ['Kế hoạch đào tạo', 'Chứng nhận'], 'Đánh giá kết quả đào tạo': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'],
 }
 /** Cổng Giáo viên (19/12): trang đào tạo cũ nay là tab của Đào tạo của tôi */
 const TEACHER_TAB: Record<string, [string, string, string?]> = {
@@ -445,9 +445,9 @@ const SCHOOL: PageMap = {
   'Hồ sơ Trường học': SchoolProfile,
   // PH2 · G4 mục 4: gói đào tạo của KDI, chỉ xem (thay màn chương trình cũ)
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} view="school" tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,
-  // Tổ chức đào tạo (chốt 18/12, khoá cũ "Kế hoạch đào tạo"): Đợt · Lịch · Giáo viên tham gia · Đánh giá và kết quả (Chứng nhận mở bằng nút); bỏ Lớp học ảo (buổi trực tuyến có ở Lịch)
+  // Tổ chức đào tạo (chốt 18/12, khoá cũ "Kế hoạch đào tạo"): Đợt · Lịch · Giáo viên tham gia · Đánh giá và kết quả · Chứng nhận (tab riêng, chốt 22/12); bỏ Lớp học ảo (buổi trực tuyến có ở Lịch)
   'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage], ['Giáo viên tham gia', SchoolParticipantsPage],
-    ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])]]} />,
+    ['Đánh giá và kết quả', TrainingResultsPage], ['Chứng nhận', TrainingCertificatesPage]]} />,
   'Lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Lịch đào tạo', TrainingCalendarPage]]} />,
   // Học liệu đào tạo của trường (chốt 18/12): một tab Bài học, chỉ xem bài của gói đào tạo trường đang dùng
   'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Nội dung', SchoolTrainingLessons]]} />,
@@ -628,9 +628,10 @@ const PLATFORM: PageMap = {
     ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage], ['Khung năng lực', TeacherFrameworkOne]]} />,
   // Như Học liệu PH1 (chốt 18/12): Bài học (danh sách bài, cây Gói › Mô-đun, 5 phần) · Đề kiểm tra · Ngân hàng câu hỏi. Đề luyện cho GV, khuôn học liệu 27/10: bỏ khỏi giao diện
   'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Nội dung', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,
-  // Khoá cũ "Kế hoạch & lịch đào tạo", hiện tên Tổ chức đào tạo. Giảng viên: nút cạnh "+ Lập đợt". Chứng nhận, Mẫu chứng nhận: nút ở tab Đánh giá và kết quả
+  // Khoá cũ "Kế hoạch & lịch đào tạo", hiện tên Tổ chức đào tạo. Giảng viên: nút cạnh "+ Lập đợt". 22/12: Chứng nhận là tab riêng, Mẫu chứng nhận là nút ở tab đó
   'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', side(PH1_TABS.plans, [['Giảng viên', PH1_TABS.trainers]])], ['Lịch đào tạo', PH1_TABS.cal],
-    ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]])]]} />,
+    ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', TrainingResultsPage],
+    ['Chứng nhận', side(TrainingCertificatesPage, [['Mẫu chứng nhận', CertTemplatesPage]])]]} />,
   // Giám sát (trùng Tổng hợp + Giáo viên tham gia) và Dự tính GV (137, chương trình giáo dục kiểu cũ): bỏ khỏi giao diện 18/12
   'Tổng quan đào tạo': ph2Overview('kdi'),
   'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', allOrgs(TrainingReportPage)], ['Đáp ứng chương trình', PlatformReadiness], ['Kết quả bài kiểm tra', TrainingExamStats], ['Theo năng lực', TrainingCompetencyReport]]} />,

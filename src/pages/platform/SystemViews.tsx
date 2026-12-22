@@ -600,7 +600,7 @@ export const CERTIFICATES: Spec = {
   table: 'certificates', order: 'issued_on', asc: false,
   select: 'id, org_id, code, issued_on, teacher_id, teachers(full_name, subject), training_plans(name)',
   cols: [
-    { label: 'Số chứng chỉ', get: r => <b>{r.code}</b>, text: r => r.code },
+    { label: 'Số chứng nhận', get: r => <b>{r.code}</b>, text: r => r.code },
     { label: 'Giáo viên', get: r => <>{r.teachers?.full_name}<br /><small>{r.teachers?.subject}</small></>, text: r => r.teachers?.full_name },
     { label: 'Khoá đào tạo', get: r => r.training_plans?.name ?? '', wrap: true },
     { label: 'Ngày cấp', get: r => fmtDate(r.issued_on) },
@@ -609,7 +609,7 @@ export const CERTIFICATES: Spec = {
     { label: 'Giáo viên được cấp', get: rs => new Set(rs.map(r => r.teacher_id)).size },
     { label: 'Cấp trong 30 ngày', get: rs => rs.filter(r => r.issued_on && Date.now() - +new Date(r.issued_on) < 30 * 864e5).length },
   ],
-  search: r => `${r.code} ${r.teachers?.full_name ?? ''} ${r.training_plans?.name ?? ''}`, searchHint: 'Số chứng chỉ, giáo viên, khoá…', noun: 'Chứng chỉ', file: 'chung-chi-tap-huan-toan-he-thong', empty: 'Chưa cấp chứng chỉ nào.',
+  search: r => `${r.code} ${r.teachers?.full_name ?? ''} ${r.training_plans?.name ?? ''}`, searchHint: 'Số chứng nhận, giáo viên, khoá…', noun: 'Chứng nhận', file: 'chung-chi-tap-huan-toan-he-thong', empty: 'Chưa cấp chứng nhận nào.',
 }
 
 // ---------- Trang cho từng mục menu ----------

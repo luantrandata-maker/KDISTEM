@@ -405,14 +405,14 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     if (s === 'published' && sched.dirty) await saveSched()
     if (await run(supabase.from('training_plans').update({ pub_status: s }).eq('id', p!.id), ok)) onMsg([ok, false])
   }
-  // Kết thúc kế hoạch (118): chốt điểm danh các buổi, đóng đăng ký, báo GV; kết quả và chứng chỉ vẫn làm tiếp ở bước 5
+  // Kết thúc kế hoạch (118): chốt điểm danh các buổi, đóng đăng ký, báo GV; kết quả và chứng nhận vẫn làm tiếp ở bước 5
   async function closePlan() {
-    const note = prompt('Kết thúc đợt đào tạo?\n\nHệ thống chốt điểm danh tất cả buổi (chưa điểm danh = vắng), đóng đăng ký, không ghi danh thêm và báo cho nhà giáo có tên. Kết quả, chứng chỉ vẫn làm tiếp ở thẻ Kết quả & chứng chỉ. Mở lại được nếu cần.\n\nGhi chú (không bắt buộc):', '')
+    const note = prompt('Kết thúc đợt đào tạo?\n\nHệ thống chốt điểm danh tất cả buổi (chưa điểm danh = vắng), đóng đăng ký, không ghi danh thêm và báo cho nhà giáo có tên. Kết quả, chứng nhận vẫn làm tiếp ở thẻ Kết quả & chứng nhận. Mở lại được nếu cần.\n\nGhi chú (không bắt buộc):', '')
     if (note === null) return
     const { data, error } = await supabase.rpc('training_plan_close', { p_plan: p!.id, p_note: note.trim() || null })
     if (error) { setMsg([errText(error.message), true]); return }
     const r = data as { enrolled: number; passed: number; failed: number; pending: number }
-    setMsg([`Đã kết thúc đợt: ${r.enrolled} nhà giáo · ${r.passed} Đạt · ${r.failed} Chưa đạt · ${r.pending} chưa kết luận. Mở thẻ Kết quả & chứng chỉ để kết luận và cấp chứng chỉ.`, false])
+    setMsg([`Đã kết thúc đợt: ${r.enrolled} nhà giáo · ${r.passed} Đạt · ${r.failed} Chưa đạt · ${r.pending} chưa kết luận. Mở tab Đánh giá và kết quả để kết luận và cấp chứng nhận.`, false])
     setTab('results'); load()
   }
   async function reopenPlan() {

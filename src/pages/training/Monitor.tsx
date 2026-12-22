@@ -187,7 +187,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
       { key: 'y', label: 'Năm học' }, { key: 's', label: 'Bắt đầu' }, { key: 'e', label: 'Kết thúc' }, { key: 'o', label: 'Trường', width: 28 }, { key: 'ph', label: 'Phòng / đơn vị quản lý', width: 24 },
       { key: 'tn', label: 'Tỉnh', width: 16 }, { key: 'st', label: 'Danh sách' }, { key: 'q', label: 'Chỉ tiêu' }, { key: 'n', label: 'Đã chọn GV' }, { key: 'ss', label: 'Buổi đã chốt / tổng' },
       { key: 'a', label: 'Chuyên cần %' }, { key: 'la', label: 'GV vắng nhiều' }, { key: 'on', label: 'Hoàn thành học trực tuyến' }, { key: 'ps', label: 'Đạt' }, { key: 'fl', label: 'Chưa đạt' },
-      { key: 'cr', label: 'Chứng chỉ' }, { key: 'w', label: 'Cảnh báo', width: 50 }],
+      { key: 'cr', label: 'Chứng nhận' }, { key: 'w', label: 'Cảnh báo', width: 50 }],
       shown.map(r => [r.plan_code, r.plan_name, r.plan_org, r.year_name, vnDate(r.starts_on), vnDate(r.ends_on), r.org_name, anc(r.org_id).unit?.name ?? '', anc(r.org_id).prov?.name ?? '',
         ORG_ST[r.org_status]?.[0] ?? r.org_status, r.quota ?? '', r.enrolled, `${r.sessions_closed}/${r.sessions}`, r.att_pct ?? '', r.low_att, r.online_done, r.passed, r.failed, r.certs,
         alertsOf(r).map(a => a.text).join('; ')]), 'Giám sát')
@@ -203,7 +203,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
     { key: 'l', label: 'Danh sách GV', text: s => s.rows.some(r => r.org_status === 'assigned' || r.org_status === 'returned') ? 'Chưa chốt' : 'Đã chốt', cell: listCell },
     { key: 'a', label: 'Chuyên cần', text: s => String(s.att ?? ''), cell: s => <span title={s.low_att ? `${s.low_att} GV vắng nhiều` : undefined} className={s.low_att ? 'warnline' : undefined}>{s.att == null ? '—' : `${s.att}%`}</span> },
     { key: 'ps', label: 'Đạt', text: s => String(s.passed), cell: s => `${s.passed} (${pct(s.passed, s.enrolled)}%)` },
-    { key: 'c', label: 'Chứng chỉ', text: s => String(s.certs), cell: s => s.certs },
+    { key: 'c', label: 'Chứng nhận', text: s => String(s.certs), cell: s => s.certs },
     { key: 'fb', label: 'Hài lòng', text: s => fbText(fbOf(s.rows)), cell: s => fbText(fbOf(s.rows)) },
     { key: 'w', label: 'Cảnh báo', text: s => String(s.alerts.length), cell: s => <AlertCounts alerts={s.alerts} /> },
   ]
@@ -214,7 +214,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
     { key: 'q', label: 'GV / chỉ tiêu', text: g => String(agg(g.list).e), cell: g => { const a = agg(g.list); return <span className="nowrap"><Bar v={pct(a.e, a.qq)} warnBelow={100} /> {a.e}/{a.qq}</span> } },
     { key: 'a', label: 'Chuyên cần', text: g => String(agg(g.list).att ?? ''), cell: g => { const a = agg(g.list); return a.att == null ? '—' : `${a.att}%` } },
     { key: 'ps', label: 'Đạt', text: g => String(agg(g.list).p), cell: g => { const a = agg(g.list); return `${a.p} (${pct(a.p, a.e)}%)` } },
-    { key: 'c', label: 'Chứng chỉ', text: g => String(agg(g.list).c), cell: g => agg(g.list).c },
+    { key: 'c', label: 'Chứng nhận', text: g => String(agg(g.list).c), cell: g => agg(g.list).c },
     { key: 'fb', label: 'Hài lòng', text: g => fbText(fbOf(g.list.flatMap(x => x.rows))), cell: g => fbText(fbOf(g.list.flatMap(x => x.rows))) },
     { key: 'w', label: 'Cảnh báo', text: g => String(agg(g.list).al.length), cell: g => <AlertCounts alerts={agg(g.list).al} /> },
   ]
@@ -227,7 +227,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
     { key: 'a', label: 'Chuyên cần', text: r => String(r.att_pct ?? ''), cell: r => <span title={r.low_att ? `${r.low_att} GV vắng nhiều` : undefined} className={r.low_att ? 'warnline' : undefined}>{r.att_pct == null ? '—' : `${num(r.att_pct)}%`}</span> },
     { key: 'on', label: 'Học trực tuyến', off: true, text: r => String(r.online_done), cell: r => `${r.online_done}/${r.enrolled}` },
     { key: 'kq', label: 'Kết quả', text: r => String(r.passed), cell: r => <span title={r.not_ready ? `${r.not_ready} GV chưa đủ ĐK, sắp kết thúc` : undefined}>{r.passed} Đạt{r.failed > 0 ? ` · ${r.failed} chưa đạt` : ''}</span> },
-    { key: 'c', label: 'Chứng chỉ', text: r => String(r.certs), cell: r => r.certs },
+    { key: 'c', label: 'Chứng nhận', text: r => String(r.certs), cell: r => r.certs },
     { key: 'fb', label: 'Hài lòng', text: r => fbText(fbOf([r])), cell: r => fbText(fbOf([r])) },
   ]
   const viewSeg = multi ? <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{VIEWS.map(([k, l]) =>
@@ -239,7 +239,7 @@ export function TrainingMonitorHub({ work = false, manage = false }: { work?: bo
       { icon: 'clipboard', value: rows ? new Set(shown.map(r => r.plan_id)).size : '…', label: 'Đợt đang theo dõi', sub: `${shown.length} lượt giao · ${schools.length} trường` },
       { icon: 'users', tone: pct(sum('enrolled'), quota) >= 90 ? 'good' : 'warn', value: `${sum('enrolled')}${quota ? `/${quota}` : ''}`, label: 'GV đã chọn / chỉ tiêu', sub: `${full}/${schools.length} trường đủ chỉ tiêu` },
       { k: 'todo', icon: 'edit', tone: nSt('assigned', 'returned') ? 'warn' : 'good', value: nSt('assigned', 'returned'), label: `Lượt chưa chốt danh sách · ${nSt('returned')} bị trả lại`, sub: `${nSt('approved', 'submitted')} đã chốt` },
-      { icon: 'checkCircle', tone: 'good', value: sum('passed'), label: `GV Đạt · ${pct(sum('passed'), sum('enrolled'))}% · ${sum('certs')} chứng chỉ`, sub: `Chuyên cần ${attAvg == null ? '—' : `${attAvg}%`} · ${sum('low_att')} GV vắng nhiều` },
+      { icon: 'checkCircle', tone: 'good', value: sum('passed'), label: `GV Đạt · ${pct(sum('passed'), sum('enrolled'))}% · ${sum('certs')} chứng nhận`, sub: `Chuyên cần ${attAvg == null ? '—' : `${attAvg}%`} · ${sum('low_att')} GV vắng nhiều` },
     ]} />
     {err && <p className="msg" role="alert">{err}</p>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
@@ -314,7 +314,7 @@ function SchoolDetail({ s, year, fb, onClose, work, manage, onWork, onReview }: 
       { icon: 'users', value: `${s.enrolled}/${s.quota}`, label: 'GV đã chọn / chỉ tiêu' },
       { icon: 'calendar', tone: s.low_att ? 'warn' : '', value: s.att == null ? '—' : `${s.att}%`, label: 'Chuyên cần', sub: `${s.low_att} GV vắng nhiều` },
       { icon: 'checkCircle', tone: 'good', value: s.passed, label: `GV Đạt · ${pct(s.passed, s.enrolled)}%` },
-      { icon: 'award', tone: 'good', value: s.certs, label: 'Chứng chỉ đã cấp' },
+      { icon: 'award', tone: 'good', value: s.certs, label: 'Chứng nhận đã cấp' },
     ]} />
     {s.alerts.length > 0 && <section className="monalerts" style={{ marginTop: 14 }}>
       <div className="monhead"><h3 style={{ margin: 0 }}>Cảnh báo ({s.alerts.length})</h3><AlertCounts alerts={s.alerts} />
@@ -337,7 +337,7 @@ function SchoolDetail({ s, year, fb, onClose, work, manage, onWork, onReview }: 
         { key: 'q', label: 'GV / chỉ tiêu', text: r => String(r.enrolled), cell: r => r.quota != null ? `${r.enrolled}/${r.quota}` : r.enrolled },
         { key: 'a', label: 'Chuyên cần', text: r => String(r.att_pct ?? ''), cell: r => <span className={r.low_att ? 'warnline' : undefined} title={r.low_att ? `${r.low_att} GV vắng nhiều` : undefined}>{r.att_pct == null ? '—' : `${num(r.att_pct)}%`}</span> },
         { key: 'k', label: 'Kết quả', text: r => String(r.passed), cell: r => `${r.passed} Đạt${r.failed ? ` · ${r.failed} chưa đạt` : ''}` },
-        { key: 'c', label: 'Chứng chỉ', text: r => String(r.certs), cell: r => r.certs },
+        { key: 'c', label: 'Chứng nhận', text: r => String(r.certs), cell: r => r.certs },
         { key: 'fb', label: 'Hài lòng', text: r => '', cell: r => { const a = fbOf(r); return a.n ? `${score(a.overall)}★ · ${a.n}/${a.enrolled}` : '—' } },
       ]} />
     {cm && <section className="panel" style={{ marginTop: 10, display: 'grid', gap: 8 }}>
@@ -347,7 +347,7 @@ function SchoolDetail({ s, year, fb, onClose, work, manage, onWork, onReview }: 
   </Drawer>
 }
 
-// Từng nhà giáo của trường: chuyên cần, bài học, bài kiểm tra, sản phẩm, kết quả, chứng chỉ (113)
+// Từng nhà giáo của trường: chuyên cần, bài học, bài kiểm tra, sản phẩm, kết quả, chứng nhận (113)
 type Metrics = { sessions: number; present: number; excused: number; att_pct: number | null; att_req: number; units: number; done: number
   tests: number; tests_passed: number; need_product: boolean; product_status: string | null
   ok_att: boolean; ok_tests: boolean; ok_units: boolean; ok_product: boolean; suggest: 'pass' | 'fail' }
@@ -382,7 +382,7 @@ function SchoolTeachers({ orgId, year }: { orgId: string; year: string }) {
         { key: 't', label: 'Kiểm tra', text: r => String(r.metrics.tests_passed), cell: r => { const m = r.metrics
           return <span className={m.ok_tests ? undefined : 'warnline'} title={m.need_product ? `Sản phẩm: ${m.product_status ? PROD[m.product_status] ?? m.product_status : 'chưa nộp'}` : undefined}>{m.tests ? `${m.tests_passed}/${m.tests}` : '—'}</span> } },
         { key: 'k', label: 'Kết quả', text: r => r.result ?? r.metrics.suggest, cell: r => { const m = r.metrics
-          return r.result === 'pass' ? <span className="pill good">Đạt{r.cert ? ' · có chứng chỉ' : ''}</span> : r.result === 'fail' ? <span className="pill bad">Chưa đạt</span>
+          return r.result === 'pass' ? <span className="pill good">Đạt{r.cert ? ' · có chứng nhận' : ''}</span> : r.result === 'fail' ? <span className="pill bad">Chưa đạt</span>
             : m.suggest === 'pass' ? <span className="pill good">Đủ điều kiện</span> : <span className="warnline" title={`Thiếu: ${missing(m)}`}>Thiếu: {missing(m)}</span> } },
       ]} />}
   </>

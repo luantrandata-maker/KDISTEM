@@ -1,6 +1,6 @@
 // Phân hệ 1 — Đánh giá kết quả đào tạo (087). Mỗi kế hoạch một bảng kết quả, mỗi nhà giáo một dòng.
 // Hệ thống tự tính chuyên cần, bài kiểm tra, tiến độ học, sản phẩm và gợi ý Đạt / Chưa đạt theo điều kiện của chương trình;
-// đơn vị lập kế hoạch chấm sản phẩm, kết luận, cho thi lại. Đạt thì có chứng chỉ chờ duyệt ở mục Chứng chỉ đào tạo.
+// đơn vị lập kế hoạch chấm sản phẩm, kết luận, cho thi lại. Đạt thì có chứng nhận chờ duyệt ở mục Chứng nhận đào tạo.
 import { useOrgFilter } from '../../components/OrgFilters'
 import { useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -91,7 +91,7 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
     { key: 'pass', label: 'Đạt', cell: p => { const c = cOf(p); return <><b className="tlok">{c.pass}</b>{c.n ? ` · ${Math.round(c.pass * 100 / c.n)}%` : ''}</> } },
     { key: 'fail', label: 'Chưa đạt', cell: p => cOf(p).fail || '—' },
     { key: 'wait', label: 'Chờ kết luận', cell: p => { const c = cOf(p), w = Math.max(0, c.n - c.pass - c.fail); return w ? <span className="pill warn">{w} chờ</span> : '—' } },
-    { key: 'cert', label: 'Chứng chỉ đã cấp', cell: p => cOf(p).cert },
+    { key: 'cert', label: 'Chứng nhận đã cấp', cell: p => cOf(p).cert },
   ]
   const table = (rows: TPlanRow[], empty: string, left?: ReactNode, right?: ReactNode, tree?: (shown: TPlanRow[], all: TPlanRow[]) => TreeOut<TPlanRow>) =>
     <DataTable id="training-results-plans" fit rows={rows} rowKey={p => p.id} cols={resCols} empty={empty} left={left} right={right} tree={tree} onRow={p => setOpen(p.id)} noun="đợt" />
@@ -100,7 +100,7 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
       { icon: 'layers', value: plans ? list.length : '…', label: 'Đợt đã ban hành' },
       { icon: 'users', value: tot.n, label: 'Lượt nhà giáo ghi danh' },
       { icon: 'checkCircle', tone: 'good', value: tot.pass, label: 'Đạt', sub: `${tot.n ? Math.round(tot.pass * 100 / tot.n) : 0}% · ${Math.max(0, tot.n - tot.pass - tot.fail)} chờ kết luận` },
-      { icon: 'award', tone: 'good', value: tot.cert, label: 'Chứng chỉ đã cấp' },
+      { icon: 'award', tone: 'good', value: tot.cert, label: 'Chứng nhận đã cấp' },
     ]} />
     {err && <p className="msg">{err}</p>}
     {!plans ? <p className="sub">Đang tải…</p> : tab === 'tree'
@@ -174,11 +174,11 @@ export function ResultDetail({ plan, r, can, onBack, onDone, back = 'Đánh giá
       <label className="field"><span>Lý do / ghi chú (bắt buộc khi Chưa đạt{m.suggest !== 'pass' ? ', hoặc khi Đạt dù chưa đủ điều kiện' : ''})</span><textarea rows={2} value={reason} onChange={e => setReason(e.target.value)}
         placeholder={m.suggest === 'pass' ? 'Không bắt buộc khi Đạt' : 'VD: vắng 3 buổi, chưa nộp sản phẩm…'} /></label>
       <div className="tools">
-        <button type="button" className="primary" disabled={busy} onClick={() => call('training_result_set', { ...base, p_result: 'pass', p_reason: reason }, `Đã kết luận Đạt cho ${r.teacher_name}. Chứng chỉ chờ duyệt cấp.`)}>Kết luận Đạt</button>
+        <button type="button" className="primary" disabled={busy} onClick={() => call('training_result_set', { ...base, p_result: 'pass', p_reason: reason }, `Đã kết luận Đạt cho ${r.teacher_name}. Chứng nhận chờ duyệt cấp.`)}>Kết luận Đạt</button>
         <button type="button" disabled={busy} onClick={() => call('training_result_set', { ...base, p_result: 'fail', p_reason: reason }, `Đã kết luận Chưa đạt cho ${r.teacher_name}.`)}>Chưa đạt</button>
         {r.result !== 'pending' && <button type="button" disabled={busy} onClick={() => call('training_result_set', { ...base, p_result: 'pending', p_reason: null }, 'Đã đưa về chờ kết luận.')}>Huỷ kết luận</button>}
       </div>
-      {r.result === 'pass' && r.cert_status === 'issued' && <small className="warnline">Đổi sang Chưa đạt hoặc huỷ kết luận sẽ thu hồi chứng chỉ {r.cert_code}.</small>}
+      {r.result === 'pass' && r.cert_status === 'issued' && <small className="warnline">Đổi sang Chưa đạt hoặc huỷ kết luận sẽ thu hồi chứng nhận {r.cert_code}.</small>}
       {r.result !== 'pass' && <div className="tools" style={{ alignItems: 'center' }}>
         <span>Cho học bù / thi lại: thêm</span>
         <select value={extra} onChange={e => setExtra(e.target.value)} aria-label="Số lượt thêm">{[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select>

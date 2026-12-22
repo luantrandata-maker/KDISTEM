@@ -150,7 +150,7 @@ function CourseView({ planId, onBack }: { planId: string; onBack: () => void }) 
     ]} />
     {c.result && c.result.result !== 'pending' && <p className={c.result.result === 'pass' ? 'sub tlok tlres' : 'warnline tlres'} role="status">
       <b>Kết quả: {c.result.result === 'pass' ? 'Đạt' : 'Chưa đạt'}</b>{c.result.reason ? ` · ${c.result.reason}` : ''}
-      {c.result.result === 'pass' && (c.cert?.status === 'issued' ? ` · Đã có chứng chỉ ${c.cert.code}, xem ở mục Chứng chỉ đào tạo.` : ' · Chứng chỉ đang chờ duyệt cấp.')}</p>}
+      {c.result.result === 'pass' && (c.cert?.status === 'issued' ? ` · Đã có chứng nhận ${c.cert.code}, xem ở tab Chứng chỉ của Đào tạo của tôi.` : ' · Chứng nhận đang chờ duyệt cấp.')}</p>}
     {c.result?.comment && <p className="sub">Nhận xét của giảng viên: {c.result.comment}{c.result.product_score != null ? ` · điểm sản phẩm ${num(c.result.product_score)}` : ''}</p>}
     {err && <p className="msg" role="alert">{err}</p>}
     <div className="tlgrid">

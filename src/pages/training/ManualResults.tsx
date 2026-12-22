@@ -204,12 +204,12 @@ export function ManualResults({ planId, planName, planMode, closed, can, orgs, e
   // ===== Chứng nhận =====
   const pend = certs.filter(c => c.status === 'pending')
   async function issue() {
-    if (!confirm(`Cấp chứng nhận theo mẫu cho ${pend.length} giáo viên Đạt? Hệ thống tự đánh số; giáo viên xem được ở mục Chứng chỉ của mình.`)) return
+    if (!confirm(`Cấp chứng nhận theo mẫu cho ${pend.length} giáo viên Đạt? Hệ thống tự đánh số; giáo viên xem được ở mục Chứng nhận của mình.`)) return
     setBusy(true)
     const { data, error } = await supabase.rpc('training_cert_issue', { p_ids: pend.map(c => c.id) })
     setBusy(false)
     if (error) return setMsg([error.message, true])
-    setMsg([`Đã cấp ${data} chứng nhận. In theo mẫu ở mục Chứng chỉ.`, false]); load()
+    setMsg([`Đã cấp ${data} chứng nhận. In theo mẫu ở mục Chứng nhận.`, false]); load()
   }
 
   // ===== Trường ghi số lượng =====

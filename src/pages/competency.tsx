@@ -8,7 +8,7 @@ import { downloadXlsx } from '../lib/sheet'
 import { schoolYear } from './department/Governance'
 import { ElView } from '../components/ElView'
 import { StatCards } from '../components/StatCards'
-// Chứng chỉ đào tạo của nhà giáo (tải khi mở hồ sơ)
+// Chứng nhận đào tạo của nhà giáo (tải khi mở hồ sơ)
 const TeacherCertList = lazy(() => import('./training/Certificates').then(m => ({ default: m.TeacherCertList })))
 import { useMultiFilters, MultiFilters, opts, type FilterDef } from '../components/MultiFilters'
 import { InfoTip } from '../components/InfoTip'
@@ -159,7 +159,7 @@ export function ClassCompetencies({ teacherId }: { teacherId: string | null }) {
 // ================= Đánh giá năng lực nhà giáo =================
 type TA = { id: string; org_id: string; teacher_id: string; school_year: string; kind: 'self' | 'manager'; levels: Record<string, number>; criteria?: Record<string, boolean>; comment: string | null; plan: string | null; status: 'draft' | 'submitted'; submitted_at: string | null; round_id?: string | null }
 type Evd = Record<string, number>
-const EV_LABEL: [string, string][] = [['training_completed', 'Khoá đào tạo hoàn thành'], ['training_present', 'Buổi đào tạo có mặt'], ['certificates', 'Chứng chỉ'], ['test_avg', 'Điểm kiểm tra đào tạo TB'],
+const EV_LABEL: [string, string][] = [['training_completed', 'Khoá đào tạo hoàn thành'], ['training_present', 'Buổi đào tạo có mặt'], ['certificates', 'Chứng nhận'], ['test_avg', 'Điểm kiểm tra đào tạo TB'],
   ['stem_taught_12m', 'Tiết STEM đã dạy (12 tháng)'], ['lesson_plans', 'Giáo án / bài giảng tự soạn'], ['rubric_assignments', 'Bài giao có chấm theo tiêu chí']]
 
 function Evidence({ teacherId }: { teacherId: string }) {
@@ -181,14 +181,14 @@ function AssessForm({ comps, value, onChange, disabled }: { comps: Comp[]; value
     </table></div>
   )
 }
-// Mức đạt qua đào tạo: chứng chỉ đã cấp, còn hiệu lực → mức đích của chương trình ở năng lực đích (088)
+// Mức đạt qua đào tạo: chứng nhận đã cấp, còn hiệu lực → mức đích của chương trình ở năng lực đích (088)
 type TLv = { competency: string; level: number; program: string; cert_code: string; issued_on: string | null }
 function TrainingLevels({ teacherId, comps }: { teacherId: string; comps: Comp[] }) {
   const [rows, setRows] = useState<TLv[] | null>(null)
   useEffect(() => { supabase.rpc('teacher_training_levels', { p_teacher: teacherId }).then(({ data }) => setRows((data as TLv[]) ?? [])) }, [teacherId])
   if (!rows) return null
-  if (!rows.length) return <p className="sub" style={{ margin: 0 }}>Chưa có chứng chỉ đào tạo nào gắn năng lực. Khi nhà giáo Đạt khoá đào tạo và được cấp chứng chỉ, mức đích của chương trình được tính vào hồ sơ.</p>
-  return <div className="wrap"><table className="libtable"><thead><tr><th>Năng lực</th><th>Mức đạt</th><th>Chương trình đào tạo</th><th>Chứng chỉ</th></tr></thead>
+  if (!rows.length) return <p className="sub" style={{ margin: 0 }}>Chưa có chứng nhận đào tạo nào gắn năng lực. Khi nhà giáo Đạt khoá đào tạo và được cấp chứng nhận, mức đích của chương trình được tính vào hồ sơ.</p>
+  return <div className="wrap"><table className="libtable"><thead><tr><th>Năng lực</th><th>Mức đạt</th><th>Chương trình đào tạo</th><th>Chứng nhận</th></tr></thead>
     <tbody>{rows.map((r, i) => { const c = comps.find(x => x.key === r.competency); return <tr key={i}><td>{c?.name ?? r.competency}</td><td><LevelChip v={r.level} comp={c} /></td><td>{r.program}</td>
       <td>{r.cert_code}{r.issued_on && <small className="sub"> · {new Date(r.issued_on).toLocaleDateString('vi-VN')}</small>}</td></tr> })}</tbody></table></div>
 }
@@ -252,7 +252,7 @@ export function TrainingHistory({ teacherId, comps, name }: { teacherId: string;
   const [rows, err] = useTrainingHistory(teacherId)
   if (!rows) return <p className="sub">Đang tải…</p>
   if (err) return <p className="msg">{err}</p>
-  if (!rows.length) return <div className="panel"><p className="sub" style={{ margin: 0 }}>Chưa tham gia đợt đào tạo nào. Khi được ghi danh vào kế hoạch đào tạo, các đợt sẽ hiện ở đây cùng chuyên cần, kết quả và chứng chỉ.</p></div>
+  if (!rows.length) return <div className="panel"><p className="sub" style={{ margin: 0 }}>Chưa tham gia đợt đào tạo nào. Khi được ghi danh vào kế hoạch đào tạo, các đợt sẽ hiện ở đây cùng chuyên cần, kết quả và chứng nhận.</p></div>
   const shown = rows
   const passed = shown.filter(r => r.result === 'pass')
   const hours = passed.reduce((a, r) => a + (r.hours ?? 0), 0)
@@ -262,7 +262,7 @@ export function TrainingHistory({ teacherId, comps, name }: { teacherId: string;
     downloadXlsx(`lich-su-tap-huan${name ? '-' + name : ''}`, [{ key: 'y', label: 'Năm học', width: 12 }, { key: 't', label: 'Đợt', width: 12 }, { key: 'k', label: 'Mã KH', width: 12 },
       { key: 'n', label: 'Kế hoạch', width: 36 }, { key: 'o', label: 'Đơn vị tổ chức', width: 24 }, { key: 'p', label: 'Chương trình', width: 36 }, { key: 'nl', label: 'Năng lực (mức đích)', width: 30 },
       { key: 'd', label: 'Thời gian', width: 22 }, { key: 'h', label: 'Số giờ' }, { key: 'a', label: 'Chuyên cần (%)' }, { key: 'r', label: 'Kết quả' }, { key: 's', label: 'Tổng điểm' },
-      { key: 'g', label: 'Xếp loại' }, { key: 'c', label: 'Chứng chỉ', width: 18 }, { key: 'ci', label: 'Ngày cấp' }],
+      { key: 'g', label: 'Xếp loại' }, { key: 'c', label: 'Chứng nhận', width: 18 }, { key: 'ci', label: 'Ngày cấp' }],
       shown.map(r => [r.year_name ?? '', TERM_NAME[r.term ?? 'other'], r.plan_code ?? '', r.plan_name, r.plan_org ?? '', r.programs.map(g => g.title).join('; '),
         [...new Set(r.programs.flatMap(g => g.competencies.map(c => compName(c) + (hLv(g, c) ? ` (M${hLv(g, c)})` : ''))))].join('; '),
         [dvn(r.starts_on), dvn(r.ends_on)].filter(Boolean).join(' – '), r.hours ?? '', r.att_pct ?? '', RES[r.result][0], r.total_score ?? '', r.grade ?? '',
@@ -274,7 +274,7 @@ export function TrainingHistory({ teacherId, comps, name }: { teacherId: string;
       <div><b>{shown.length}</b><small>Đợt đào tạo tham gia</small></div>
       <div><b>{passed.length}</b><small>Đạt · {shown.filter(r => r.result === 'fail').length} chưa đạt · {shown.filter(r => r.result === 'pending').length} chưa kết luận</small></div>
       <div><b>{hours.toLocaleString('vi-VN')}</b><small>Giờ đào tạo (các đợt Đạt)</small></div>
-      <div><b>{certs}</b><small>Chứng chỉ còn hiệu lực</small></div>
+      <div><b>{certs}</b><small>Chứng nhận còn hiệu lực</small></div>
     </div>
     <DataTable<Hist> id="lich-su-dao-tao" className="ttwrap" fitCols rows={rows} rowKey={r => r.plan_id} noun="đợt"
       right={<button type="button" onClick={excel}>Xuất Excel</button>}
@@ -287,7 +287,7 @@ export function TrainingHistory({ teacherId, comps, name }: { teacherId: string;
         { key: 'a', label: 'Chuyên cần', num: true, text: r => String(r.att_pct ?? ''), cell: r => r.sessions ? <span title={`${r.present}/${r.sessions - r.excused} buổi${r.excused ? ` · ${r.excused} có phép` : ''}`}>{num(r.att_pct)}%</span> : <span className="sub">chưa có buổi</span> },
         { key: 'r', label: 'Kết quả', text: r => RES[r.result][0], cell: r => <span className={'pill ' + (r.result === 'pass' ? 'good' : r.result === 'fail' ? 'bad' : 'warn')}
           title={[r.total_score != null ? num(r.total_score, 2) + ' điểm' : '', r.grade].filter(Boolean).join(' · ') || undefined}>{RES[r.result][0]}</span> },
-        { key: 'c', label: 'Chứng chỉ', text: r => r.cert_code ?? '', cell: r => r.cert_code ? <span title={dvn(r.cert_issued_on) + (r.cert_status === 'revoked' ? ' · đã thu hồi' : r.cert_valid === false ? ' · hết hiệu lực' : '')}>{r.cert_code}</span> : '—' },
+        { key: 'c', label: 'Chứng nhận', text: r => r.cert_code ?? '', cell: r => r.cert_code ? <span title={dvn(r.cert_issued_on) + (r.cert_status === 'revoked' ? ' · đã thu hồi' : r.cert_valid === false ? ' · hết hiệu lực' : '')}>{r.cert_code}</span> : '—' },
       ]} />
   </>
 }
@@ -365,7 +365,7 @@ export function TrainingProgress({ teacherId, comps }: { teacherId: string; comp
         </div>}
       </div>
       <div className="chartlegend proglegend">{SERIES.map(s => <span key={s.k}><i className={'k ' + s.cls} />{s.label}</span>)}</div>
-      <p className="sub" style={{ marginBottom: 0 }}>Mức đánh giá lấy từ bản đã nộp của từng năm học. Mức đạt qua đào tạo là mức đích của các chương trình đã Đạt và được cấp chứng chỉ, cộng dồn tới năm đó.</p>
+      <p className="sub" style={{ marginBottom: 0 }}>Mức đánh giá lấy từ bản đã nộp của từng năm học. Mức đạt qua đào tạo là mức đích của các chương trình đã Đạt và được cấp chứng nhận, cộng dồn tới năm đó.</p>
     </div>
     <div className="wrap"><table className="libtable">
       <thead><tr><th>Năm học</th><th>Đợt đào tạo</th><th>Đạt</th><th>Giờ đào tạo</th>{SERIES.map(s => <th key={s.k}>{s.label}</th>)}</tr></thead>
@@ -399,7 +399,7 @@ const avgLv = (l: Record<string, number>) => { const v = Object.values(l); retur
 
 // GV: Hồ sơ năng lực (tự đánh giá + xem đánh giá của quản lý)
 /** Hồ sơ năng lực của giáo viên (chuẩn 19/12): 3 tab — Tự đánh giá (Lưu nháp · Nộp ở góc phải hàng tab) · Đánh giá của nhà trường ·
- *  Minh chứng (minh chứng, chứng chỉ, mức đạt qua đào tạo, chương trình đáp ứng, lịch sử, tiến bộ). Chú thích vào ⓘ, không dòng mô tả. */
+ *  Minh chứng (minh chứng, chứng nhận, mức đạt qua đào tạo, chương trình đáp ứng, lịch sử, tiến bộ). Chú thích vào ⓘ, không dòng mô tả. */
 type TCP = { teacherId: string | null; orgId: string | null }
 export function TeacherCompetencyProfile(p: TCP) {
   return <FramedTabs {...p} tabs={[['Tự đánh giá', TcSelf], ['Nhà trường phê duyệt', TcManager], ['Minh chứng', TcEvidence]]} />
@@ -480,7 +480,7 @@ function TcEvidence({ teacherId }: TCP) {
       <section className="panel pdcard"><h4>Tiến bộ qua các năm</h4><TrainingProgress teacherId={teacherId} comps={comps} /></section>
     </div>
     <div className="tlstack">
-      <section className="panel pdcard"><h4>Chứng chỉ đào tạo</h4><Suspense fallback={<p className="sub">Đang tải…</p>}><TeacherCertList teacherId={teacherId} /></Suspense></section>
+      <section className="panel pdcard"><h4>Chứng nhận đào tạo</h4><Suspense fallback={<p className="sub">Đang tải…</p>}><TeacherCertList teacherId={teacherId} /></Suspense></section>
       <section className="panel pdcard"><h4>Chương trình giáo dục đáp ứng</h4><EduProgramsMet teacherId={teacherId} comps={comps} /></section>
     </div>
   </div>
@@ -566,7 +566,7 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
   const cards = profile ? <StatCards active={card} onPick={setCard} items={[
     { icon: 'users', value: matched.length, label: 'Nhà giáo', sub: matched.length < teachers.length ? `Trong ${teachers.length} nhà giáo` : `Năm học ${year}` },
     { k: 'assessed', icon: 'clipboard', tone: nOf('assessed') ? 'good' : '', value: nOf('assessed'), label: 'Đã có đánh giá', sub: `${matched.length - nOf('assessed')} chưa có` },
-    { k: 'cert', icon: 'award', value: nOf('cert'), label: 'Có chứng chỉ', sub: `${matched.reduce((n, t) => n + (certs.get(t.id) ?? 0), 0)} chứng chỉ đào tạo` },
+    { k: 'cert', icon: 'award', value: nOf('cert'), label: 'Có chứng nhận', sub: `${matched.reduce((n, t) => n + (certs.get(t.id) ?? 0), 0)} chứng nhận đào tạo` },
     { k: 'meets', icon: 'target', tone: nOf('meets') ? 'good' : '', value: nOf('meets'), label: 'Đạt tất cả năng lực', sub: 'Theo kết quả đánh giá năm học' },
     { k: 'wait', icon: 'hourglass', tone: nOf('wait') ? 'warn' : 'good', value: nOf('wait'), label: 'Chờ phê duyệt', sub: 'Đã tự đánh giá, nhà trường chưa phê duyệt' },
   ]} /> : <StatCards active={card} onPick={setCard} items={[
@@ -619,7 +619,7 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
           if (!lv) return <span className="sub">Chưa đánh giá</span>; const x = passCount(comps, lv)
           return <>{x.pass}/{x.n} năng lực Đạt <small className="sub">{m?.status === 'submitted' ? '· đã phê duyệt' : '· tự đánh giá'}</small></> } },
         ...comps.map(c => ({ key: 'c-' + c.key, label: c.name, cell: (t: TRow) => <PassChip v={lvOf(t)?.[c.key] ?? null} /> })),
-        { key: 'cert', label: 'Chứng chỉ', text: t => String(certs.get(t.id) ?? 0), cell: t => certs.get(t.id) ?? <small className="sub">0</small> },
+        { key: 'cert', label: 'Chứng nhận', text: t => String(certs.get(t.id) ?? 0), cell: t => certs.get(t.id) ?? <small className="sub">0</small> },
       ]} />
   </>
   return (
@@ -718,7 +718,7 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit: canEdit0, rou
     {tab === 'profile' && <TeacherProfile t={t} year={year} comps={comps} self={self} mgr={mgr} />}
     {tab === 'evidence' && <section className="panel"><h3 style={{ marginTop: 0 }}>Minh chứng</h3><Evidence teacherId={t.id} /></section>}
     {tab === 'training' && <div style={{ display: 'grid', gap: 14 }}>
-      <section className="panel"><h3 style={{ marginTop: 0 }}>Chứng chỉ đào tạo</h3><Suspense fallback={<p className="sub">Đang tải…</p>}><TeacherCertList teacherId={t.id} /></Suspense></section>
+      <section className="panel"><h3 style={{ marginTop: 0 }}>Chứng nhận đào tạo</h3><Suspense fallback={<p className="sub">Đang tải…</p>}><TeacherCertList teacherId={t.id} /></Suspense></section>
       <section className="panel"><h3 style={{ marginTop: 0 }}>Mức đạt qua đào tạo</h3><TrainingLevels teacherId={t.id} comps={comps} /></section>
       <section className="panel"><h3 style={{ marginTop: 0 }}>Chương trình giáo dục đáp ứng</h3><EduProgramsMet teacherId={t.id} comps={comps} /></section>
       <section className="panel"><h3 style={{ marginTop: 0 }}>Lịch sử đào tạo</h3><TrainingHistory teacherId={t.id} comps={comps} name={t.full_name} /></section>
@@ -750,7 +750,7 @@ function AssessHistory({ ids, comps, k }: { ids: string[]; comps: Comp[]; k: num
   </section>
 }
 
-// ===== Hồ sơ năng lực nhà giáo: thông tin, năng lực hiện tại, chứng chỉ, chương trình giáo dục đáp ứng =====
+// ===== Hồ sơ năng lực nhà giáo: thông tin, năng lực hiện tại, chứng nhận, chương trình giáo dục đáp ứng =====
 type Cert = { id: string; code: string; issued_on: string | null; expires_on: string | null; status: string; revoked_at: string | null; hours: number | null; program_titles: string[] | null; grade: string | null }
 function TeacherProfile({ t, year, comps, self, mgr }: { t: TRow; year: string; comps: Comp[]; self?: TA; mgr?: TA }) {
   const [certs, setCerts] = useState<Cert[] | null>(null)
@@ -771,7 +771,7 @@ function TeacherProfile({ t, year, comps, self, mgr }: { t: TRow; year: string; 
         <dt>Trường</dt><dd>{t.organizations?.name ?? '—'}</dd>
         <dt>Môn · khối</dt><dd>{[t.subject, t.grade && `khối ${t.grade}`].filter(Boolean).join(' · ') || '—'}</dd>
         <dt>Email</dt><dd>{t.email || '—'}</dd>
-        <dt>Chứng chỉ còn hiệu lực</dt><dd>{certs ? certs.filter(c => certSt(c)[1] === 'ok').length : '…'}</dd>
+        <dt>Chứng nhận còn hiệu lực</dt><dd>{certs ? certs.filter(c => certSt(c)[1] === 'ok').length : '…'}</dd>
       </dl>
     </section>
     <section className="panel">
@@ -788,7 +788,7 @@ function TeacherProfile({ t, year, comps, self, mgr }: { t: TRow; year: string; 
         {mgr.plan && <><dt>Kế hoạch đào tạo</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.plan}</dd></>}</dl>}
     </section>
     <section className="panel">
-      <h3 style={{ marginTop: 0 }}>Chứng chỉ đào tạo</h3>
+      <h3 style={{ marginTop: 0 }}>Chứng nhận đào tạo</h3>
       {/* Cùng bảng với tab Đào tạo & tiến bộ: lấy tên kế hoạch, chương trình, số giờ theo kế hoạch đào tạo */}
       <Suspense fallback={<p className="sub">Đang tải…</p>}><TeacherCertList teacherId={t.id} /></Suspense>
     </section>

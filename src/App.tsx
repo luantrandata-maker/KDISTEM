@@ -683,7 +683,7 @@ const PLATFORM: PageMap = {
   // Menu KDI đổi tên thành 'Bài giảng' (05/12) cho khớp các vai trò; giữ tên cũ cho liên kết cũ
   'Bài giảng': PlatformLessonsPage,
   'Soạn bài giảng & kho hoạt động': PlatformLessonsPage,
-  'Chứng chỉ đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Chứng chỉ', TrainingCertificatesPage], ['Mẫu chứng chỉ', CertTemplatesPage]]} />,
+  'Chứng chỉ đào tạo': (p: any) => <TabbedPages {...p} tabs={[['Chứng nhận', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]]} />,
 }
 const PLATFORM_LIVE = new Set(Object.keys(PLATFORM))
 PLATFORM['Sơ đồ hệ thống'] = (p: any) => <SystemMap {...p} live={PLATFORM_LIVE} />

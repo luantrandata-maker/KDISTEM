@@ -5948,6 +5948,15 @@ main.main[data-ui="std"] .gtree .gtsub .gtlbl{white-space:normal;overflow-wrap:a
 main.main[data-ui="std"] .gtree .gtcnt{flex:none}
 main.main[data-ui="std"] .gtree .gtrow .gtitem{padding:6px 8px 6px 2px}
 main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
+/* Chứng chỉ (22/12): tệp minh chứng, nhãn Nguồn */
+.certfiles{display:grid;gap:6px}
+.certfile{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:calc(13px * var(--fz,1));min-width:0}
+.certfile>b{flex:none;font-size:calc(11px * var(--fz,1));color:var(--primary)}.certfile>b.pdf{color:#b42318}
+.certfile .linkbtn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.certfilex{margin-left:auto;border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px;min-height:0}
+.certdrop{display:flex;align-items:center;gap:12px;border:1.5px dashed #9aa8bd;border-radius:8px;padding:8px 10px;background:var(--surface-2,#f8fafc)}
+.certlinks{display:flex;flex-wrap:wrap;gap:4px 12px}
+.pill.certsrc{background:#f2f4f7;color:#475467}.pill.certsrc.kdi{background:#e6edf7;color:var(--primary)}
 
 /* 249 (22/12): phiếu đánh giá năng lực theo tiêu chí — nút Đạt / Chưa đạt, dòng năng lực */
 .passseg{display:inline-flex;border:1px solid var(--line,#d1d5db);border-radius:6px;overflow:hidden;vertical-align:middle}

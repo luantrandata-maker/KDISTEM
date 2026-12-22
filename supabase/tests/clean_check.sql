@@ -19,6 +19,7 @@ declare
     'kdi_positions',        -- 3 chức vụ KDI tạo sẵn (199)
     'ppct_review_settings', -- thiết lập duyệt phân phối (200, một dòng mặc định: BGH duyệt)
     'external_cert_settings', -- thiết lập chứng chỉ ngoài (245, một dòng mặc định: KDI không xác nhận thêm)
+    'competency_settings', -- cách tính năng lực nhà giáo (249, một dòng mặc định: Đạt từ 80% tiêu chí)
     'elearning_settings',   -- quyền tạo, duyệt khoá học / đề luyện (226, một dòng mặc định: KDI và Sở tạo, BGH duyệt)
     'service_modules',      -- danh mục phân hệ PH1–PH5
     'service_plans',        -- danh mục gói dịch vụ

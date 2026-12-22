@@ -1,6 +1,6 @@
 // Báo cáo đào tạo › Theo năng lực (19/12, sau 240 Năng lực › Tiêu chí).
 // Mỗi dòng một năng lực của khung nhà giáo (competencies, audience teacher):
-//  • Gói đào tạo hướng tới năng lực đó (training_programs.competencies, mức cần đạt competency_levels / target_level)
+//  • Gói đào tạo hướng tới năng lực đó (training_programs.competencies; 249: không còn mức cần đạt)
 //  • Đợt, lượt giáo viên, Đạt, tỉ lệ Đạt — từ training_report_ph2 (238) của các đợt có gói đó
 //  • Tiêu chí đã ghép (training_competency_codes.comp_key) và số mô-đun có tiêu chí thuộc năng lực
 // Phạm vi theo quyền đọc của từng nguồn (KDI mọi trường, Sở trường trực thuộc, trường trường mình). Bấm dòng mở ngăn các đợt / gói.
@@ -69,11 +69,10 @@ export function TrainingCompetencyReport() {
     <DataTable<Row> id="bc-nang-luc" className="ttwrap" fitCols report rows={rows} rowKey={r => r.key} noun="năng lực" onRow={r => setOpen(r.key)}
       empty={rep === null ? 'Đang tải…' : 'Chưa có khung năng lực nhà giáo.'}
       right={<>{unmapped > 0 && <span className="pill warn" title="Ghép ở Chương trình đào tạo › Khung năng lực › Tiêu chí">{unmapped} tiêu chí chưa ghép</span>}
-        <InfoTip bare>Mỗi dòng một năng lực của khung nhà giáo. Gói đào tạo, mức cần đạt lấy từ Năng lực đích của gói; đợt, giáo viên, Đạt lấy từ các đợt có gói đó (một đợt có gói hướng tới nhiều năng lực thì tính ở mỗi năng lực). Tiêu chí, mô-đun lấy theo tiêu chí đã ghép ở Khung năng lực. Bấm một dòng để xem các đợt.</InfoTip></>}
+        <InfoTip bare>Mỗi dòng một năng lực của khung nhà giáo. Gói đào tạo lấy từ Năng lực đích của gói; đợt, giáo viên, Đạt lấy từ các đợt có gói đó (một đợt có gói hướng tới nhiều năng lực thì tính ở mỗi năng lực). Tiêu chí, mô-đun lấy theo tiêu chí đã ghép ở Khung năng lực. Bấm một dòng để xem các đợt.</InfoTip></>}
       cols={[
         { key: 'n', label: 'Năng lực', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },
         { key: 'p', label: 'Gói đào tạo', num: true, text: r => String(r.progs.length), cell: r => r.progs.length || '—' },
-        { key: 'l', label: 'Mức cần đạt', text: r => r.lv.join(' '), cell: r => r.lv.length ? r.lv.map(l => `${l} · ${LV_NAME[l - 1]}`).join(', ') : '—' },
         { key: 'd', label: 'Đợt', num: true, text: r => String(r.plans.size), cell: r => r.plans.size || '—' },
         { key: 'e', label: 'Lượt GV', num: true, text: r => String(r.enrolled), cell: r => r.enrolled || '—' },
         { key: 'ok', label: 'Đạt', num: true, text: r => String(r.passed), cell: r => r.enrolled ? r.passed : '—' },
@@ -85,7 +84,7 @@ export function TrainingCompetencyReport() {
         <td /><td /><td /><td className="num">{codes.filter(c => c.comp_key).length}</td><td /></tr></tfoot>} />
     {cur && <Drawer title={cur.name} onClose={() => setOpen(null)}>
       <h4>Gói đào tạo hướng tới</h4>
-      {cur.progs.length ? <ul className="tllist">{cur.progs.map(p => <li key={p.id}>{p.title} · mức {p.competency_levels?.[cur.key] ?? p.target_level ?? '—'}</li>)}</ul> : <p className="sub">Chưa có gói nào chọn năng lực này làm năng lực đích.</p>}
+      {cur.progs.length ? <ul className="tllist">{cur.progs.map(p => <li key={p.id}>{p.title}</li>)}</ul> : <p className="sub">Chưa có gói nào chọn năng lực này làm năng lực đích.</p>}
       <h4>Các đợt</h4>
       <DataTable id="bc-nang-luc-dot" className="ttwrap" fitCols simple noTools rows={[...cur.plans.entries()]} rowKey={x => x[0]} noun="đợt" empty="Chưa có đợt nào."
         cols={[{ key: 'n', label: 'Đợt', fixed: true, cell: x => x[1].name }, { key: 's', label: 'Trường', num: true, cell: x => x[1].schools },

@@ -17,7 +17,7 @@ import { useOrgName } from '../../components/OrgScope'
 import { WfEdit, WfFacts, WfHead } from '../approvals/WfFacts'
 
 type St = 'pending' | 'await_kdi' | 'approved' | 'rejected'
-type CFile = { path: string; name: string; size: number; mime: string }
+export type CFile = { path: string; name: string; size: number; mime: string }
 type XCert = { id: string; org_id: string; teacher_id: string; title: string; issuer: string; cert_no: string | null; issued_on: string | null; expires_on: string | null
   file_url: string | null; files: CFile[] | null; ct_codes: string[]; levels: string[]; status: St; note: string | null; school_at: string | null; kdi_at: string | null; created_at: string
   teachers: { full_name: string } | null }
@@ -39,14 +39,14 @@ type Form = { id: string | null; teacher_id: string; title: string; issuer: stri
 const blank = (teacher: string): Form => ({ id: null, teacher_id: teacher, title: '', issuer: '', cert_no: '', issued_on: '', expires_on: '', file_url: '', files: [] })
 const BUCKET = 'cert-files', MAX_FILES = 5, MAX_MB = 10
 const fsize = (b: number) => b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`
-async function openFile(f: CFile) {
+export async function openFile(f: CFile) {
   const w = window.open('', '_blank')
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.path, 300)
   if (error || !data) { w?.close(); alert('Không mở được tệp: ' + (error?.message ?? '')); return }
   if (w) w.location.href = data.signedUrl; else window.open(data.signedUrl, '_blank')
 }
 /** Tệp minh chứng (250): ảnh / PDF, tối đa 5 tệp, mỗi tệp 10 MB; tải lên ngay khi chọn */
-function CertFiles({ files, teacherId, onChange }: { files: CFile[]; teacherId: string; onChange: (f: CFile[]) => void }) {
+export function CertFiles({ files, teacherId, onChange, label }: { files: CFile[]; teacherId: string; onChange: (f: CFile[]) => void; label?: string }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const pick = useRef<HTMLInputElement>(null)
@@ -65,7 +65,7 @@ function CertFiles({ files, teacherId, onChange }: { files: CFile[]; teacherId: 
     }
     setBusy(false); onChange(out)
   }
-  return <div className="field wide"><span>Tệp minh chứng (ảnh, PDF · tối đa {MAX_FILES} tệp, mỗi tệp {MAX_MB} MB)</span>
+  return <div className="field wide"><span>{label ?? "Tệp minh chứng"} (ảnh, PDF · tối đa {MAX_FILES} tệp, mỗi tệp {MAX_MB} MB)</span>
     <input ref={pick} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Chọn tệp minh chứng" onChange={e => { add(e.target.files); e.target.value = '' }} />
     <div className="certfiles">
       {files.map(f => <div key={f.path} className="certfile"><b className={f.mime === 'application/pdf' ? 'pdf' : ''}>{f.mime === 'application/pdf' ? 'PDF' : 'Ảnh'}</b>

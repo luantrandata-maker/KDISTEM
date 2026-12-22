@@ -5957,6 +5957,12 @@ main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
 .certdrop{display:flex;align-items:center;gap:12px;border:1.5px dashed #9aa8bd;border-radius:8px;padding:8px 10px;background:var(--surface-2,#f8fafc)}
 .certlinks{display:flex;flex-wrap:wrap;gap:4px 12px}
 .pill.certsrc{background:#f2f4f7;color:#475467}.pill.certsrc.kdi{background:#e6edf7;color:var(--primary)}
+/* Dự giờ (22/12) */
+.segbtns{display:flex;gap:6px;flex-wrap:wrap}
+.obscrit{display:grid;gap:6px}
+.obscrit>label{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px;align-items:center;font-size:calc(13px * var(--fz,1))}
+.obscrit>label>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obsnote{margin:0;white-space:pre-wrap}
 
 /* 249 (22/12): phiếu đánh giá năng lực theo tiêu chí — nút Đạt / Chưa đạt, dòng năng lực */
 .passseg{display:inline-flex;border:1px solid var(--line,#d1d5db);border-radius:6px;overflow:hidden;vertical-align:middle}

@@ -81,6 +81,7 @@ import { Holidays } from './pages/Holidays'
 import { TabbedPages } from './components/TabbedPages'
 import { DeptDashboard, DeptWardKpi, DeptSchools, DeptPrograms, DeptSubjects, DeptRoomEffect } from './pages/department/Overview'
 const ExternalCertsPage = lazy(() => import('./pages/training/ExternalCerts').then(m => ({ default: m.ExternalCertsPage })))
+const ObservationsPage = lazy(() => import('./pages/training/Observations').then(m => ({ default: m.ObservationsPage })))
 const DeptAlerts = lazy(() => import('./pages/department/Governance').then(m => ({ default: m.DeptAlerts })))
 const DeptTargets = lazy(() => import('./pages/department/Governance').then(m => ({ default: m.DeptTargets })))
 import { DeptReports } from './pages/department/Reports'
@@ -162,7 +163,7 @@ const SchoolTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} profi
 const AllTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} orgId={null} profile readOnly />
 const SchoolCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', SchoolTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage],
   // 22/12: Chứng chỉ (chứng nhận KDI + chứng chỉ ngoài) chuyển từ Tổ chức đào tạo về đây
-  ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="school" />]]} />
+  ['Dự giờ', (q: any) => <ObservationsPage {...q} mode="school" />], ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="school" />]]} />
 const AuthorityCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', AllTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
 // Quản trị hệ thống thao tác như người dùng (26/10): màn bọc AllOrgs hiện dữ liệu tất cả đơn vị trong một danh sách, sửa thẳng;
 // thêm mới thì chọn đơn vị ngay trong form
@@ -192,7 +193,8 @@ function WithSide({ main: Main, side, menu, ...p }: { main: ComponentType<any>; 
 const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][], menu?: boolean) => (p: any) => <WithSide {...p} main={main} side={s} menu={menu} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
 const PlatformCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', PH1_TABS.profiles],
-  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage], ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="kdi" />]]} />
+  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage],
+  ['Dự giờ', (q: any) => <ObservationsPage {...q} mode="kdi" />], ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="kdi" />]]} />
 const PlatformSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.PlatformSupport })))
 // Đợt 2 (025): triển khai khách hàng, danh mục gói, đơn đặt gói, thông báo hàng loạt, tích hợp
 const PlatformRollout = lazy(() => import('./pages/platform/Rollout').then(m => ({ default: m.PlatformRollout })))

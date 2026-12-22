@@ -268,7 +268,7 @@ function ModuleForm({ m, refs, seq, onBack, onSaved, back = 'Mô-đun' }: { m: K
       <label className="field wide"><span>Mục tiêu</span><textarea rows={2} maxLength={2000} value={f.objective} onChange={e => setF({ ...f, objective: e.target.value })} placeholder="Học xong mô-đun, giáo viên làm được gì" /></label>
       <div className="field s2"><span>Tiêu chí năng lực</span>
         <MultiSelect value={f.codes} onChange={v => setF({ ...f, codes: v })} ariaLabel="Tiêu chí năng lực" placeholder="Chọn từ danh mục năng lực…"
-          options={refs.codes.filter(c => c.active || f.codes.includes(c.code)).map(c => ({ value: c.code, label: `${c.code} · ${c.name}`, group: c.grp ?? undefined }))} /></div>
+          options={refs.codes.filter(c => c.active || f.codes.includes(c.code)).map(c => ({ value: c.code, label: `${c.code} · ${c.name}`, group: c.comp_name ?? 'Chưa ghép năng lực' }))} /></div>
       <label className="field"><span>Yêu cầu tối thiểu</span><input maxLength={1000} value={f.min} onChange={e => setF({ ...f, min: e.target.value })} placeholder="VD: Tham dự ≥ 80%" /></label>
       <div className="field"><span>Bộ kit dùng (PH3)</span>
         <MultiSelect value={f.kits} onChange={v => setF({ ...f, kits: v })} ariaLabel="Bộ kit" placeholder="Chọn bộ kit…" options={refs.kits.map(k => [k.id, k.name] as [string, string])} /></div>

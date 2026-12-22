@@ -12,13 +12,15 @@ import { Icon } from '../../components/Icon'
 import type { TUnit } from './Units'
 
 export type MUnit = TUnit & { competency_codes?: string[]; min_req?: string | null; equipment_type_ids?: string[]; topic_ids?: string[] }
-export type Code = { code: string; name: string; grp: string | null; seq: number; active: boolean; comp_key: string | null }
+export type Code = { code: string; name: string; seq: number; active: boolean; comp_key: string | null; comp_name: string | null }
 export type Refs = { codes: Code[]; kits: { id: string; name: string }[]; topics: { id: string; title: string; grade: number }[] }
 const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
 
 export function useCompetencyCodes(rk = 0) {
   const [codes, setCodes] = useState<Code[]>([])
-  useEffect(() => { supabase.from('training_competency_codes').select('code, name, grp, seq, active, comp_key').order('seq').order('code').then(({ data }) => setCodes((data as Code[]) ?? [])) }, [rk])
+  useEffect(() => { supabase.from('training_competency_codes').select('code, name, seq, active, comp_key, competencies(name)').order('seq').order('code')
+    // 22/12: nhóm tiêu chí theo năng lực (bỏ ô Nhóm tự gõ)
+    .then(({ data }) => setCodes(((data ?? []) as unknown as (Omit<Code, 'comp_name'> & { competencies: { name: string } | null })[]).map(({ competencies, ...c }) => ({ ...c, comp_name: competencies?.name ?? null })))) }, [rk])
   return codes
 }
 export function useModuleRefs(on: boolean): Refs {
@@ -81,7 +83,7 @@ export function ModuleHead({ mod, idx, refs, editable, onSaved, onMsg }: { mod: 
     <div className="formgrid g3">
       <div className="field wide"><span>Tiêu chí năng lực</span>
         <MultiSelect value={f.codes} onChange={v => setF({ ...f, codes: v })} ariaLabel="Tiêu chí năng lực" placeholder="Chọn từ danh mục năng lực…"
-          options={refs.codes.filter(c => c.active || f.codes.includes(c.code)).map(c => ({ value: c.code, label: `${c.code} · ${c.name}`, group: c.grp ?? undefined }))} /></div>
+          options={refs.codes.filter(c => c.active || f.codes.includes(c.code)).map(c => ({ value: c.code, label: `${c.code} · ${c.name}`, group: c.comp_name ?? 'Chưa ghép năng lực' }))} /></div>
       <label className="field wide"><span>Yêu cầu tối thiểu</span><textarea rows={2} maxLength={1000} value={f.min} onChange={e => setF({ ...f, min: e.target.value })}
         placeholder="Tham dự ≥ 80% thời lượng, hoàn thành sản phẩm thực hành" /></label>
       <div className="field s2"><span>Bộ kit dùng (PH3)</span>

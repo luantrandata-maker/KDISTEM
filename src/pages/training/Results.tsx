@@ -110,9 +110,9 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
           {rows => table(rows, 'Không có đợt đã ban hành trong mục này.')}</ClsTree></>
       : <>
         {table(found, 'Chưa có đợt đào tạo đã ban hành.', <>
-          <input placeholder="Tìm mã, tên đợt…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đợt" />
+          <input type="search" className="ttsearch" placeholder="Tìm mã, tên đợt…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm đợt" />
           <MoreFilters active={ofl.active}>{ofl.node(plans.map(p => p.org_id))}</MoreFilters></>,
-          <button type="button" onClick={() => setTab('tree')}>Theo khung phân loại</button>,
+          undefined,   // 21/12: bỏ nút Theo khung phân loại
           found.length ? groupTable<TPlanRow>(p => [p.year_name ?? ''], { sel: ysel, onSel: setYsel, label: 'Năm học', unit: 'đợt' }, { desc: true, none: 'Chưa có năm học' }) : undefined)}
       </>}
   </>
@@ -141,7 +141,7 @@ export function ResultDetail({ plan, r, can, onBack, onDone, back = 'Đánh giá
     ['Sản phẩm cuối khoá', m.ok_product, m.need_product ? `${m.product_status ? PRODUCT[m.product_status] : 'Chưa nộp'}${r.product_score != null ? ` · điểm ${num(r.product_score)} (cần ≥ 5)` : ''}` : 'Không yêu cầu'],
     ...(m.finals ? [['Đề cuối khoá', m.ok_final !== false, `điểm ${num(m.final_score)}${m.final_req != null ? ` · cần ≥ ${num(m.final_req)}` : ''}`] as [string, boolean, string]] : []),
     ...(m.total_req != null ? [['Tổng điểm', m.ok_total !== false, `${num(m.total)} · cần ≥ ${num(m.total_req)}`] as [string, boolean, string]] : [])]
-  const COMP: [keyof NonNullable<M['scores']>, string][] = [['att', 'Chuyên cần'], ['tests', 'Bài test nội dung'], ['final', 'Đề cuối khoá'], ['product', 'Sản phẩm']]
+  const COMP: [keyof NonNullable<M['scores']>, string][] = [['att', 'Chuyên cần'], ['tests', 'Bài kiểm tra nội dung'], ['final', 'Đề cuối khoá'], ['product', 'Sản phẩm']]
   return <ElView back={back} onBack={onBack} title={r.teacher_name}
     sub={<>{[r.subject, r.org_name, `${plan.plan_code} · ${plan.name}`].filter(Boolean).join(' · ')} · <Chip tone={RESULT[r.result][1]}>{RESULT[r.result][0]}</Chip></>}>
     {err && <p className="msg" role="alert">{err}</p>}

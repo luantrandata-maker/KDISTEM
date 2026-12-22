@@ -155,7 +155,7 @@ function Needs({ d }: { d: Data | null }) {
           <button type="button" className={by === 'plan' ? 'on' : ''} aria-pressed={by === 'plan'} onClick={() => setBy('plan')}>Theo đợt đào tạo</button></span>
         {by === 'prog' ? <select value={pid} onChange={e => setPid(e.target.value)} aria-label="Chương trình đào tạo">
           {progs.map(x => <option key={x.id} value={x.id}>{x.code} · {x.title}{x.status === 'superseded' ? ' · bản cũ' : x.status !== 'published' ? ' · nháp' : ''}</option>)}</select>
-        : !pl ? <small className="sub">Đang tải kế hoạch…</small>
+        : !pl ? <small className="sub">Đang tải đợt…</small>
         : !pl.plans.length ? <small className="sub">Chưa có đợt đào tạo nào có chương trình.</small>
         : <select value={planId} onChange={e => pickPlan(e.target.value)} aria-label="Đợt đào tạo">
           {pl.plans.map(x => <option key={x.id} value={x.id}>{x.plan_code ? x.plan_code + ' · ' : ''}{x.name}{x.pub_status !== 'published' ? ' · nháp' : ''}</option>)}</select>}

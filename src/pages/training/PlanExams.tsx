@@ -54,7 +54,7 @@ export function PlanExams({ planId, planOrg, items, can }: { planId: string; pla
       ? supabase.from('training_plan_exams').delete().eq('plan_id', planId).eq('program_id', g)
       : supabase.from('training_plan_exams').upsert({ plan_id: planId, program_id: g, final: next.final, tests: next.tests, reason: reason || null })
     const { error } = await q
-    if (error) { setMsg([/row-level|42501/.test(error.message) ? 'Chỉ đơn vị lập kế hoạch được đổi đề.' : error.message, true]); return false }
+    if (error) { setMsg([/row-level|42501/.test(error.message) ? 'Chỉ đơn vị lập đợt được đổi đề.' : error.message, true]); return false }
     setMsg([ok, false]); await load(); return true
   }
   async function saveFinal() {
@@ -64,7 +64,7 @@ export function PlanExams({ planId, planOrg, items, can }: { planId: string; pla
     if (total < 1) return alert('Ma trận cần ít nhất 1 câu.')
     const clean: FinalExam = { ...f, title: f.title?.trim() || undefined, subjects: subs, grades: grs, subject: subs[0], grade: grs[0] ?? null,
       matrix: cleanMatrix(f.matrix ?? []).map(r => (r.subject && !subs.includes(r.subject) ? { ...r, subject: undefined } : r)) }
-    if (await put(ef.program, { final: clean }, 'Đã lưu đề cuối khoá riêng của kế hoạch. Lượt làm mới dùng đề này, bài đã nộp giữ nguyên điểm.')) setEf(null)
+    if (await put(ef.program, { final: clean }, 'Đã lưu đề cuối khoá riêng của đợt. Lượt làm mới dùng đề này, bài đã nộp giữ nguyên điểm.')) setEf(null)
   }
   async function saveTest() {
     if (!et) return
@@ -73,7 +73,7 @@ export function PlanExams({ planId, planOrg, items, can }: { planId: string; pla
     if (!link && !t.qids?.length) return alert('Chọn ít nhất 1 câu hỏi.')
     if (!link && t.count && t.qids && t.count > t.qids.length) return alert(`Số câu mỗi lượt (${t.count}) nhiều hơn số câu đã chọn (${t.qids.length}).`)
     const v: TestCfg = link ? { url: t.url!.trim(), note: t.note?.trim() || undefined, due: t.due || null } : { qids: t.qids, count: t.count ?? null, minutes: t.minutes ?? null }
-    if (await put(et.program, { tests: { ...(row(et.program)?.tests ?? {}), [et.unit]: v } }, 'Đã lưu bài kiểm tra riêng của kế hoạch.')) setEt(null)
+    if (await put(et.program, { tests: { ...(row(et.program)?.tests ?? {}), [et.unit]: v } }, 'Đã lưu bài kiểm tra riêng của đợt.')) setEt(null)
   }
   const resetTest = (g: string, u: string) => { const t = { ...(row(g)?.tests ?? {}) }; delete t[u]; put(g, { tests: t }, 'Đã dùng lại bài kiểm tra của chương trình.') }
   const pTitle = (g: string) => { const x = progs.find(p => p.id === g); return x ? `${x.code} · ${x.title}` : '' }
@@ -81,13 +81,13 @@ export function PlanExams({ planId, planOrg, items, can }: { planId: string; pla
   // Đang soạn đề cuối khoá
   if (ef) { const g = progs.find(p => p.id === ef.program)!
     return <section className="panel" style={{ display: 'grid', gap: 12 }}>
-      <div><h3 style={{ margin: 0 }}>Đề cuối khoá riêng của kế hoạch</h3><p className="sub" style={{ margin: '4px 0 0' }}>{pTitle(g.id)} · rút câu từ ngân hàng câu hỏi của đơn vị lập kế hoạch. Chương trình giữ nguyên.</p></div>
+      <div><h3 style={{ margin: 0 }}>Đề cuối khoá riêng của đợt</h3><p className="sub" style={{ margin: '4px 0 0' }}>{pTitle(g.id)} · rút câu từ ngân hàng câu hỏi của đơn vị lập đợt. Chương trình giữ nguyên.</p></div>
       <FinalExamForm org={planOrg} f={ef.f} setF={f => setEf({ ...ef, f })} total={matrixTotal(ef.f.matrix ?? []) + (ef.f.qids?.length ?? 0)} lock={done.has(g.id)} onSave={saveFinal} onCancel={() => setEf(null)} />
     </section> }
   // Đang soạn bài kiểm tra nội dung
   if (et) { const u = units.find(x => x.id === et.unit)!, g = progs.find(p => p.id === et.program)
     return <section className="panel" style={{ display: 'grid', gap: 12 }}>
-      <div className="bar" style={{ margin: 0 }}><div><h3 style={{ margin: 0 }}>Bài kiểm tra riêng của kế hoạch: {u.title}</h3>
+      <div className="bar" style={{ margin: 0 }}><div><h3 style={{ margin: 0 }}>Bài kiểm tra riêng của đợt: {u.title}</h3>
         <p className="sub" style={{ margin: '4px 0 0' }}>{pTitle(et.program)} · chỉ đổi {et.t.kind === 'link' ? 'link' : 'câu hỏi, số câu mỗi lượt, thời gian'}; cách làm, điểm đạt, số lượt theo chương trình.</p></div>
         <span className="tools"><button type="button" className="primary" onClick={saveTest}>Lưu</button><button type="button" onClick={() => setEt(null)}>Huỷ</button></span></div>
       <TestEditor t={et.t} edit limited hasTest passScore={u.detail?.test?.pass ?? g?.pass_score ?? null} onChange={t => setEt({ ...et, t })} />
@@ -95,7 +95,7 @@ export function PlanExams({ planId, planOrg, items, can }: { planId: string; pla
 
   const edit = can
   return <section className="panel" style={{ display: 'grid', gap: 12 }}>
-    <div><h3 style={{ margin: 0 }}>Đề kiểm tra của kế hoạch</h3></div>
+    <div><h3 style={{ margin: 0 }}>Đề kiểm tra của đợt</h3></div>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {items.map(i => { const g = progs.find(p => p.id === i.program_id); if (!g) return null
       const r = row(g.id), own = r?.final ?? null, fe = own ?? g.final_exam
@@ -107,18 +107,18 @@ export function PlanExams({ planId, planOrg, items, can }: { planId: string; pla
           <thead><tr><th>Đề</th><th style={{ width: 170 }}>Đang dùng</th><th>Cấu hình</th>{edit && <th style={{ width: 1 }}></th>}</tr></thead>
           <tbody>
             <tr><td><b>Đề cuối khoá</b>{done.has(g.id) && <><br /><small className="sub">đã có người nộp bài</small></>}</td>
-              <td>{own ? <Chip tone="warn">Đề riêng của kế hoạch</Chip> : g.final_exam ? <Chip>Đề của chương trình</Chip> : <small className="sub">Chưa có đề</small>}</td>
+              <td>{own ? <Chip tone="warn">Đề riêng của đợt</Chip> : g.final_exam ? <Chip>Đề của chương trình</Chip> : <small className="sub">Chưa có đề</small>}</td>
               <td style={{ whiteSpace: 'normal' }}>{fe ? <>{fe.title || 'Đề cuối khoá'}<br /><small className="sub">{finalText(fe)}</small></> : '—'}</td>
               {edit && <td><span className="tools" style={{ flexWrap: 'nowrap' }}>
                 {fe && <TryButton orgId={own ? planOrg : g.org_id} spec={finalSpec(fe)} title={fe.title || 'Đề cuối khoá'} minutes={fe.minutes} pass={fe.pass} />}
                 {own ? <><button type="button" onClick={() => setEf({ program: g.id, f: { ...own, matrix: [...(own.matrix ?? [])] } })}>Sửa đề</button>
-                  <button type="button" onClick={() => confirm('Dùng lại đề cuối khoá của chương trình cho kế hoạch này?') && put(g.id, { final: null }, 'Đã dùng lại đề của chương trình.')}>Dùng đề chương trình</button></>
+                  <button type="button" onClick={() => confirm('Dùng lại đề cuối khoá của chương trình cho đợt này?') && put(g.id, { final: null }, 'Đã dùng lại đề của chương trình.')}>Dùng đề chương trình</button></>
                   : <button type="button" onClick={() => setEf({ program: g.id, f: g.final_exam ? { ...g.final_exam, subjects: listSubjects(g.final_exam), grades: listGrades(g.final_exam), matrix: [...(g.final_exam.matrix ?? [])] }
                       : { title: '', subjects: [], grades: [], matrix: [], minutes: 30, attempts: 2, pass: 5, shuffle: true } })}>{g.final_exam ? 'Dùng đề riêng' : '+ Thêm đề'}</button>}
               </span></td>}</tr>
             {tests.map(u => { const base = u.detail?.test, o = r?.tests?.[u.id], t = o ? { ...base, ...o } : base
               return <tr key={u.id}><td style={{ whiteSpace: 'normal' }}>Bài kiểm tra: {u.title}</td>
-                <td>{o ? <Chip tone="warn">Riêng của kế hoạch</Chip> : <Chip>Của chương trình</Chip>}</td>
+                <td>{o ? <Chip tone="warn">Riêng của đợt</Chip> : <Chip>Của chương trình</Chip>}</td>
                 <td style={{ whiteSpace: 'normal' }}><small>{t?.kind === 'link' ? 'Qua link: ' : ''}{testText(t)}</small></td>
                 {edit && <td><span className="tools" style={{ flexWrap: 'nowrap' }}>
                   <button type="button" onClick={() => setEt({ program: g.id, unit: u.id, t: { ...t, kind: base?.kind } })}>{base?.kind === 'link' ? 'Đổi link' : 'Đổi câu hỏi'}</button>

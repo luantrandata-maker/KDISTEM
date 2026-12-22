@@ -101,7 +101,7 @@ function Detail({ r, admin, view, msg, onBack, onUpgrade, onDone }: { r: SchoolT
   const [busy, setBusy] = useState(false)
   const [units, setUnits] = useState<OutlineUnit[]>([])
   const news = hasNew(r) && r.latest_id
-  useEffect(() => { if (news) loadOutline([r.program_id, r.latest_id!]).then(x => setUnits(x.data)) }, [r.program_id, r.latest_id, news])
+  useEffect(() => { loadOutline(news ? [r.program_id, r.latest_id!] : [r.program_id]).then(x => setUnits(x.data)) }, [r.program_id, r.latest_id, news])
   const run = async (fn: string, args: Record<string, unknown>, ok: string) => {
     setBusy(true); const { error } = await supabase.rpc(fn, args); setBusy(false)
     if (error) onDone(errText(error.message), true); else { setRenew(0); onDone(ok) }
@@ -134,7 +134,7 @@ function Detail({ r, admin, view, msg, onBack, onUpgrade, onDone }: { r: SchoolT
             <button type="button" className="primary" disabled={busy} onClick={() => run('school_training_renew', { p_ids: [r.id], p_years: renew }, `Đã gia hạn tới ${yearLabel(shiftYear(r.to_year!, renew))}.`)}>Lưu</button></span></div>
         </div></div>}
         {news ? <VersionDiff units={units} a={r.program_id} b={r.latest_id!} an={r.version_no} bn={r.latest_no!} />
-          : <div className="panel pdcard"><h4>Phiên bản</h4><p className="sub">Trường đang giữ v{r.version_no}{r.latest_no ? ', là bản mới nhất.' : '. Gói đã ngừng dùng, trường vẫn xem tới hết hạn.'}</p></div>}
+          : <HeldOutline units={units} id={r.program_id} title={`Nội dung gói · v${r.version_no}`} note={r.latest_no ? 'bản mới nhất' : 'gói đã ngừng dùng, trường vẫn xem tới hết hạn'} />}
       </div>
       <div className="pdside"><div className="panel pdcard"><h4>Thông tin chung</h4><dl className="pddl sm">
         <dt>Gói đào tạo</dt><dd>{r.title}</dd>
@@ -161,14 +161,27 @@ function VersionDiff({ units, a, b, an, bn }: { units: OutlineUnit[]; a: string;
     return [...B.map(m => ({ ...m, old: A.find(x => x.k === m.k), now: true })), ...A.filter(m => !B.some(x => x.k === m.k)).map(m => ({ ...m, old: m, now: false }))]
   }, [units, a, b])
   type R = typeof rows[number]
-  const val = (m: { n: number; h: number } | undefined) => m ? `${m.n} bài · ${num(m.h)} giờ` : '—'
-  const what = (r: R): [string, string] => !r.old ? ['Thêm', 'good'] : !r.now ? ['Bỏ', 'bad'] : r.old.n !== r.n || r.old.h !== r.h ? ['Đổi bài', 'warn'] : r.old.no !== r.no ? ['Đổi thứ tự', 'warn'] : ['Giữ nguyên', '']
+  const val = (m: { n: number; h: number } | undefined) => m ? `${m.n} nội dung · ${num(m.h)} giờ` : '—'
+  const what = (r: R): [string, string] => !r.old ? ['Thêm', 'good'] : !r.now ? ['Bỏ', 'bad'] : r.old.n !== r.n || r.old.h !== r.h ? ['Đổi nội dung', 'warn'] : r.old.no !== r.no ? ['Đổi thứ tự', 'warn'] : ['Giữ nguyên', '']
   return <div className="panel pdcard"><h4>So sánh v{an} (đang giữ) với v{bn}</h4>
     <DataTable<R> id="ph2-tad-diff" simple report fitCols noTools className="ttwrap" rows={rows} rowKey={r => r.k} noun="mô-đun" empty="Đang tải…" cols={[
       { key: 'm', label: 'Mô-đun', fixed: true, cell: r => r.title },
       { key: 'a', label: `v${an}`, w: '22%', cell: r => val(r.old) },
       { key: 'b', label: `v${bn}`, w: '22%', cell: r => val(r.now ? r : undefined) },
       { key: 'd', label: 'Thay đổi', w: '18%', cell: r => { const [t, c] = what(r); return c ? <span className={'pill ' + c}>{t}</span> : <span className="sub">{t}</span> } }]} /></div>
+}
+
+/** 22/12: không có bản mới thì panel Phiên bản hiện nội dung bản trường đang giữ (mô-đun · nội dung · giờ + Tổng) */
+function HeldOutline({ units, id, title, note }: { units: OutlineUnit[]; id: string; title: string; note: string }) {
+  const rows = useMemo(() => units.filter(u => u.program_id === id && u.kind === 'subject').map((m, i) => {
+    const ls = units.filter(u => u.parent_id === m.id); return { k: m.id, no: i + 1, title: m.title, n: ls.length, h: ls.reduce((x, l) => x + l.hours, 0) } }), [units, id])
+  type R = typeof rows[number]
+  return <div className="panel pdcard"><h4>{title} <span className="sub" style={{ fontWeight: 400 }}>· {note}</span></h4>
+    <DataTable<R> id="ph2-tad-held" simple report fitCols noTools className="ttwrap" rows={rows} rowKey={r => r.k} noun="mô-đun" empty="Gói chưa có mô-đun." cols={[
+      { key: 'm', label: 'Mô-đun', fixed: true, cell: r => `${r.no}. ${r.title}` },
+      { key: 'n', label: 'Nội dung', w: '16%', num: true, cell: r => r.n },
+      { key: 'h', label: 'Giờ', w: '14%', num: true, cell: r => num(r.h) }]}
+      foot={rows.length > 1 ? <tfoot><tr className="tttot"><td>Tổng · {rows.length} mô-đun</td><td className="num">{rows.reduce((a, r) => a + r.n, 0)}</td><td className="num">{num(rows.reduce((a, r) => a + r.h, 0))}</td></tr></tfoot> : undefined} /></div>
 }
 
 // ----- Gán gói: một gói cho nhiều trường -----

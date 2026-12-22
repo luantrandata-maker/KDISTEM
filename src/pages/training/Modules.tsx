@@ -7,7 +7,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable, type Col, type TreeOut } from '../../components/DataTable'
 import { HeadAction } from '../../components/PageFrame'
-import { ElView, HeadSave } from '../../components/ElView'
+import { ElView } from '../../components/ElView'
+import { SplitPane, SplitForm, SpInfo } from '../../components/SplitPane'
+import { StatusSwitch, onOffSteps } from '../../components/StatusSwitch'
+import { ActionBar, type Act } from '../../components/ActionBar'
 import { MultiSelect } from '../../components/MultiSelect'
 import { MoreMenu } from '../../components/MoreMenu'
 import ImportExcel from '../../components/ImportExcel'
@@ -31,6 +34,7 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
   const codes = useCompetencyCodes(rk)
   const [used, setUsed] = useState<Map<string, number>>(new Map())
   const [form, setForm] = useState<{ old: string | null; code: string; name: string; seq: string; comp: string } | null>(null)
+  const [viewCode, setViewCode] = useState<string | null>(null)   // 22/12: tiêu chí ít thông tin mở ở khung phải (khung chia đôi), không mở trang riêng
   const comps = useCompetencies('teacher')
   const compName = (k: string | null) => k ? comps.find(c => c.key === k)?.name ?? k : 'Chưa ghép năng lực'
   const [sel, setSel] = useGroupSel('competency-codes-tree')
@@ -62,18 +66,8 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
     }
     const ok = await run(form.old ? supabase.from('training_competency_codes').update({ ...row, updated_at: new Date().toISOString() }).eq('code', row.code)
       : supabase.from('training_competency_codes').insert(row), `Đã lưu ${row.code}.`)
-    if (ok) setForm(null)
+    if (ok) { setForm(null); setViewCode(row.code) }
   }
-  if (form) return <ElView back={embedded ? 'Tiêu chí' : 'Danh mục năng lực'} onBack={() => setForm(null)} title={form.old ? `Sửa ${form.old}` : 'Thêm tiêu chí'} actions={<HeadSave onCancel={() => setForm(null)} onSave={save} />}>
-    {msg && msg[1] && <p className="msg" role="status"><b>{msg[0]}</b></p>}
-    <div className="formgrid g3">
-      <label className="field"><span>Mã *</span><input value={form.code} maxLength={20} placeholder="A1.1" onChange={e => setForm({ ...form, code: e.target.value })} /></label>
-      <label className="field s2"><span>Tên tiêu chí *</span><input value={form.name} maxLength={300} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-      <label className="field"><span>Thuộc năng lực</span><select value={form.comp} onChange={e => setForm({ ...form, comp: e.target.value })}>
-        <option value="">Chưa ghép</option>{comps.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}</select></label>
-      <label className="field"><span>Thứ tự</span><input type="number" value={form.seq} onChange={e => setForm({ ...form, seq: e.target.value })} /></label>
-    </div>
-  </ElView>
   const cols: Col<Code>[] = [
     { key: 'code', label: 'Mã', fixed: true, text: c => c.code, cell: c => <b>{c.code}</b> },
     { key: 'name', label: 'Tên tiêu chí', fixed: true, text: c => c.name, cell: c => c.name },
@@ -89,7 +83,25 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
       keep: c => sel === 'all' || (sel === 'a:none' ? !c.comp_key : sel === 'a:' + c.comp_key) }
   }
   const unmapped = codes.filter(c => c.active && !c.comp_key).length
-  const addBtn = admin ? <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ old: null, code: '', name: '', seq: String(codes.length + 1), comp: sel.startsWith('a:') && sel !== 'a:none' ? sel.slice(2) : '' }) }}>+ Thêm tiêu chí</button> : undefined
+  const view = viewCode ? codes.find(c => c.code === viewCode) ?? null : null
+  const toForm = (c: Code) => { setMsg(null); setForm({ old: c.code, code: c.code, name: c.name, seq: String(c.seq), comp: c.comp_key ?? '' }) }
+  const setActive = async (c: Code, v: boolean) => { await run(supabase.from('training_competency_codes').update({ active: v }).eq('code', c.code), v ? `Đã dùng lại ${c.code}.` : `Đã ngừng dùng ${c.code}.`) }
+  const remove = async (c: Code) => { if (confirm(`Xoá ${c.code}?`) && await run(supabase.from('training_competency_codes').delete().eq('code', c.code), `Đã xoá ${c.code}.`)) setViewCode(null) }
+  const pane = form ? <SplitForm title={form.old ? `Sửa ${form.old}` : 'Thêm tiêu chí'} onCancel={() => { setForm(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      <label className="field"><span>Mã *</span><input value={form.code} maxLength={20} placeholder="A1.1" onChange={e => setForm({ ...form, code: e.target.value })} /></label>
+      <label className="field s2"><span>Tên tiêu chí *</span><input value={form.name} maxLength={300} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+      <label className="field"><span>Thuộc năng lực</span><select value={form.comp} onChange={e => setForm({ ...form, comp: e.target.value })}>
+        <option value="">Chưa ghép</option>{comps.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}</select></label>
+      <label className="field"><span>Thứ tự</span><input type="number" value={form.seq} onChange={e => setForm({ ...form, seq: e.target.value })} /></label>
+    </SplitForm>
+    : view ? <SplitPane title={`${view.code} · ${view.name}`} extra={!admin && <span className={'pill ' + (view.active ? 'good' : 'inactive')}>{view.active ? 'Đang dùng' : 'Ngừng dùng'}</span>} onClose={() => setViewCode(null)}
+      actions={admin && <><StatusSwitch {...onOffSteps(view.active, `tiêu chí ${view.code}`, v => setActive(view, v))} onError={m => setMsg([m, true])} />
+        <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => toForm(view) },
+          { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', onClick: () => remove(view) }] satisfies Act[]} /></>}>
+      <SpInfo items={[['Mã', view.code], ['Tên tiêu chí', view.name], ['Thuộc năng lực', view.comp_key ? compName(view.comp_key) : <span className="pill warn">Chưa ghép</span>],
+        ['Thứ tự', String(view.seq)], ['Mô-đun đang gắn', String(used.get(view.code) ?? 0)]]} />
+    </SplitPane> : null
+  const addBtn = admin ? <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setViewCode(null); setForm({ old: null, code: '', name: '', seq: String(codes.length + 1), comp: sel.startsWith('a:') && sel !== 'a:none' ? sel.slice(2) : '' }) }}>+ Thêm tiêu chí</button> : undefined
   const body = <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {/* 240 (chốt 19/12): Năng lực › Tiêu chí — cây 5 năng lực của khung nhà giáo + Chưa ghép; mỗi tiêu chí thuộc một năng lực */}
@@ -100,12 +112,8 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
           k ? `Đã ghép ${rs.length} tiêu chí vào năng lực "${compName(k)}".` : `Đã bỏ ghép ${rs.length} tiêu chí.`)
         if (ok) clear()
       }} /> : undefined}
-      onRow={admin ? c => setForm({ old: c.code, code: c.code, name: c.name, seq: String(c.seq), comp: c.comp_key ?? '' }) : undefined}
-      rowMenu={admin ? c => [
-        c.active ? { label: 'Ngừng dùng', danger: true, onClick: () => { if (confirm(`Ngừng dùng ${c.code}? Mô-đun đang gắn mã này vẫn giữ, mã không còn trong danh sách chọn.`)) run(supabase.from('training_competency_codes').update({ active: false }).eq('code', c.code), `Đã ngừng dùng ${c.code}.`) } }
-          : { label: 'Dùng lại', onClick: () => run(supabase.from('training_competency_codes').update({ active: true }).eq('code', c.code), `Đã dùng lại ${c.code}.`) },
-        { label: 'Xoá', danger: true, onClick: () => { if (confirm(`Xoá ${c.code}?`)) run(supabase.from('training_competency_codes').delete().eq('code', c.code), `Đã xoá ${c.code}.`) } },
-      ] : undefined}
+      onRow={c => { setForm(null); setMsg(null); setViewCode(c.code) }}
+      pane={pane} paneCols={['code', 'name', 'st']} selKey={form && !form.old ? null : form?.old ?? viewCode}
       right={admin && <span className="tools">
         <ImportExcel label="Nhập từ Excel" template="danh-muc-nang-luc.xlsx" columns={[{ key: 'code', label: 'Mã', required: true }, { key: 'name', label: 'Tên tiêu chí', required: true }, { key: 'comp', label: 'Năng lực' }]}
           sample={[['A1.1', '[Tên tiêu chí]', comps[0]?.name ?? '[Tên năng lực]']]} onMessage={(m, bad) => setMsg([m, !!bad])}

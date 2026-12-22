@@ -5933,3 +5933,18 @@ main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{paddi
 .lvpophead{display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:calc(14px * var(--fz,1))}
 .lvpophead .actions{margin-left:auto;display:flex;gap:8px}
 .lvpop .formgrid.lvpopgrid{grid-template-columns:1fr 1fr;gap:12px}
+/* Chi tiết gói đào tạo: chưa ghi mục tiêu thì thông tin trải cả hàng, 2 cặp nhãn + giá trị mỗi dòng (22/12) */
+.pgtop.one{grid-template-columns:1fr}
+.pgtop.one .pgkv{grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr);column-gap:16px}
+@media (max-width:760px){.pgtop.one .pgkv{grid-template-columns:max-content minmax(0,1fr)}}
+/* So sánh gói đào tạo (22/12) */
+.pkgcmpdiff{display:inline-flex;align-items:center;gap:6px;font-size:calc(13.5px * var(--fz,1));color:var(--text,#1f2733);cursor:pointer}
+.pgyes{color:#067647;font-weight:600}.pgyes small{font-weight:600}
+.pgsec{color:var(--primary)}
+/* Cây nhóm bên trái (22/12): mục cấp 1 một dòng, dài thì cắt "…" (rê chuột xem đủ); mục con giữ tối đa 2 dòng */
+main.main[data-ui="std"] .gtree .gtrow .gtitem{flex:1;min-width:0}
+main.main[data-ui="std"] .gtree .gtlbl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+main.main[data-ui="std"] .gtree .gtsub .gtlbl{white-space:normal;overflow-wrap:anywhere}
+main.main[data-ui="std"] .gtree .gtcnt{flex:none}
+main.main[data-ui="std"] .gtree .gtrow .gtitem{padding:6px 8px 6px 2px}
+main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}

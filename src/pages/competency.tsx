@@ -537,8 +537,9 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
   // Cây Tỉnh / Sở → Trường (chỉ khi xem nhiều trường): đếm theo các bộ lọc khác, bấm để lọc tiếp
   const useTree = profile && !orgId
   const onodes = useTree ? groupNodes(matched0, t => [provOf(t.org_id)?.id ?? '', t.org_id], { none: 'Khác',
-    label1: k => provOf(matched0.find(t => provOf(t.org_id)?.id === k)?.org_id ?? '')?.name ?? k,
-    label2: k => matched0.find(t => t.org_id === k)?.organizations?.name ?? '…', sort2: k => matched0.find(t => t.org_id === k)?.organizations?.name ?? k }) : []
+    // 22/12: cây hẹp, bỏ chữ "Tỉnh / Thành phố", "Trường" ở đầu tên (tiêu đề cây đã ghi)
+    label1: k => (provOf(matched0.find(t => provOf(t.org_id)?.id === k)?.org_id ?? '')?.name ?? k).replace(/^(Tỉnh|Thành phố)\s+/, ''),
+    label2: k => (matched0.find(t => t.org_id === k)?.organizations?.name ?? '…').replace(/^Trường\s+/, ''), sort2: k => matched0.find(t => t.org_id === k)?.organizations?.name ?? k }) : []
   const ocur = osel === 'all' || onodes.some(n => 'a:' + n.key === osel || n.kids?.some(c => `b:${n.key}|${c.key}` === osel)) ? osel : 'all'
   const matched = useTree ? matched0.filter(t => inGroup(ocur, provOf(t.org_id)?.id ?? '', t.org_id)) : matched0
   // Thẻ tổng số: tính trên nhà giáo khớp bộ lọc; bấm thẻ để lọc thêm danh sách, bấm lại để bỏ
@@ -551,7 +552,8 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
     self: t => sub(t, 'self'), mgr: t => sub(t, 'manager'), wait: t => sub(t, 'self') && !sub(t, 'manager'),
   }
   const shownAll = card && cardFit[card] ? matched.filter(cardFit[card]) : matched
-  const shownT = shownAll.slice(0, 500)
+  const CAP = 2000   // 22/12: bảng vẽ hết tới 2000 dòng; nhiều hơn thì lọc để thu hẹp
+  const shownT = shownAll.slice(0, CAP)
   const nOf = (k: string) => matched.filter(cardFit[k]).length
   const ids = new Set(matched.map(t => t.id))
   const cards = profile ? <StatCards active={card} onPick={setCard} items={[
@@ -568,25 +570,27 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
   ]} />
   // Bộ lọc bên trái, Xuất Excel bên phải trên cùng một hàng (bỏ dòng tiêu đề mô tả)
   const filterBar = <div className="bar" style={{ margin: 0, alignItems: 'flex-start' }}>
-    <div className="tools" style={{ flexWrap: 'wrap', flex: 1 }}><input style={{ width: 220 }} placeholder="Tìm tên, email, trường, môn…" value={tq} onChange={e => setTq(e.target.value)} aria-label="Tìm nhà giáo" /><MultiFilters defs={filterDefs} f={mf} count={`${shownAll.length}/${teachers.length} GV${shownAll.length > 500 ? ' · hiện 500 đầu' : ''}`} />
+    <div className="tools" style={{ flexWrap: 'wrap', flex: 1 }}><input style={{ width: 220 }} placeholder="Tìm tên, email, trường, môn…" value={tq} onChange={e => setTq(e.target.value)} aria-label="Tìm nhà giáo" /><MultiFilters defs={filterDefs} f={mf} count={`${shownAll.length}/${teachers.length} GV${shownAll.length > CAP ? ` · hiện ${CAP} đầu` : ''}`} />
       <button type="button" style={{ marginLeft: 'auto' }} onClick={excel} disabled={!teachers.length}>Xuất Excel</button></div>
   </div>
   // Hồ sơ năng lực: bảng dạng mới (phân hệ 2) — bấm dòng mở hồ sơ, bộ lọc nhiều lựa chọn của trang nằm trên thanh công cụ bảng
   if (profile) return <>{cards}{msg && <p className={msg[1] ? 'msg' : 'sub'}><b>{msg[0]}</b></p>}
     <DataTable id="hs-nang-luc" noun="nhà giáo" rows={shownT} rowKey={t => t.id} onRow={t => { setMsg(null); setSel(t.id) }}
-      aside={useTree && matched0.length ? <GroupTree nodes={onodes} total={matched0.length} sel={ocur} onSel={setOsel} label="Lọc theo Tỉnh / Sở và trường" /> : undefined}
+      aside={useTree && matched0.length ? <GroupTree nodes={onodes} total={matched0.length} sel={ocur} onSel={setOsel} label="Tỉnh, thành phố › Trường" /> : undefined}
       left={<><input style={{ width: 240 }} placeholder="Tìm tên, email, trường, môn…" value={tq} onChange={e => setTq(e.target.value)} aria-label="Tìm nhà giáo" />
-        <MultiFilters defs={filterDefs} f={mf} count={`${shownAll.length}/${teachers.length} GV${shownAll.length > 500 ? ' · hiện 500 đầu' : ''}`} /></>}
+        <MultiFilters defs={filterDefs} f={mf} count={`${shownAll.length}/${teachers.length} GV${shownAll.length > CAP ? ` · hiện ${CAP} đầu` : ''}`} /></>}
       right={<button type="button" onClick={excel} disabled={!teachers.length}>Xuất Excel</button>}
       empty={<small className="sub">{teachers.length ? 'Không có nhà giáo nào khớp.' : 'Chưa có nhà giáo.'}</small>}
       cols={[
         { key: 'name', label: 'Nhà giáo', fixed: true, text: t => t.full_name,
-          cell: t => <><button type="button" className="namelink" onClick={() => { setMsg(null); setSel(t.id) }}>{t.full_name}</button>{canEdit && sub(t, 'self') && !sub(t, 'manager') && <> <span className="plbadge warn">Chờ đánh giá</span></>}{t.email && <><br /><small className="sub">{t.email}</small></>}</> },
+          cell: t => <><button title={t.email ?? undefined} type="button" className="namelink" onClick={() => { setMsg(null); setSel(t.id) }}>{t.full_name}</button>{canEdit && sub(t, 'self') && !sub(t, 'manager') && <> <span className="plbadge warn">Chờ đánh giá</span></>}</> },
+        // 22/12: mỗi dòng một hàng, email thành cột riêng (ẩn sẵn, bật ở Cột)
+        { key: 'email', label: 'Email', off: true, text: (t: TRow) => t.email ?? '', cell: (t: TRow) => t.email || '—' },
         ...(!orgId ? [{ key: 'org', label: 'Trường', text: (t: TRow) => t.organizations?.name ?? '', cell: (t: TRow) => t.organizations?.name ?? '—' }] : []),
-        { key: 'subj', label: 'Môn', text: t => t.subject ?? '', cell: t => <small>{t.subject || '—'}</small> },
-        { key: 'grade', label: 'Khối', text: t => t.grade ? String(t.grade) : '', cell: t => <small>{t.grade || '—'}</small> },
+        { key: 'subj', label: 'Môn', text: t => t.subject ?? '', cell: t => t.subject || '—' },
+        { key: 'grade', label: 'Khối', text: t => t.grade ? String(t.grade) : '', cell: t => t.grade || '—' },
         { key: 'lv', label: `Mức năng lực (${year})`, cell: t => { const s = of(t.id, 'self'), m = of(t.id, 'manager'); const lv = m?.status === 'submitted' ? m.levels : s?.status === 'submitted' ? s.levels : {}
-          return Object.keys(lv).length ? <><LevelChip v={avgLv(lv)} /> <small className="sub">{m?.status === 'submitted' ? 'trường ĐG' : 'tự ĐG'}</small></> : <small className="sub">chưa đánh giá</small> } },
+          return Object.keys(lv).length ? <><LevelChip v={avgLv(lv)} /> <small className="sub">{m?.status === 'submitted' ? 'trường ĐG' : 'tự ĐG'}</small></> : <span className="sub">chưa đánh giá</span> } },
         ...comps.map(c => ({ key: 'c-' + c.key, label: c.name, cell: (t: TRow) => { const s = of(t.id, 'self'), m = of(t.id, 'manager'); const lv = m?.status === 'submitted' ? m.levels : s?.status === 'submitted' ? s.levels : {}
           return <LevelChip v={lv[c.key] ?? null} comp={c} /> } })),
         { key: 'cert', label: 'Chứng chỉ', text: t => String(certs.get(t.id) ?? 0), cell: t => certs.get(t.id) ?? <small className="sub">0</small> },

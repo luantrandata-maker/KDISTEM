@@ -434,7 +434,6 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
           {codesOf(view.key).length ? <DataTable id="comp-codes" fitCols simple noFoot noTools className="ttwrap" rows={codesOf(view.key)} rowKey={c => c.code} cols={[
             { key: 'c', label: 'Mã', fixed: true, w: '15%', cell: c => <b>{c.code}</b> },
             { key: 'n', label: 'Tiêu chí', cell: c => c.name },
-            { key: 'g', label: 'Nhóm', cell: c => c.grp || '—' },
           ]} /> : <small className="sub">Chưa có tiêu chí nào ghép vào năng lực này (ghép ở tab Tiêu chí).</small>}</>}
         <small className="sub">Mã <b>{view.key}</b> · Nhóm <b>{view.grp}</b> · Thứ tự hiển thị <b>{view.sort}</b></small>
         <div><b>Nơi đang dùng</b>{usage === null ? <small className="sub"> · đang kiểm tra…</small>

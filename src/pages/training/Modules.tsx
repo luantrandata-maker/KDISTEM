@@ -2,6 +2,7 @@
 // • TrainingPackagesPage: tab "Gói đào tạo" của Chương trình đào tạo (KDI): thẻ gói kiểu công nghệ như Gói STEM, ⋮ › Danh mục năng lực.
 // • Mô-đun của gói (tiêu chí năng lực, yêu cầu tối thiểu, bộ kit PH3, bài PH1): ModuleInfo.tsx, trong khung Mô-đun & nội dung (13/12).
 // • CompetencyCodes: danh mục năng lực của mô-đun (mã A1.1 + tên), KDI khai báo; mã đang dùng chỉ Ngừng dùng, không xoá được.
+//   22/12 (248): đổi mã được cả khi mô-đun đã dùng (hỏi lại, thay ở mọi mô-đun); bỏ ô Nhóm (đã phân nhóm theo Thuộc năng lực).
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable, type Col, type TreeOut } from '../../components/DataTable'
@@ -29,7 +30,7 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
   const [rk, setRk] = useState(0)
   const codes = useCompetencyCodes(rk)
   const [used, setUsed] = useState<Map<string, number>>(new Map())
-  const [form, setForm] = useState<{ old: string | null; code: string; name: string; grp: string; seq: string; comp: string } | null>(null)
+  const [form, setForm] = useState<{ old: string | null; code: string; name: string; seq: string; comp: string } | null>(null)
   const comps = useCompetencies('teacher')
   const compName = (k: string | null) => k ? comps.find(c => c.key === k)?.name ?? k : 'Chưa ghép năng lực'
   const [sel, setSel] = useGroupSel('competency-codes-tree')
@@ -48,21 +49,28 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
   }
   async function save() {
     if (!form) return
-    const row = { code: form.code.trim().toUpperCase(), name: form.name.trim(), grp: form.grp.trim() || null, seq: Number(form.seq) || 0, comp_key: form.comp || null }
+    const row = { code: form.code.trim().toUpperCase(), name: form.name.trim(), seq: Number(form.seq) || 0, comp_key: form.comp || null }
     if (!/^[A-Z][0-9]+(\.[0-9]+)*$/.test(row.code)) return setMsg(['Mã dạng chữ in hoa rồi số, ví dụ A1.1', true])
     if (!row.name) return setMsg(['Nhập tên tiêu chí', true])
-    const ok = await run(form.old ? supabase.from('training_competency_codes').update({ ...row, updated_at: new Date().toISOString() }).eq('code', form.old)
+    if (form.old && row.code !== form.old) {
+      if (codes.some(c => c.code === row.code)) return setMsg([`Mã ${row.code} đã có tiêu chí khác dùng`, true])
+      const n = used.get(form.old) ?? 0
+      if (n > 0 && !confirm(`${form.old} đang dùng ở ${n} mô-đun. Đổi thành ${row.code} ở cả ${n} mô-đun?`)) return
+      // 248: đổi mã ở danh mục và mọi mô-đun trong một lần
+      const { error } = await supabase.rpc('training_competency_code_rename', { p_old: form.old, p_new: row.code })
+      if (error) return setMsg([error.message, true])
+    }
+    const ok = await run(form.old ? supabase.from('training_competency_codes').update({ ...row, updated_at: new Date().toISOString() }).eq('code', row.code)
       : supabase.from('training_competency_codes').insert(row), `Đã lưu ${row.code}.`)
     if (ok) setForm(null)
   }
   if (form) return <ElView back={embedded ? 'Tiêu chí' : 'Danh mục năng lực'} onBack={() => setForm(null)} title={form.old ? `Sửa ${form.old}` : 'Thêm tiêu chí'} actions={<HeadSave onCancel={() => setForm(null)} onSave={save} />}>
     {msg && msg[1] && <p className="msg" role="status"><b>{msg[0]}</b></p>}
     <div className="formgrid g3">
-      <label className="field"><span>Mã *</span><input value={form.code} disabled={!!form.old && (used.get(form.old) ?? 0) > 0} maxLength={20} placeholder="A1.1" onChange={e => setForm({ ...form, code: e.target.value })} /></label>
+      <label className="field"><span>Mã *</span><input value={form.code} maxLength={20} placeholder="A1.1" onChange={e => setForm({ ...form, code: e.target.value })} /></label>
       <label className="field s2"><span>Tên tiêu chí *</span><input value={form.name} maxLength={300} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
       <label className="field"><span>Thuộc năng lực</span><select value={form.comp} onChange={e => setForm({ ...form, comp: e.target.value })}>
         <option value="">Chưa ghép</option>{comps.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}</select></label>
-      <label className="field"><span>Nhóm</span><input value={form.grp} maxLength={120} placeholder="A · Kiến thức STEM" onChange={e => setForm({ ...form, grp: e.target.value })} /></label>
       <label className="field"><span>Thứ tự</span><input type="number" value={form.seq} onChange={e => setForm({ ...form, seq: e.target.value })} /></label>
     </div>
   </ElView>
@@ -70,7 +78,6 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
     { key: 'code', label: 'Mã', fixed: true, text: c => c.code, cell: c => <b>{c.code}</b> },
     { key: 'name', label: 'Tên tiêu chí', fixed: true, text: c => c.name, cell: c => c.name },
     { key: 'comp', label: 'Năng lực', text: c => compName(c.comp_key), cell: c => c.comp_key ? compName(c.comp_key) : <span className="pill warn">Chưa ghép</span> },
-    { key: 'grp', label: 'Nhóm', text: c => c.grp ?? '', cell: c => c.grp || '—' },
     { key: 'used', label: 'Mô-đun', text: c => String(used.get(c.code) ?? 0), cell: c => used.get(c.code) ?? '—' },
     { key: 'st', label: 'Trạng thái', text: c => c.active ? 'Đang dùng' : 'Ngừng dùng', cell: c => <span className={'pill ' + (c.active ? 'good' : 'inactive')}>{c.active ? 'Đang dùng' : 'Ngừng dùng'}</span> },
   ]
@@ -82,7 +89,7 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
       keep: c => sel === 'all' || (sel === 'a:none' ? !c.comp_key : sel === 'a:' + c.comp_key) }
   }
   const unmapped = codes.filter(c => c.active && !c.comp_key).length
-  const addBtn = admin ? <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ old: null, code: '', name: '', grp: '', seq: String(codes.length + 1), comp: sel.startsWith('a:') && sel !== 'a:none' ? sel.slice(2) : '' }) }}>+ Thêm tiêu chí</button> : undefined
+  const addBtn = admin ? <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setForm({ old: null, code: '', name: '', seq: String(codes.length + 1), comp: sel.startsWith('a:') && sel !== 'a:none' ? sel.slice(2) : '' }) }}>+ Thêm tiêu chí</button> : undefined
   const body = <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {/* 240 (chốt 19/12): Năng lực › Tiêu chí — cây 5 năng lực của khung nhà giáo + Chưa ghép; mỗi tiêu chí thuộc một năng lực */}
@@ -93,19 +100,19 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
           k ? `Đã ghép ${rs.length} tiêu chí vào năng lực "${compName(k)}".` : `Đã bỏ ghép ${rs.length} tiêu chí.`)
         if (ok) clear()
       }} /> : undefined}
-      onRow={admin ? c => setForm({ old: c.code, code: c.code, name: c.name, grp: c.grp ?? '', seq: String(c.seq), comp: c.comp_key ?? '' }) : undefined}
+      onRow={admin ? c => setForm({ old: c.code, code: c.code, name: c.name, seq: String(c.seq), comp: c.comp_key ?? '' }) : undefined}
       rowMenu={admin ? c => [
         c.active ? { label: 'Ngừng dùng', danger: true, onClick: () => { if (confirm(`Ngừng dùng ${c.code}? Mô-đun đang gắn mã này vẫn giữ, mã không còn trong danh sách chọn.`)) run(supabase.from('training_competency_codes').update({ active: false }).eq('code', c.code), `Đã ngừng dùng ${c.code}.`) } }
           : { label: 'Dùng lại', onClick: () => run(supabase.from('training_competency_codes').update({ active: true }).eq('code', c.code), `Đã dùng lại ${c.code}.`) },
         { label: 'Xoá', danger: true, onClick: () => { if (confirm(`Xoá ${c.code}?`)) run(supabase.from('training_competency_codes').delete().eq('code', c.code), `Đã xoá ${c.code}.`) } },
       ] : undefined}
       right={admin && <span className="tools">
-        <ImportExcel label="Nhập từ Excel" template="danh-muc-nang-luc.xlsx" columns={[{ key: 'code', label: 'Mã', required: true }, { key: 'name', label: 'Tên tiêu chí', required: true }, { key: 'comp', label: 'Năng lực' }, { key: 'grp', label: 'Nhóm' }]}
-          sample={[['A1.1', '[Tên tiêu chí]', comps[0]?.name ?? '[Tên năng lực]', 'A · [Tên nhóm]']]} onMessage={(m, bad) => setMsg([m, !!bad])}
+        <ImportExcel label="Nhập từ Excel" template="danh-muc-nang-luc.xlsx" columns={[{ key: 'code', label: 'Mã', required: true }, { key: 'name', label: 'Tên tiêu chí', required: true }, { key: 'comp', label: 'Năng lực' }]}
+          sample={[['A1.1', '[Tên tiêu chí]', comps[0]?.name ?? '[Tên năng lực]']]} onMessage={(m, bad) => setMsg([m, !!bad])}
           onRecords={async recs => {
             // Cột Năng lực: tên hoặc mã năng lực của khung nhà giáo; trống = chưa ghép
             const findComp = (v?: string) => { const t = (v ?? '').trim().toLowerCase(); return !t ? null : comps.find(c => c.key === t || c.name.toLowerCase() === t)?.key ?? undefined }
-            const rows = recs.map((r, i) => ({ code: r.code.trim().toUpperCase(), name: r.name.trim(), grp: r.grp?.trim() || null, seq: i + 1, comp_key: findComp(r.comp) }))
+            const rows = recs.map((r, i) => ({ code: r.code.trim().toUpperCase(), name: r.name.trim(), seq: i + 1, comp_key: findComp(r.comp) }))
             const bad = rows.filter(r => !/^[A-Z][0-9]+(\.[0-9]+)*$/.test(r.code) || !r.name)
             if (bad.length) return `Mã không hợp lệ: ${bad.map(r => r.code || '(trống)').join(', ')}. Không nhập dòng nào.`
             const noComp = rows.filter(r => r.comp_key === undefined)

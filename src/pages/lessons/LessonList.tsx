@@ -37,7 +37,7 @@ export function useLessons(scope: LessonScope, orgId: string | null, teacherId?:
   useEffect(() => {
     let off = false
     ;(async () => {
-      const [tp, md, pl, li, og] = await Promise.all([
+      const [tp, md, pl, li] = await Promise.all([
         fetchAll(() => supabase.from('program_topics').select('id, title, grade, module_id').order('id')),
         supabase.from('program_modules').select('id, track_code'),
         fetchAll(() => supabase.from('lesson_plans').select('id, org_id, teacher_id, title, grades, program, status, is_template, library_item_id, topic_id, draft_of, updated_at, cover_url, lesson, slides, teachers(full_name)')
@@ -45,7 +45,6 @@ export function useLessons(scope: LessonScope, orgId: string | null, teacherId?:
         scope === 'kdi' || scope === 'shelf'
           ? fetchAll(() => supabase.from('library_items').select('id, title, grades, program, status, topic_id, updated_at').eq('kind', 'lesson').order('updated_at', { ascending: false }).order('id'))
           : Promise.resolve({ data: [] as any[] }),
-        scope === 'kdi' || scope === 'dept' ? supabase.from('organizations').select('id, name') : Promise.resolve({ data: [] as any[] }),
       ])
       if (off) return
       const trackOf = new Map(((md.data ?? []) as { id: string; track_code: string }[]).map(m => [m.id, m.track_code]))
@@ -59,6 +58,10 @@ export function useLessons(scope: LessonScope, orgId: string | null, teacherId?:
       if (scope === 'shelf') plans = plans.filter(p => p.teacher_id !== teacherId && (p.status === 'published' || p.is_template))
       if (scope === 'kdi') plans = plans.filter(p => !p.is_template)
       const lib = ((li.data ?? []) as any[]).filter(x => scope === 'kdi' || x.status === 'published')
+      // 22/12: chỉ đọc tên các trường có bài (đọc cả bảng organizations bị cắt ở 1.000 dòng → cột Trường trống)
+      const oids = [...new Set(plans.map(p => p.org_id).filter(Boolean))] as string[]
+      const og = (scope === 'kdi' || scope === 'dept') && oids.length ? await supabase.from('organizations').select('id, name').in('id', oids) : { data: [] as any[] }
+      if (off) return
       setOrgs(new Map(((og.data ?? []) as { id: string; name: string }[]).map(o => [o.id, o.name])))
       setRows([
         ...lib.map(x => ({ id: x.id, src: 'lib' as const, title: x.title, status: x.status, updated_at: x.updated_at, org_id: null, teacher: null, teacher_id: null, template: false, fromKdi: false, ...base(x) })),

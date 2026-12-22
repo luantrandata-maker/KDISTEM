@@ -29,7 +29,8 @@ type Sum = { key: string; label: string; plans: Set<string>; schools: Set<string
 const COLORS = ['#1f5bb8', '#0f766e', '#9333ea', '#c2410c', '#0f3a76', '#15803d', '#b45309', '#be185d']
 const NOPKG = '-'
 const pct = (a: number, b: number) => b ? Math.round(a * 100 / b) : 0
-const num = (n: number) => n.toLocaleString('vi-VN')
+// 22/12: dòng Tổng hiện cả khi trường có gói mà chưa có đợt (tot rỗng) → không được lỗi trắng trang
+const num = (n: number | null | undefined) => (n ?? 0).toLocaleString('vi-VN')
 const errText = (m: string) => /schema cache|does not exist|not found/i.test(m) ? 'Hãy chạy migration 238 trên Supabase.' : m
 /** Hài lòng chung TB (thang 5) theo số phiếu, null = chưa có phiếu */
 const fb = (a: Sum | undefined) => a?.fbN ? Math.round(a.fbSum / a.fbN * 10) / 10 : null

@@ -91,11 +91,14 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
       const p = await supabase.from('training_programs').select('id').eq('is_package', true).eq('status', 'published')
       const ids = ((p.data ?? []) as { id: string }[]).map(x => x.id)
       const [u, c] = await Promise.all([
-        ids.length ? fetchAll(() => supabase.from('training_program_units').select('parent_id, kind, les_version').in('program_id', ids) as any) : { data: [], error: null },
+        ids.length ? fetchAll(() => supabase.from('training_program_units').select('id, source_id, parent_id, kind, les_version').in('program_id', ids) as any) : { data: [], error: null },
         supabase.from('training_competency_codes').select('comp_key').eq('active', true),
       ])
       if (off) return
-      const us = (u.data ?? []) as { parent_id: string | null; kind: string; les_version: number | null }[]
+      // 22/12: gói giữ bản sao mô-đun / bài của kho (source_id, 220) → đếm theo bản gốc, mô-đun dùng ở 2 gói chỉ tính 1 lần
+      const seen = new Set<string>()
+      const us = ((u.data ?? []) as { id: string; source_id: string | null; parent_id: string | null; kind: string; les_version: number | null }[])
+        .filter(x => { const k = x.source_id ?? x.id; if (seen.has(k)) return false; seen.add(k); return true })
       const cs = (c.data ?? []) as { comp_key: string | null }[]
       const les = us.filter(x => x.parent_id && x.kind === 'content')
       setLib({ mods: us.filter(x => !x.parent_id).length, lessons: les.length, pub: les.filter(x => x.les_version).length, codes: cs.length, mapped: cs.filter(x => x.comp_key).length })

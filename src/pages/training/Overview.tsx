@@ -227,8 +227,8 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     due: `Năm học ${year.replace('-', '–')}`, tone: 'warn', act: 'Lập đợt', go: open('ready'), rank: 1 })
   if (lib && lib.lessons > lib.pub) tasks.push({ key: 'lib', kind: 'Học liệu', title: `Ban hành ${lib.lessons - lib.pub} bài học của gói đang dùng`, sub: `${lib.pub}/${lib.lessons} bài đã ban hành`,
     due: '—', tone: '', act: 'Mở', go: open('lib'), rank: 3 })
-  if (lib && lib.codes > lib.mapped) tasks.push({ key: 'cd', kind: 'Năng lực', title: `Ghép ${lib.codes - lib.mapped} tiêu chí vào năng lực`, sub: 'Chương trình đào tạo › Mô-đun › ⋮ › Danh mục năng lực',
-    due: '—', tone: '', act: 'Mở', go: () => go?.('Chương trình đào tạo'), rank: 4 })
+  if (lib && lib.codes > lib.mapped) tasks.push({ key: 'cd', kind: 'Năng lực', title: `Ghép ${lib.codes - lib.mapped} tiêu chí vào năng lực`, sub: 'Đánh giá năng lực nhà giáo › Khung năng lực › Tiêu chí',
+    due: '—', tone: '', act: 'Mở', go: () => go?.('Danh mục năng lực'), rank: 4 })
   if (expiringOrgs.size) tasks.push({ key: 'ex', kind: 'Gia hạn', title: `Gia hạn gói đào tạo cho ${expiringOrgs.size} trường`, sub: 'Gói đang dùng hết hạn trong năm học này',
     due: `Hết năm học ${currentYear().replace('-', '–')}`, tone: 'warn', act: 'Xem', go: open('packs'), rank: 1 })
   if (fullOrgs.size) tasks.push({ key: 'fu', kind: 'Sắp đủ GV', title: `${fullOrgs.size} trường còn dưới 10% số GV theo hợp đồng`, sub: 'Cần bổ sung hợp đồng nếu trường cử thêm giáo viên',

@@ -1,4 +1,4 @@
--- 243 (21/12/2026): Phân hệ 2 · Số lớp tối đa một giáo viên dạy, theo loại chương trình × cấp học (chốt 21/12).
+-- 246 (21/12/2026, trước đặt số 243; đổi số vì 244 đã chạy trên Supabase trước, supabase db push không chạy file số nhỏ hơn): Phân hệ 2 · Số lớp tối đa một giáo viên dạy, theo loại chương trình × cấp học (chốt 21/12).
 --  • KDI đặt mặc định (dòng của đơn vị KDI), trường sửa được cho trường mình (dòng của trường). Không có dòng nào thì dùng 6.
 --  • Màn Đáp ứng chương trình dùng số này tính Cần = ceil(số lớp / số lớp tối đa), Đạt, Thiếu.
 create table if not exists training_class_load (

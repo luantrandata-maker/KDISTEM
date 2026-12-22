@@ -2,7 +2,7 @@ import { useStableTab } from '../lib/stableTab'
 // Đầu trang dạng "một khung" (phương án L): đường dẫn nhỏ phía trên; một khung trắng chứa
 // tiêu đề, tab mục con, nút thao tác ở hàng đầu và nội dung (thanh công cụ, bảng) bên dưới.
 // Khi mở chi tiết (nút ✕ .pdclose ở tiêu đề trang) khung tự trở về dạng thường (xem index.css).
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { Suspense, createContext, useContext, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Tabs } from '../pages/teacher/common'
 
@@ -42,7 +42,8 @@ export function FramedTabs({ tabs, actions, actionsOn, start, ...props }: { tabs
   const Page = tabs[i] ? stable(tabs[i][0]) : undefined
   const goTab = (label: string) => { const k = tabs.findIndex(t => t[0] === label); if (k >= 0) setI(k) }
   return <PageFrame tabs={tabs.map(t => t[0])} value={i} onTab={setI} actions={!actionsOn || actionsOn.includes(tabs[i]?.[0]) ? actions : undefined}>
-    {Page && <Page key={i} {...props} name={tabs[i][0]} goTab={goTab} />}
+    {/* 22/12: tab tải chậm (lazy) chỉ hiện "Đang tải…" trong thân khung, hàng tab giữ nguyên, màn không nhảy */}
+    {Page && <Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={i} {...props} name={tabs[i][0]} goTab={goTab} /></Suspense>}
   </PageFrame>
 }
 

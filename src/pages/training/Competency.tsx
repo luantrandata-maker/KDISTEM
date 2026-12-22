@@ -324,7 +324,7 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
       type BS = (typeof bySchool)[number]
       type BT = (typeof byTeacher)[number]
       if (view === 'school') return <DataTable id="comp-gaps-school" fit noun="trường" rows={bySchool} rowKey={s => s.id} onRow={s => { mf.set('school', [s.id]); setView('teacher') }} aside={tree} left={left} right={right}
-        empty="Không có thiếu hụt." cols={[
+        empty="Chưa có nhà giáo nào thiếu hụt. Nhà giáo chưa được đánh giá năng lực không tính ở đây." cols={[
           { key: 'name', label: 'Trường', fixed: true, text: s => s.name, cell: s => s.name },
           { key: 'n', label: 'GV có thiếu hụt', cell: s => <b>{s.teachers.size}</b> },
           ...comps.map(c => ({ key: 'c_' + c.key, label: c.name, cell: (s: BS) => s.per[c.key] ?? 0 })),

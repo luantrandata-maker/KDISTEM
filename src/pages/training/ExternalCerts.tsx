@@ -1,4 +1,4 @@
-// Phân hệ 2 · Chứng chỉ (22/12: gộp chứng nhận KDI + chứng chỉ ngoài một bảng, tệp minh chứng 249) · Chứng chỉ ngoài (245, chốt 21/12): giáo viên đã học STEM ở đơn vị khác.
+// Phân hệ 2 · Chứng chỉ (22/12: gộp chứng nhận KDI + chứng chỉ ngoài một bảng, tệp minh chứng 250) · Chứng chỉ ngoài (245, chốt 21/12): giáo viên đã học STEM ở đơn vị khác.
 // Giáo viên hoặc trường thêm chứng chỉ → trường xác nhận, chọn loại chương trình + cấp học được dạy (hạn trống = không thời hạn)
 // → KDI xác nhận nếu bật ở Quy trình phê duyệt. Đã chấp nhận, còn hạn thì tính Đạt chuẩn như chứng nhận của KDI (teacher_training_state).
 import { useEffect, useRef, useState } from 'react'
@@ -45,7 +45,7 @@ export async function openFile(f: CFile) {
   if (error || !data) { w?.close(); alert('Không mở được tệp: ' + (error?.message ?? '')); return }
   if (w) w.location.href = data.signedUrl; else window.open(data.signedUrl, '_blank')
 }
-/** Tệp minh chứng (249): ảnh / PDF, tối đa 5 tệp, mỗi tệp 10 MB; tải lên ngay khi chọn */
+/** Tệp minh chứng (250): ảnh / PDF, tối đa 5 tệp, mỗi tệp 10 MB; tải lên ngay khi chọn */
 export function CertFiles({ files, teacherId, onChange, label }: { files: CFile[]; teacherId: string; onChange: (f: CFile[]) => void; label?: string }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -97,7 +97,7 @@ export function ExternalCertsPage({ orgId, teacherId, mode }: { orgId: string | 
     let q = supabase.from('external_certificates').select(SEL).order('created_at', { ascending: false })
     if (mode === 'teacher') q = q.eq('teacher_id', teacherId ?? '')
     else if (mode === 'school' && orgId) q = q.eq('org_id', orgId)
-    q.then(({ data, error }) => { if (error) setMsg([/does not exist|schema cache/i.test(error.message) ? 'Hãy chạy migration 245, 249 trên Supabase.' : error.message, true]); setRows((data as unknown as XCert[]) ?? []) })
+    q.then(({ data, error }) => { if (error) setMsg([/does not exist|schema cache/i.test(error.message) ? 'Hãy chạy migration 245, 250 trên Supabase.' : error.message, true]); setRows((data as unknown as XCert[]) ?? []) })
     supabase.rpc('training_cert_list', { p_mine: mode === 'teacher' }).then(({ data }) => setKdi((data as KCert[]) ?? []))
   }, [rk, orgId, teacherId, mode])
   useEffect(() => {

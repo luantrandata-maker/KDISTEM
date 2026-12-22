@@ -1,4 +1,4 @@
--- 251 (22/12/2026): Phân hệ 2 · KDI bấm "Đã giao" ở đơn gói đào tạo thì gói tự gán cho trường (chốt 22/12).
+-- 252 (22/12/2026): Phân hệ 2 · KDI bấm "Đã giao" ở đơn gói đào tạo thì gói tự gán cho trường (chốt 22/12).
 -- • platform_deliver_training_order: gán gói đào tạo của đơn cho trường đặt (school_training_assign, 237: từ năm học, số năm, số giáo viên
 --   theo hợp đồng = số lượng của đơn nếu không nhập, số hợp đồng, ngày kích hoạt), ghi đơn Đã giao, báo trường, ghi nhật ký.
 --   Trường đang có gói đó: giữ thời hạn dài hơn, cộng thêm số giáo viên (không giới hạn thì giữ không giới hạn).
@@ -13,7 +13,7 @@ begin
   perform public.require_platform();
   select * into o from package_orders where id = p_order for update;
   if o.id is null then raise exception 'Không tìm thấy đơn' using errcode = 'P0002'; end if;
-  -- 251: đơn gói đào tạo giao bằng platform_deliver_training_order (gán gói cho trường)
+  -- 252: đơn gói đào tạo giao bằng platform_deliver_training_order (gán gói cho trường)
   if coalesce(o.kind, 'stem') = 'training' and p_fulfillment = 'delivered' then
     raise exception 'Đơn gói đào tạo: bấm "Đã giao (gán gói đào tạo cho trường)"' using errcode = '23514';
   end if;

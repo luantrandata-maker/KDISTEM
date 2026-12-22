@@ -2,6 +2,8 @@
 // thiếu thì lập kế hoạch đào tạo (tạo kế hoạch nháp với chương trình đào tạo gợi ý, hoặc gán trường vào kế hoạch đang mở).
 // 227: lớp, phân công lấy từ gói STEM của trường và Phân công giảng dạy, cùng cách tính với màn Phân phối (teacher_training_state).
 // GV đạt chuẩn: có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học.
+// 249 (chốt 22/12): cột Tiêu chí còn thiếu là thông tin năng lực, không tính vào Đạt chuẩn / Kết luận: tiêu chí của mô-đun trong
+// các gói đã ban hành dạy được loại chương trình, trừ tiêu chí giáo viên đã đạt (qua đào tạo hoặc nhà trường phê duyệt, teachers_criteria_met).
 import { useEffect, useState } from 'react'
 import { MultiFilters, useMultiFilters } from '../../components/MultiFilters'
 import { useOrgFilters } from '../../components/OrgFilters'
@@ -69,6 +71,26 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     if (k.length) { setSel(new Set(k)); setPlan(true) }
   }, [auto, rows, can])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { supabase.rpc('training_can_open', { p_org: orgId }).then(({ data }) => setCan(!!data)) }, [orgId])
+  // Tiêu chí cần theo loại chương trình + tiêu chí giáo viên đã đạt
+  const [needCodes, setNeedCodes] = useState<Map<string, string[]>>(new Map())
+  const [met, setMet] = useState<Map<string, Set<string>>>(new Map())
+  useEffect(() => {
+    supabase.from('training_programs').select('ct_codes, training_program_units(kind, competency_codes)').eq('is_package', true).eq('status', 'published').then(({ data }) => {
+      const m = new Map<string, Set<string>>()
+      ;((data ?? []) as unknown as { ct_codes: string[] | null; training_program_units: { kind: string; competency_codes: string[] | null }[] }[]).forEach(g =>
+        (g.ct_codes ?? []).forEach(c => { const x = m.get(c) ?? new Set<string>(); g.training_program_units.filter(u => u.kind === 'subject').forEach(u => (u.competency_codes ?? []).forEach(k => x.add(k))); m.set(c, x) }))
+      setNeedCodes(new Map([...m].map(([c, x]) => [c, [...x].sort()])))
+    })
+  }, [])
+  useEffect(() => {
+    const ids = [...new Set((rows ?? []).flatMap(r => r.teachers.map(t => t.id)))]
+    if (!ids.length) return setMet(new Map())
+    supabase.rpc('teachers_criteria_met', { p_teachers: ids }).then(({ data }) => {
+      const m = new Map<string, Set<string>>(); ((data ?? []) as { teacher_id: string; code: string }[]).forEach(x => m.set(x.teacher_id, (m.get(x.teacher_id) ?? new Set()).add(x.code))); setMet(m)
+    })
+  }, [rows])
+  const lackOf = (r: Row, t: T) => (needCodes.get(r.ct_code) ?? []).filter(c => !met.get(t.id)?.has(c))
+  const lackRow = (r: Row) => { const per = r.teachers.map(t => lackOf(r, t)); return { codes: [...new Set(per.flat())].sort(), gv: per.filter(x => x.length).length } }
 
   const all = rows ?? []
   const key = (r: Row) => r.org_id + '|' + r.ct_code
@@ -95,7 +117,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     {cts.length > 1 && <MultiSelect value={ct} onChange={setCt} options={cts.map(([c, l]) => [c, l] as [string, string])} placeholder="Chương trình" ariaLabel="Chương trình" compact />}
     <MultiFilters defs={of.defs} f={mf} />
     <button type="button" onClick={() => setLoadOpen(true)}>Số lớp tối đa / GV</button>
-    <InfoTip bare>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học. Cần = số lớp chia cho số lớp tối đa một nhà giáo dạy (KDI đặt mặc định theo loại chương trình và cấp học, trường sửa được ở nút Số lớp tối đa / GV). Thiếu = số nhà giáo cần đào tạo cộng số phải phân công thêm. Bấm ô số phía trên để lọc theo kết luận.
+    <InfoTip bare>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học. Cần = số lớp chia cho số lớp tối đa một nhà giáo dạy (KDI đặt mặc định theo loại chương trình và cấp học, trường sửa được ở nút Số lớp tối đa / GV). Thiếu = số nhà giáo cần đào tạo cộng số phải phân công thêm. Tiêu chí còn thiếu là thông tin năng lực (tiêu chí của mô-đun trong gói đào tạo dạy được loại chương trình mà giáo viên chưa đạt qua đào tạo hoặc chưa được nhà trường phê duyệt Đạt), không tính vào Đạt chuẩn và Kết luận. Bấm ô số phía trên để lọc theo kết luận.
       {can && ' Lập đợt: tick các dòng cần đào tạo rồi bấm Lập đợt đào tạo; chọn tạo đợt mới (nháp) hoặc gán vào đợt đang mở có chương trình cùng loại.'}</InfoTip></>
   const viewSw = <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{([['program', 'Theo chương trình'], ['school', 'Theo trường']] as const).map(([k, l]) =>
     <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
@@ -138,11 +160,14 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
           { key: 'v', label: 'Kết luận', text: r => ({ ok: 'Đáp ứng', none: 'Chưa phân công GV', short: 'Thiếu GV đạt chuẩn' })[verdict(r, per)], cell: r => { const v = verdict(r, per), bad = toTrainOf(r).length, more = short(r, per) - bad, st = r.teachers.filter(studying).length
             const tip = [bad ? `Đào tạo ${bad} GV đã phân công` : '', v !== 'none' && more ? `phân công thêm ${more} GV theo số lớp` : '', st ? `${st} GV đang học` : ''].filter(Boolean).join(', ') || undefined
             return <span title={tip}>{v === 'ok' ? <Chip tone="good">Đáp ứng</Chip> : v === 'none' ? <Chip tone="bad">Chưa phân công GV</Chip> : <Chip tone="warn">{short(r, per) ? `Thiếu ${short(r, per)} GV đạt chuẩn` : ''}{short(r, per) && st ? ' · ' : ''}{st ? `${st} đang học` : ''}</Chip>}</span> } },
+          { key: 'crit', label: 'Tiêu chí còn thiếu', text: r => String(lackRow(r).codes.length), cell: r => { const x = lackRow(r)
+            return !r.teachers.length || !needCodes.get(r.ct_code)?.length ? '—' : x.codes.length ? <span title={x.codes.join(', ')}>{x.codes.length} tiêu chí · {x.gv} GV</span> : <span className="sub">Không thiếu</span> } },
         ]} />)}
     {(() => { const r = all.find(x => key(x) === open); return r && <Drawer title={`${r.org_name} · ${trackName(r.ct_code)}`} onClose={() => setOpen(null)}>
       {r.teachers.length ? <ul className="rdteachers">{r.teachers.map(t => <li key={t.id}>
         <span className={'pill ' + ({ ok: 'good', warn: 'warn', info: 'info', muted: '' } as Record<string, string>)[READY[t.state][1]]}>{READY[t.state][0]}</span> <b>{t.name}</b>{' '}
-        <small className="sub">{[t.program, t.plan, t.cert && `Chứng nhận ${t.cert}`].filter(Boolean).join(' · ')}</small></li>)}</ul>
+        <small className="sub">{[t.program, t.plan, t.cert && `Chứng nhận ${t.cert}`].filter(Boolean).join(' · ')}</small>
+        {(needCodes.get(r.ct_code)?.length ?? 0) > 0 && <div className="sub">Tiêu chí năng lực còn thiếu: {lackOf(r, t).join(', ') || 'không'}</div>}</li>)}</ul>
         : <p className="sub">Chưa phân công nhà giáo dạy chương trình này.</p>}
       <p><b>Chương trình đào tạo gợi ý:</b> {r.suggest.length ? r.suggest.map(s => [s.code, s.title].filter(Boolean).join(' ')).join('; ') : 'chưa có chương trình đào tạo cùng loại đã ban hành'}</p>
     </Drawer> })()}

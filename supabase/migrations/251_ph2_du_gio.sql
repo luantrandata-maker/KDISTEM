@@ -1,6 +1,6 @@
--- 250 (22/12/2026): Phân hệ 2 · Dự giờ (chốt 22/12): tab Dự giờ ở Đánh giá năng lực nhà giáo (trường, KDI).
+-- 251 (22/12/2026): Phân hệ 2 · Dự giờ (chốt 22/12): tab Dự giờ ở Đánh giá năng lực nhà giáo (trường, KDI).
 -- • Mỗi buổi dự giờ một dòng: giáo viên, ngày dự, lớp, chủ đề / bài dạy, gói đào tạo đã học (tuỳ chọn), người dự, kết quả Đạt / Chưa đạt
---   (trống = đã lên lịch / chưa ghi), mức theo tiêu chí năng lực (tuỳ chọn), nhận xét, phiếu dự giờ (tệp trong kho "cert-files", 249).
+--   (trống = đã lên lịch / chưa ghi), mức theo tiêu chí năng lực (tuỳ chọn), nhận xét, phiếu dự giờ (tệp trong kho "cert-files", 250).
 -- • Trường (người làm đào tạo) và KDI ghi được; ai xem được hồ sơ giáo viên thì xem được. Kết quả chỉ để tham khảo, chưa tính vào Đạt chuẩn.
 -- Chạy lại nhiều lần được, không chèn dữ liệu mẫu.
 

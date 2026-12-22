@@ -1,4 +1,4 @@
-// Phân hệ 2 · Dự giờ (250, chốt 22/12): tab Dự giờ của Đánh giá năng lực nhà giáo (trường, KDI).
+// Phân hệ 2 · Dự giờ (251, chốt 22/12): tab Dự giờ của Đánh giá năng lực nhà giáo (trường, KDI).
 // Mỗi buổi một dòng; bảng bên trái, xem / thêm / sửa ở khung phải (khung chia đôi). Kết quả Đạt / Chưa đạt chỉ để tham khảo,
 // chưa tính vào Đạt chuẩn. Mức theo tiêu chí năng lực tuỳ chọn. Phiếu dự giờ dùng kho tệp của chứng chỉ (cert-files).
 import { useEffect, useMemo, useState } from 'react'
@@ -41,7 +41,7 @@ export function ObservationsPage({ orgId, mode }: { orgId: string | null; mode: 
   useEffect(() => {
     let q = supabase.from('teacher_observations').select(SEL).order('observed_on', { ascending: false })
     if (mode === 'school' && orgId) q = q.eq('org_id', orgId)
-    q.then(({ data, error }) => { if (error) setMsg([/does not exist|schema cache/i.test(error.message) ? 'Hãy chạy migration 250 trên Supabase.' : error.message, true]); setRows((data as unknown as Obs[]) ?? []) })
+    q.then(({ data, error }) => { if (error) setMsg([/does not exist|schema cache/i.test(error.message) ? 'Hãy chạy migration 251 trên Supabase.' : error.message, true]); setRows((data as unknown as Obs[]) ?? []) })
   }, [rk, orgId, mode])
   useEffect(() => {
     const tq = () => { let q = supabase.from('teachers').select('id, full_name, org_id').eq('status', 'active').order('full_name').order('id'); if (mode === 'school' && orgId) q = q.eq('org_id', orgId); return q }

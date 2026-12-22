@@ -211,7 +211,7 @@ export function PlatformOrders() {
   useEffect(() => { load() }, [])
   useEffect(() => { if (kdi) supabase.from('stem_packages').select('*').eq('org_id', kdi).order('name').then(({ data }) => setCat((data as Pkg[]) ?? [])) }, [kdi])
   const catName = useMemo(() => new Map(cat.map(c => [c.id, c.name])), [cat])
-  // 251: tên gói đào tạo của đơn
+  // 252: tên gói đào tạo của đơn
   const [tps, setTps] = useState<Map<string, string>>(new Map())
   useEffect(() => {
     const ids = [...new Set(rows.map(o => o.training_program_id).filter((x): x is string => !!x))]
@@ -242,7 +242,7 @@ export function PlatformOrders() {
     const { error } = await supabase.rpc('platform_deliver_training_order', { p_order: o.id, p_from: from, p_years: years, p_seats: num(fd?.get('seats') ?? null),
       p_contract: String(fd?.get('contract') ?? '').trim() || null, p_activate: String(fd?.get('activate') ?? '') || null,
       p_note: String(fd?.get('note') ?? '') || null, p_value: num(fd?.get('value') ?? null) })
-    if (error) return setMsg(/platform_deliver_training_order/.test(error.message) ? 'Hãy chạy migration 251 trên Supabase.' : error.message)
+    if (error) return setMsg(/platform_deliver_training_order/.test(error.message) ? 'Hãy chạy migration 252 trên Supabase.' : error.message)
     setMsg(''); setInfo(`Đã giao “${o.name}”: gói đào tạo đã gán cho ${o.organizations?.name}. Trường nhận được thông báo.`); setOpen(null); load()
   }
 

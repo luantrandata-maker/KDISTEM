@@ -5963,3 +5963,13 @@ main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
 .obscrit>label{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px;align-items:center;font-size:calc(13px * var(--fz,1))}
 .obscrit>label>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .obsnote{margin:0;white-space:pre-wrap}
+
+/* 249 (22/12): phiếu đánh giá năng lực theo tiêu chí — nút Đạt / Chưa đạt, dòng năng lực */
+.passseg{display:inline-flex;border:1px solid var(--line,#d1d5db);border-radius:6px;overflow:hidden;vertical-align:middle}
+.passseg button{border:0;border-radius:0;height:calc(26px * var(--fz,1));padding:0 10px;background:#fff;font-weight:500;color:#374151;min-width:0}
+.passseg button+button{border-left:1px solid var(--line,#d1d5db)}
+.passseg button.on{background:var(--primary,#13428a);color:#fff}
+.passseg button.on.bad{background:#991b1b}
+.passseg button:disabled{cursor:default;opacity:.7}
+.critform tr.critgrp td{background:#f5f8fc;color:var(--primary,#13428a)}
+.critform td{vertical-align:middle}

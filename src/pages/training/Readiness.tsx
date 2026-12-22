@@ -93,14 +93,14 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     <MultiFilters defs={of.defs} f={mf} />
     <label className="field inline rdper"><span>Lớp tối đa / GV</span><input type="number" min={1} max={40} value={per} onChange={e => setPer(Math.max(1, Math.round(Number(e.target.value) || 1)))} aria-label="Số lớp tối đa một nhà giáo dạy" /></label>
     <InfoTip bare>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học. Thiếu = số nhà giáo cần đào tạo cộng số phải phân công thêm theo ô Lớp tối đa / GV. Bấm ô số phía trên để lọc theo kết luận.
-      {can && ' Lập đợt: tick các dòng cần bồi dưỡng rồi bấm Lập đợt đào tạo; chọn tạo đợt mới (nháp) hoặc gán vào đợt đang mở có chương trình cùng loại.'}</InfoTip></>
+      {can && ' Lập đợt: tick các dòng cần đào tạo rồi bấm Lập đợt đào tạo; chọn tạo đợt mới (nháp) hoặc gán vào đợt đang mở có chương trình cùng loại.'}</InfoTip></>
   const viewSw = <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{([['program', 'Theo chương trình'], ['school', 'Theo trường']] as const).map(([k, l]) =>
     <button key={k} type="button" className={view === k ? 'on' : ''} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
   return <>
     <StatCards active={f || null} onPick={k => setF((k ?? '') as typeof f)} items={[
       { icon: 'book', value: rows ? scope.length : '…', label: 'Chương trình đang dạy', sub: `${new Set(scope.map(r => r.org_id)).size} trường` },
       { k: 'ok', icon: 'checkCircle', tone: 'good', value: n('ok'), label: 'Đáp ứng', sub: 'Đủ GV đạt chuẩn' },
-      { k: 'short', icon: 'alert', tone: n('short') ? 'warn' : 'good', value: n('short'), label: 'Thiếu GV đạt chuẩn', sub: `Thiếu ${scope.reduce((t, r) => t + (r.assigned ? short(r, per) : 0), 0)} GV · ${toTrain} GV cần bồi dưỡng` },
+      { k: 'short', icon: 'alert', tone: n('short') ? 'warn' : 'good', value: n('short'), label: 'Thiếu GV đạt chuẩn', sub: `Thiếu ${scope.reduce((t, r) => t + (r.assigned ? short(r, per) : 0), 0)} GV · ${toTrain} GV cần đào tạo` },
       { k: 'none', icon: 'user', tone: n('none') ? 'warn' : 'good', value: n('none'), label: 'Chưa phân công GV', sub: 'Có lớp / chương trình nhưng chưa có GV dạy' },
     ]} />
     {err && <p className="msg" role="alert">{err}</p>}
@@ -121,7 +121,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
           <span className="sub">Đã chọn <b>{sel.size}</b> dòng · {new Set(picked.flatMap(r => toTrainOf(r).map(t => t.id))).size} GV cần đào tạo</span>
           <button type="button" onClick={() => setSel(new Set())}>Bỏ chọn</button>
           <button type="button" className="primary" onClick={() => { setMsg(null); setPlan(true) }}>Lập đợt đào tạo</button></>
-          : can && shown.some(needsWork) && <button type="button" onClick={() => setSel(new Set(shown.filter(needsWork).map(key)))}>Chọn {shown.filter(needsWork).length} dòng cần bồi dưỡng</button>}{viewSw}</>}
+          : can && shown.some(needsWork) && <button type="button" onClick={() => setSel(new Set(shown.filter(needsWork).map(key)))}>Chọn {shown.filter(needsWork).length} dòng cần đào tạo</button>}{viewSw}</>}
         head={can ? { th: null, td: r => needsWork(r) && <input type="checkbox" checked={sel.has(key(r))} onChange={() => toggle(r)} onClick={e => e.stopPropagation()} aria-label={`Chọn ${r.org_name} ${r.ct_code}`} /> } : undefined}
         cols={[
           ...(multi ? [{ key: 'o', label: 'Trường', fixed: true, text: (r: Row) => r.org_name, cell: (r: Row) => <b>{r.org_name}</b> }] : []),
@@ -131,7 +131,7 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
             return <span title={bad ? `${bad} cần đào tạo` : undefined} className={bad ? 'warnline' : undefined}>{r.assigned}</span> } },
           { key: 'q', label: 'Đạt chuẩn', text: r => String(r.qualified), cell: r => <span title={`Cần ít nhất ${need(r, per)} GV theo số lớp`}>{r.qualified}/{r.assigned}</span> },
           { key: 'v', label: 'Kết luận', text: r => ({ ok: 'Đáp ứng', none: 'Chưa phân công GV', short: 'Thiếu GV đạt chuẩn' })[verdict(r, per)], cell: r => { const v = verdict(r, per), bad = toTrainOf(r).length, more = short(r, per) - bad, st = r.teachers.filter(studying).length
-            const tip = [bad ? `Bồi dưỡng ${bad} GV đã phân công` : '', v !== 'none' && more ? `phân công thêm ${more} GV theo số lớp` : '', st ? `${st} GV đang học` : ''].filter(Boolean).join(', ') || undefined
+            const tip = [bad ? `Đào tạo ${bad} GV đã phân công` : '', v !== 'none' && more ? `phân công thêm ${more} GV theo số lớp` : '', st ? `${st} GV đang học` : ''].filter(Boolean).join(', ') || undefined
             return <span title={tip}>{v === 'ok' ? <Chip tone="good">Đáp ứng</Chip> : v === 'none' ? <Chip tone="bad">Chưa phân công GV</Chip> : <Chip tone="warn">{short(r, per) ? `Thiếu ${short(r, per)} GV đạt chuẩn` : ''}{short(r, per) && st ? ' · ' : ''}{st ? `${st} đang học` : ''}</Chip>}</span> } },
         ]} />)}
     {(() => { const r = all.find(x => key(x) === open); return r && <Drawer title={`${r.org_name} · ${trackName(r.ct_code)}`} onClose={() => setOpen(null)}>
@@ -156,7 +156,7 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
   for (const o of new Set(rows.map(r => r.org_id))) { const rs = rows.filter(r => r.org_id === o)
     quota.set(o, Math.max(1, new Set(rs.flatMap(r => toTrainOf(r).map(t => t.id))).size + rs.reduce((a, r) => a + (r.assigned ? short(r, per) - toTrainOf(r).length : 0), 0))) }
   const names = new Map(rows.map(r => [r.org_id, r.org_name]))
-  const [name, setName] = useState(`Bồi dưỡng GV dạy ${cts.map(trackName).join(', ')} năm học ${year}`)
+  const [name, setName] = useState(`Đào tạo GV dạy ${cts.map(trackName).join(', ')} năm học ${year}`)
   const [mode, setMode] = useState<'new' | 'open'>('new')
   const [opens, setOpens] = useState<OpenPlan[]>([])
   const [target, setTarget] = useState('')
@@ -167,7 +167,7 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
       .then(({ data }) => setOpens(((data as unknown as OpenPlan[]) ?? []).filter(p => (!p.ends_on || p.ends_on >= new Date().toISOString().slice(0, 10))
         && p.training_plan_items.some(i => (i.training_programs?.ct_codes ?? []).some(c => cts.includes(c))))))
   }, [])
-  const note = `Lập từ màn Đáp ứng chương trình (${cts.map(trackName).join(', ')}). Trường cần bồi dưỡng: ` + [...quota.entries()].map(([o, k]) => `${names.get(o)} ${k} GV`).join('; ') + '.'
+  const note = `Lập từ màn Đáp ứng chương trình (${cts.map(trackName).join(', ')}). Trường cần đào tạo: ` + [...quota.entries()].map(([o, k]) => `${names.get(o)} ${k} GV`).join('; ') + '.'
     + ' GV chưa đạt chuẩn: ' + rows.map(r => `${r.org_name} (${trackName(r.ct_code)}): ${toTrainOf(r).map(t => t.name).join(', ') || '—'}`).join('; ')
   async function create() {
     setBusy(true); setErr('')
@@ -190,7 +190,7 @@ function PlanFromGaps({ orgId, rows, per, year, onClose, onDone }: { orgId: stri
     setBusy(false)
     if (fails.length === quota.size) return setErr(fails.join(' · '))
     const pl = opens.find(p => p.id === target)
-    onDone([`Đã gán ${quota.size - fails.length} trường vào ${pl?.plan_code ?? ''} "${pl?.name}" với chỉ tiêu bằng số GV cần bồi dưỡng.${fails.length ? ' Không gán được: ' + fails.join(' · ') : ''}`, fails.length > 0])
+    onDone([`Đã gán ${quota.size - fails.length} trường vào ${pl?.plan_code ?? ''} "${pl?.name}" với chỉ tiêu bằng số GV cần đào tạo.${fails.length ? ' Không gán được: ' + fails.join(' · ') : ''}`, fails.length > 0])
   }
   const qrows = [...quota.entries()].map(([o, k]) => ({ o, k }))
   return <Drawer title="Lập đợt đào tạo" onClose={onClose} closeOnOutside={false}

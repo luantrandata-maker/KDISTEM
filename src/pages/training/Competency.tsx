@@ -33,7 +33,7 @@ const years = () => { const y = schoolYear(); const s = +y.slice(0, 4); return [
 type Round = { id: string; org_id: string; name: string; school_year: string; opens_on: string; due_on: string; target_level: number; note: string | null
   status: 'open' | 'closed'; reminded_at: string | null; created_at: string; organizations?: { name: string } | null }
 type Prog = { org_id: string; org_name: string; teachers: number; self_done: number; manager_done: number }
-const GAP_NOTE = 'Mức năng lực lấy theo đánh giá năm học (ưu tiên mức trường đánh giá, nếu chưa có thì mức tự đánh giá đã nộp). Chứng chỉ đào tạo đã cấp nâng mức lên bằng mức đích của chương trình. Nhà giáo dưới mức yêu cầu được gợi ý chương trình đào tạo đã ban hành có bồi dưỡng năng lực đó.'
+const GAP_NOTE = 'Mức năng lực lấy theo đánh giá năm học (ưu tiên mức trường đánh giá, nếu chưa có thì mức tự đánh giá đã nộp). Chứng chỉ đào tạo đã cấp nâng mức lên bằng mức đích của chương trình. Nhà giáo dưới mức yêu cầu được gợi ý chương trình đào tạo đã ban hành có đào tạo năng lực đó.'
 const roundSt = (r: Round): [string, string] => r.status === 'closed' ? ['Đã đóng', ''] : r.due_on < today() ? ['Quá hạn', 'bad'] : r.opens_on > today() ? ['Sắp mở', ''] : ['Đang mở', 'good']
 
 export function AssessmentRoundsPage({ orgId }: { orgId: string }) {
@@ -282,7 +282,7 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
                   {ps.map(p => enrolled.has(p.plan_id + '|' + g0.teacher_id)
                     ? <Chip key={p.plan_id} tone="good">Đã ghi danh {p.training_plans.plan_code}</Chip>
                     : <button key={p.plan_id} type="button" className="linkbtn" onClick={e => { e.stopPropagation(); enroll(p.plan_id, g0.teacher_id, g0.teacher_name) }}>+ Ghi danh vào {p.training_plans.plan_code ?? p.training_plans.name}</button>)}
-                </div> }) : <small className="sub">Chưa có chương trình đã ban hành bồi dưỡng năng lực này.</small> }
+                </div> }) : <small className="sub">Chưa có chương trình đã ban hành đào tạo năng lực này.</small> }
   const rowGs = rowT ? byTeacher.find(gs => gs[0].teacher_id === rowT) : undefined
   if (prog) return <Suspense fallback={<p className="sub">Đang tải…</p>}><ProgramDetail id={prog} admin={false} back="Khoảng thiếu hụt"
     onBack={() => setProg(null)} onOpen={setProg} onMsg={setMsg} /></Suspense>

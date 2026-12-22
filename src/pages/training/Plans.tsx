@@ -34,6 +34,7 @@ import { PlanTeachers, modeOf, type RecMode } from './PlanTeachers'
 import { StatusSwitch } from '../../components/StatusSwitch'
 import ImportExcel from '../../components/ImportExcel'
 import { ManualResults } from './ManualResults'
+import { PlanCriteria } from './PlanCriteria'
 import { InfoTip } from '../../components/InfoTip'
 
 type Mode = 'online' | 'offline' | 'hybrid'
@@ -288,7 +289,7 @@ function PlanCreate({ orgId, node, onClose, onSaved }: { orgId: string; node: Cl
 }
 
 // ===== Chi tiết kế hoạch (khuôn Phân phối): xem (lịch đào tạo, trường & nhà giáo, đề, kết quả) · soạn (1 Chương trình → 2 Xếp lịch → 3 Lịch đào tạo → 4 Gán trường) =====
-type Tab = 'sched' | 'exams' | 'reg' | 'results'
+type Tab = 'sched' | 'exams' | 'reg' | 'results' | 'crit'
 export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolean; onBack: () => void; onMsg: (m: [string, boolean]) => void }) {
   const [p, setP] = useState<TPlan | null>(null)
   const [items, setItems] = useState<Item[]>([])
@@ -505,7 +506,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
           setMsg([`Đã đổi ${names.get(o.org_id) ?? 'trường'} sang ghi theo ${m === 'count' ? 'số lượng' : 'danh sách'}.`, false]); await load() }}
         onHeadcount={(o, n) => run(supabase.rpc('training_plan_org_update', { p_plan: p.id, p_org: o.org_id, p_headcount: n }), `Đã ghi ${n} giáo viên cho ${names.get(o.org_id) ?? 'trường'}.`)} />
     </div>
-  const tabs: [Tab, string][] = [['sched', 'Lịch đào tạo'], ['exams', 'Đề kiểm tra'], ['reg', `Giáo viên tham gia${orgs.length ? ` (${orgs.length} trường)` : ''}`], ['results', 'Đánh giá và kết quả']]
+  const tabs: [Tab, string][] = [['sched', 'Lịch đào tạo'], ['exams', 'Đề kiểm tra'], ['reg', `Giáo viên tham gia${orgs.length ? ` (${orgs.length} trường)` : ''}`], ['results', 'Đánh giá và kết quả'], ['crit', 'Theo tiêu chí']]
   const tabBar = <div className="segmented pdtabs tpdtabs" role="tablist">{tabs.map(([k, l]) =>
     <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
 
@@ -518,6 +519,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         <h3 className="tptabh">{tabBar}{tab === 'reg' && can && p.pub_status === 'published' && !p.closed_at && <><span className="sp" /><button type="button" className="primary ttadd" onClick={() => setAdding(true)}>+ Thêm giáo viên</button></>}</h3>
         {tab === 'reg' && schools}
         {tab === 'exams' && <PlanExams planId={p.id} planOrg={p.org_id} items={items} can={can && !p.closed_at && p.pub_status !== 'archived'} />}
+        {tab === 'crit' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa ban hành đợt.</p> : <PlanCriteria planId={p.id} enr={enr} names={names} />)}
         {tab === 'results' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa ban hành đợt.</p>
           : <>
             <div className="ptbar"><span className="sub">Cách tính kết quả:</span>

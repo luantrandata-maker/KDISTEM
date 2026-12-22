@@ -19,6 +19,7 @@ import { usePackageSchoolRows } from '../ph1/status'
 import { currentYear } from '../../lib/schoolPackages'
 import { ProgramDetail, ProgramForm, type TProgram } from './Programs'
 import { useCompetencyCodes, type Code, type MUnit } from './ModuleInfo'
+import { PassRule } from './Criteria'
 import { useCompetencies } from '../competency'
 import { GroupTree, useGroupSel, type TreeNode } from '../../components/GroupTree'
 
@@ -114,8 +115,9 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
       }} /> : undefined}
       onRow={c => { setForm(null); setMsg(null); setViewCode(c.code) }}
       pane={pane} paneCols={['code', 'name', 'st']} selKey={form && !form.old ? null : form?.old ?? viewCode}
-      right={admin && <span className="tools">
-        <ImportExcel label="Nhập từ Excel" template="danh-muc-nang-luc.xlsx" columns={[{ key: 'code', label: 'Mã', required: true }, { key: 'name', label: 'Tên tiêu chí', required: true }, { key: 'comp', label: 'Năng lực' }]}
+      // 249: cách tính năng lực (ngưỡng Đạt) cạnh Nhập từ Excel; KDI sửa, người khác chỉ xem
+      right={<span className="tools"><PassRule admin={admin} />
+        {admin && <ImportExcel label="Nhập từ Excel" template="danh-muc-nang-luc.xlsx" columns={[{ key: 'code', label: 'Mã', required: true }, { key: 'name', label: 'Tên tiêu chí', required: true }, { key: 'comp', label: 'Năng lực' }]}
           sample={[['A1.1', '[Tên tiêu chí]', comps[0]?.name ?? '[Tên năng lực]']]} onMessage={(m, bad) => setMsg([m, !!bad])}
           onRecords={async recs => {
             // Cột Năng lực: tên hoặc mã năng lực của khung nhà giáo; trống = chưa ghép
@@ -128,7 +130,7 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
             const { error } = await supabase.from('training_competency_codes').upsert(rows, { onConflict: 'code' })
             if (error) return 'Không nhập được: ' + error.message
             setRk(k => k + 1); return `Đã nhập ${rows.length} tiêu chí.`
-          }} />
+          }} />}
       </span>} />
   </>
   if (embedded) return <>{addBtn && <HeadAction>{addBtn}</HeadAction>}{body}</>

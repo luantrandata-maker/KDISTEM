@@ -144,16 +144,13 @@ export function TrainingProgramsPage({ go }: { go?: (page: string) => void } = {
 }
 
 // ===== Thêm / sửa thông tin chương trình =====
-const BLANK = { title: '', ct_codes: [] as string[], levels: [] as string[], audience: '', mode: 'hybrid' as Mode, description: '', competencies: [] as string[], target_level: 3, competency_levels: {} as Record<string, number>, pass_attendance: 80, pass_score: null as number | null, need_product: false,
+const BLANK = { title: '', ct_codes: [] as string[], levels: [] as string[], audience: '', mode: 'hybrid' as Mode, description: '', competencies: [] as string[], target_level: 2, competency_levels: {} as Record<string, number>, pass_attendance: 80, pass_score: null as number | null, need_product: false,
   objectives: '', entry_conditions: '', outcomes: '', prereq_families: [] as string[], builder: '', is_package: false }
 type Info = typeof BLANK
 /** Mức cần đạt của một năng lực đích: mức riêng (142), không có thì mức chung target_level */
 const lvOf = (f: { competency_levels?: Record<string, number> | null; target_level: number }, k: string) => f.competency_levels?.[k] ?? f.target_level
-/** Khi lưu: ghi đủ mức cho mọi năng lực đích, mức chung = mức cao nhất */
-const withLv = (f: Info) => {
-  const m = Object.fromEntries(f.competencies.map(k => [k, lvOf(f, k)]))
-  return { competency_levels: m, target_level: f.competencies.length ? Math.max(...Object.values(m)) : f.target_level }
-}
+/** Khi lưu: 249 (chốt 22/12, đánh giá Đạt / Chưa đạt) — gói không còn mức đích; mọi năng lực đích ghi mức 2 (= Đạt) cho các hàm cũ */
+const withLv = (f: Info) => ({ competency_levels: Object.fromEntries(f.competencies.map(k => [k, 2])), target_level: 2 })
 const lvRange = (f: { competencies: string[]; competency_levels?: Record<string, number> | null; target_level: number }) => {
   const ls = f.competencies.map(k => lvOf(f, k)); const a = Math.min(...ls), b = Math.max(...ls)
   return a === b ? `Mức ${a}` : `Mức ${a}–${b}`
@@ -269,12 +266,6 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
             <MultiSelect disabled={dis} value={f.competencies} onChange={v => set({ ...f, competencies: v })} options={comps.map(c => [c.key, c.name])} placeholder="Chọn năng lực đích…" ariaLabel="Năng lực đích" empty="Chưa có khung năng lực nhà giáo." /></div>
           {!dis && suggest.length > 0 && <p className="sub pfsuggest" style={S(12)}>Gợi ý từ tiêu chí của mô-đun: {suggest.map(k => comps.find(c => c.key === k)?.name ?? k).join(', ')}{' '}
             <button type="button" className="linkbtn" onClick={() => set({ ...f, competencies: [...f.competencies, ...suggest] })}>Thêm {suggest.length > 1 ? 'tất cả' : ''} ›</button></p>}
-          {f.competencies.length > 0 && <div className="field pfcomplv" style={S(12)}><span>Mức cần đạt sau đào tạo · chọn riêng cho từng năng lực</span>
-            {f.competencies.map(k => { const cur = lvOf(f, k); return <div key={k} className="pfcomprow">
-              <b>{comps.find(c => c.key === k)?.name ?? k}</b>
-              <div className="pflv" role="radiogroup" aria-label={'Mức cần đạt: ' + (comps.find(c => c.key === k)?.name ?? k)}>{[1, 2, 3, 4].map(l => <button key={l} type="button" role="radio" aria-checked={cur === l} disabled={dis}
-                className={cur === l ? 'on' : cur > l ? 'in' : ''} title={`Mức ${l} · ${LV_NAME[l - 1]}`} onClick={() => set({ ...f, competency_levels: { ...(f.competency_levels ?? {}), [k]: l } })}>{l}</button>)}
-                <small className="sub">{LV_NAME[cur - 1]}</small></div></div> })}</div>}
           <label className="field" style={S(3)}><span>Chuyên cần tối thiểu (%)</span><input type="number" disabled={dis} min={0} max={100} value={f.pass_attendance} onChange={e => set({ ...f, pass_attendance: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></label>
           <label className="field" style={S(3)}><span>Điểm test tối thiểu (thang 10)</span><input type="number" disabled={dis} min={0} max={10} step={0.5} value={f.pass_score ?? ''} placeholder="Trống = không xét"
             onChange={e => set({ ...f, pass_score: e.target.value === '' ? null : Math.max(0, Math.min(10, Number(e.target.value))) })} /></label>
@@ -321,7 +312,7 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
           <dt>Cấp học</dt><dd>{f.levels.length ? f.levels.map(levelName).join(', ') : 'Tất cả cấp học'}</dd>
           <dt>Hình thức</dt><dd>{MODE[f.mode]}</dd>
           <dt>Đối tượng</dt><dd>{f.audience?.trim() || '—'}</dd>
-          <dt>Năng lực đích</dt><dd>{f.competencies.length ? `${f.competencies.length} năng lực · ${lvRange(f)}` : '—'}</dd>
+          <dt>Năng lực đích</dt><dd>{f.competencies.length ? `${f.competencies.length} năng lực` : '—'}</dd>
           <dt>Điều kiện đạt</dt><dd>{pass}</dd>
           <dt>Áp dụng</dt><dd>{x.scope === 'selected' ? `${x.targets.length} đơn vị được chọn` : 'Tất cả đơn vị trực thuộc'}</dd>
           {x.edu.length > 0 && <><dt>CT giáo dục</dt><dd>{x.edu.map(eduName).join('; ')}</dd></>}
@@ -503,7 +494,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
         </div>
         <div className="panel pdcard"><h4>Năng lực đích & điều kiện đạt</h4>
           <dl className="pddl sm">
-            <dt>Năng lực đích · mức cần đạt</dt><dd>{p.competencies.length ? chips(p.competencies.map(k => `${comps.find(c => c.key === k)?.name ?? k} · Mức ${lvOf(p, k)} ${LV_NAME[lvOf(p, k) - 1]}`)) : '—'}</dd>
+            <dt>Năng lực đích</dt><dd>{p.competencies.length ? chips(p.competencies.map(k => comps.find(c => c.key === k)?.name ?? k)) : '—'}</dd>
             <dt>Điều kiện đạt</dt><dd>{[`chuyên cần ≥ ${p.pass_attendance}%`, p.pass_score != null && `điểm test ≥ ${num(Number(p.pass_score))}`, p.need_product && 'sản phẩm cuối khoá đạt'].filter(Boolean).join(' · ')}</dd>
           </dl>
         </div>

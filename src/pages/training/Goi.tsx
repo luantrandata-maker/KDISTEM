@@ -19,6 +19,7 @@ import { MultiSelect } from '../../components/MultiSelect'
 import { BgPicker } from '../../components/TechCover'
 import { InfoTip } from '../../components/InfoTip'
 import { PkgCard } from '../programPackages'
+import { RowMenu, type RowAction } from '../../components/ProTools'
 import { usePackageSchoolRows } from '../ph1/status'
 import { currentYear } from '../../lib/schoolPackages'
 import { trackName, useStemTracks } from '../../lib/stemTracks'
@@ -71,6 +72,12 @@ export function TrainingPkgPage({ view, go, noMore }: { view?: 'school' | 'dept'
   const [tab, setTabS] = useState<Tab>(() => { try { return (localStorage.getItem(TAB_KEY) as Tab) || 'on' } catch { return 'on' } })
   const setTab = (t: Tab) => { setTabS(t); try { localStorage.setItem(TAB_KEY, t) } catch { /* trong phiên */ } }
   const [cur, setCur] = useState<string | null>(null)       // family đang xem
+  const [cmpOn, setCmpOn] = useState(false)   // So sánh gói (như gói STEM): bật / tắt, so các gói của tab đang chọn
+  const [editF, setEditF] = useState<string | null>(null)   // family đang ở chế độ sửa (từ ⋮ › Sửa)
+  const [hist, setHist] = useState<string | null>(null)     // 22/12: family đang mở Lịch sử phiên bản (từ ⋮ của thẻ, như gói STEM)
+  // Hiện đủ / thu gọn thẻ khi đang xem một gói (nhớ theo máy, dùng chung với gói STEM)
+  const [fullCards, setFullCardsS] = useState(() => { try { return localStorage.getItem('pkg-full-cards') === '1' } catch { return false } })
+  const setFullCards = (v: boolean) => { setFullCardsS(v); try { localStorage.setItem('pkg-full-cards', v ? '1' : '0') } catch { /* trong phiên */ } }
   const [form, setForm] = useState<Fam | 'new' | null>(null)
   const [codes, setCodes] = useState(false)
   const [lesson, setLesson] = useState<U | null>(null)
@@ -163,10 +170,10 @@ export function TrainingPkgPage({ view, go, noMore }: { view?: 'school' | 'dept'
     const p = verOf(f), ms = mods(p), ls = lessons(p), hours = ls.reduce((a, l) => a + (Number(l.hours) || 0), 0)
     const row = (m: U, c?: string) => { const n = ls.filter(l => l.parent_id === m.id); return <div key={m.id} className="pkgc-row">
       <span className="pkgtick" style={c ? { background: c, color: '#fff' } : { background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span>
-      <div>{m.title}<small>{n.length} bài · {num(n.reduce((a, l) => a + (Number(l.hours) || 0), 0))} giờ</small></div></div> }
+      <div>{m.title}<small>{n.length} nội dung · {num(n.reduce((a, l) => a + (Number(l.hours) || 0), 0))} giờ</small></div></div> }
     const own = ms.filter(m => !common.has(modKey(m)))
     return <>
-      <div className="pkgc-row"><span className="pkgtick" style={{ background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span><div>{ms.length} mô-đun · {ls.length} bài · {num(hours)} giờ · {MODE[p.mode] ?? ''}</div></div>
+      <div className="pkgc-row"><span className="pkgtick" style={{ background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span><div>{ms.length} mô-đun · {ls.length} nội dung · {num(hours)} giờ · {MODE[p.mode] ?? ''}</div></div>
       {ms.filter(m => common.has(modKey(m))).map(m => row(m))}
       {own.length > 0 && <>{common.size > 0 && <div className="pkgc-sep"><span>Điểm riêng của gói</span></div>}{own.map(m => row(m, common.size ? color(f) : undefined))}</>}
     </>
@@ -178,39 +185,75 @@ export function TrainingPkgPage({ view, go, noMore }: { view?: 'school' | 'dept'
     return f.state === 'draft' ? <span className="pkgc-draftnote">Chưa dùng cho trường</span>
       : <><b>{n}<span className="pkgc-tot">/{totSchools}</span></b> trường đã đào tạo{totSchools ? <span className="pkgc-pct">{Math.round(100 * n / totSchools)}%</span> : null}</> }
 
+  // ⋮ của thẻ gói (như gói STEM): sửa thông tin, lịch sử phiên bản, đề cuối khoá / chứng nhận, ngừng / dùng lại, xoá gói đang tạo
+  const setStatusOf = async (id: string, st: St, ok: string) => {
+    const { error } = await supabase.rpc('training_program_set_status', { p_program: id, p_status: st })
+    setMsg(error ? [errText(error.message), true] : [ok, false]); if (!error) reload()
+  }
+  const cardMenu = (f: Fam): RowAction[] => [
+    // 22/12: một mục Sửa: mở chi tiết ở chế độ sửa (cấu trúc + nút Sửa thông tin gói)
+    ...(f.state !== 'off' ? [{ label: 'Sửa gói', onClick: () => startEdit(f) }] : [{ label: 'Sửa gói', onClick: () => setForm(f) }]),
+    ...(f.state === 'draft' && f.draft ? [{ label: 'Đưa vào dùng', onClick: () => { if (confirm(`Đưa "${f.head.title}" vào dùng (v1)?`)) setStatusOf(f.draft!.id, 'published', 'Đã đưa gói vào dùng (v1).') } }] : []),
+    { label: 'Lịch sử phiên bản', onClick: () => { setCmpOn(false); setCur(f.fam); setHist(h => h === f.fam ? null : f.fam) } },
+    { label: 'Đề cuối khoá, khung đánh giá, chứng nhận', onClick: () => setProg((f.draft ?? f.head).id) },
+    ...(f.state === 'on' && f.pub ? [{ label: 'Ngừng dùng', danger: true, onClick: () => { if (confirm(`Ngừng dùng "${f.head.title}"? Đợt đã tạo vẫn giữ.`)) setStatusOf(f.pub!.id, 'archived', 'Đã ngừng dùng gói.') } }] : []),
+    ...(f.state === 'off' ? [{ label: 'Dùng lại', onClick: () => setStatusOf(f.vers[0].id, 'published', 'Đã dùng lại gói.') }] : []),
+    ...(f.state === 'draft' ? [{ label: 'Xoá', danger: true, onClick: () => { if (confirm(`Xoá gói "${f.head.title}"?`)) supabase.from('training_programs').delete().eq('family_id', f.fam).then(({ error }) => { if (error) setMsg([errText(error.message), true]); else { setCur(null); reload() } }) } }] : []),
+  ]
+  async function startEdit(f: Fam) {
+    setCmpOn(false); setCur(f.fam)
+    if (f.state === 'on' && !f.draft) {
+      const { error } = await supabase.rpc('training_program_new_version', { p_program: f.pub!.id })
+      if (error) return setMsg([errText(error.message), true])
+      setMsg(['Đang sửa gói: thay đổi chưa ban hành, trường và đợt vẫn dùng bản hiện tại.', false]); reload()
+    }
+    setEditF(f.fam)
+  }
+  const cmpBtn = cmp.length > 1 ? <button type="button" className={'pkgcmpbtn' + (cmpOn && !curF ? ' on' : '')} aria-expanded={cmpOn && !curF}
+    onClick={() => { if (curF) { setCur(null); setCmpOn(true) } else setCmpOn(!cmpOn) }}>So sánh gói</button> : null
   return <>
     {admin && <HeadAction><span className="tools">
+      {cmpBtn}
       <button type="button" className="primary ttadd" onClick={() => setForm('new')}>+ Thêm gói</button>
       {/* noMore: KDI đặt Danh mục năng lực ở ⋮ của mục Chương trình đào tạo (một nút ⋮ trên hàng tab) */}
       {!noMore && <MoreMenu label="⋮"><button type="button" onClick={() => setCodes(true)}>Danh mục năng lực</button></MoreMenu>}</span></HeadAction>}
+    {!admin && cmpBtn && <HeadAction>{cmpBtn}</HeadAction>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {!list || (ro && !using) ? <p className="sub">Đang tải…</p> : !(ro ? shown : fams).length ? <p className="sub">Chưa có gói đào tạo.</p> : <>
       {admin && <div className="pkgtabs" role="tablist" aria-label="Trạng thái gói">
         {(['all', 'on', 'draft', 'off'] as Tab[]).filter(k => k === 'all' || cnt(k)).map(k => <button key={k} type="button" role="tab" aria-selected={tabOn === k}
           className={tabOn === k ? 'on' : ''} onClick={() => { setTab(k); setCur(null) }}>{k === 'all' ? 'Tất cả' : ST_LABEL[k]}<span>{cnt(k)}</span></button>)}
       </div>}
-      <div className="pkgcardsrow"><div className={'pkgcards' + (curF ? ' mini' : '')}>
+      <div className="pkgcardsrow">
+        {curF && <button type="button" className="pkgcardtgl" aria-pressed={fullCards} onClick={() => setFullCards(!fullCards)}
+          title={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'} aria-label={fullCards ? 'Thu gọn thẻ gói' : 'Hiện đủ nội dung thẻ gói'}>
+          <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d={fullCards ? 'M3 9l4-4 4 4' : 'M3 5l4 4 4-4'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
+        <div className={'pkgcards' + (curF && !fullCards ? ' mini' : '')}>
         {shown.map(f => <PkgCard key={f.fam} p={toCard(f)} color={color(f)} auto={auto(f)} selected={f.fam === curF?.fam} schools={schoolsTxt(f)}
           faded={!ro && f.state === 'off'} badge={view === 'school' && mine(f) ? 'Gói của trường' : undefined} dim={ro && !!using && !mine(f)}
           act={view === 'school' && using && !mine(f) && go ? <button type="button" className="linkbtn" onClick={() => { if (f.pub) askTrainOrder(f.pub.id); go('Đề xuất mua gói') }}>Đề xuất mua gói ›</button> : undefined}
-          onOpen={() => setCur(f.fam === curF?.fam ? null : f.fam)} />)}
+          menu={admin ? <RowMenu items={cardMenu(f)} label={f.head.title} /> : undefined}
+          onOpen={() => { setCmpOn(false); setCur(f.fam === curF?.fam ? null : f.fam) }} />)}
       </div></div>
       {curF ? <PkgDetail key={curF.fam + ':' + rk} f={curF} shownP={ro ? verOf(curF) : curF.draft ?? curF.head} color={color(curF)} admin={admin} ro={ro} units={units} lib={lib}
-          onEdit={() => setForm(curF)} onLesson={openLesson} onProgram={setProg} onChanged={(t, e) => { setMsg([t, !!e]); if (!e) reload() }} onGone={() => { setCur(null); reload() }} />
-        : cmp.length > 1 && <PkgCompare fams={cmp} mods={f => mods(verOf(f))} lessons={f => lessons(verOf(f))} modKey={modKey} />}
+          hist={hist === curF.fam} editing={editF === curF.fam} onEditInfo={() => setForm(curF)} onEditDone={() => setEditF(null)} onLesson={openLesson} onChanged={(t, e) => { setMsg([t, !!e]); if (!e) reload() }} />
+        : cmpOn && cmp.length > 1 && <PkgCompare fams={cmp} ver={verOf} mods={f => mods(verOf(f))} lessons={f => lessons(verOf(f))} modKey={modKey} />}
     </>}
   </>
 }
 
 // ----- Chi tiết gói -----
 type Row = { k: 'm'; u: U; n: number; h: number } | { k: 'l'; u: U; no: number }
-function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, onProgram, onChanged, onGone }: { f: Fam
+function PkgDetail({ f, shownP, color, admin, ro, units, lib, hist, editing, onEditInfo, onEditDone, onLesson, onChanged }: { f: Fam
   /** Bản đang hiện: KDI thấy bản đang soạn (nếu có); trường / Sở thấy bản đang giữ / đang dùng */
   shownP: Pkg; color: string; admin: boolean; ro: boolean; units: U[]; lib: Map<string, Lib>
-  onEdit: () => void; onLesson: (u: U) => void; onProgram: (id: string) => void; onChanged: (t: string, err?: boolean) => void; onGone: () => void }) {
+  /** Lịch sử phiên bản đang mở (bật từ ⋮ của thẻ gói) */
+  hist: boolean
+  /** Đang sửa (⋮ › Sửa): sửa cấu trúc trên bản đang soạn, nút Sửa thông tin gói, Xong */
+  editing: boolean; onEditInfo: () => void; onEditDone: () => void
+  onLesson: (u: U) => void; onChanged: (t: string, err?: boolean) => void }) {
   const [shut, setShut] = useState<Set<string>>(new Set())
   const [struct, setStruct] = useState(false)          // đang sửa cấu trúc (trên bản đang soạn)
-  const [hist, setHist] = useState(false)
   const [libMods, setLibMods] = useState<KUnit[]>([])
   const [pick, setPick] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -240,6 +283,9 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
     if (same.join('|') !== sameB.join('|')) out.push('đổi thứ tự mô-đun')
     return out
   }, [f.draft, base, units]) // eslint-disable-line react-hooks/exhaustive-deps
+  // ⋮ › Sửa trên thẻ: vào chế độ sửa một lần (gói đang dùng thì tạo bản đang soạn vn+1)
+  // bản đang soạn vn+1 do thẻ (⋮ › Sửa gói) tạo trước khi mở; ở đây chỉ bật chế độ sửa
+  useEffect(() => { if (editing && !struct && (f.state !== 'on' || f.draft)) setStruct(true) }, [editing, f.draft]) // eslint-disable-line react-hooks/exhaustive-deps
   async function startStruct() {
     if (f.state === 'on' && !f.draft) {
       setBusy(true)
@@ -265,23 +311,16 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
   const setStatus = (id: string, s: St, ok: string) => run(supabase.rpc('training_program_set_status', { p_program: id, p_status: s }), ok)
   const publish = () => { if (!f.draft) return
     if (!confirm(`${f.state === 'draft' ? 'Đưa gói vào dùng' : `Ban hành ${p.title} v${f.draft.version_no}`}?${f.state === 'on' ? '\n\nĐợt tạo mới dùng bản mới; trường đang giữ bản cũ tự chuyển lên ở Trường áp dụng.' : ''}`)) return
-    setStruct(false); setStatus(f.draft.id, 'published', f.state === 'draft' ? 'Đã đưa gói vào dùng (v1).' : `Đã ban hành v${f.draft.version_no}.`) }
+    setStruct(false); onEditDone(); setStatus(f.draft.id, 'published', f.state === 'draft' ? 'Đã đưa gói vào dùng (v1).' : `Đã ban hành v${f.draft.version_no}.`) }
   const discard = () => { if (!f.draft || !confirm('Huỷ các thay đổi cấu trúc chưa ban hành?')) return
-    setStruct(false); run(supabase.from('training_programs').delete().eq('id', f.draft.id), 'Đã huỷ thay đổi.') }
+    setStruct(false); onEditDone(); run(supabase.from('training_programs').delete().eq('id', f.draft.id), 'Đã huỷ thay đổi.') }
   const acts: (Act | false | undefined)[] = !admin ? [] : [
     f.draft && f.state !== 'off' && { key: 'pub', label: f.state === 'draft' ? 'Đưa vào dùng' : `Ban hành v${f.draft.version_no}`, kind: 'primary', disabled: busy || !ms.length, onClick: publish },
     f.draft && f.state === 'on' && { key: 'drop', label: 'Huỷ thay đổi', disabled: busy, onClick: discard },
     f.state === 'off' && { key: 'on', label: 'Dùng lại', kind: 'primary', onClick: () => setStatus(f.vers[0].id, 'published', 'Đã dùng lại gói.') },
-    f.state !== 'off' && { key: 'struct', label: struct ? 'Xong sửa cấu trúc' : 'Sửa cấu trúc', disabled: busy, onClick: () => struct ? setStruct(false) : startStruct() },
-    { key: 'edit', label: 'Sửa thông tin gói', icon: 'pencil', onClick: onEdit },
-    f.state === 'draft' && { key: 'del', label: 'Xoá gói', icon: 'trash', kind: 'danger', onClick: () => {
-      if (confirm(`Xoá gói "${p.title}"?`)) supabase.from('training_programs').delete().eq('family_id', f.fam).then(({ error }) => error ? onChanged(errText(error.message), true) : onGone()) } },
+    struct && { key: 'info', label: 'Sửa thông tin gói', icon: 'pencil', onClick: onEditInfo },
+    struct && { key: 'done', label: 'Xong', onClick: () => { setStruct(false); onEditDone() } },
   ]
-  const menu = admin ? [
-    { label: 'Lịch sử phiên bản', onClick: () => setHist(!hist) },
-    { label: 'Đề cuối khoá, khung đánh giá, chứng nhận', onClick: () => onProgram(shownP.id) },
-    ...(f.state === 'on' ? [{ label: 'Ngừng dùng', danger: true, onClick: () => { if (confirm(`Ngừng dùng "${p.title}"? Đợt đã tạo vẫn giữ.`)) setStatus(f.pub!.id, 'archived', 'Đã ngừng dùng gói.') } }] : []),
-  ] : []
 
   const rows: Row[] = ms.flatMap((m, i) => { const kids = ls.filter(l => l.parent_id === m.id).sort((a, b) => a.seq - b.seq)
     return [{ k: 'm' as const, u: m, n: kids.length, h: kids.reduce((a, l) => a + (Number(l.hours) || 0), 0), i }, ...(shut.has(m.id) ? [] : kids.map((l, j) => ({ k: 'l' as const, u: l, no: j + 1 })))] })
@@ -289,10 +328,10 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
     return g?.les_dirty ? [`v${l.les_version} · đang soạn v${l.les_version + 1}`, 'warn'] : lessonState({ les_version: l.les_version, les_dirty: false }) }
   const cols: Col<Row>[] = [
     { key: 'n', label: 'Mô-đun › Nội dung', fixed: true, cell: r => r.k === 'm'
-      ? <span className="pgm"><span className="pgcar" aria-hidden>{shut.has(r.u.id) ? '▸' : '▾'}</span><b title={r.u.mod_code ?? undefined}>{r.u.title}</b> <small className="sub">· {r.n} bài</small>
+      ? <span className="pgm"><span className="pgcar" aria-hidden>{shut.has(r.u.id) ? '▸' : '▾'}</span><b title={r.u.mod_code ?? undefined}>{r.u.title}</b> <small className="sub">· {r.n} nội dung</small>
           {r.u.objective && <small className="pgobj">{r.u.objective}</small>}</span>
-      : ro && !r.u.les_version ? <span className="pgl"><span className="pgoff">Bài {r.no} · {r.u.title}</span> <span className="pill warn">KDI đang soạn</span></span>
-      : <span className="pgl"><span className="sub">Bài {r.no}</span> · {r.u.title}</span> },
+      : ro && !r.u.les_version ? <span className="pgl"><span className="pgoff">Nội dung {r.no} · {r.u.title}</span> <span className="pill warn">KDI đang soạn</span></span>
+      : <span className="pgl"><span className="sub">Nội dung {r.no}</span> · {r.u.title}</span> },
     { key: 'mode', label: 'Hình thức', w: '14%', cell: r => r.k === 'l' ? (MODE[r.u.mode ?? ''] ?? '—') : '' },
     ...(admin ? [{ key: 'st', label: 'Trạng thái', w: '20%', cell: (r: Row) => { if (r.k === 'm') return ''; const [t, c] = lstate(r.u); return <span className={'pill ' + c}>{t}</span> } }] : []),
     { key: 'h', label: 'Giờ', num: true, w: '9%', cell: r => num(r.k === 'm' ? r.h : r.u.hours) },
@@ -308,24 +347,25 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
   return <section className="pkgdet" style={{ '--c': color } as React.CSSProperties} aria-label={'Chi tiết ' + p.title}>
     <div className="pkgdet-h">
       <h3>{p.title}</h3>{base && !ro && <small className="pdver">v{base.version_no}</small>}
-      <small className="sub pkgdet-sum">{ms.length} mô-đun · {ls.length} bài · {num(hours)} giờ</small>
-      {locked && <InfoTip>Gói chưa được gán: chỉ xem tên mô-đun và bài. Nội dung bài mở khi có gói hoặc có đợt đào tạo dùng gói này.</InfoTip>}
+      <small className="sub pkgdet-sum">{ms.length} mô-đun · {ls.length} nội dung · {num(hours)} giờ</small>
+      {locked && <InfoTip>Gói chưa được gán: chỉ xem tên mô-đun và nội dung. Học liệu mở khi có gói hoặc có đợt đào tạo dùng gói này.</InfoTip>}
       <span style={{ flex: 1 }} />
       <span className="pgtools">
         <button type="button" className="linkbtn" onClick={() => setShut(new Set())}>Mở hết</button>
         <button type="button" className="linkbtn" onClick={() => setShut(new Set(ms.map(m => m.id)))}>Thu gọn</button></span>
+      {/* 22/12: như gói STEM: ở đây chỉ thao tác phiên bản / cấu trúc; Sửa thông tin, Lịch sử phiên bản, Ngừng dùng, Xoá nằm ở ⋮ của thẻ gói */}
       <ActionBar items={acts} />
-      {menu.length > 0 && <MoreMenu label="⋮">{menu.map(x => <button key={x.label} type="button" className={x.danger ? 'danger' : undefined} onClick={x.onClick}>{x.label}</button>)}</MoreMenu>}
     </div>
     {admin && f.draft && f.state === 'on' && <div className="tcverban"><span>ⓘ Thay đổi chưa ban hành{changes.length ? ': ' + changes.join(' · ') : ''}. Trường và đợt vẫn dùng <b>v{base?.version_no}</b> tới khi bấm Ban hành v{nextV}.</span></div>}
     {hist && <div className="panel pgvers">{f.vers.map(v => <div key={v.id} className="tcvrow"><b>v{v.version_no}</b>
       <span className={'tstatus ' + (v.status === 'published' ? 'ok' : DRAFTY.includes(v.status) ? 'warn' : 'off')}>{v.status === 'published' ? 'Đang dùng' : DRAFTY.includes(v.status) ? 'Đang soạn' : v.status === 'archived' ? 'Ngừng dùng' : 'Đã thay thế'}</span>
       <span className="sub">{v.published_at ? 'Ban hành ' + day(v.published_at) : 'Chưa ban hành'} · {units.filter(u => u.program_id === v.id && u.kind === 'subject').length} mô-đun</span><span /></div>)}</div>}
-    <div className="pgtop">
-      <div className="pgout"><h4>Học xong gói này, giáo viên có thể</h4>
-        {outs.length ? outs.map((o, i) => <div key={i} className="pkgc-row"><span className="pkgtick" style={{ background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span><div>{o}</div></div>)
-          : <small className="sub">{admin ? 'Chưa ghi. Bấm ✎ để thêm.' : '—'}</small>}</div>
+    {/* 22/12: chưa ghi mục tiêu thì không để khung trống; thông tin gói trải cả hàng, 2 cột */}
+    <div className={'pgtop' + (outs.length ? '' : ' one')}>
+      {outs.length > 0 && <div className="pgout"><h4>Học xong gói này, giáo viên có thể</h4>
+        {outs.map((o, i) => <div key={i} className="pkgc-row"><span className="pkgtick" style={{ background: '#cfe3fb', color: '#2f6fd6' }} aria-hidden="true">✓</span><div>{o}</div></div>)}</div>}
       <dl className="pgkv">
+        {!outs.length && <><dt>Học xong gói, GV có thể</dt><dd>{admin ? <span className="sub">Chưa ghi (⋮ của thẻ › Sửa)</span> : '—'}</dd></>}
         <dt>Dạy được loại chương trình</dt><dd>{p.ct_codes?.length ? p.ct_codes.map(trackName).join(', ') : '—'}</dd>
         <dt>Đối tượng</dt><dd>{p.audience || '—'}</dd>
         <dt>Hình thức</dt><dd>{MODE[p.mode] ?? '—'}</dd>
@@ -341,25 +381,41 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
     <DataTable<Row> id="pkg-struct" simple report fitCols className="ttwrap" rows={rows} rowKey={r => r.k + r.u.id} cols={cols} noun="dòng" noTools
       rowProps={r => ({ className: r.k === 'm' ? 'pgmrow clickrow' : canOpen(r.u) ? 'clickrow' : 'pgoffrow' })} empty="Gói chưa có mô-đun."
       onRow={r => r.k === 'm' ? setShut(s => { const n = new Set(s); n.has(r.u.id) ? n.delete(r.u.id) : n.add(r.u.id); return n }) : canOpen(r.u) ? onLesson(r.u) : undefined}
-      foot={<tfoot><tr className="tttot"><td>Tổng · {ls.length} bài</td><td />{admin && <td />}<td className="num">{num(hours)}</td>{struct && <td />}</tr></tfoot>} />
+      foot={<tfoot><tr className="tttot"><td>Tổng · {ls.length} nội dung</td><td />{admin && <td />}<td className="num">{num(hours)}</td>{struct && <td />}</tr></tfoot>} />
   </section>
 }
 
 // ----- So sánh gói (khi chưa chọn gói) -----
-function PkgCompare({ fams, mods, lessons, modKey }: { fams: Fam[]; mods: (f: Fam) => U[]; lessons: (f: Fam) => U[]; modKey: (m: U) => string }) {
+function PkgCompare({ fams, ver, mods, lessons, modKey }: { fams: Fam[]; ver: (f: Fam) => Pkg; mods: (f: Fam) => U[]; lessons: (f: Fam) => U[]; modKey: (m: U) => string }) {
+  // 22/12: chỉ nội dung trường / Sở cần để chọn gói (không phiên bản, mã tiêu chí, số trường); "Chỉ hiện điểm khác nhau" như gói STEM
+  const [diff, setDiff] = useState(false)
+  type R = { k: string; title: string; sec?: boolean; v: (f: Fam) => React.ReactNode; t: (f: Fam) => string }
+  const cond = (p: Pkg) => [`chuyên cần ≥ ${p.pass_attendance}%`, p.pass_score != null && `bài kiểm tra ≥ ${num(p.pass_score)}`, p.need_product && 'nộp sản phẩm'].filter(Boolean).join(' · ')
+  const info: R[] = [
+    { k: 'ct', title: 'Dạy được loại chương trình', t: f => (ver(f).ct_codes ?? []).join(','), v: f => (ver(f).ct_codes ?? []).map(trackName).join(', ') || '—' },
+    { k: 'mode', title: 'Hình thức', t: f => ver(f).mode ?? '', v: f => MODE[ver(f).mode ?? ''] ?? '—' },
+    { k: 'cond', title: 'Điều kiện đạt', t: f => cond(ver(f)), v: f => cond(ver(f)) },
+  ]
+  const hoursOf = (f: Fam, k: string) => { const m = mods(f).find(x => modKey(x) === k); return m ? lessons(f).filter(l => l.parent_id === m.id).reduce((a, l) => a + (Number(l.hours) || 0), 0) : null }
   const keys: { k: string; title: string }[] = []
   fams.forEach(f => mods(f).forEach(m => { if (!keys.some(x => x.k === modKey(m))) keys.push({ k: modKey(m), title: m.title }) }))
-  const hoursOf = (f: Fam, k: string) => { const m = mods(f).find(x => modKey(x) === k); return m ? lessons(f).filter(l => l.parent_id === m.id).reduce((a, l) => a + (Number(l.hours) || 0), 0) : null }
+  const modRows: R[] = keys.map(x => ({ k: 'm:' + x.k, title: x.title, t: f => String(hoursOf(f, x.k)),
+    v: f => { const h = hoursOf(f, x.k); return h == null ? <span className="sub">—</span> : <span className="pgyes">✓ <small>{num(h)} giờ</small></span> } }))
+  const same = (r: R) => new Set(fams.map(r.t)).size <= 1
+  const pick = (rs: R[]) => diff ? rs.filter(r => !same(r)) : rs
+  const rows: R[] = [...pick(info), ...(pick(modRows).length ? [{ k: 'sec', title: 'Mô-đun', sec: true, t: () => '', v: () => null } as R, ...pick(modRows)] : [])]
   const label = (f: Fam) => f.head.title + (f.state === 'on' ? '' : ` (${ST_LABEL[f.state]})`)
-  const cols: Col<{ k: string; title: string }>[] = [
-    { key: 'm', label: 'Mô-đun', fixed: true, cell: r => r.title },
-    ...fams.map(f => ({ key: f.fam, label: label(f), num: true, cell: (r: { k: string }) => { const h = hoursOf(f, r.k); return h == null ? <span className="sub">—</span> : <>✓ <small className="sub">{num(h)} giờ</small></> } })),
+  const cols: Col<R>[] = [
+    { key: 'n', label: '', fixed: true, w: '28%', cell: r => r.sec ? <b className="pgsec">{r.title}</b> : r.title },
+    ...fams.map(f => ({ key: f.fam, label: label(f), cell: (r: R) => r.sec ? '' : r.v(f) })),
   ]
-  const tot = (f: Fam) => lessons(f).reduce((a, l) => a + (Number(l.hours) || 0), 0)
+  const tot = (f: Fam) => `${mods(f).length} mô-đun · ${lessons(f).length} nội dung · ${num(lessons(f).reduce((a, l) => a + (Number(l.hours) || 0), 0))} giờ`
   return <section className="pkgdet" style={{ '--c': 'var(--primary)' } as React.CSSProperties} aria-label="So sánh gói">
-    <div className="pkgdet-h"><h3>So sánh gói</h3></div>
-    <DataTable id="pkg-cmp" simple report fitCols className="ttwrap" rows={keys} rowKey={r => r.k} cols={cols} noTools noun="mô-đun"
-      foot={<tfoot><tr className="tttot"><td>Tổng</td>{fams.map(f => <td key={f.fam} className="num">{lessons(f).length} bài · {num(tot(f))} giờ</td>)}</tr></tfoot>} />
+    <div className="pkgdet-h"><h3>So sánh gói</h3><span style={{ flex: 1 }} />
+      <label className="pkgcmpdiff"><input type="checkbox" checked={diff} onChange={e => setDiff(e.target.checked)} /> Chỉ hiện điểm khác nhau</label></div>
+    <DataTable<R> id="pkg-cmp" simple report fitCols className="ttwrap" rows={rows} rowKey={r => r.k} cols={cols} noTools noun="dòng"
+      rowProps={r => r.sec ? { className: 'pgmrow' } : {}} empty="Các gói giống nhau."
+      foot={<tfoot><tr className="tttot"><td>Tổng</td>{fams.map(f => <td key={f.fam}>{tot(f)}</td>)}</tr></tfoot>} />
   </section>
 }
 

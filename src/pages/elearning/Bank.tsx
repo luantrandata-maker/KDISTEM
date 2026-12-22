@@ -5,7 +5,8 @@ import { DataTable, type Col } from '../../components/DataTable'
 import { ElView, HeadSave } from '../../components/ElView'
 import { TopicPicker, useTopicNames } from '../lessons/LessonList'
 import { supabase, fetchAll } from '../../lib/supabase'
-import { OrgPick, useAllMode } from '../../components/OrgScope'
+import { OrgPick, useAllMode, useUnitName } from '../../components/OrgScope'
+import { useElSource } from './source'
 import { norm, downloadXlsx, type Column } from '../../lib/sheet'
 import ImportExcel from '../../components/ImportExcel'
 import AssistantQuiz from './AiQuiz'
@@ -56,7 +57,7 @@ export const SAMPLE = [['Khoa học tự nhiên', '7', 'Mạch điện', 'Nhận
 export default function QuestionBank({ orgId }: { orgId: string | null }) {
   const [rows, setRows] = useState<Question[]>([])
   const [orgType, setOrgType] = useState('school')
-  const [orgNames, setOrgNames] = useState<Map<string, string>>(new Map())
+  const [platform, setPlatform] = useState(false)
   const [me, setMe] = useState<string | null>(null)
   const [f, setF] = useState({ q: '', subject: '', grade: '', level: '', status: '' })
   const [form, setForm] = useState<Form | null>(null)
@@ -67,10 +68,10 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
 
   async function load() {
     const [q, o, u] = await Promise.all([fetchAll(() => supabase.from('question_bank').select('*').order('created_at', { ascending: false }).order('id')),
-      fetchAll(() => supabase.from('organizations').select('id, name, type').order('id')), supabase.auth.getUser()])
+      fetchAll(() => supabase.from('organizations').select('id, type, is_platform').order('id')), supabase.auth.getUser()])
     if (q.error) setMsg([errText(q.error.message), true])
     setRows((q.data as Question[]) ?? []); setMe(u.data.user?.id ?? null)
-    const os = (o.data as any[]) ?? []; setOrgNames(new Map(os.map(x => [x.id, x.name]))); setOrgType(os.find(x => x.id === orgId)?.type ?? 'school')
+    const os = (o.data as any[]) ?? []; setOrgType(os.find(x => x.id === orgId)?.type ?? 'school'); setPlatform(!!os.find(x => x.id === orgId)?.is_platform)
   }
   useEffect(() => { load() }, [orgId])
 
@@ -82,6 +83,10 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
   const every = useAllMode()
   const mine = (r: Question) => r.org_id === orgId || !!every
   const topicName = useTopicNames()
+  // Đơn vị soạn và cách tạo tách hai cột (22/12, trước gộp một cột "Nguồn"); công tắc nguồn như Khoá học, Đề luyện
+  const unitName = useUnitName()
+  const how = (r: Question) => r.source === 'ai' ? 'Trợ lý AI' : r.source === 'import' ? 'Nhập Excel' : 'Soạn tay'
+  const { tree } = useElSource<Question>(orgId, orgType === 'school', platform || !!every)
   const tname = (r: Question) => r.program_topic_id ? topicName(r.program_topic_id) : r.topic ?? ''
 
   async function save(e: React.FormEvent) {
@@ -149,7 +154,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
         <ol className="qopts" type="A">{cur.options.map((o, i) => <li key={i} className={cur.answer.includes(i) ? 'right' : ''}>{o}</li>)}</ol>
         <p className="sub">Đáp án đúng: <b>{cur.kind === 'truefalse' ? (cur.answer[0] === 0 ? 'Đúng' : 'Sai') : cur.answer.map(letter).join(', ')}</b></p>
         {cur.explain && <p className="sub">Giải thích: {cur.explain}</p>}
-        <p className="sub"><small>Nguồn: {every ? (orgNames.get(cur.org_id) ?? '') + ' · ' : ''}{!mine(cur) ? orgNames.get(cur.org_id) ?? 'Cấp trên' : cur.source === 'ai' ? 'Trợ lý AI' : cur.source === 'import' ? 'Nhập Excel' : 'Soạn tay'}{cur.shared && mine(cur) ? ' · dùng chung' : ''}</small></p>
+        <p className="sub"><small>Đơn vị soạn: {unitName(cur.org_id) || '—'} · Cách tạo: {how(cur)}{cur.shared ? ' · dùng chung' : ''}</small></p>
       </section>
     </ElView>)
   return (
@@ -158,7 +163,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
       {ai && <div className="panel"><AssistantQuiz orgId={orgId} onSaved={load} /></div>}
       {/* Một dòng: bộ lọc bên trái; thao tác với câu đang chọn và các nút thêm / nhập / xuất bên phải */}
       {(() => { const ids = picked.map(r => r.id), del = picked.filter(r => r.created_by === me).map(r => r.id); return (
-        <DataTable fit id="question-bank" rows={list.slice(0, 300)} rowKey={r => r.id} onRow={r => { setOpen(r.id); setMsg(null) }}
+        <DataTable fit id="question-bank" rows={list.slice(0, 300)} tree={tree} rowKey={r => r.id} onRow={r => { setOpen(r.id); setMsg(null) }}
           empty={<small className="sub">Chưa có câu hỏi. Thêm tay, nhập Excel theo file mẫu, hoặc tạo bằng Trợ lý AI.</small>}
           head={{ th: <input type="checkbox" checked={allOn} disabled={!canPick.length} aria-label="Chọn tất cả câu đang hiện"
             onChange={() => setSel(x => { const y = new Set(x); canPick.forEach(r => allOn ? y.delete(r.id) : y.add(r.id)); return y })} />,
@@ -170,8 +175,8 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
             { key: 'grade', label: 'Khối', values: r => qGrades(r).map(g => 'Khối ' + g), text: r => qGrades(r).join(', '), cell: r => qGrades(r).join(', ') || '—' },
             { key: 'level', label: 'Mức độ', values: r => [LEVEL[r.level]], text: r => LEVEL[r.level], cell: r => LEVEL[r.level] },
             { key: 'kind', label: 'Loại', text: r => QKIND[r.kind], cell: r => QKIND[r.kind] },
-            { key: 'src', label: 'Nguồn', text: r => !mine(r) ? orgNames.get(r.org_id) ?? 'Cấp trên' : r.source === 'ai' ? 'Trợ lý AI' : r.source === 'import' ? 'Nhập Excel' : 'Soạn tay',
-              cell: r => <small>{every ? (orgNames.get(r.org_id) ?? '') + ' · ' : ''}{!mine(r) ? orgNames.get(r.org_id) ?? 'Cấp trên' : r.source === 'ai' ? 'Trợ lý AI' : r.source === 'import' ? 'Nhập Excel' : 'Soạn tay'}{r.shared && mine(r) ? ' · dùng chung' : ''}</small> },
+            { key: 'unit', label: 'Đơn vị soạn', values: r => [unitName(r.org_id) || '—'], text: r => unitName(r.org_id), cell: r => <span className="elunit" title={unitName(r.org_id)}>{unitName(r.org_id) || '—'}</span> },
+            { key: 'how', label: 'Cách tạo', values: r => [how(r)], text: r => how(r) + (r.shared ? ' · dùng chung' : ''), cell: r => <small className="nw">{how(r)}{r.shared ? ' · dùng chung' : ''}</small> },
             { key: 'st', label: 'Trạng thái', values: r => [r.status === 'ready' ? 'Sẵn sàng' : r.status === 'draft' ? 'Nháp' : 'Ngừng dùng'], text: r => r.status === 'ready' ? 'Sẵn sàng' : r.status === 'draft' ? 'Nháp' : 'Ngừng dùng',
               cell: r => <span className={'pill ' + (r.status === 'ready' ? 'active' : r.status === 'draft' ? 'maintenance' : 'inactive')}>{r.status === 'ready' ? 'Sẵn sàng' : r.status === 'draft' ? 'Nháp' : 'Ngừng dùng'}</span> },
           ] as Col<typeof list[number]>[]}

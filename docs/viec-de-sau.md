@@ -140,3 +140,5 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 
 **Trước khi nhiều trường dùng thật**
 - [ ] Kiểm tra đã cài máy chủ thư riêng (SMTP) ở Supabase chưa: máy chủ thư mặc định chỉ gửi vài thư mỗi giờ (README, *Cấu hình Supabase cho đăng nhập và lời mời*).
+
+- **Chứng chỉ ngoài** (245, 21/12): giáo viên đã học STEM ở đơn vị khác thêm chứng chỉ (tab Chứng chỉ ngoài ở Đào tạo của tôi / Kế hoạch đào tạo của trường / Tổ chức đào tạo của KDI). Trường xác nhận, chọn loại chương trình + cấp học được dạy; hạn trống = không thời hạn. KDI xác nhận thêm nếu bật ở Quy trình phê duyệt › Chứng chỉ ngoài (mặc định tắt). Đã chấp nhận, còn hạn thì `teacher_training_state` tính Đạt chuẩn. Tệp chứng chỉ hiện là link, chưa tải tệp lên.

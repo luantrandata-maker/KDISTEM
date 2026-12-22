@@ -5,6 +5,7 @@ import { PpctReviewCard } from './PpctReview'
 import { WfEdit, WfFacts, WfHead } from './WfFacts'
 import { PageFrame } from '../../components/PageFrame'
 import { TopicReviewCard } from './TopicReview'
+import { ExternalCertCard } from '../training/ExternalCerts'
 import { ElearningKdiReviewCard, ElearningReviewCard } from './ElearningReview'
 
 type Org = { id: string; name: string; type: string; parent_id: string | null; is_platform?: boolean }
@@ -22,6 +23,7 @@ const SCHOOL_ROLES = ['principal', 'it_admin', 'teacher', 'subject_lead', 'offic
 // Nhóm thẻ theo phân hệ (chốt 11/12). '_topic' / '_ppct' / '_elkdi' / '_el': thẻ riêng Học liệu, Phân phối chương trình, Khoá học & đề luyện (226)
 const GROUPS: [string, string[]][] = [
   ['1. Chương trình & học liệu', ['_topic', '_ppct', '_elkdi', '_el', 'lesson_plan', 'package_purchase']],
+  ['2. Đào tạo & đánh giá năng lực nhà giáo', ['_extcert']],
   ['3. Vật tư, thiết bị dạy & học', ['borrow_request', 'supply_purchase', 'stock_transfer']],
   ['4. Vận hành giảng dạy & đánh giá người học', ['stem_registration', 'edu_plan', 'project']],
 ]
@@ -100,6 +102,7 @@ export function ApprovalWorkflows({ orgId }: { orgId: string | null }) {
     if (kind === '_topic') return <TopicReviewCard key={kind} />
     if (kind === '_ppct') return <PpctReviewCard key={kind} org={isSchool ? orgId : null} />
     if (kind === '_elkdi') return <ElearningKdiReviewCard key={kind} />
+    if (kind === '_extcert') return me?.is_platform ? <ExternalCertCard key={kind} /> : null
     if (kind === '_el') return <ElearningReviewCard key={kind} org={me.is_platform ? null : orgId} />
     const lb = label(kind); if (!lb) return null
     return wfCard(kind, lb)

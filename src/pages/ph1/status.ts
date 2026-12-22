@@ -8,7 +8,7 @@ import { useStemTracks } from '../../lib/stemTracks'
 import { loadFrame, loadPackages, type PackageItem, type ProgramPackage, type ProgramModule, type ProgramTopic } from '../../lib/programFrame'
 import { loadSchoolPkgs, spState, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { partsOf, useTopicParts } from '../../lib/topicParts'
-import { deptView, loadOrgPlans, loadSlots, orgTopics, orgWeek1, planSt, slotBlock, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
+import { deptView, loadOrgPlans, loadSlots, orgTopics, orgWeek1Many, planSt, slotBlock, slotKey, type OrgPlan, type OrgSlot, type Skip } from '../ppct/org'
 import type { GradeSt } from '../ppct/PpctBar'
 import type { PkgTopic, PlanItem } from '../ppct/lib'
 import { progressTone, type Tone } from '../../components/Dash'
@@ -80,7 +80,7 @@ export function useSchoolStatus(year: string) {
       for (const x of (v.data ?? []) as { plan_id: string; version: number; items: PlanItem[] }[]) if (lp.some(y => y.id === x.plan_id && y.live_version === x.version)) vm.set(x.plan_id, x.items)
       // Lịch năm học từng trường (trường chưa có lịch riêng thì lấy lịch chung KDI)
       const orgs = [...new Set(r.rows.filter(x => x.sp_id).map(x => x.org_id))]
-      const cm = new Map(await Promise.all(orgs.map(async o => [o, await orgWeek1(o, year)] as const)))
+      const cm = await orgWeek1Many(orgs, year)   // 254: một lần gọi cho mọi trường
       if (off) return
       setLive(vm); setCal(cm); setLoaded(true); setReady(true)
     })()

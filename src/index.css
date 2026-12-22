@@ -5973,3 +5973,6 @@ main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
 .passseg button:disabled{cursor:default;opacity:.7}
 .critform tr.critgrp td{background:#f5f8fc;color:var(--primary,#13428a)}
 .critform td{vertical-align:middle}
+
+/* 22/12 (rà soát PH1): dòng giải thích dưới ô số xuống tối đa 2 dòng thay vì cắt "…" sau vài chữ */
+.dash-tile em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}

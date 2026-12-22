@@ -96,6 +96,16 @@ export async function orgWeek1(org: string, year: string): Promise<Date | null> 
   return d
 }
 
+/** 254: thứ Hai tuần 1 của nhiều trường trong một lần gọi; chưa chạy migration 254 thì gọi từng trường như cũ */
+export async function orgWeek1Many(orgs: string[], year: string): Promise<Map<string, Date | null>> {
+  const out = new Map<string, Date | null>(orgs.map(o => [o, null]))
+  if (!orgs.length) return out
+  const { data, error } = await supabase.rpc('curriculum_week1_many', { p_orgs: orgs, p_year: year })
+  if (error) { await Promise.all(orgs.map(async o => out.set(o, await orgWeek1(o, year)))); return out }
+  for (const r of (data ?? []) as { org_id: string; starts_on: string }[]) out.set(r.org_id, new Date(r.starts_on + 'T00:00:00'))
+  return out
+}
+
 /** Khối trường được gán gói (bản gán chưa kết thúc) và phần trường không áp dụng */
 export async function loadSlots(year: string, org: string | null) {
   // 184: gói còn hiệu lực trong năm học (năm nằm trong thời hạn); bản đã ngừng vẫn lấy (hiện "Ngừng", không tạo mới được)

@@ -72,3 +72,11 @@ export function Tabs<T extends string>({ items, value, onChange }: { items: [T, 
     </div>
   )
 }
+
+/** 253: danh sách đào tạo "của tôi" theo giáo viên đang xem (KDI Xem như giáo viên); máy chủ chỉ nhận p_teacher của quản trị KDI.
+ *  Chưa chạy migration 253 thì gọi lại như cũ (theo tài khoản đăng nhập). */
+export async function myTrainingRpc(fn: string, teacherId: string | null) {
+  const r = await supabase.rpc(fn, { p_teacher: teacherId })
+  if (r.error && /function|schema cache/i.test(r.error.message)) return supabase.rpc(fn)
+  return r
+}

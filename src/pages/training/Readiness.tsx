@@ -1,3 +1,4 @@
+import { Icon } from '../../components/Icon'
 // Đáp ứng chương trình (migration 115): mỗi trường dạy những chương trình STEM nào, GV được phân công có đủ chuẩn không,
 // thiếu thì lập kế hoạch đào tạo (tạo kế hoạch nháp với chương trình đào tạo gợi ý, hoặc gán trường vào kế hoạch đang mở).
 // 227: lớp, phân công lấy từ gói STEM của trường và Phân công giảng dạy, cùng cách tính với màn Phân phối (teacher_training_state).
@@ -116,7 +117,8 @@ export function ProgramReadinessPage({ orgId }: { orgId: string }) {
     <MultiSelect single value={year ? [year] : []} onChange={v => setYear(v[0] ?? '')} options={[-1, 0, 1].map(o => [schoolYear(o), `Năm học ${schoolYear(o)}`] as [string, string])} placeholder="Tất cả năm học" ariaLabel="Năm học" compact />
     {cts.length > 1 && <MultiSelect value={ct} onChange={setCt} options={cts.map(([c, l]) => [c, l] as [string, string])} placeholder="Chương trình" ariaLabel="Chương trình" compact />}
     <MultiFilters defs={of.defs} f={mf} />
-    <button type="button" onClick={() => setLoadOpen(true)}>Số lớp tối đa / GV</button>
+    {/* 22/12: thiết lập ít dùng thu về nút biểu tượng để hàng công cụ không rớt dòng */}
+    <button type="button" className="abtn iconbtn" title="Số lớp tối đa / GV" aria-label="Số lớp tối đa / GV" onClick={() => setLoadOpen(true)}><Icon n="settings" size={16} /></button>
     <InfoTip bare>Mỗi dòng là một chương trình STEM trường đang dạy và nhà giáo được phân công dạy. Nhà giáo đạt chuẩn khi có chứng nhận còn hạn của gói đào tạo dạy được loại chương trình đó, đúng cấp học. Cần = số lớp chia cho số lớp tối đa một nhà giáo dạy (KDI đặt mặc định theo loại chương trình và cấp học, trường sửa được ở nút Số lớp tối đa / GV). Thiếu = số nhà giáo cần đào tạo cộng số phải phân công thêm. Tiêu chí còn thiếu là thông tin năng lực (tiêu chí của mô-đun trong gói đào tạo dạy được loại chương trình mà giáo viên chưa đạt qua đào tạo hoặc chưa được nhà trường phê duyệt Đạt), không tính vào Đạt chuẩn và Kết luận. Bấm ô số phía trên để lọc theo kết luận.
       {can && ' Lập đợt: tick các dòng cần đào tạo rồi bấm Lập đợt đào tạo; chọn tạo đợt mới (nháp) hoặc gán vào đợt đang mở có chương trình cùng loại.'}</InfoTip></>
   const viewSw = <div className="segmented viewtoggle" role="group" aria-label="Xem theo">{([['program', 'Theo chương trình'], ['school', 'Theo trường']] as const).map(([k, l]) =>

@@ -142,10 +142,7 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
       colFilter
       cols={[
         { key: 'name', label: 'Trường', fixed: true, w: '20%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }} onClick={() => { setYear(r.y); setOrg(r.o) }}>{r.name}{multiYear && <small className="sub" style={{ fontWeight: 400 }}> · {r.y.replace('-', '–')}</small>}</button> },
-        { key: 'pkg', label: 'Gói được gán', w: '9%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
-          cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
-        { key: 'grades', label: 'Khối', w: '8%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
-        { key: 'ban', label: 'Ban hành', w: '12%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
+        // 22/12: Chưa ban hành ngay sau tên trường (trước đây phải kéo ngang mới thấy)
         // Chưa ban hành (chốt 04/12, thay cột các bước): chỉ hiện khối còn lại theo trạng thái; đủ thì "✓ Đủ"
         { key: 'rest', label: 'Chưa ban hành', w: kdi ? '18%' : '25%', text: r => summary(r),
           values: r => REST.filter(([st]) => r.n(st)).map(([st]) => ORG_STATUS[st][0]).concat(r.n('approved') === r.slots.length ? ['Đủ'] : [], newer(r).map(([st]) => `${ORG_STATUS[st][0]} bản mới`)),
@@ -153,6 +150,10 @@ export function OrgPpctKdi({ go }: { go?: (page: string) => void } = {}) {
             : !kdi ? r.slots.filter((_, k) => stOf(r.plans[k]) !== 'approved').map(x => 'K' + x.grade).join(', ')   // Sở / Phòng không đọc được bản nháp nên chỉ ghi khối
             : <span className="dash-issues">{REST.map(([st]) => { const gs = r.slots.filter((_, k) => stOf(r.plans[k]) === st)
               return gs.length ? <span key={st} className={'pp-pill ' + ORG_STATUS[st][1] + (st === 'none' ? ' pp-none' : '')}>{ORG_STATUS[st][0]}: {gs.map(x => 'K' + x.grade).join(', ')}</span> : null })}{newPills(r)}</span> },
+        { key: 'pkg', label: 'Gói được gán', w: '9%', text: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', '),
+          cell: r => [...new Set(r.slots.map(s => fr.packages.find(p => p.id === s.package_id)?.name ?? '—'))].join(', ') },
+        { key: 'grades', label: 'Khối', w: '8%', text: r => r.slots.map(s => s.grade).join(', '), cell: r => r.slots.map(s => s.grade).join(', ') },
+        { key: 'ban', label: 'Ban hành', w: '12%', text: r => ppctText(gsOf(r)), cell: r => <PpctBar grades={gsOf(r)} unit="khối " /> },
         ...(!kdi ? [] : [{ key: 'pend', label: 'Chờ duyệt', num: true, w: '7%', text: (r: R) => String(stOrg(r)?.pendingDays ?? ''),
           cell: (r: R) => { const d = stOrg(r)?.pendingDays; return d == null ? <span className="sub">—</span> : <span className={'pill ' + (d > PENDING_DAYS ? 'warn' : '')}>{d} ngày</span> } },
         // Việc của KDI: bấm số xem chủ đề sắp dạy nào chưa ban hành học liệu (theo trạng thái, không theo số phần). Trường chưa ban hành khối nào thì chưa biết sắp dạy gì
@@ -275,6 +276,15 @@ function SchoolView({ org, year, setYear, fr, d, go, admin, approver, canEdit, o
       } : undefined}
       cols={[
         { key: 'g', label: 'Khối', fixed: true, w: '10%', text: r => 'Khối ' + r.s.grade, cell: r => r.past ? <span style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</span> : <b style={{ whiteSpace: 'nowrap' }}>Khối {r.s.grade}</b> },
+        // 22/12: Trạng thái ngay sau Khối
+        { key: 'st', label: 'Trạng thái', w: '15%', text: r => r.past || (!r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0] + (planNew(r.plan) ? ` · ${ORG_STATUS[planNew(r.plan)!][0]} bản mới` : '')), cell: ({ plan, s: sl, past }) => { const st = stOf(plan)
+          if (past) return <span className={'pp-pill ' + (past === 'Đang dạy' ? 'info' : 'muted')} style={{ marginLeft: 0 }} title={past === 'Đang dạy' ? 'Giáo viên dạy theo bản này tới khi bản theo gói mới được ban hành' : undefined}>{past}</span>
+          if (!plan && slotBlock(sl)) return <span className="pp-pill muted pp-none" title="Chưa tạo được phân phối">{slotBlock(sl)}</span>
+          // Đã ban hành mà đang có phiên bản mới: bản đang dùng trước, bản đang làm sau
+          const nw = planNew(plan)
+          if (nw) return <><Pill s="approved">Đã ban hành v{plan!.live_version}</Pill> <Pill s={nw}>{nw === 'pending' && plan!.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[nw][0]} v{plan!.live_version! + 1}</Pill></>
+          // Số giáo viên đã nhận thông báo: xem khi rê chuột, nhường chỗ cho cột Giáo viên đạt chuẩn (227)
+          return <><span title={plan && counts.has(plan.id) && st === 'approved' ? `${counts.get(plan.id)} giáo viên đã nhận` : undefined}><Pill s={st}>{st === 'pending' && plan?.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill></span></> } },
         { key: 'pkg', label: 'Gói · chương trình trong gói', w: '24%', text: r => r.pkg?.name ?? '', cell: ({ pkg, topics, past }) => {
           if (past) return <>{pkg?.name ?? '—'} <span className="sub">· gói trước khi nâng cấp</span></>
           const tr = fr.tracks.filter(t => topics.some(x => x.track_code === t.code)).map(t => t.name).join(' · ')
@@ -294,14 +304,6 @@ function SchoolView({ org, year, setYear, fr, d, go, admin, approver, canEdit, o
         { key: 'gv', label: 'Giáo viên đạt chuẩn', w: '17%', info: READY_HOW, text: r => readyOf(r)?.text ?? '', cell: r => { const g = readyOf(r); if (!g) return <span className="sub">—</span>
           return <button type="button" className={'pp-pill linkpill ' + g.tone} style={{ marginLeft: 0 }} title="Xem giáo viên dạy khối này" onClick={e => { e.stopPropagation(); setWho(slotKey(r.s)) }}>{g.text} ›</button> } },
         { key: 'by', label: 'Người soạn', off: true, w: '9%', text: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : '', cell: r => r.plan ? (r.plan.created_by_kdi ? 'KDI' : 'Trường') : <span className="sub">—</span> },
-        { key: 'st', label: 'Trạng thái', w: '15%', text: r => r.past || (!r.plan && slotBlock(r.s) ? slotBlock(r.s) : ORG_STATUS[stOf(r.plan)][0] + (planNew(r.plan) ? ` · ${ORG_STATUS[planNew(r.plan)!][0]} bản mới` : '')), cell: ({ plan, s: sl, past }) => { const st = stOf(plan)
-          if (past) return <span className={'pp-pill ' + (past === 'Đang dạy' ? 'info' : 'muted')} style={{ marginLeft: 0 }} title={past === 'Đang dạy' ? 'Giáo viên dạy theo bản này tới khi bản theo gói mới được ban hành' : undefined}>{past}</span>
-          if (!plan && slotBlock(sl)) return <span className="pp-pill muted pp-none" title="Chưa tạo được phân phối">{slotBlock(sl)}</span>
-          // Đã ban hành mà đang có phiên bản mới: bản đang dùng trước, bản đang làm sau
-          const nw = planNew(plan)
-          if (nw) return <><Pill s="approved">Đã ban hành v{plan!.live_version}</Pill> <Pill s={nw}>{nw === 'pending' && plan!.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[nw][0]} v{plan!.live_version! + 1}</Pill></>
-          // Số giáo viên đã nhận thông báo: xem khi rê chuột, nhường chỗ cho cột Giáo viên đạt chuẩn (227)
-          return <><span title={plan && counts.has(plan.id) && st === 'approved' ? `${counts.get(plan.id)} giáo viên đã nhận` : undefined}><Pill s={st}>{st === 'pending' && plan?.review_step === 'kdi' ? 'Chờ KDI duyệt' : ORG_STATUS[st][0]}{st === 'approved' && plan?.approved_at ? ' ' + fmtDay(plan.approved_at) : st === 'pending' && plan?.submitted_at ? ' · ' + fmtDay(plan.submitted_at) : ''}</Pill></span></> } },
         { key: 'prog', label: 'Tiến độ dạy', w: '10%', text: r => { const x = r.plan && prog.get(r.plan.id); return x && x.total ? String(pct(x.taught, x.total)) : '' },
           cell: r => { const x = r.plan && prog.get(r.plan.id); return <Progress pct={x && x.total ? pct(x.taught, x.total) : null} plan={x && x.total ? pct(x.planned, x.total) : null} /> } },
       ]} />

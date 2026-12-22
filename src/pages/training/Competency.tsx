@@ -8,7 +8,8 @@ import { OrgPick } from '../../components/OrgScope'
 import { downloadXlsx } from '../../lib/sheet'
 import { ElView, HeadSave } from '../../components/ElView'
 import { InfoTip } from '../../components/InfoTip'
-import { ActionBar } from '../../components/ActionBar'
+import { ActionBar, type Act } from '../../components/ActionBar'
+import { SplitPane, SplitForm, SpInfo, SpSection } from '../../components/SplitPane'
 import { StatusSwitch, onOffSteps } from '../../components/StatusSwitch'
 import { Chip } from '../dist/Editor'
 import { schoolYear } from '../department/Governance'
@@ -399,51 +400,42 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
     setMsg([isNew ? 'Đã thêm năng lực.' : 'Đã lưu năng lực.', false]); if (!isNew) setView({ ...edit, ...row }); setEdit(null); resetCompetencies()
   }
   function add() {
-    setIsNew(true); setMsg(null)
+    setIsNew(true); setMsg(null); setView(null)
     setEdit({ key: A.prefix, audience, grp: comps[comps.length - 1]?.grp ?? A.grp, name: '', description: '', levels: ['', '', '', ''], sort: (comps[comps.length - 1]?.sort ?? 100) + 10 })
   }
-  if (edit) return <ElView back={A.title} onBack={() => { setEdit(null); setMsg(null) }} title={isNew ? 'Thêm năng lực' : edit.name}
-    sub={isNew ? undefined : <>{edit.key} · {edit.grp}</>} actions={<HeadSave onCancel={() => { setEdit(null); setMsg(null) }} onSave={save} />}>
-    {msg && msg[1] && <p className="msg" role="alert"><b>{msg[0]}</b></p>}
-    <section className="panel" style={{ display: 'grid', gap: 10 }}>
-      <div className="formgrid">
-        <label className="field"><span>Mã *</span><input title="Mã năng lực không đổi được sau khi lưu vì kết quả đánh giá lưu theo mã." value={edit.key} disabled={!isNew} onChange={e => setEdit({ ...edit, key: e.target.value })} placeholder={A.example} /></label>
-        <label className="field"><span>Tên năng lực *</span><input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
-        <label className="field"><span>Nhóm</span><input list={'cgrp-' + audience} value={edit.grp} onChange={e => setEdit({ ...edit, grp: e.target.value })} />
-          <datalist id={'cgrp-' + audience}>{groups.map(g => <option key={g} value={g} />)}</datalist></label>
-        <label className="field"><span>Thứ tự hiển thị <small className="sub">(số nhỏ hiện trước)</small></span><input type="number" value={edit.sort} onChange={e => setEdit({ ...edit, sort: +e.target.value })} title="Vị trí của năng lực trong danh sách và phiếu đánh giá: số nhỏ đứng trước. Mặc định đứng cuối nhóm." /></label>
-      </div>
-      <label className="field"><span>Mô tả</span><textarea rows={2} value={edit.description ?? ''} onChange={e => setEdit({ ...edit, description: e.target.value })} /></label>
-      <div className="formgrid">{edit.levels.map((l, i) => <label key={i} className="field"><span>{lvLabel(i)}</span>
-        <textarea rows={3} value={l} onChange={e => setEdit({ ...edit, levels: edit.levels.map((x, k) => k === i ? e.target.value : x) })} /></label>)}</div>
-    </section>
-  </ElView>
-  if (view) {
-    const used = (usage ?? []).length > 0
-    return <ElView back={A.title} onBack={() => { setView(null); setMsg(null) }} title={view.name} sub={<>{view.key} · {view.grp}</>}
-      actions={<><button aria-label="Sửa" title="Sửa" className="abtn iconbtn" type="button" onClick={() => openEdit(view)}><Icon n="pencil" size={17} /></button>
-        <button aria-label="Xoá" type="button" className="abtn abdanger iconbtn" disabled={usage === null || used} title={used ? 'Năng lực đang được dùng nên không xoá được' : undefined} onClick={del}><Icon n="trash" size={17} /></button></>}>
-      {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-      <section className="panel" style={{ display: 'grid', gap: 12 }}>
-        {view.description && <p style={{ margin: 0 }}>{view.description}</p>}
+  // 22/12 (chốt): năng lực ít thông tin mở ở khung phải của bảng (khung chia đôi), không mở trang riêng
+  const close = () => { setView(null); setEdit(null); setMsg(null) }
+  const used = (usage ?? []).length > 0
+  const pane = edit ? <SplitForm title={isNew ? 'Thêm năng lực' : `Sửa ${edit.name}`} onCancel={() => { setEdit(null); setMsg(null) }} onSave={save} err={msg?.[1] ? msg[0] : null}>
+      <label className="field"><span>Mã *</span><input title="Mã năng lực không đổi được sau khi lưu vì kết quả đánh giá lưu theo mã." value={edit.key} disabled={!isNew} onChange={e => setEdit({ ...edit, key: e.target.value })} placeholder={A.example} /></label>
+      <label className="field s2"><span>Tên năng lực *</span><input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></label>
+      <label className="field s2"><span>Nhóm</span><input list={'cgrp-' + audience} value={edit.grp} onChange={e => setEdit({ ...edit, grp: e.target.value })} />
+        <datalist id={'cgrp-' + audience}>{groups.map(g => <option key={g} value={g} />)}</datalist></label>
+      <label className="field"><span>Thứ tự hiển thị</span><input type="number" value={edit.sort} onChange={e => setEdit({ ...edit, sort: +e.target.value })} title="Số nhỏ hiện trước" /></label>
+      <label className="field wide"><span>Mô tả</span><textarea rows={2} value={edit.description ?? ''} onChange={e => setEdit({ ...edit, description: e.target.value })} /></label>
+      {edit.levels.map((l, i) => <label key={i} className="field wide"><span>{lvLabel(i)} *</span>
+        <textarea rows={2} value={l} onChange={e => setEdit({ ...edit, levels: edit.levels.map((x, k) => k === i ? e.target.value : x) })} /></label>)}
+    </SplitForm>
+    : view ? <SplitPane key={view.key} title={view.name} onClose={close}
+      actions={<ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => openEdit(view) },
+        { key: 'del', label: 'Xoá', icon: 'trash', kind: 'danger', disabled: usage === null || used, title: used ? 'Năng lực đang được dùng nên không xoá được' : undefined, onClick: del }] satisfies Act[]} />}>
+      <SpInfo items={[['Mã', view.key], ['Nhóm', view.grp], ['Thứ tự hiển thị', String(view.sort)], ['Mô tả', view.description ?? '']]} />
+      <SpSection title="Mô tả các mức">
         <DataTable<{ i: number; l: string }> id="comp-levels" fitCols simple noFoot noTools className="ttwrap" rows={view.levels.map((l, i) => ({ i, l }))} rowKey={x => String(x.i)} cols={[
-          { key: 'lv', label: 'Mức', fixed: true, w: '25%', cell: x => <b>{lvLabel(x.i)}</b> },
+          { key: 'lv', label: 'Mức', fixed: true, w: '28%', cell: x => <b>{lvLabel(x.i)}</b> },
           { key: 'd', label: 'Mô tả', cell: x => x.l || '—' },
-        ]} />
-        {audience === 'teacher' && <><b>Tiêu chí ({codesOf(view.key).length})</b>
-          {codesOf(view.key).length ? <DataTable id="comp-codes" fitCols simple noFoot noTools className="ttwrap" rows={codesOf(view.key)} rowKey={c => c.code} cols={[
-            { key: 'c', label: 'Mã', fixed: true, w: '15%', cell: c => <b>{c.code}</b> },
-            { key: 'n', label: 'Tiêu chí', cell: c => c.name },
-            { key: 'g', label: 'Nhóm', cell: c => c.grp || '—' },
-          ]} /> : <small className="sub">Chưa có tiêu chí nào ghép vào năng lực này (ghép ở tab Tiêu chí).</small>}</>}
-        <small className="sub">Mã <b>{view.key}</b> · Nhóm <b>{view.grp}</b> · Thứ tự hiển thị <b>{view.sort}</b></small>
-        <div><b>Nơi đang dùng</b>{usage === null ? <small className="sub"> · đang kiểm tra…</small>
-          : used ? <ul style={{ margin: '6px 0 0' }}>{usage.map(u => <li key={u.source}>{u.source}: {u.n}</li>)}</ul>
-          : <small className="sub"> · chưa dùng ở đâu, xoá được.</small>}
-          {used && <small className="sub">Năng lực đã được dùng nên không xoá được, vì kết quả cũ lưu theo mã năng lực. Anh/chị vẫn sửa được tên và mô tả.</small>}</div>
-      </section>
-    </ElView>
-  }
+        ]} /></SpSection>
+      {audience === 'teacher' && <SpSection title={`Tiêu chí (${codesOf(view.key).length})`}>
+        {codesOf(view.key).length ? <DataTable id="comp-codes" fitCols simple noFoot noTools className="ttwrap" rows={codesOf(view.key)} rowKey={c => c.code} cols={[
+          { key: 'c', label: 'Mã', fixed: true, w: '15%', cell: c => <b>{c.code}</b> },
+          { key: 'n', label: 'Tiêu chí', cell: c => c.name },
+          { key: 'g', label: 'Nhóm', cell: c => c.grp || '—' },
+        ]} /> : <p className="sub" style={{ margin: 0 }}>Chưa có tiêu chí nào ghép vào năng lực này (ghép ở tab Tiêu chí).</p>}</SpSection>}
+      <SpSection title="Nơi đang dùng">{usage === null ? <p className="sub" style={{ margin: 0 }}>Đang kiểm tra…</p>
+        : used ? <><ul style={{ margin: 0 }}>{usage.map(u => <li key={u.source}>{u.source}: {u.n}</li>)}</ul>
+          <p className="sub" style={{ margin: '4px 0 0' }}>Đã dùng nên không xoá được (kết quả cũ lưu theo mã), vẫn sửa được tên và mô tả.</p></>
+        : <p className="sub" style={{ margin: 0 }}>Chưa dùng ở đâu, xoá được.</p>}</SpSection>
+    </SplitPane> : null
   return <>
     {!compact && (() => {
       const filled = comps.reduce((n, c) => n + c.levels.filter(l => l?.trim()).length, 0), nLack = comps.filter(lack).length
@@ -454,7 +446,8 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
       ]} />
     })()}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    <DataTable id={'comp-framework-v2-' + audience} fit noun="năng lực" onRow={c => { setMsg(null); setView(c) }} rows={list} rowKey={c => c.key} cols={[
+    <DataTable id={'comp-framework-v2-' + audience} fit noun="năng lực" onRow={c => { setMsg(null); setEdit(null); setView(c) }} rows={list} rowKey={c => c.key}
+      pane={pane} paneCols={['name', 'code']} selKey={edit ? (isNew ? null : edit.key) : view?.key ?? null} cols={[
       { key: 'name', label: 'Năng lực', fixed: true, text: c => `${c.name} ${c.key}`, cell: c => <b title={c.description ?? undefined}>{c.name}</b> },
       { key: 'code', label: 'Mã', text: c => c.key, cell: c => c.key },
       { key: 'desc', label: 'Mô tả', off: true, text: c => c.description ?? '', cell: c => c.description || '—' },

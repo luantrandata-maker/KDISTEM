@@ -787,7 +787,9 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
       const r = await saveOrgPlan(plan!.id, { name: plan!.name, note: plan!.note, weeks_hk1: plan!.weeks_hk1, weeks_hk2: plan!.weeks_hk2, periods_per_week: plan!.periods_per_week, rest_weeks: plan!.rest_weeks, layout: vlay, classes: selCls }, items, plan!.updated_at)
       setBusy(false)
       if (r.error) return setMsg([r.error, true])
-      await load(); setMsg([st === 'approved' ? `Đã lưu v${ver + 1}. Gửi duyệt để thay v${ver}.` : 'Đã lưu bản nháp.', false])
+      // 246: còn lỗi (vượt số tuần) vẫn lưu nháp được, gửi duyệt / ban hành mới chặn
+      await load(); setMsg([(st === 'approved' ? `Đã lưu v${ver + 1}. Gửi duyệt để thay v${ver}.` : 'Đã lưu bản nháp.')
+        + (nErr ? ` Còn ${nErr} lỗi, sửa xong mới ${needReview ? 'gửi duyệt' : 'ban hành'} được.` : ''), false])
     }
     setEditing(false)
   }

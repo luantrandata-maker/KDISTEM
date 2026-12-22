@@ -5084,6 +5084,17 @@ select pg_temp.chk('admin_ph', 'PH1 225: lưu đúng bản đang mở thì đư�
 update ppct_org_plans set status = 'pending', submitted_by = (select id from auth.users where email = 'admin_ph@iso-test.local') where id = (select pb from iso225);
 select pg_temp.chk('mixed', 'PH1 225: không phải người gửi thì không rút lại được', $q$select ppct_org_withdraw(pb) from iso225$q$, 'ERR');
 select pg_temp.chk('admin_ph', 'PH1 225: người gửi rút lại được', $q$with x as (select ppct_org_withdraw(pb) from iso225) select count(*) from x$q$, '1');
+-- 246: lưu nháp được khi còn chủ đề vượt số tuần học, gửi duyệt / ban hành thì chặn
+update ppct_org_plans set status = 'draft' where id = (select pb from iso225);
+select pg_temp.chk('admin_ph', 'PH1 246: lưu nháp được khi có chủ đề vượt số tuần', $q$select ppct_org_save(pb, null,
+  coalesce((select jsonb_agg(jsonb_build_object('seq', seq, 'track_code', track_code, 'slot', slot, 'topic_id', topic_id, 'periods', periods, 'week_from', least(week_from, 58), 'week_to', 58)) from ppct_org_plan_items where plan_id = pb),
+    (select jsonb_build_array(jsonb_build_object('seq', 1, 'track_code', 'CT1', 'slot', 1, 'topic_id', t.id, 'periods', 1, 'week_from', 57, 'week_to', 58)) from program_topics t where t.title like 'ISO-225%' limit 1)),
+  (select updated_at from ppct_org_plans where id = pb)) from iso225$q$, 'draft');
+select pg_temp.probe('admin_ph@iso-test.local', $q$select ppct_org_save(pb, null,
+  coalesce((select jsonb_agg(jsonb_build_object('seq', seq, 'track_code', track_code, 'slot', slot, 'topic_id', topic_id, 'periods', periods, 'week_from', least(week_from, 58), 'week_to', 58)) from ppct_org_plan_items where plan_id = pb),
+    (select jsonb_build_array(jsonb_build_object('seq', 1, 'track_code', 'CT1', 'slot', 1, 'topic_id', t.id, 'periods', 1, 'week_from', 57, 'week_to', 58)) from program_topics t where t.title like 'ISO-225%' limit 1)),
+  (select updated_at from ppct_org_plans where id = pb)) from iso225$q$, true);   -- giữ bản lưu để thử gửi duyệt
+select pg_temp.chk('admin_ph', 'PH1 246: bản vượt số tuần không gửi duyệt / ban hành được', $q$select ppct_org_submit(pb)::text from iso225$q$, 'ERR 23514');
 -- Dọn
 delete from teaching_assignments where class_id in (select c from iso225);
 delete from ppct_org_plans where name like 'ISO 225%' or id in (select pb from iso225);

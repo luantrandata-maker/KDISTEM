@@ -68,7 +68,7 @@ export function TrainingCompetencyReport() {
     {err && <p className="msg" role="alert">{err}</p>}
     <DataTable<Row> id="bc-nang-luc" className="ttwrap" fitCols report rows={rows} rowKey={r => r.key} noun="năng lực" onRow={r => setOpen(r.key)}
       empty={rep === null ? 'Đang tải…' : 'Chưa có khung năng lực nhà giáo.'}
-      right={<>{unmapped > 0 && <span className="pill warn" title="Ghép ở Đánh giá năng lực nhà giáo › Khung năng lực › Tiêu chí">{unmapped} tiêu chí chưa ghép</span>}
+      right={<>{unmapped > 0 && <span className="pill warn" title="Ghép ở Chương trình đào tạo › Khung năng lực › Tiêu chí">{unmapped} tiêu chí chưa ghép</span>}
         <InfoTip bare>Mỗi dòng một năng lực của khung nhà giáo. Gói đào tạo, mức cần đạt lấy từ Năng lực đích của gói; đợt, giáo viên, Đạt lấy từ các đợt có gói đó (một đợt có gói hướng tới nhiều năng lực thì tính ở mỗi năng lực). Tiêu chí, mô-đun lấy theo tiêu chí đã ghép ở Khung năng lực. Bấm một dòng để xem các đợt.</InfoTip></>}
       cols={[
         { key: 'n', label: 'Năng lực', fixed: true, text: r => r.name, cell: r => <b>{r.name}</b> },

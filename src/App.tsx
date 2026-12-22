@@ -190,7 +190,7 @@ function WithSide({ main: Main, side, menu, ...p }: { main: ComponentType<any>; 
 const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][], menu?: boolean) => (p: any) => <WithSide {...p} main={main} side={s} menu={menu} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
 const PlatformCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', PH1_TABS.profiles],
-  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage], ['Khung năng lực', TeacherFrameworkOne]]} />
+  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
 const PlatformSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.PlatformSupport })))
 // Đợt 2 (025): triển khai khách hàng, danh mục gói, đơn đặt gói, thông báo hàng loạt, tích hợp
 const PlatformRollout = lazy(() => import('./pages/platform/Rollout').then(m => ({ default: m.PlatformRollout })))
@@ -316,7 +316,8 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Mô-đun đào tạo': ['Chương trình đào tạo', 'Mô-đun'], 'Kiểm tra & luyện tập': ['Học liệu đào tạo', 'Đề kiểm tra'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
-  'Danh mục năng lực': ['Đánh giá năng lực nhà giáo', 'Khung năng lực', 'Tiêu chí'], 'Khung năng lực nhà giáo': ['Đánh giá năng lực nhà giáo', 'Khung năng lực'],
+  // 22/12: Khung năng lực nhà giáo chuyển sang Chương trình đào tạo (KDI soạn gói cạnh khung)
+  'Danh mục năng lực': ['Chương trình đào tạo', 'Khung năng lực', 'Tiêu chí'], 'Khung năng lực nhà giáo': ['Chương trình đào tạo', 'Khung năng lực'],
 }
 /** Cổng Trường, Sở (menu đào tạo 18/12, cùng khuôn KDI): trang cũ nay là tab */
 const ORG_TAB: Record<string, [string, string, string?]> = {
@@ -614,9 +615,9 @@ const PLATFORM: PageMap = {
   //   · Tổ chức đào tạo · Báo cáo đào tạo · Đánh giá năng lực nhà giáo.
   //   Mỗi mục một hàng tab; màn phụ mở bằng nút chữ (side). Trang cũ thành tab: PLATFORM_TAB (link cũ, thông báo vẫn mở đúng tab).
   // Như Chương trình giáo dục PH1 (Loại chương trình → Gói STEM → Trường áp dụng), chốt 18/12: Mô-đun → Gói đào tạo → Trường áp dụng, mở vào Mô-đun.
-  // Danh mục năng lực (tiêu chí) chuyển sang Đánh giá năng lực nhà giáo › Khung năng lực › Tiêu chí (chốt 21/12; Goi.tsx noMore)
+  // Khung năng lực nhà giáo (Năng lực · Tiêu chí) là tab của Chương trình đào tạo (chốt 22/12, trước ở Đánh giá năng lực nhà giáo; Goi.tsx noMore)
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun', TrainingModulesPage],
-    ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage]]} />,
+    ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage], ['Khung năng lực', TeacherFrameworkOne]]} />,
   // Như Học liệu PH1 (chốt 18/12): Bài học (danh sách bài, cây Gói › Mô-đun, 5 phần) · Đề kiểm tra · Ngân hàng câu hỏi. Đề luyện cho GV, khuôn học liệu 27/10: bỏ khỏi giao diện
   'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Nội dung', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,
   // Khoá cũ "Kế hoạch & lịch đào tạo", hiện tên Tổ chức đào tạo. Giảng viên: nút cạnh "+ Lập đợt". Chứng nhận, Mẫu chứng nhận: nút ở tab Đánh giá và kết quả

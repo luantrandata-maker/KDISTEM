@@ -5926,3 +5926,10 @@ main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{paddi
 .mdkv.mdkv2{grid-template-columns:calc(140px * var(--fz,1)) minmax(0,1fr) calc(140px * var(--fz,1)) minmax(0,1fr);gap:8px 16px}
 .app.narrow .mdkv.mdkv2{grid-template-columns:calc(120px * var(--fz,1)) 1fr}
 .tschedf .ttsearch{width:240px;flex:none}
+
+/* Tên các mức của khung năng lực (chốt 22/12): khung nhỏ dưới nút "Tên các mức" trên hàng công cụ */
+.lvpopwrap{position:relative;display:inline-flex}
+.lvpop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:min(440px,90vw);background:#fff;border:1px solid var(--line,#d1d5db);border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.16);padding:16px;display:grid;gap:12px;text-align:left}
+.lvpophead{display:flex;align-items:center;gap:6px;margin-bottom:12px;font-size:calc(14px * var(--fz,1))}
+.lvpophead .actions{margin-left:auto;display:flex;gap:8px}
+.lvpop .formgrid.lvpopgrid{grid-template-columns:1fr 1fr;gap:12px}

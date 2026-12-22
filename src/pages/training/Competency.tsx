@@ -454,7 +454,6 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
       ]} />
     })()}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
-    {names && <LevelNames keys={[audience === 'teacher' ? 'comp_level_teacher' : 'comp_level_student']} />}
     <DataTable id={'comp-framework-v2-' + audience} fit noun="năng lực" onRow={c => { setMsg(null); setView(c) }} rows={list} rowKey={c => c.key} cols={[
       { key: 'name', label: 'Năng lực', fixed: true, text: c => `${c.name} ${c.key}`, cell: c => <b title={c.description ?? undefined}>{c.name}</b> },
       { key: 'code', label: 'Mã', text: c => c.key, cell: c => c.key },
@@ -466,7 +465,8 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
     ] as Col<Comp>[]}
       empty={comps.length ? 'Không có năng lực nào khớp.' : 'Chưa có năng lực nào.'}
       left={!compact ? <InfoTip>{A.intro} Sửa mô tả mức có hiệu lực ngay; mã năng lực không đổi được vì kết quả đã lưu theo mã.</InfoTip> : undefined}
-      right={<><button type="button" onClick={() => setNames(!names)}>{names ? 'Đóng tên các mức' : 'Đổi tên các mức'}</button>
+      right={<><span className="lvpopwrap"><button type="button" aria-expanded={names} onClick={() => setNames(!names)}>Tên các mức</button>
+        {names && <LevelNames keys={[audience === 'teacher' ? 'comp_level_teacher' : 'comp_level_student']} onClose={() => setNames(false)} />}</span>
         <HeadAction><button type="button" className="primary ttadd" onClick={add}>+ Thêm năng lực</button></HeadAction></>} />
   </>
 }

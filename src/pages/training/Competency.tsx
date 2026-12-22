@@ -21,6 +21,7 @@ import { StatCards } from '../../components/StatCards'
 import { DataTable, type Col } from '../../components/DataTable'
 import { GroupTree, groupTable, useGroupSel } from '../../components/GroupTree'
 import { Icon } from '../../components/Icon'
+import { useCompetencyCodes } from './ModuleInfo'
 
 const m133 = (m: string) => /schema cache|does not exist|Could not find/i.test(m) ? 'Hãy chạy migration 133 trên Supabase.' : errText(m)
 const errText = (m: string) => /schema cache|does not exist/i.test(m) ? 'Hãy chạy migration 088 trên Supabase.' : /row-level|42501/i.test(m) ? 'Bạn không có quyền với mục này.' : m
@@ -365,6 +366,9 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
   const lvLabel = (i: number) => A.levels[i] === `Mức ${i + 1}` ? A.levels[i] : `Mức ${i + 1} · ${A.levels[i]}`
   const [names, setNames] = useState(false)
   const comps = useCompetencies(audience)
+  // Khung nhà giáo một màn (chốt 21/12): mỗi năng lực kèm các tiêu chí (A1.1…) đã ghép
+  const codes = useCompetencyCodes().filter(c => audience === 'teacher' && c.active)
+  const codesOf = (k: string) => codes.filter(c => c.comp_key === k)
   const [edit, setEdit] = useState<Comp | null>(null)
   const [isNew, setIsNew] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -426,6 +430,12 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
           { key: 'lv', label: 'Mức', fixed: true, w: '25%', cell: x => <b>{lvLabel(x.i)}</b> },
           { key: 'd', label: 'Mô tả', cell: x => x.l || '—' },
         ]} />
+        {audience === 'teacher' && <><b>Tiêu chí ({codesOf(view.key).length})</b>
+          {codesOf(view.key).length ? <DataTable id="comp-codes" fitCols simple noFoot noTools className="ttwrap" rows={codesOf(view.key)} rowKey={c => c.code} cols={[
+            { key: 'c', label: 'Mã', fixed: true, w: '15%', cell: c => <b>{c.code}</b> },
+            { key: 'n', label: 'Tiêu chí', cell: c => c.name },
+            { key: 'g', label: 'Nhóm', cell: c => c.grp || '—' },
+          ]} /> : <small className="sub">Chưa có tiêu chí nào ghép vào năng lực này (ghép ở tab Tiêu chí).</small>}</>}
         <small className="sub">Mã <b>{view.key}</b> · Nhóm <b>{view.grp}</b> · Thứ tự hiển thị <b>{view.sort}</b></small>
         <div><b>Nơi đang dùng</b>{usage === null ? <small className="sub"> · đang kiểm tra…</small>
           : used ? <ul style={{ margin: '6px 0 0' }}>{usage.map(u => <li key={u.source}>{u.source}: {u.n}</li>)}</ul>
@@ -450,6 +460,8 @@ export function CompetencyFramework({ audience, compact }: { audience: 'teacher'
       { key: 'code', label: 'Mã', text: c => c.key, cell: c => c.key },
       { key: 'desc', label: 'Mô tả', off: true, text: c => c.description ?? '', cell: c => c.description || '—' },
       { key: 'grp', label: 'Nhóm', text: c => c.grp, cell: c => c.grp },
+      ...(audience === 'teacher' ? [{ key: 'codes', label: 'Tiêu chí', num: true, text: (c: Comp) => String(codesOf(c.key).length),
+        cell: (c: Comp) => <span title={codesOf(c.key).map(x => `${x.code} ${x.name}`).join('\n') || undefined}>{codesOf(c.key).length || '—'}</span> }] : []),
       ...A.levels.map((_, i) => ({ key: 'lv' + i, label: lvLabel(i), text: (c: Comp) => c.levels[i] ?? '', cell: (c: Comp) => <span title={c.levels[i] ?? ''}>{c.levels[i] || '—'}</span> })),
     ] as Col<Comp>[]}
       empty={comps.length ? 'Không có năng lực nào khớp.' : 'Chưa có năng lực nào.'}

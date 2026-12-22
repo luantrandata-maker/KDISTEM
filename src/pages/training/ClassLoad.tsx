@@ -1,4 +1,4 @@
-// Phân hệ 2 · Số lớp tối đa một giáo viên dạy (243, chốt 21/12): theo loại chương trình × cấp học.
+// Phân hệ 2 · Số lớp tối đa một giáo viên dạy (246, chốt 21/12): theo loại chương trình × cấp học.
 // KDI đặt mặc định, trường sửa cho trường mình (để trống = theo KDI); không có thì 6. Dùng ở Đáp ứng chương trình để tính Cần / Thiếu.
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'

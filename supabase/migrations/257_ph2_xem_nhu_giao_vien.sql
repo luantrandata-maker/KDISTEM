@@ -1,4 +1,4 @@
--- 253 (22/12/2026): Phân hệ 2 · KDI "Xem như" giáo viên thấy đúng Lịch đào tạo, Khoá đào tạo, Bài giảng của giáo viên đó (chốt 22/12).
+-- 257 (22/12/2026): Phân hệ 2 · KDI "Xem như" giáo viên thấy đúng Lịch đào tạo, Khoá đào tạo, Bài giảng của giáo viên đó (chốt 22/12).
 -- • training_my_courses, my_training_sessions, my_training_lessons nhận thêm p_teacher (tuỳ chọn).
 -- • Chỉ quản trị KDI (is_platform_admin) dùng được p_teacher; người khác luôn là giáo viên của tài khoản đăng nhập (my_teacher_id()).
 -- • Chỉ để xem: điểm danh, học bài, làm bài vẫn theo tài khoản đăng nhập.
@@ -20,7 +20,7 @@ begin
     d := replace(d, 'public.training_my_courses()', 'public.training_my_courses(p_teacher uuid DEFAULT NULL::uuid)');
     d := replace(d, 'public.my_teacher_id()', 'public.training_view_teacher(p_teacher)');
     if position('training_view_teacher(p_teacher)' in d) = 0 or position('p_teacher uuid' in d) = 0 then
-      raise exception '253: không sửa được training_my_courses';
+      raise exception '257: không sửa được training_my_courses';
     end if;
     drop function public.training_my_courses();
     execute d;

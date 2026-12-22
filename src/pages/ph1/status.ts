@@ -80,7 +80,7 @@ export function useSchoolStatus(year: string) {
       for (const x of (v.data ?? []) as { plan_id: string; version: number; items: PlanItem[] }[]) if (lp.some(y => y.id === x.plan_id && y.live_version === x.version)) vm.set(x.plan_id, x.items)
       // Lịch năm học từng trường (trường chưa có lịch riêng thì lấy lịch chung KDI)
       const orgs = [...new Set(r.rows.filter(x => x.sp_id).map(x => x.org_id))]
-      const cm = await orgWeek1Many(orgs, year)   // 254: một lần gọi cho mọi trường
+      const cm = await orgWeek1Many(orgs, year)   // 258: một lần gọi cho mọi trường
       if (off) return
       setLive(vm); setCal(cm); setLoaded(true); setReady(true)
     })()

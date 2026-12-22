@@ -6,6 +6,7 @@ import { fmtTime } from './data'
 import { useStemTracks } from '../../lib/stemTracks'
 import { InfoTip } from '../../components/InfoTip'
 import { Icon } from '../../components/Icon'
+import { currentYear, shiftYear, yearLabel } from '../../lib/schoolPackages'
 
 // Danh mục gói STEM của KDI + xử lý đơn đặt gói (migration 025)
 // Gói danh mục = stem_packages thuộc đơn vị chủ nền tảng. "Đã giao" sao chép gói (chủ đề, buổi học) vào trường.
@@ -13,7 +14,7 @@ import { Icon } from '../../components/Icon'
 type Pkg = { id: string; org_id: string; code: string | null; name: string; tier: string; programs: string | null; grades: string | null
   topics: number | null; devices: number | null; sessions: number | null; catalog_active: boolean | null; list_price: number | null; description: string | null; source_package_id: string | null }
 type Topic = { id: string; seq: number; program: string | null; title: string; minutes: number | null; package_topic_sessions: { id: string; seq: number; title: string; minutes: number | null }[] }
-type Order = { kind?: 'stem' | 'training'; id: string; org_id: string; name: string; tier: string; programs: string | null; grades: string | null; quantity: number; budget: number | null; note: string | null
+type Order = { kind?: 'stem' | 'training'; training_program_id?: string | null; id: string; org_id: string; name: string; tier: string; programs: string | null; grades: string | null; quantity: number; budget: number | null; note: string | null
   status: string; created_at: string; catalog_package_id: string | null; fulfillment: string | null; kdi_note: string | null; quoted_value: number | null
   delivered_at: string | null; delivered_package_id: string | null; organizations: { name: string } | null }
 
@@ -210,6 +211,13 @@ export function PlatformOrders() {
   useEffect(() => { load() }, [])
   useEffect(() => { if (kdi) supabase.from('stem_packages').select('*').eq('org_id', kdi).order('name').then(({ data }) => setCat((data as Pkg[]) ?? [])) }, [kdi])
   const catName = useMemo(() => new Map(cat.map(c => [c.id, c.name])), [cat])
+  // 252: tên gói đào tạo của đơn
+  const [tps, setTps] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    const ids = [...new Set(rows.map(o => o.training_program_id).filter((x): x is string => !!x))]
+    if (ids.length) supabase.from('training_programs').select('id, title, version_no').in('id', ids).then(({ data }) =>
+      setTps(new Map(((data ?? []) as { id: string; title: string; version_no: number }[]).map(t => [t.id, `${t.title} (v${t.version_no})`]))))
+  }, [rows])
 
   const todo = (o: Order) => o.status === 'approved' && (!o.fulfillment || ['confirmed', 'delivering'].includes(o.fulfillment))
   const match = (o: Order, x: OF) => x === 'todo' ? todo(o) : x === 'pending' ? o.status === 'pending' : x === 'delivered' ? o.fulfillment === 'delivered'
@@ -225,6 +233,17 @@ export function PlatformOrders() {
       p_catalog: fd ? String(fd.get('catalog') || '') || null : null, p_note: fd ? String(fd.get('note') ?? '') || null : null, p_value: fd ? num(fd.get('value')) : null })
     if (error) return setMsg(errText(error.message))
     setMsg(''); setInfo(`Đã cập nhật đơn “${o.name}”: ${FULFILL[fulfillment][0]}. Trường nhận được thông báo.`); setOpen(null); load()
+  }
+
+  async function deliverTraining(o: Order, form: HTMLFormElement | null) {
+    const fd = form ? new FormData(form) : null
+    const from = String(fd?.get('from') ?? currentYear()), years = Number(fd?.get('years') ?? 1)
+    if (!confirm(`Giao gói đào tạo cho ${o.organizations?.name}?\n\nGói sẽ được gán cho trường từ năm học ${yearLabel(from)}${years > 1 ? ` tới ${yearLabel(shiftYear(from, years - 1))}` : ''}, hiện ở Chương trình đào tạo › Trường áp dụng.`)) return
+    const { error } = await supabase.rpc('platform_deliver_training_order', { p_order: o.id, p_from: from, p_years: years, p_seats: num(fd?.get('seats') ?? null),
+      p_contract: String(fd?.get('contract') ?? '').trim() || null, p_activate: String(fd?.get('activate') ?? '') || null,
+      p_note: String(fd?.get('note') ?? '') || null, p_value: num(fd?.get('value') ?? null) })
+    if (error) return setMsg(/platform_deliver_training_order/.test(error.message) ? 'Hãy chạy migration 252 trên Supabase.' : error.message)
+    setMsg(''); setInfo(`Đã giao “${o.name}”: gói đào tạo đã gán cho ${o.organizations?.name}. Trường nhận được thông báo.`); setOpen(null); load()
   }
 
   const value = rows.filter(o => o.fulfillment === 'delivered').reduce((s, o) => s + (o.quoted_value ?? 0), 0)
@@ -252,7 +271,7 @@ export function PlatformOrders() {
               <tr className={open === o.id ? 'selrow' : ''}>
                 <td><b>{o.name}</b>{o.kind === 'training' && <> <span className="pill">Gói đào tạo</span></>}<br /><small>{o.kind === 'training' ? `${o.quantity} giáo viên` : `${TIER[o.tier] ?? o.tier} · SL ${o.quantity}`}{o.programs ? ' · ' + o.programs : ''}{o.grades ? ' · Khối ' + o.grades : ''}{o.budget ? ' · dự toán ' + money(o.budget) : ''}</small></td>
                 <td>{o.organizations?.name ?? '—'}<br /><small>{fmtTime(o.created_at)}</small></td>
-                <td>{o.catalog_package_id ? catName.get(o.catalog_package_id) ?? '—' : <small>Tự đề xuất</small>}</td>
+                <td>{o.kind === 'training' ? tps.get(o.training_program_id ?? '') ?? '—' : o.catalog_package_id ? catName.get(o.catalog_package_id) ?? '—' : <small>Tự đề xuất</small>}</td>
                 <td>{APPROVAL[o.status] ? <span className={'plbadge ' + APPROVAL[o.status][1]}>{APPROVAL[o.status][0]}</span> : o.status}</td>
                 <td>{o.fulfillment ? <span className={'plbadge ' + FULFILL[o.fulfillment][1]}>{FULFILL[o.fulfillment][0]}</span> : o.status === 'approved' ? <span className="plbadge warn">Chưa xử lý</span> : <small>—</small>}
                   {o.quoted_value ? <><br /><small>{money(o.quoted_value)}</small></> : null}</td>
@@ -262,14 +281,24 @@ export function PlatformOrders() {
                 <tr><td colSpan={6}>
                   <form className="formgrid" onSubmit={e => e.preventDefault()} id={'f-' + o.id}>
                     {o.note && <p className="spanall sub">Ghi chú của trường: {o.note}</p>}
-                    <label className="field spanall"><span>Gói danh mục sẽ giao</span><select name="catalog" defaultValue={o.catalog_package_id ?? ''}>
-                      <option value="">Chọn gói…</option>{cat.filter(c => c.catalog_active || c.id === o.catalog_package_id).map(c => <option key={c.id} value={c.id}>{c.name} · {c.topics ?? 0} chủ đề</option>)}</select></label>
+                    {o.kind === 'training' ? <>
+                      <div className="field spanall"><span>Gói đào tạo sẽ gán</span><b>{tps.get(o.training_program_id ?? '') ?? '—'}</b></div>
+                      <label className="field"><span>Từ năm học</span><select name="from" defaultValue={currentYear()}>
+                        {[shiftYear(currentYear(), -1), currentYear(), shiftYear(currentYear(), 1)].map(y => <option key={y} value={y}>{yearLabel(y)}</option>)}</select></label>
+                      <label className="field"><span>Thời hạn</span><select name="years" defaultValue={1}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} năm học</option>)}</select></label>
+                      <label className="field"><span>Số GV theo hợp đồng</span><input name="seats" inputMode="numeric" defaultValue={o.quantity} /></label>
+                      <label className="field"><span>Số hợp đồng / phụ lục</span><input name="contract" maxLength={100} placeholder="Không bắt buộc" /></label>
+                      <label className="field"><span>Ngày kích hoạt</span><input name="activate" type="date" title="Để trống là dùng ngay" /></label>
+                    </> : <label className="field spanall"><span>Gói danh mục sẽ giao</span><select name="catalog" defaultValue={o.catalog_package_id ?? ''}>
+                      <option value="">Chọn gói…</option>{cat.filter(c => c.catalog_active || c.id === o.catalog_package_id).map(c => <option key={c.id} value={c.id}>{c.name} · {c.topics ?? 0} chủ đề</option>)}</select></label>}
                     <label className="field"><span>Giá KDI báo (đồng)</span><input name="value" inputMode="numeric" defaultValue={o.quoted_value ?? ''} /></label>
                     <label className="field spanall"><span>Ghi chú gửi trường</span><input name="note" defaultValue={o.kdi_note ?? ''} placeholder="Lịch giao, người liên hệ…" /></label>
                     <div className="formactions plactions spanall">
                       {!o.fulfillment && <button type="button" onClick={e => act(o, 'confirmed', e.currentTarget.form)}>Xác nhận đơn</button>}
                       {o.fulfillment !== 'delivering' && <button type="button" onClick={e => act(o, 'delivering', e.currentTarget.form)}>Đang giao</button>}
-                      <button type="button" className="primary" onClick={e => act(o, 'delivered', e.currentTarget.form)}>Đã giao (tạo gói cho trường)</button>
+                      {o.kind === 'training'
+                        ? <button type="button" className="primary" onClick={e => deliverTraining(o, e.currentTarget.form)}>Đã giao (gán gói đào tạo cho trường)</button>
+                        : <button type="button" className="primary" onClick={e => act(o, 'delivered', e.currentTarget.form)}>Đã giao (tạo gói cho trường)</button>}
                       <button type="button" onClick={e => act(o, 'cancelled', e.currentTarget.form)}>Huỷ đơn</button>
                     </div>
                   </form>

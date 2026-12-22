@@ -2,6 +2,7 @@
 // KDI (platform) sửa mặc định toàn hệ thống; quản trị trường sửa phần của trường (đè lên mặc định KDI).
 import { LEVEL_CATALOGS } from '../../lib/levels'
 import { Fragment, lazy, Suspense, useEffect, useState } from 'react'
+import { InfoTip } from '../../components/InfoTip'
 import { supabase } from '../../lib/supabase'
 import { NAV, ROLE_LABEL, labelOf, type RoleKey } from '../../lib/nav'
 import { layers, reloadSettings, slug, useSettings, orderItems, type CatalogsCfg, type CustomButton, type CustomField, type FieldsCfg, type FieldType, type MenuCfg, type MenuRole, type ButtonsCfg } from '../../lib/settings'
@@ -25,10 +26,10 @@ function useOwn<T>(scope: string | null, key: string, empty: T) {
   }, [scope, key])
   const set = (x: T) => { setV(x); setDirty(true) }
   async function save(note: string, value: T = v) {
-    if (!scope) return
+    if (!scope) return false
     const { error } = await supabase.from('org_settings').upsert({ org_id: scope, key, value, updated_at: new Date().toISOString() })
-    if (error) { setErr(errText(error.message)); setMsg(''); return }
-    setErr(''); setMsg(note); setDirty(false); reloadSettings()
+    if (error) { setErr(errText(error.message)); setMsg(''); return false }
+    setErr(''); setMsg(note); setDirty(false); reloadSettings(); return true
   }
   const status = <>{err && <p className="msg">{err}</p>}{msg && !dirty && <p className="sub"><b>{msg}</b></p>}</>
   return { v, set, save, dirty, status }
@@ -173,19 +174,26 @@ export function CatalogTab({ scope, platform }: { scope: string | null; platform
 }
 
 // Tên các mức (KDI): dùng ngay trong Khung năng lực và Ngân hàng câu hỏi, lưu chung vào danh mục của KDI
-export function LevelNames({ keys }: { keys: string[] }) {
+/** Tên các mức của khung năng lực (chốt 22/12): khung nhỏ mở từ nút "Tên các mức" trên hàng công cụ, Huỷ · Lưu ở đầu khung, chú thích trong ⓘ */
+export function LevelNames({ keys, onClose }: { keys: string[]; onClose: () => void }) {
   const s = useSettings()
   const own = useOwn<CatalogsCfg>(s.std, 'catalogs', {})
-  return <div className="panel" style={{ marginTop: 14 }}>
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true)
+  }, [onClose])
+  return <div className="lvpop" role="dialog" aria-label="Tên các mức">
     {LEVEL_CATALOGS.filter(c => keys.includes(c.key)).map(c => {
       const labels = own.v[c.key]?.labels ?? {}
       const put = (k: string, v: string) => own.set({ ...own.v, [c.key]: { items: own.v[c.key]?.items ?? [], labels: { ...labels, [k]: v } } })
-      return <div key={c.key}><b>{c.name}</b> <small className="sub">{c.note}</small>
-        <div className="formgrid" style={{ marginTop: 8 }}>{Object.entries(c.coded).map(([k, base], i) => <label key={k} className="field"><span>Mức {i + 1}</span>
+      return <div key={c.key}>
+        <div className="lvpophead"><b>Tên các mức</b><InfoTip label="">{c.name}: {c.note}</InfoTip>
+          <span className="actions"><button type="button" onClick={onClose}>Huỷ</button>
+            <button type="button" className="primary" disabled={!own.dirty} onClick={async () => { if (await own.save('Đã lưu tên các mức.')) onClose() }}>Lưu</button></span></div>
+        <div className="formgrid lvpopgrid">{Object.entries(c.coded).map(([k, base], i) => <label key={k} className="field"><span>Mức {i + 1}</span>
           <input value={labels[k] ?? ''} placeholder={base} maxLength={60} aria-label={`${c.name} mức ${i + 1}`} onChange={e => put(k, e.target.value)} /></label>)}</div></div>
     })}
     {own.status}
-    <div className="formactions"><button type="button" className="primary" disabled={!own.dirty} onClick={() => own.save('Đã lưu tên các mức.')}>Lưu tên các mức</button></div>
   </div>
 }
 

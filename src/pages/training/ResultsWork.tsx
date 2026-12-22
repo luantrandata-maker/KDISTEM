@@ -1,7 +1,7 @@
-// Kết quả & chứng chỉ của một kế hoạch đào tạo, theo 3 bước như lập kế hoạch:
+// Kết quả & chứng nhận của một kế hoạch đào tạo, theo 3 bước như lập kế hoạch:
 //  1. Chấm điểm: bảng tổng hợp tự tính (chuyên cần, bài kiểm tra, học trực tuyến, sản phẩm), nhập điểm sản phẩm hàng loạt; bảng điểm danh theo buổi.
 //  2. Kết luận: chọn nhiều nhà giáo, kết luận Đạt / Chưa đạt / huỷ; xác nhận Đạt cho người đủ điều kiện.
-//  3. Chứng chỉ: duyệt cấp hàng loạt, in hàng loạt (mỗi chứng chỉ một trang A4 ngang).
+//  3. Chứng nhận: duyệt cấp hàng loạt, in hàng loạt (mỗi chứng nhận một trang A4 ngang).
 // Dùng ở mục Đánh giá kết quả đào tạo và bước 5 của chi tiết kế hoạch. Dữ liệu và quy tắc ở migration 087.
 import { MultiSelect } from '../../components/MultiSelect'
 import { useEffect, useMemo, useState } from 'react'
@@ -98,7 +98,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
   }
   useEffect(load, [plan.id])
 
-  // In hàng loạt: chỉ phần chứng chỉ hiện khi in
+  // In hàng loạt: chỉ phần chứng nhận hiện khi in
   useEffect(() => {
     if (!print) return
     document.body.classList.add('certprinting')
@@ -162,26 +162,26 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
       const weak = all.filter(r => sel.has(r.teacher_id) && r.metrics.suggest !== 'pass')
       if (weak.length) { reason = prompt(`${weak.length} nhà giáo chưa đủ điều kiện. Ghi lý do vẫn kết luận Đạt:`, ''); if (!reason?.trim()) return }
     }
-    if (result === 'pending' && !confirm(`Huỷ kết luận của ${ids.length} nhà giáo? Chứng chỉ đã cấp (nếu có) sẽ bị thu hồi.`)) return
+    if (result === 'pending' && !confirm(`Huỷ kết luận của ${ids.length} nhà giáo? Chứng nhận đã cấp (nếu có) sẽ bị thu hồi.`)) return
     each(ids, result === 'pass' ? 'Kết luận Đạt' : result === 'fail' ? 'Kết luận Chưa đạt' : 'Huỷ kết luận',
       id => supabase.rpc('training_result_set', { p_plan: plan.id, p_teacher: id, p_result: result, p_reason: result === 'pending' ? null : reason }))
   }
   async function confirmReady() {
     const n = cnt('ready')
-    if (!confirm(`Kết luận Đạt cho ${n} nhà giáo đủ điều kiện? Chứng chỉ của họ sẽ chờ duyệt cấp.`)) return
+    if (!confirm(`Kết luận Đạt cho ${n} nhà giáo đủ điều kiện? Chứng nhận của họ sẽ chờ duyệt cấp.`)) return
     const { data, error } = await supabase.rpc('training_results_confirm', { p_plan: plan.id })
     if (error) return setMsg([errText(error.message), true])
     setMsg([`Đã kết luận Đạt cho ${data} nhà giáo. Duyệt cấp ở bước 3.`, false]); setTab('cert'); load()
   }
   async function issue(ids: string[]) {
-    // 22/12: cấp chứng chỉ khi đợt chưa kết thúc thì hỏi lại (buổi sau, kết quả sau có thể đổi)
+    // 22/12: cấp chứng nhận khi đợt chưa kết thúc thì hỏi lại (buổi sau, kết quả sau có thể đổi)
     const early = !plan.closed_at && !!plan.ends_on && plan.ends_on >= new Date().toISOString().slice(0, 10)
-    if (early && !confirm(`Đợt chưa kết thúc (đến ${plan.ends_on!.split('-').reverse().join('/')}). Vẫn cấp ${ids.length} chứng chỉ?`)) return
+    if (early && !confirm(`Đợt chưa kết thúc (đến ${plan.ends_on!.split('-').reverse().join('/')}). Vẫn cấp ${ids.length} chứng nhận?`)) return
     setBusy('Đang cấp…')
     const { data, error } = await supabase.rpc('training_cert_issue', { p_ids: ids })
     setBusy('')
     if (error) return setMsg([errText(error.message), true])
-    setMsg([`Đã cấp ${data} chứng chỉ, nhà giáo nhận được thông báo.`, false]); load()
+    setMsg([`Đã cấp ${data} chứng nhận, nhà giáo nhận được thông báo.`, false]); load()
   }
   async function printMany(ids: string[]) {
     setBusy('Đang chuẩn bị bản in…')
@@ -195,7 +195,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
     downloadXlsx(`Ket-qua-tap-huan-${plan.plan_code ?? plan.name.slice(0, 30)}.xlsx`,
       [{ key: 'n', label: 'Nhà giáo', width: 26 }, { key: 'o', label: 'Trường', width: 28 }, { key: 'a', label: 'Chuyên cần (%)' }, { key: 'b', label: 'Buổi có mặt' },
        { key: 't', label: 'Bài kiểm tra đạt' }, { key: 'g', label: 'Điểm TB' }, { key: 'u', label: 'Học trực tuyến' }, { key: 'p', label: 'Sản phẩm', width: 20 },
-       { key: 's', label: 'Điểm sản phẩm' }, { key: 'f', label: 'Đề cuối khoá' }, { key: 'z', label: 'Tổng điểm' }, { key: 'y', label: 'Xếp loại (gợi ý)' }, { key: 'k', label: 'Kết luận' }, { key: 'l', label: 'Lý do', width: 30 }, { key: 'c', label: 'Số chứng chỉ', width: 18 }],
+       { key: 's', label: 'Điểm sản phẩm' }, { key: 'f', label: 'Đề cuối khoá' }, { key: 'z', label: 'Tổng điểm' }, { key: 'y', label: 'Xếp loại (gợi ý)' }, { key: 'k', label: 'Kết luận' }, { key: 'l', label: 'Lý do', width: 30 }, { key: 'c', label: 'Số chứng nhận', width: 18 }],
       all.map(r => { const m = r.metrics
         return [r.teacher_name, r.org_name, m.att_pct, `${m.present}/${m.sessions - m.excused}`, m.tests ? `${m.tests_passed}/${m.tests}` : '', m.avg_score,
           onlineText(m), m.need_product ? (m.product_status ? PRODUCT[m.product_status] : 'Chưa nộp') : 'Không yêu cầu', r.product_score, m.finals ? m.final_score : '', m.total,
@@ -206,7 +206,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
   const steps: [Tab, string, string][] = [
     ['grade', 'Học & chấm điểm', `${cnt('none')} chưa học · ${cnt('doing')} đang học · ${all.filter(r => r.metrics.need_product && r.metrics.product_status && r.product_score == null).length} sản phẩm chờ chấm`],
     ['decide', 'Kết luận', `${cnt('pass')} đạt · ${cnt('fail')} chưa đạt · ${cnt('pending')} chờ`],
-    ['cert', 'Cấp chứng chỉ', `${issued} đã cấp · ${certs.filter(c => c.status === 'pending').length} chờ duyệt`]]
+    ['cert', 'Cấp chứng nhận', `${issued} đã cấp · ${certs.filter(c => c.status === 'pending').length} chờ duyệt`]]
   // Lọc Tỉnh / Sở, trường chỉ hiện khi nhà giáo đến từ 2 trường trở lên
   const orgNode = new Set([...orgOf.values()].filter(Boolean)).size > 1 ? of.node([...orgOf.values()], () => setSel(new Set())) : null
   const filters = <span className="tschedf">
@@ -276,7 +276,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
         <button type="button" disabled={!sel.size || !!busy} onClick={() => decide('pending')}>Huỷ kết luận</button>
       </div>}
       <div className="wrap"><table className="libtable">
-        <thead><tr>{can && <th style={{ width: 32 }}>{allBox(shown.map(r => r.teacher_id))}</th>}<th>Nhà giáo</th><th>Điều kiện</th><th>Gợi ý</th><th>Kết luận</th><th>Chứng chỉ</th></tr></thead>
+        <thead><tr>{can && <th style={{ width: 32 }}>{allBox(shown.map(r => r.teacher_id))}</th>}<th>Nhà giáo</th><th>Điều kiện</th><th>Gợi ý</th><th>Kết luận</th><th>Chứng nhận</th></tr></thead>
         <tbody>{shown.map(r => { const m = r.metrics, c = certs.find(x => x.teacher_id === r.teacher_id)
           return <tr key={r.teacher_id}>
             {can && <td><input type="checkbox" aria-label={`Chọn ${r.teacher_name}`} checked={sel.has(r.teacher_id)} onChange={() => toggle(r.teacher_id)} /></td>}
@@ -290,8 +290,8 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
           </tr> })}
           {!shown.length && <tr><td colSpan={6}><small className="sub">Không có nhà giáo nào khớp.</small></td></tr>}</tbody>
       </table></div>
-      <small className="sub">Chưa đạt thì ghi lý do; mở từng nhà giáo để cho thi lại. Huỷ kết luận Đạt sẽ thu hồi chứng chỉ đã cấp.</small>
-      <button type="button" className="primary" style={{ justifySelf: 'end' }} onClick={() => setTab('cert')}>Tiếp tục: Cấp chứng chỉ →</button>
+      <small className="sub">Chưa đạt thì ghi lý do; mở từng nhà giáo để cho thi lại. Huỷ kết luận Đạt sẽ thu hồi chứng nhận đã cấp.</small>
+      <button type="button" className="primary" style={{ justifySelf: 'end' }} onClick={() => setTab('cert')}>Tiếp tục: Cấp chứng nhận →</button>
     </section>}
 
     {tab === 'cert' && <section className="panel" style={{ display: 'grid', gap: 12 }}>
@@ -300,12 +300,12 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
         const pickIssue = [...sel].filter(id => certs.find(c => c.id === id && c.can_manage && c.status !== 'issued'))
         const pickPrint = [...sel].filter(id => certs.find(c => c.id === id && c.status === 'issued'))
         return <>
-          <div className="distfilter">{orgNode}<input placeholder="Tìm nhà giáo, số chứng chỉ…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chứng chỉ" />
-            <span className="sub">{sel.size ? `Đã chọn ${sel.size}` : 'Chọn chứng chỉ để duyệt cấp hoặc in hàng loạt.'}</span>
+          <div className="distfilter">{orgNode}<input placeholder="Tìm nhà giáo, số chứng nhận…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chứng nhận" />
+            <span className="sub">{sel.size ? `Đã chọn ${sel.size}` : 'Chọn chứng nhận để duyệt cấp hoặc in hàng loạt.'}</span>
             {can && <button type="button" className="primary" disabled={!pickIssue.length || !!busy} onClick={() => issue(pickIssue)}>Duyệt cấp{pickIssue.length ? ` (${pickIssue.length})` : ''}</button>}
             <button type="button" disabled={!pickPrint.length || !!busy} onClick={() => printMany(pickPrint)}>In / Lưu PDF{pickPrint.length ? ` (${pickPrint.length})` : ''}</button></div>
           <div className="wrap"><table className="libtable">
-            <thead><tr><th style={{ width: 32 }}>{allBox(list.map(c => c.id))}</th><th>Nhà giáo</th><th>Số chứng chỉ</th><th>Ngày cấp</th><th>Trạng thái</th></tr></thead>
+            <thead><tr><th style={{ width: 32 }}>{allBox(list.map(c => c.id))}</th><th>Nhà giáo</th><th>Số chứng nhận</th><th>Ngày cấp</th><th>Trạng thái</th></tr></thead>
             <tbody>{list.map(c => <tr key={c.id}>
               <td><input type="checkbox" aria-label={`Chọn ${c.teacher_name}`} checked={sel.has(c.id)} onChange={() => toggle(c.id)} /></td>
               <td><b>{c.teacher_name}</b><br /><small className="sub">{c.org_name ?? '—'}</small></td>
@@ -313,9 +313,9 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
               <td>{c.issued_on ? new Date(c.issued_on + 'T00:00').toLocaleDateString('vi-VN') : '—'}</td>
               <td><Chip tone={CERT_ST[c.status][1]}>{CERT_ST[c.status][0]}</Chip></td>
             </tr>)}
-              {!list.length && <tr><td colSpan={5}><small className="sub">Chưa có chứng chỉ. Kết luận Đạt ở bước 2 thì chứng chỉ vào danh sách chờ duyệt.</small></td></tr>}</tbody>
+              {!list.length && <tr><td colSpan={5}><small className="sub">Chưa có chứng nhận. Kết luận Đạt ở bước 2 thì chứng nhận vào danh sách chờ duyệt.</small></td></tr>}</tbody>
           </table></div>
-          <small className="sub">Số chứng chỉ, hạn hiệu lực lấy theo mẫu chứng chỉ của chương trình. Thu hồi, xem từng chứng chỉ ở mục Chứng chỉ đào tạo.</small>
+          <small className="sub">Số chứng nhận, hạn hiệu lực lấy theo mẫu chứng nhận của chương trình. Thu hồi, xem từng chứng nhận ở mục Chứng nhận đào tạo.</small>
         </>
       })()}
     </section>}

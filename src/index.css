@@ -4843,7 +4843,7 @@ button.dash-br{cursor:pointer}button.dash-br:hover .dash-bl{color:var(--primary)
 .dash-steps b{text-align:right}
 .dash-steps em{font-style:normal;font-size:calc(12px * var(--fz,1));color:var(--bad-fg,#b91c1c);white-space:nowrap;text-align:right}
 .dash-flt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.dash-flt .msel{width:calc(200px * var(--fz,1));min-height:calc(32px * var(--fz,1))}
+.dash-flt .msel{flex:1 1 calc(130px * var(--fz,1));max-width:calc(200px * var(--fz,1));min-width:0;min-height:calc(32px * var(--fz,1))}  /* 22/12: ô lọc co lại (tối đa 200px) để hàng lọc không xuống dòng ở màn ~1024px */
 .dash-flt select{height:calc(32px * var(--fz,1))}
 .main .dash button.dash-br,.main .dash button.dash-br:hover{height:auto;min-height:0;border:0;background:none;padding:0;box-shadow:none;border-radius:0;font-weight:inherit;font-size:calc(13px * var(--fz,1));color:inherit;width:100%}
 .main .dash button.dash-tile{height:auto;min-height:0;font-weight:inherit;padding:8px 12px;justify-content:flex-start}
@@ -5622,7 +5622,7 @@ main.main[data-ui="std"] .pfbody>.ttpro>.ttfill:has(>.ttcards),main.main[data-ui
 .elunit{display:block;max-width:calc(130px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Công tắc Của tôi | Kho chung | Tất cả đứng đầu hàng công cụ (useSource) */
 .main .tttools .ttsrc{flex:none}.main .tttools .ttsrc button{height:calc(28px * var(--fz,1));font-weight:600}.main .tttools .ttsrc button i{font-style:normal;font-weight:400;opacity:.75}
-.main .tttools .ttsrc button.on{background:var(--primary);color:#fff}.main .ttprotools .tsolo{flex:0 1 calc(260px * var(--fz,1));min-width:calc(180px * var(--fz,1))}.main .tsrch.tsolo input{border-right:1px solid var(--line);border-radius:8px}
+.main .tttools .ttsrc button.on{background:var(--primary);color:#fff}.main .ttprotools .tsolo{flex:1 1 calc(170px * var(--fz,1));max-width:calc(260px * var(--fz,1));min-width:calc(150px * var(--fz,1))}/* 22/12: ô tìm tính chỗ theo 170px rồi giãn tới 260, hàng công cụ ít xuống dòng */.main .tsrch.tsolo input{border-right:1px solid var(--line);border-radius:8px}
 .ecard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card,#fff);cursor:pointer}
 .ecard:hover,.ecard:focus-visible{border-color:var(--primary);box-shadow:0 4px 14px rgba(15,23,42,.08)}
 .ecov{position:relative;height:calc(92px * var(--fz,1));background-size:cover;background-position:center;color:#fff;display:flex;align-items:flex-end;justify-content:flex-end;padding:10px 12px}
@@ -5887,7 +5887,7 @@ main.main[data-ui="std"] :is(.formgrid,.pdgrid,.schoolpicker) .msel .mselq{paddi
 /* Màn hẹp (19/12, đo ở 390px): ô số 2 cột thay vì mỗi ô một hàng; ô lọc của Tổng quan / Báo cáo chia đôi hàng thay vì mỗi ô một hàng */
 .app.narrow .main[data-ui="std"] .statcards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
 .app.narrow .main[data-ui="std"] .statcards .panel{padding:10px 12px}
-.app.narrow .main[data-ui="std"] .dash-flt>.msel{flex:1 1 calc(50% - 4px);width:auto;min-width:0}
+.app.narrow .main[data-ui="std"] .dash-flt>.msel{flex:1 1 calc(50% - 4px);width:auto;min-width:0;max-width:none}
 /* Báo cáo đào tạo › Tổng hợp (19/12): hàng lọc trên bảng chính, cách mép khung 12, trên 12 / dưới 0 (hàng công cụ của bảng có 8 phía trên) */
 .main[data-ui="std"] .rptflt{padding:12px 12px 0}
 .main[data-ui="std"] .rptempty{padding:12px}
@@ -5976,3 +5976,15 @@ main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
 
 /* 22/12 (rà soát PH1): dòng giải thích dưới ô số xuống tối đa 2 dòng thay vì cắt "…" sau vài chữ */
 .dash-tile em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+
+/* 22/12 (rà soát): nút Trợ giúp và Góp ý thu thành nút tròn nhỏ ở góc, chữ hiện khi rê chuột, để không che thẻ / dòng cuối bảng */
+@media (min-width:641px){
+  .helpfab:not(.on){height:40px;width:40px;padding:0;justify-content:center;right:16px;bottom:16px}
+  .helpfab:not(.on)>span:not(.fabcount){display:none}
+  .helpfab:not(.on):hover{width:auto;padding:0 14px}.helpfab:not(.on):hover>span:not(.fabcount){display:inline}
+  .gyfab:not(.on){width:40px;padding:0;justify-content:center;right:64px;bottom:16px}
+  .gyfab.on{right:64px;bottom:16px}
+  .gyfab:not(.on)>span:not(.fabcount){display:none}
+  .gyfab:not(.on):hover{width:auto;padding:0 14px}.gyfab:not(.on):hover>span:not(.fabcount){display:inline}
+  .gydial{right:64px;bottom:64px}
+}

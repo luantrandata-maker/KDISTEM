@@ -260,7 +260,7 @@ function TForm({ f, set, x, setX, isNew, edit, scopeEdit, family, owner, busy, n
       </section>
 
       <section id="tf-3" className="panel pfcard">
-        <h4><i>3</i>Năng lực đích & điều kiện đạt</h4><p className="pfhint">Điều kiện đạt dùng khi đánh giá kết quả và cấp chứng chỉ.</p>
+        <h4><i>3</i>Năng lực đích & điều kiện đạt</h4><p className="pfhint">Điều kiện đạt dùng khi đánh giá kết quả và cấp chứng nhận.</p>
         <div className="pgrid">
           <div className="field" style={S(12)}><span>Năng lực đích (khung năng lực nhà giáo) {edit && <CompetencySetupLink audience="teacher" />}</span>
             <MultiSelect disabled={dis} value={f.competencies} onChange={v => set({ ...f, competencies: v })} options={comps.map(c => [c.key, c.name])} placeholder="Chọn năng lực đích…" ariaLabel="Năng lực đích" empty="Chưa có khung năng lực nhà giáo." /></div>
@@ -625,7 +625,7 @@ function TrainingDeploy({ p, go }: { p: TProgram; go?: (page: string) => void })
         { icon: 'layers', value: plans.length, label: 'Đợt' },
         { icon: 'school', value: orgs, label: 'Đơn vị tham gia' },
         { icon: 'users', value: sum('enrolled'), label: 'Nhà giáo đăng ký' },
-        { icon: 'checkCircle', tone: 'good', value: sum('passed'), label: 'Đạt', sub: `${sum('certs')} chứng chỉ đã cấp` },
+        { icon: 'checkCircle', tone: 'good', value: sum('passed'), label: 'Đạt', sub: `${sum('certs')} chứng nhận đã cấp` },
       ]} />
       <DataTable<DPlan> id="tp-deploy-plans" className="ttwrap" fitCols simple noFoot rows={plans} rowKey={x => x.plan_id + x.program_id} noun="đợt"
         onRow={go ? () => go('Kế hoạch & lịch đào tạo') : undefined} cols={[
@@ -649,7 +649,7 @@ function TrainingDeploy({ p, go }: { p: TProgram; go?: (page: string) => void })
           { key: 'a', label: 'Chuyên cần', text: r => String(r.att_pct ?? ''), cell: r => r.att_pct != null ? `${String(r.att_pct).replace('.', ',')}%` : '—' },
           { key: 'ps', label: 'Đạt', text: r => String(r.passed), cell: r => r.passed },
           { key: 'f', label: 'Chưa đạt', text: r => String(r.failed || 0), cell: r => r.failed || 0 },
-          { key: 'c', label: 'Chứng chỉ', text: r => String(r.certs), cell: r => r.certs },
+          { key: 'c', label: 'Chứng nhận', text: r => String(r.certs), cell: r => r.certs },
         ]} />}
     </>}
   </section>

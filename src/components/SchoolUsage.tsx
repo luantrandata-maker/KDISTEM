@@ -78,7 +78,7 @@ export function SchoolUsage({ orgId }: { orgId: string }) {
               <td>{r.enrolled}{r.quota != null ? `/${r.quota}` : ''}</td>
               <td>{r.sessions_closed}/{r.sessions}</td>
               <td>{r.att_pct != null ? `${String(r.att_pct).replace('.', ',')}%` : '—'}</td>
-              <td>{r.passed} đạt{r.failed ? ` · ${r.failed} chưa đạt` : ''}{r.certs ? <><br /><small className="sub">{r.certs} chứng chỉ</small></> : null}</td>
+              <td>{r.passed} đạt{r.failed ? ` · ${r.failed} chưa đạt` : ''}{r.certs ? <><br /><small className="sub">{r.certs} chứng nhận</small></> : null}</td>
             </tr> })}</tbody>
         </table></div>}
     </section>

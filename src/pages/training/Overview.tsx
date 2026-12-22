@@ -61,16 +61,20 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
   const [fOrg, setFOrg] = useState<string[]>([])
   const [fPkg, setFPkg] = useState<string[]>([])
   const [fStep, setFStep] = useState<number | null>(null)
+  const [arch, setArch] = useState<Set<string>>(new Set())
   useEffect(() => {
     let off = false
     ;(async () => {
-      const [r, o, pk, od] = await Promise.all([
+      const [r, o, pk, od, ar] = await Promise.all([
         supabase.rpc('training_report_ph2', { p_year: null }),
         fetchAll<POrg>(() => supabase.from('training_plan_orgs').select('plan_id, org_id, status') as any),
         loadSchoolTraining(),
         kdi ? supabase.from('package_orders').select('id', { count: 'exact', head: true }).eq('kind', 'training').eq('status', 'pending') : Promise.resolve({ count: 0 }),
+        // 22/12: đợt Ngừng dùng không tính là đang triển khai (báo cáo vẫn giữ kết quả của đợt)
+        supabase.from('training_plans').select('id').eq('pub_status', 'archived'),
       ])
       if (off) return
+      setArch(new Set(((ar.data ?? []) as { id: string }[]).map(x => x.id)))
       setPacks(pk.rows); setOrders((od as { count: number | null }).count ?? 0)
       setErr(r.error ? (/does not exist|schema cache/i.test(r.error.message) ? 'Hãy chạy migration 238 trên Supabase.' : r.error.message) : '')
       setRep((r.data ?? []) as Rep[]); setOrgs((o.data ?? []) as POrg[])
@@ -91,11 +95,14 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
       const p = await supabase.from('training_programs').select('id').eq('is_package', true).eq('status', 'published')
       const ids = ((p.data ?? []) as { id: string }[]).map(x => x.id)
       const [u, c] = await Promise.all([
-        ids.length ? fetchAll(() => supabase.from('training_program_units').select('parent_id, kind, les_version').in('program_id', ids) as any) : { data: [], error: null },
+        ids.length ? fetchAll(() => supabase.from('training_program_units').select('id, source_id, parent_id, kind, les_version').in('program_id', ids) as any) : { data: [], error: null },
         supabase.from('training_competency_codes').select('comp_key').eq('active', true),
       ])
       if (off) return
-      const us = (u.data ?? []) as { parent_id: string | null; kind: string; les_version: number | null }[]
+      // 22/12: gói giữ bản sao mô-đun / bài của kho (source_id, 220) → đếm theo bản gốc, mô-đun dùng ở 2 gói chỉ tính 1 lần
+      const seen = new Set<string>()
+      const us = ((u.data ?? []) as { id: string; source_id: string | null; parent_id: string | null; kind: string; les_version: number | null }[])
+        .filter(x => { const k = x.source_id ?? x.id; if (seen.has(k)) return false; seen.add(k); return true })
       const cs = (c.data ?? []) as { comp_key: string | null }[]
       const les = us.filter(x => x.parent_id && x.kind === 'content')
       setLib({ mods: us.filter(x => !x.parent_id).length, lessons: les.length, pub: les.filter(x => x.les_version).length, codes: cs.length, mapped: cs.filter(x => x.comp_key).length })
@@ -151,7 +158,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
       a.enrolled += r.enrolled; a.passed += r.passed; a.schools++; m.set(r.plan_id, a) }
     return [...m.values()].sort((a, b) => Number(a.closed) - Number(b.closed) || (a.ends ?? '').localeCompare(b.ends ?? ''))
   }, [shown])
-  const running = plans.filter(p => !p.closed)
+  const running = plans.filter(p => !p.closed && !arch.has(p.id))
   const enrolled = shown.reduce((a, r) => a + r.enrolled, 0), passed = shown.reduce((a, r) => a + r.passed, 0)
   // GV đang dạy STEM của các trường đang lọc (đạt chuẩn tính theo phân công dạy, không theo đợt)
   const tAll = [...tByOrg.entries()].filter(([o]) => (!fOrg.length || fOrg.includes(o)) && (!anyGeo || orgSet.has(o)))

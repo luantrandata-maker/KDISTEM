@@ -13,7 +13,7 @@ import { StatCards } from '../../components/StatCards'
 import { DataTable, MoreFilters, type Col, type TreeOut } from '../../components/DataTable'
 import { groupNodes, groupTable, inGroup, useGroupSel } from '../../components/GroupTree'
 
-export type RPlan = { id: string; org_id: string; plan_code: string | null; name: string }
+export type RPlan = { id: string; org_id: string; plan_code: string | null; name: string; ends_on?: string | null; closed_at?: string | null }
 type M = { sessions: number; present: number; excused: number; att_pct: number | null; att_req: number; units: number; done: number; tests: number
   tests_passed: number; avg_score: number | null; score_req: number | null; need_product: boolean; product_status: string | null
   ok_att: boolean; ok_tests: boolean; ok_units: boolean; ok_product: boolean; suggest: 'pass' | 'fail'; online_units?: number; online_done?: number
@@ -51,7 +51,7 @@ export function TrainingResultsPage({ orgId }: { orgId: string }) {
   const all = !!useAllMode()
   useEffect(() => {
     (async () => {
-      const p = await supabase.from('training_plans').select('id, org_id, plan_code, name, node_id, pub_status, year_name').neq('pub_status', 'draft').order('plan_code', { ascending: false })
+      const p = await supabase.from('training_plans').select('id, org_id, plan_code, name, node_id, pub_status, year_name, ends_on, closed_at').neq('pub_status', 'draft').order('plan_code', { ascending: false })
       if (p.error) { setErr(errText(p.error.message)); setPlans([]); return }
       const ps = (p.data as TPlanRow[]) ?? []
       ps.sort((a, b) => Number(b.org_id === orgId) - Number(a.org_id === orgId))

@@ -164,7 +164,8 @@ export function UserMenu({ name, email, roleLabel, orgs, views, view, onView, ac
     if (e) { setErr(e); setGoing(false) }
   }
   // Vai trò đang xem: theo cổng đang mở; tài khoản KDI mở cổng khác (Sở, trường, giáo viên…) là đang Xem như
-  const viewLabel = view === 'platform' ? 'Quản trị KDI' : views.find(v => v.key === view)?.label ?? roleLabel
+  // 22/12: Xem như Tổ trưởng chuyên môn ghi đúng vai trò (cổng Giáo viên)
+  const viewLabel = view === 'platform' ? 'Quản trị KDI' : view === 'teacher' && persona.school === 'ttcm' ? 'Tổ trưởng chuyên môn' : views.find(v => v.key === view)?.label ?? roleLabel
   const asView = !!home && view !== 'platform'
   const initial = (name || email).trim().split(/\s+/).pop()?.charAt(0).toUpperCase() ?? '?'
   const Icon = ({ d }: { d: string }) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>

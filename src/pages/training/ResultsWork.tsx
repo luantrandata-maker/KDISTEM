@@ -174,6 +174,9 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
     setMsg([`Đã kết luận Đạt cho ${data} nhà giáo. Duyệt cấp ở bước 3.`, false]); setTab('cert'); load()
   }
   async function issue(ids: string[]) {
+    // 22/12: cấp chứng chỉ khi đợt chưa kết thúc thì hỏi lại (buổi sau, kết quả sau có thể đổi)
+    const early = !plan.closed_at && !!plan.ends_on && plan.ends_on >= new Date().toISOString().slice(0, 10)
+    if (early && !confirm(`Đợt chưa kết thúc (đến ${plan.ends_on!.split('-').reverse().join('/')}). Vẫn cấp ${ids.length} chứng chỉ?`)) return
     setBusy('Đang cấp…')
     const { data, error } = await supabase.rpc('training_cert_issue', { p_ids: ids })
     setBusy('')
@@ -278,7 +281,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
           return <tr key={r.teacher_id}>
             {can && <td><input type="checkbox" aria-label={`Chọn ${r.teacher_name}`} checked={sel.has(r.teacher_id)} onChange={() => toggle(r.teacher_id)} /></td>}
             <td>{name(r)}</td>
-            <td><small>{ok(m.ok_att)} chuyên cần · {ok(m.ok_tests)} kiểm tra · {ok(m.ok_units)} trực tuyến{m.need_product && <> · {ok(m.ok_product)} sản phẩm</>}
+            <td><small>{ok(m.ok_att)} chuyên cần{/* 22/12: đợt không có bài kiểm tra thì không ghi ✓ kiểm tra */}{!!m.tests && <> · {ok(m.ok_tests)} kiểm tra</>} · {ok(m.ok_units)} trực tuyến{m.need_product && <> · {ok(m.ok_product)} sản phẩm</>}
               {!!m.finals && <> · {ok(m.ok_final !== false)} đề cuối khoá</>}{m.total_req != null && <> · {ok(m.ok_total !== false)} tổng điểm</>}</small></td>
             <td>{gradeChip(m)}{totalOf(m)}</td>
             <td><Chip tone={RESULT[r.result][1]}>{RESULT[r.result][0]}</Chip>{r.reason && <><br /><small className="sub">{r.reason}</small></>}

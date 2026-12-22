@@ -91,7 +91,7 @@ export function TeacherTrainingLearn({ teacherId }: TProps) {
         </div>
         <button type="button" className="primary" onClick={() => setOpen(r.plan_id)}>{r.done ? 'Tiếp tục' : 'Bắt đầu'}</button>
       </div>)}
-      {!rows.length && <p className="sub">Bạn chưa được ghi danh vào khoá đào tạo nào. Trường chọn giáo viên tham gia ở mục Kế hoạch đào tạo.</p>}
+      {!rows.length && <p className="sub">Bạn chưa được ghi danh vào khoá đào tạo nào. Trường chọn giáo viên tham gia ở mục Tổ chức đào tạo.</p>}
     </div>
   </>
 }

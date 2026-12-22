@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { fmtDate, fmtTime } from '../../lib/time'
 import { ElView } from '../../components/ElView'
 import { openFile } from '../../lib/files'
-import { NoTeacher, type TProps } from './common'
+import { NoTeacher, myTrainingRpc, type TProps } from './common'
 import { FeedbackPanel } from '../training/Feedback'
 import { DataTable } from '../../components/DataTable'
 import { InfoTip } from '../../components/InfoTip'
@@ -62,7 +62,7 @@ export function TeacherTrainingLearn({ teacherId }: TProps) {
   const [rows, setRows] = useState<Course[] | null>(null)
   const [err, setErr] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-  const load = () => supabase.rpc('training_my_courses').then(({ data, error }) => {
+  const load = () => myTrainingRpc('training_my_courses', teacherId).then(({ data, error }) => {
     if (error) setErr(error.message); else { setErr(''); setRows((data as Course[]) ?? []) }
   })
   useEffect(() => { if (teacherId) load() }, [teacherId])

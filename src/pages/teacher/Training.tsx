@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { trackName } from '../../lib/stemTracks'
 import { supabase } from '../../lib/supabase'
 import { sessionState, STATE_LABEL, fmtDate, fmtTime, type SessionState } from '../../lib/time'
-import { NoTeacher, type TProps } from './common'
+import { NoTeacher, myTrainingRpc, type TProps } from './common'
 import { StatCards } from '../../components/StatCards'
 import { TrackName } from '../../components/TrackName'
 import { DataTable } from '../../components/DataTable'
@@ -42,7 +42,7 @@ export function TeacherTrainingSchedule({ teacherId }: TProps) {
   const [open, setOpen] = useState<string | null>(null)
   const [, tick] = useState(0)
 
-  const load = () => supabase.rpc('my_training_sessions').then(({ data, error }) => {
+  const load = () => myTrainingRpc('my_training_sessions', teacherId).then(({ data, error }) => {
     if (error) setErr(error.message); else { setErr(''); setRows((data as Sess[]) ?? []) }
   })
   useEffect(() => { if (teacherId) load() }, [teacherId])
@@ -161,7 +161,7 @@ export function TeacherTrainingLessons({ teacherId }: TProps) {
   const [err, setErr] = useState('')
   useEffect(() => {
     if (!teacherId) return
-    supabase.rpc('my_training_lessons').then(({ data, error }) => { if (error) setErr(error.message); else setRows((data as Lesson[]) ?? []) })
+    myTrainingRpc('my_training_lessons', teacherId).then(({ data, error }) => { if (error) setErr(error.message); else setRows((data as Lesson[]) ?? []) })
   }, [teacherId])
   if (!teacherId) return <NoTeacher />
   if (!rows) return err ? <p className="sub" role="alert">{err}</p> : <p className="sub">Đang tải…</p>

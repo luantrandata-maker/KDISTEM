@@ -1,4 +1,4 @@
--- 252 (22/12/2026): Phân hệ 2 · sửa từ rà soát luồng đầu–cuối (chốt 22/12).
+-- 256 (22/12/2026): Phân hệ 2 · sửa từ rà soát luồng đầu–cuối (chốt 22/12).
 -- • Giáo viên được thêm vào đợt sau khi buổi đã diễn ra: vẫn có tên ở buổi đó (buổi đã chốt ghi Vắng, chưa chốt để trống),
 --   nên chuyên cần tính đủ mọi buổi của đợt. Chạy bổ sung cho các đợt chưa kết thúc.
 -- • Đợt chỉ có chuyên cần (không bài kiểm tra, đề cuối khoá, sản phẩm): không tính tổng điểm, xếp loại "Đạt" thay vì Xuất sắc 10/10.
@@ -14,7 +14,7 @@ begin
        and (tg_op = 'DELETE' or not public.training_units_in(new.units, new.exempt_units, s.unit_ids));
   end if;
   if tg_op in ('INSERT', 'UPDATE') then
-    -- 252: cả buổi đã qua (trước đây bỏ qua nên GV mất buổi mà chuyên cần vẫn 100%): buổi đã chốt ghi Vắng, buổi chưa chốt để trống
+    -- 256: cả buổi đã qua (trước đây bỏ qua nên GV mất buổi mà chuyên cần vẫn 100%): buổi đã chốt ghi Vắng, buổi chưa chốt để trống
     insert into training_attendance (org_id, session_id, teacher_id, present)
     select s.org_id, s.id, new.teacher_id, case when s.closed_at is not null then false end from training_sessions s
      where s.plan_id = new.plan_id
@@ -38,15 +38,15 @@ do $$
 declare d text; f text := 'public.training_result_metrics(uuid,uuid)';
 begin
   d := pg_get_functiondef(f::regprocedure);
-  if position('252: chỉ có chuyên cần' in d) = 0 then
+  if position('256: chỉ có chuyên cần' in d) = 0 then
     d := replace(d, '  v_total := case when w > 0 then round(',
-      '  -- 252: chỉ có chuyên cần thì không tính tổng điểm, không xếp loại Xuất sắc / Giỏi
+      '  -- 256: chỉ có chuyên cần thì không tính tổng điểm, không xếp loại Xuất sắc / Giỏi
   if w_tests + w_final + w_prod = 0 and v_tests = 0 and v_nf = 0 and s_prod is null then w := 0; end if;
   v_total := case when w > 0 then round(');
     d := replace(d, $r$ok_total := (v_req ->> 'total') is null or (v_total$r$, $r$ok_total := (v_req ->> 'total') is null or w = 0 or (v_total$r$);
     d := replace(d, $r$v_gpass := coalesce(v_gpass, v_low, 'Đạt');$r$, $r$v_gpass := case when w = 0 then 'Đạt' else coalesce(v_gpass, v_low, 'Đạt') end;$r$);
-    if position('252: chỉ có chuyên cần' in d) = 0 or position('or w = 0 or (v_total' in d) = 0 or position('when w = 0 then' in d) = 0 then
-      raise exception '252: không sửa được %', f;
+    if position('256: chỉ có chuyên cần' in d) = 0 or position('or w = 0 or (v_total' in d) = 0 or position('when w = 0 then' in d) = 0 then
+      raise exception '256: không sửa được %', f;
     end if;
     execute d;
   end if;

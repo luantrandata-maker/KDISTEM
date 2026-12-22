@@ -111,7 +111,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
     let off = false
     ;(async () => {
       const orgs = [...new Set(planWeeks.map(x => x.org))], week = new Map<string, number>(), name = new Map<string, string>()
-      // 254: tuần 1 của mọi trường một lần gọi; tên trường theo lô 200 (giới hạn độ dài đường dẫn)
+      // 258: tuần 1 của mọi trường một lần gọi; tên trường theo lô 200 (giới hạn độ dài đường dẫn)
       const w1s = await orgWeek1Many(orgs, currentYear())
       for (const [id, w1] of w1s) if (w1) week.set(id, Math.floor((Date.now() - w1.getTime()) / (7 * 86400000)) + 1)
       for (let i = 0; i < orgs.length; i += 200) {

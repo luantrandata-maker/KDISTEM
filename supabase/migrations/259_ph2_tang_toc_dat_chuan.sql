@@ -1,4 +1,4 @@
--- 255 (22/12/2026): Phân hệ 2 · Tổng quan đào tạo nhanh hơn (chốt 22/12, rà soát: KDI 4,8 giây, trường 6,9 giây, Sở 8,3 giây).
+-- 259 (22/12/2026): Phân hệ 2 · Tổng quan đào tạo nhanh hơn (chốt 22/12, rà soát: KDI 4,8 giây, trường 6,9 giây, Sở 8,3 giây).
 -- Đo trên trang thật: teacher_training_state cả hệ thống mất 3,6 giây, các truy vấn khác cùng lúc phải chờ.
 -- Cùng kết quả với bản 245, chỉ đổi cách viết điều kiện bù lịch STEM ở Thời khoá biểu. Chạy lại nhiều lần được.
 
@@ -24,7 +24,7 @@ language sql stable security definer set search_path = public as $$
     select e.class_id, e.teacher_id, trk.track_code from timetable_entries e join cls on cls.id = e.class_id
       join trk on trk.org_id = cls.org_id and trk.grade = cls.grade
      where e.kind = 'stem' and e.teacher_id is not null
-       -- 255: tách điều kiện OR thành hai NOT EXISTS để Postgres dùng hash anti join (trước là vòng lặp lồng: mọi dòng TKB × mọi phân công)
+       -- 259: tách điều kiện OR thành hai NOT EXISTS để Postgres dùng hash anti join (trước là vòng lặp lồng: mọi dòng TKB × mọi phân công)
        and not exists (select 1 from tas where tas.class_id = e.class_id and tas.teacher_id = e.teacher_id)
        and not exists (select 1 from tas where tas.class_id = e.class_id and tas.track = trk.track_code)),
   ev as materialized (         -- bằng chứng đào tạo của giáo viên theo từng chương trình của đợt

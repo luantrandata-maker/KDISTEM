@@ -1,4 +1,4 @@
--- 254 (22/12/2026): Phân hệ 1 · ngày thứ Hai tuần 1 của nhiều trường trong một lần gọi (chốt 22/12, rà soát điểm nghẽn).
+-- 258 (22/12/2026): Phân hệ 1 · ngày thứ Hai tuần 1 của nhiều trường trong một lần gọi (chốt 22/12, rà soát điểm nghẽn).
 -- Trước đây Tổng quan KDI, Sở › Học liệu gọi curriculum_calendar cho từng trường (100 trường = 100 lần) chỉ để lấy tuần 1.
 -- Cùng cách tính với curriculum_calendar (095): lịch riêng của trường, chưa có thì lịch chung KDI; tuần 1 là thứ Hai của tuần
 -- chứa ngày khai giảng (rơi vào thứ Bảy, Chủ nhật thì sang thứ Hai sau). Chạy lại nhiều lần được.

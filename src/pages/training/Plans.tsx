@@ -34,6 +34,8 @@ import { PlanTeachers, modeOf, type RecMode } from './PlanTeachers'
 import { StatusSwitch } from '../../components/StatusSwitch'
 import ImportExcel from '../../components/ImportExcel'
 import { ManualResults } from './ManualResults'
+import { READY, byTeacher, needTrain, useTeacherReady } from '../ppct/TeacherReady'
+import { currentYear } from '../../lib/schoolPackages'
 import { PlanCriteria } from './PlanCriteria'
 import { InfoTip } from '../../components/InfoTip'
 
@@ -1090,6 +1092,13 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
     setRegs((r.data as unknown as Reg[]) ?? [])
   }
   useEffect(() => { load() }, [row.plan_id])
+  // 22/12: đánh dấu giáo viên đang dạy STEM (theo phân công) và trạng thái đạt chuẩn; STEM chưa đạt chuẩn lên đầu
+  const ready = useTeacherReady(orgId, p.year_name || currentYear())
+  const stem = useMemo(() => new Map(byTeacher(ready ?? []).map(t => [t.id, t.state])), [ready])
+  // 22/12: đợt đã có buổi diễn ra thì báo: giáo viên thêm bây giờ có tên ở các buổi đó (buổi đã chốt ghi Vắng)
+  const [past, setPast] = useState(0)
+  useEffect(() => { supabase.from('training_sessions').select('id', { count: 'exact', head: true }).eq('plan_id', row.plan_id).lt('starts_at', new Date().toISOString())
+    .then(({ count }) => setPast(count ?? 0)) }, [row.plan_id])
   const edit = row.status === 'assigned' || row.status === 'returned'
   const over = row.quota != null && chosen.size > row.quota
   async function toggle(id: string, on: boolean) {
@@ -1117,7 +1126,9 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
     if (error) return setMsg([errText(error.message), true])
     onMsg([mode === 'count' ? `Đã chốt ${hc} giáo viên tham gia.` : `Đã chốt danh sách, ${chosen.size} nhà giáo được ghi danh.`, false])
   }
+  const rank = (id: string) => { const st = stem.get(id); return st == null ? 2 : needTrain(st) ? 0 : 1 }
   const shown = (teachers ?? []).filter(t => !q || `${t.full_name} ${t.subject ?? ''}`.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => rank(a.id) - rank(b.id))
   // Tên nội dung để hiện đăng ký của GV
   const planUnits = [...items].sort((a, b) => a.seq - b.seq).flatMap(i => { const g = progs.find(x => x.id === i.program_id)
     return g ? g.subjects.flatMap(sj => sj.contents).filter(c => !i.units || i.units.includes(c.id)) : [] })
@@ -1142,6 +1153,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
     {row.status === 'returned' && row.note && <p className="warnline">Bị trả lại: {row.note}</p>}
     {!isCount && over && <p className="warnline">Đã chọn {chosen.size} nhà giáo, vượt chỉ tiêu {row.quota}.</p>}
     {hcOver && <p className="warnline">Số giáo viên {hc} vượt chỉ tiêu {row.quota}.</p>}
+    {edit && !isCount && past > 0 && <p className="warnline">Đợt đã có {past} buổi diễn ra: nhà giáo thêm bây giờ vẫn có tên ở các buổi đó (buổi đã chốt điểm danh ghi Vắng).</p>}
     {edit && pendN > 0 && <p className="warnline">Còn {pendN} đăng ký của nhà giáo chờ duyệt: duyệt hoặc không duyệt trước khi chốt danh sách.</p>}
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
       <h3 style={{ margin: 0 }}>Thông tin đợt</h3>
@@ -1179,6 +1191,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
       {hint.size > 0 && <p className="sub" style={{ margin: 0 }}>Gợi ý dựa trên đánh giá năng lực: nhà giáo có nhãn <span className="gaptag">thiếu …</span> đang dưới mức Đạt ở năng lực mà đợt này đào tạo.</p>}
       {!teachers ? <p className="sub">Đang tải…</p> : <div className="reggrid">
         {shown.map(t => <label className="roomrow" key={t.id}><span>{t.full_name}{t.subject && <small className="sub"> · {t.subject}</small>}
+          {stem.has(t.id) && <Chip tone={stem.get(t.id) === 'ok' ? 'good' : needTrain(stem.get(t.id)!) ? 'warn' : ''}>Dạy STEM · {READY[stem.get(t.id)!][0]}</Chip>}
           {hint.has(t.id) && <span className="gaptag" title={hint.get(t.id)!.join(', ')}>thiếu {hint.get(t.id)!.join(', ')}</span>}
           {self.has(t.id) && chosen.has(t.id) && <small className="sub" style={{ display: 'block' }}>Tự đăng ký · {self.get(t.id)!.units ? `học ${self.get(t.id)!.units!.filter(u => !self.get(t.id)!.exempt_units?.includes(u)).length}/${planUnits.length} nội dung`
             : `học ${planUnits.length - (self.get(t.id)!.exempt_units?.length ?? 0)}/${planUnits.length} nội dung`}{self.get(t.id)!.exempt_units?.length ? `, miễn ${self.get(t.id)!.exempt_units!.length}` : ''}</small>}</span>

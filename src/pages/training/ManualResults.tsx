@@ -29,6 +29,7 @@ export function ManualResults({ planId, planName, planMode, closed, can, orgs, e
   orgs: PtOrg[]; enr: PtEnr[]; names: Map<string, string>
 }) {
   const [mods, setMods] = useState<Mod[]>([])
+  const [loaded, setLoaded] = useState(false)   // 22/12: chưa tải xong thì hiện "Đang tải…", không hiện "Chưa có…"
   const [contents, setContents] = useState<Map<string, string[]>>(new Map())
   const [ur, setUr] = useState<UR[]>([])
   const [res, setRes] = useState<Res[]>([])
@@ -55,7 +56,7 @@ export function ManualResults({ planId, planName, planMode, closed, can, orgs, e
       supabase.from('training_plan_items').select('seq, training_programs(pass_attendance, pass_score)').eq('plan_id', planId).order('seq'),
     ])
     const ms = (m.data as Mod[]) ?? []
-    setMods(ms); setUr((u.data as UR[]) ?? []); setRes((r.data as Res[]) ?? []); setCnt((c.data as Cnt[]) ?? []); setCerts((ce.data as Cert[]) ?? [])
+    setMods(ms); setLoaded(true); setUr((u.data as UR[]) ?? []); setRes((r.data as Res[]) ?? []); setCnt((c.data as Cnt[]) ?? []); setCerts((ce.data as Cert[]) ?? [])
     const g = ((it.data ?? []) as unknown as { training_programs: { pass_attendance: number; pass_score: number | null } | null }[])[0]?.training_programs
     if (g) setRule({ att: g.pass_attendance ?? 80, score: g.pass_score })
     if (ms.length) {
@@ -243,6 +244,7 @@ export function ManualResults({ planId, planName, planMode, closed, can, orgs, e
     </div>
   })() : null
 
+  if (!loaded) return <p className="sub">Đang tải…</p>
   if (xl) return <div className="mrwrap">
     <div className="ptbar"><b>Xem trước file · {xl.length} dòng</b>
       {xl.some(r => r.errs.length) ? <span className="pill bad">{xl.filter(r => r.errs.length).length} dòng lỗi: sửa file rồi tải lại</span> : <span className="pill good">Không có lỗi</span>}

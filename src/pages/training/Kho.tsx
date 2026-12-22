@@ -55,14 +55,15 @@ function useKho(rk: number) {
     ;(async () => {
       const { data: id } = await supabase.rpc('training_library_id')
       if (off) return
-      setLib((id as string) ?? null)
-      if (!id) { setUnits([]); setUses([]); return }
+      // 22/12: đặt lib cùng lúc với dữ liệu, tránh chớp "Chưa có mô-đun" trong lúc đang tải
+      if (!id) { setUnits([]); setUses([]); setLib(null); return }
       const { data } = await supabase.from('training_program_units').select(SEL).eq('program_id', id).order('seq')
       const rows = (data as KUnit[]) ?? []
       const mods = rows.filter(r => r.kind === 'subject').map(r => r.id)
       const { data: u } = mods.length ? await supabase.from('training_program_units').select('source_id, program_id, training_programs!inner(title, status, version_no, is_library)')
         .in('source_id', mods).eq('kind', 'subject').eq('training_programs.is_library', false) : { data: [] }
       if (off) return
+      setLib(id as string)
       setUnits(rows)
       setUses(((u ?? []) as unknown as { source_id: string; program_id: string; training_programs: { title: string; status: string; version_no: number } }[])
         .map(x => ({ source_id: x.source_id, program_id: x.program_id, ...x.training_programs })))

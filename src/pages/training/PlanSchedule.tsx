@@ -259,6 +259,9 @@ export function ScheduleStep({ s, plan, edit, onNext }: { s: Schedule; plan: SPl
           {c.mode !== 'online' && <label className="field wide"><span>Địa điểm{c.mode === 'hybrid' ? ' (buổi trực tiếp)' : ''}</span><input value={c.location} maxLength={200} placeholder="VD: Hội trường Sở GD&ĐT" onChange={e => s.setCfg(pid, k, { location: e.target.value })} /></label>}
           {c.mode !== 'offline' && <label className="field wide"><span>Link họp{c.mode === 'hybrid' ? ' (buổi trực tuyến)' : ''}</span><input value={c.url} maxLength={500} placeholder="https://meet.google.com/…" onChange={e => s.setCfg(pid, k, { url: e.target.value })} /></label>}
         </div>
+        {/* 22/12: nội dung dài hơn Giờ/ngày vẫn xếp trọn một ngày, nên báo để người xếp chia nhỏ hoặc tăng Giờ/ngày */}
+        {(() => { const big = mine.filter(r => !r.locked && (r.hours || 0) > c.perDay)
+          return big.length > 0 && <small className="warnline">{big.length} nội dung dài hơn {String(c.perDay).replace('.', ',')} giờ/ngày vẫn xếp trọn trong một ngày: {big.slice(0, 3).map(r => `${r.title ?? ''} (${String(r.hours).replace('.', ',')} giờ)`).join(', ')}{big.length > 3 ? '…' : ''}.</small> })()}
         {c.mode === 'hybrid' && <small className="sub">Kết hợp: mỗi buổi lấy hình thức của nội dung đào tạo (chưa đặt thì Trực tiếp). Đổi từng buổi ở danh sách bên dưới.</small>}
         <div className="tools tpschedopts">
           <span className="tpcheck"><label><input type="checkbox" checked={c.lunch} onChange={e => s.setCfg(pid, k, { lunch: e.target.checked })} /> Nghỉ trưa</label>

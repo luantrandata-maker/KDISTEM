@@ -135,7 +135,7 @@ export function TrainingExamList({ go }: { go?: (page: string) => void }) {
   const [rk, setRk] = useState(0)
   const { progs, err } = usePrograms(rk)
   const stats = useStats(rk)
-  const [units, setUnits] = useState<TUnit[]>([])
+  const [units, setUnits] = useState<TUnit[] | null>(null)   // 22/12: null = đang tải (tránh chớp "Chưa có đề")
   const [old, setOld] = useState(false)
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<{ id: string; unit: string | null; final?: boolean } | null>(null)
@@ -150,7 +150,7 @@ export function TrainingExamList({ go }: { go?: (page: string) => void }) {
   }, [rk])
   const [subj, setSubj] = useState<Record<string, string>>({})
   useEffect(() => {
-    const ids = [...new Set(units.map(u => u.parent_id).filter(Boolean) as string[])]
+    const ids = [...new Set((units ?? []).map(u => u.parent_id).filter(Boolean) as string[])]
     if (!ids.length) return
     supabase.from('training_program_units').select('id, title').in('id', ids).then(({ data }) => setSubj(Object.fromEntries(((data as { id: string; title: string }[]) ?? []).map(x => [x.id, x.title]))))
   }, [units])
@@ -159,7 +159,7 @@ export function TrainingExamList({ go }: { go?: (page: string) => void }) {
     if (!progs) return []
     const out: Row[] = []
     for (const p of progs) {
-      units.filter(u => u.program_id === p.id).sort((a, b) => a.seq - b.seq).forEach(u => {
+      (units ?? []).filter(u => u.program_id === p.id).sort((a, b) => a.seq - b.seq).forEach(u => {
         const t = u.detail?.test ?? {}, link = t.kind === 'link', n = t.qids?.length ?? 0
         out.push({ key: 'u' + u.id, kind: 'unit', prog: p, unit: u, title: u.title, sub: subj[u.parent_id ?? ''] ?? '', missing: !link && !n,
           cfg: link ? 'Làm qua link' : n ? `${t.count ?? n}/${n} câu · ${t.minutes ? t.minutes + ' phút' : 'không giới hạn giờ'} · ${t.attempts ? t.attempts + ' lượt' : 'không giới hạn lượt'} · đạt ${num(t.pass ?? p.pass_score ?? 5)}` : 'Chưa chọn câu hỏi' })
@@ -200,7 +200,7 @@ export function TrainingExamList({ go }: { go?: (page: string) => void }) {
     {add && progs && <AddExam progs={progs.filter(p => !OLD.includes(p.status))} onClose={() => setAdd(false)} onErr={m => setMsg([m, true])}
       onGo={(id, unit) => { setAdd(false); setOpen(unit ? { id, unit } : { id, unit: null, final: true }) }} />}
     {(msg || err) && <p className={msg?.[1] || err ? 'msg' : 'sub'} role="status"><b>{err || msg?.[0]}</b></p>}
-    {!progs ? <p className="sub">Đang tải…</p> : <DataTable id="training-exams" fit noun="đề" rows={shown} rowKey={r => r.key} onRow={r => { setMsg(null); setView(r.key) }} cols={[
+    {!progs || !units ? <p className="sub">Đang tải…</p> : <DataTable id="training-exams" fit noun="đề" rows={shown} rowKey={r => r.key} onRow={r => { setMsg(null); setView(r.key) }} cols={[
       { key: 'title', label: 'Đề kiểm tra', fixed: true, values: r => [r.title], text: r => `${r.title} ${r.sub ?? ''}`, cell: r => <button type="button" className="namelink" title={r.sub || undefined} onClick={() => { setMsg(null); setView(r.key) }}>{r.title}</button> },
       { key: 'kind', label: 'Loại', text: r => KIND[r.kind][0], cell: r => <Chip tone={KIND[r.kind][1]}>{KIND[r.kind][0]}</Chip> },
       { key: 'cfg', label: 'Cấu hình', text: r => r.cfg, cell: r => <span className={r.missing ? 'warnline' : undefined}>{r.cfg}</span> },

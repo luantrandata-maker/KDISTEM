@@ -86,6 +86,9 @@ export function LessonList({ scope, orgId, teacherId, onOpen, reload = 0, id }: 
   const cols = useMemo(() => {
     const c: (Col<LessonRow> | false)[] = [
       { key: 'title', label: 'Bài giảng', fixed: true, text: r => r.title, cell: r => <b title={r.fromKdi ? 'Bản riêng từ bài giảng KDI' : undefined}>{r.title}</b> },
+      // 22/12: Trạng thái ngay sau tên (trước đây nằm ngoài màn, phải kéo ngang)
+      scope !== 'dept' && scope !== 'shelf' && { key: 'st', label: 'Trạng thái', thClass: 'c-fit', text: r => stText(r.status),
+        cell: r => <span className={'pill ' + (ST[r.status]?.[1] ?? '')}>{stText(r.status)}</span> },
       { key: 'topic', label: 'Chủ đề', text: r => r.topic ?? 'Chưa gắn chủ đề',
         cell: r => r.topic ? <span className="nw">{r.topic}</span> : <span className="pill warn">Chưa gắn chủ đề</span> },
       { key: 'grade', label: 'Khối', thClass: 'c-fit', values: r => r.grades.map(g => gradeName(g)), text: r => r.grade != null ? gradeName(r.grade) : '', cell: r => r.grade != null ? gradeName(r.grade) : '—' },
@@ -96,8 +99,6 @@ export function LessonList({ scope, orgId, teacherId, onOpen, reload = 0, id }: 
       scope === 'dept' && { key: 'who', label: 'Giáo viên', thClass: 'c-fit', text: who, cell: r => <span className="nw">{who(r)}</span> },
       (scope === 'kdi' || scope === 'dept') && { key: 'org', label: 'Trường', thClass: 'c-fit', text: r => r.org_id ? orgs.get(r.org_id) ?? '' : '',
         cell: r => r.org_id ? <span className="nw">{orgs.get(r.org_id) ?? '—'}</span> : '—' },
-      scope !== 'dept' && scope !== 'shelf' && { key: 'st', label: 'Trạng thái', thClass: 'c-fit', text: r => stText(r.status),
-        cell: r => <span className={'pill ' + (ST[r.status]?.[1] ?? '')}>{stText(r.status)}</span> },
       { key: 'upd', label: 'Cập nhật', thClass: 'c-fit', text: r => r.updated_at.slice(0, 10),
         cell: r => <span className="nw">{new Date(r.updated_at).toLocaleDateString('vi-VN')}</span> },
     ]

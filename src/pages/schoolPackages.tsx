@@ -404,9 +404,9 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
       right={<HeadAction><button type="button" style={{ order: -1 }} onClick={() => setCmp([])}>⇄ So sánh gói trường</button>
         {admin && <button type="button" className="primary" onClick={() => setAssign(true)}>+ Thêm gói cho trường</button>}</HeadAction>}
       cols={[
-        { key: 'name', label: 'Trường', fixed: true, w: '16%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }} onClick={() => { setOpenOrg(r.org_id); setEdit(null) }}>{r.name}</button> },
+        { key: 'name', label: 'Trường', fixed: true, w: '26%', text: r => r.name, cell: r => <button type="button" className="namelink" style={{ fontWeight: 600 }} onClick={() => { setOpenOrg(r.org_id); setEdit(null) }}>{r.name}</button> },
         { key: 'prov', label: 'Tỉnh / Thành phố', off: true, text: r => r.province_name ?? '', cell: r => r.province_name ?? <span className="sub">—</span> },
-        { key: 'pkg', label: 'Gói', w: '7%', text: r => liveOf(r).map(x => pkgName(x.package_id)).join(', '), cell: r => { const live = liveOf(r)
+        { key: 'pkg', label: 'Gói', w: '10%', text: r => liveOf(r).map(x => pkgName(x.package_id)).join(', '), cell: r => { const live = liveOf(r)
           return <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 14, rowGap: 2 }}>
             {live.map(x => { const from = upgradedFrom(x); return <span key={x.sp_id} style={{ whiteSpace: 'nowrap' }}><Pk id={x.package_id} k={live.length > 1 ? kRange(x.grades ?? []) : undefined} />
               {from && <small className="sub"> · nâng cấp từ {pkgName(from.package_id)}{x.starts_on ? ` · ${fmtDay(x.starts_on)}` : ''}</small>}</span> })}
@@ -419,9 +419,10 @@ export function SchoolPackages({ go, own }: { go?: (page: string) => void; own?:
               return <span key={x.sp_id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>{vText(verNo(x)) || <span className="sub" title="Gán trước khi gói có phiên bản">—</span>}
                 {ch && <button type="button" className="pill warn" style={{ border: 0, cursor: 'pointer' }} onClick={e => { e.stopPropagation(); setOpenOrg(r.org_id); setEdit(null); setFresh(x.sp_id) }}>Có {ln ? vText(ln) : 'bản mới'} ›</button>}</span> })}</span> } }] : []),
         { key: 'grades', label: 'Khối', text: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])), cell: r => kRange(liveOf(r).flatMap(x => x.grades ?? [])) },
-        { key: 'scope', label: 'Phạm vi', text: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần', cell: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần' },
+        // 22/12: Phạm vi, Thời hạn ẩn mặc định (bật ở nút Cột) để cột Trường đọc được; Phiên bản giữ vì có nhãn "Có vn ›" (209)
+        { key: 'scope', label: 'Phạm vi', off: true, text: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần', cell: r => liveOf(r).every(x => x.full_package) ? 'Đủ gói' : 'Một phần' },
         // 184: thời hạn và hiệu lực (bản gán đầu tiên; nhiều gói thì rê chuột xem từng gói)
-        { key: 'term', label: 'Thời hạn', text: r => liveOf(r).map(termShort).join(', '), cell: r => { const l = liveOf(r); return l.length ? <span title={l.map(x => `${pkgName(x.package_id)}: ${termText(x)}`).join('\n')}>{termShort(l[0])}</span> : '—' } },
+        { key: 'term', label: 'Thời hạn', off: true, text: r => liveOf(r).map(termShort).join(', '), cell: r => { const l = liveOf(r); return l.length ? <span title={l.map(x => `${pkgName(x.package_id)}: ${termText(x)}`).join('\n')}>{termShort(l[0])}</span> : '—' } },
         { key: 'eff', label: 'Hiệu lực', w: '8%', text: r => liveOf(r).map(x => TERM_LABEL[termState(x)][0]).join(', '), values: r => [...new Set(liveOf(r).map(x => TERM_LABEL[termState(x)][0]))],
           cell: r => { const l = liveOf(r); if (!l.length) return '—'; const st = termState(l[0]); return <span className={'pill ' + TERM_LABEL[st][1]}>{TERM_LABEL[st][0]}</span> } },
         // Số chủ đề / học phần từng loại chương trình: ẩn mặc định (chốt 04/12), bật lại ở nút Cột

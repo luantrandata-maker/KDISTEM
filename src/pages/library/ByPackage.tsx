@@ -1,3 +1,4 @@
+import { MultiSelect } from '../../components/MultiSelect'
 import { ViewToggle } from '../../components/ViewToggle'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TrackChip } from '../../components/TrackName'
@@ -15,13 +16,13 @@ import { DataTable, ColFilter, type Col } from '../../components/DataTable'
 import { TreeHead } from '../../components/TreeHead'
 import { LIB_FILTER, LIB_OPEN, takeLibFilter, takeLibOpen } from '../ppct/openTarget'
 import { useTopicReview } from '../../lib/topicReview'
-import { PartChips, PartsCell, PubPill, pubText, STAGE_LABEL, STAGE_TONE, StatusPill, statusText, topicStage, useTopicParts, type TopicStage } from '../../lib/topicParts'
+import { PartChips, PartsCell, PubPill, pubText, STAGE_LABEL, StatusPill, statusText, topicStage, useTopicParts, type TopicStage } from '../../lib/topicParts'
 import { currentYear, loadSchoolPkgs } from '../../lib/schoolPackages'
 import { contentItems } from '../../lib/packageContent'
 import { Icon } from '../../components/Icon'
 import { Tabs } from '../teacher/common'
 import { HeadAction } from '../../components/PageFrame'
-import { currentIds, orgWeek1 } from '../ppct/org'
+import { currentIds, orgWeek1, orgWeek1Many } from '../ppct/org'
 import { weekDates } from '../ppct/school'
 import { myTeacherId } from '../../lib/persona'
 import { loadMyClassTracks } from '../../lib/myTracks'
@@ -110,11 +111,12 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
     let off = false
     ;(async () => {
       const orgs = [...new Set(planWeeks.map(x => x.org))], week = new Map<string, number>(), name = new Map<string, string>()
-      for (let i = 0; i < orgs.length; i += 20) {
-        const part = orgs.slice(i, i + 20)
-        const [o] = await Promise.all([supabase.from('organizations').select('id, name').in('id', part),
-          ...part.map(id => orgWeek1(id, currentYear()).then(w1 => { if (w1) week.set(id, Math.floor((Date.now() - w1.getTime()) / (7 * 86400000)) + 1) }))])
-        for (const x of (o.data ?? []) as { id: string; name: string }[]) name.set(x.id, x.name)
+      // 254: tuần 1 của mọi trường một lần gọi; tên trường theo lô 200 (giới hạn độ dài đường dẫn)
+      const w1s = await orgWeek1Many(orgs, currentYear())
+      for (const [id, w1] of w1s) if (w1) week.set(id, Math.floor((Date.now() - w1.getTime()) / (7 * 86400000)) + 1)
+      for (let i = 0; i < orgs.length; i += 200) {
+        const { data: o } = await supabase.from('organizations').select('id, name').in('id', orgs.slice(i, i + 200))
+        for (const x of (o ?? []) as { id: string; name: string }[]) name.set(x.id, x.name)
         if (off) return
       }
       const m = new Map<string, { now: string[]; next: string[] }>()
@@ -193,10 +195,10 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
   const { info: review } = useTopicReview(admin)
   const stagesOf = (t: ProgramTopic): TopicStage[] => { const s = topicStage(t, tparts, true); return s === 'released' && t.review === 'pending' ? [s, 'pending'] : [s] }
   const inStage = (t: ProgramTopic) => !admin || !stages.length || stagesOf(t).some(s => stages.includes(s))
-  const stageBar = (l: ProgramTopic[]) => <span className="libstages" role="group" aria-label="Lọc theo trạng thái">
-    {(['empty', 'building', 'pending', 'released'] as TopicStage[]).filter(k => k !== 'pending' || review?.enabled || stages.includes(k)).map(k =>
-      <button key={k} type="button" aria-pressed={stages.includes(k)} className={'tstatus ' + STAGE_TONE[k] + (stages.includes(k) ? ' on' : '')}
-        onClick={() => setStages(a => a.includes(k) ? a.filter(x => x !== k) : [...a, k])}>{STAGE_LABEL[k]} <b>{l.filter(t => stagesOf(t).includes(k)).length}</b></button>)}</span>
+  // 22/12: lọc trạng thái là một ô chọn nhiều (kèm số), thay 3–4 nút nhãn đẩy ô tìm co lại / hàng công cụ rớt dòng
+  const stageBar = (l: ProgramTopic[]) => <MultiSelect compact ariaLabel="Trạng thái" placeholder="Trạng thái" value={stages} onChange={v => setStages(v as TopicStage[])}
+    options={(['empty', 'building', 'pending', 'released'] as TopicStage[]).filter(k => k !== 'pending' || review?.enabled || stages.includes(k))
+      .map(k => [k, `${STAGE_LABEL[k]} (${l.filter(t => stagesOf(t).includes(k)).length})`] as [string, string])} />
   const [fold, setFold] = useState<Record<string, boolean>>({})   // nhánh cây đang mở
   const [pkgs, setPkgs] = useState<{ list: ProgramPackage[]; items: PackageItem[]; skips: Set<string> }>({ list: [], items: [], skips: new Set() })
   useEffect(() => {

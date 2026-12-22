@@ -23,6 +23,7 @@ import { DataTable, type Col } from '../../components/DataTable'
 import { GroupTree, groupTable, useGroupSel } from '../../components/GroupTree'
 import { Icon } from '../../components/Icon'
 import { useCompetencyCodes } from './ModuleInfo'
+import { PassChip } from './Criteria'
 
 const m133 = (m: string) => /schema cache|does not exist|Could not find/i.test(m) ? 'Hãy chạy migration 133 trên Supabase.' : errText(m)
 const errText = (m: string) => /schema cache|does not exist/i.test(m) ? 'Hãy chạy migration 088 trên Supabase.' : /row-level|42501/i.test(m) ? 'Bạn không có quyền với mục này.' : m
@@ -35,7 +36,7 @@ const years = () => { const y = schoolYear(); const s = +y.slice(0, 4); return [
 type Round = { id: string; org_id: string; name: string; school_year: string; opens_on: string; due_on: string; target_level: number; note: string | null
   status: 'open' | 'closed'; reminded_at: string | null; created_at: string; organizations?: { name: string } | null }
 type Prog = { org_id: string; org_name: string; teachers: number; self_done: number; manager_done: number }
-const GAP_NOTE = 'Mức năng lực lấy theo đánh giá năm học (ưu tiên mức trường đánh giá, nếu chưa có thì mức tự đánh giá đã nộp). Chứng chỉ đào tạo đã cấp nâng mức lên bằng mức đích của chương trình. Nhà giáo dưới mức yêu cầu được gợi ý chương trình đào tạo đã ban hành có đào tạo năng lực đó.'
+const GAP_NOTE = 'Kết quả năng lực lấy theo đánh giá năm học (ưu tiên kết quả nhà trường phê duyệt, nếu chưa có thì kết quả giáo viên tự đánh giá đã nộp). Năng lực Đạt khi đạt đủ tỉ lệ tiêu chí cài ở Khung năng lực; chứng chỉ đào tạo còn hạn tính là Đạt ở năng lực đích của gói. Giáo viên chưa đạt được gợi ý chương trình đào tạo đã ban hành có đào tạo năng lực đó.'
 const roundSt = (r: Round): [string, string] => r.status === 'closed' ? ['Đã đóng', ''] : r.due_on < today() ? ['Quá hạn', 'bad'] : r.opens_on > today() ? ['Sắp mở', ''] : ['Đang mở', 'good']
 
 export function AssessmentRoundsPage({ orgId }: { orgId: string }) {
@@ -66,7 +67,6 @@ export function AssessmentRoundsPage({ orgId }: { orgId: string }) {
       { key: 'org', label: 'Đơn vị mở', text: r => r.organizations?.name ?? '', cell: r => r.organizations?.name ?? '—' },
       { key: 'year', label: 'Năm học', text: r => r.school_year, cell: r => r.school_year },
       { key: 'time', label: 'Thời gian', cell: r => `${vnDate(r.opens_on)} – ${vnDate(r.due_on)}` },
-      { key: 'lv', label: 'Mức yêu cầu', text: r => `Mức ${r.target_level} · ${LV_NAME[r.target_level - 1]}`, cell: r => `Mức ${r.target_level} · ${LV_NAME[r.target_level - 1]}` },
       { key: 'st', label: 'Trạng thái', text: r => roundSt(r)[0], cell: r => { const st = roundSt(r); return <Chip tone={st[1]}>{st[0]}</Chip> } },
     ] as Col<Round>[]}
       empty={all.length ? 'Không có đợt nào khớp bộ lọc.' : 'Chưa có đợt đánh giá nào.'}
@@ -85,8 +85,7 @@ function RoundFields({ f, set, orgPick }: { f: RForm; set: (f: RForm) => void; o
       <label className="field"><span>Năm học</span><select value={f.school_year} onChange={e => set({ ...f, school_year: e.target.value })}>{[...new Set([...years(), f.school_year])].map(y => <option key={y}>{y}</option>)}</select></label>
       <label className="field"><span>Ngày mở</span><input type="date" value={f.opens_on} onChange={e => set({ ...f, opens_on: e.target.value })} /></label>
       <label className="field"><span>Hạn nộp *</span><input type="date" value={f.due_on} onChange={e => set({ ...f, due_on: e.target.value })} /></label>
-      <label className="field"><span>Mức yêu cầu</span><select value={f.target_level} onChange={e => set({ ...f, target_level: +e.target.value })}>
-        {[1, 2, 3, 4].map(l => <option key={l} value={l}>Mức {l} · {LV_NAME[l - 1]}</option>)}</select></label>
+      {/* 249 (chốt 22/12): đánh giá Đạt / Chưa đạt theo tiêu chí, đợt không còn ô Mức yêu cầu (target_level giữ 2 = Đạt) */}
     </div>
     <label className="field"><span>Ghi chú cho nhà giáo</span><textarea rows={3} value={f.note} onChange={e => set({ ...f, note: e.target.value })} /></label>
   </>
@@ -160,7 +159,7 @@ function RoundDetail({ r, onBack, onChanged }: { r: Round; onBack: () => void; o
   const st = roundSt(r)
   const startEdit = () => { setErr(''); setTab('info'); setF({ name: r.name, school_year: r.school_year, opens_on: r.opens_on, due_on: r.due_on, target_level: r.target_level, note: r.note ?? '' }) }
   return <ElView back="Đợt đánh giá" onBack={onBack} title={r.name}
-    sub={<>{r.organizations?.name} · năm học {r.school_year} · {vnDate(r.opens_on)} – {vnDate(r.due_on)} · mức yêu cầu {r.target_level} · <Chip tone={st[1]}>{st[0]}</Chip></>}
+    sub={<>{r.organizations?.name} · năm học {r.school_year} · {vnDate(r.opens_on)} – {vnDate(r.due_on)} · <Chip tone={st[1]}>{st[0]}</Chip></>}
     actions={f ? <HeadSave onCancel={() => { setF(null); setErr('') }} onSave={saveInfo} /> : <>
       {/* chuẩn 18/12: Đóng đợt ⇄ Mở lại đợt một lần bấm, ✎ 🗑 bên phải */}
       {can && <StatusSwitch onError={setErr} {...onOffSteps(r.status === 'open', `đợt "${r.name}"`, async v => { await setStatus(v ? 'open' : 'closed') },
@@ -181,7 +180,6 @@ function RoundDetail({ r, onBack, onChanged }: { r: Round; onBack: () => void; o
         <dt>Đơn vị mở</dt><dd>{r.organizations?.name ?? '—'}</dd>
         <dt>Năm học</dt><dd>{r.school_year}</dd>
         <dt>Thời gian</dt><dd>{vnDate(r.opens_on)} – {vnDate(r.due_on)}</dd>
-        <dt>Mức yêu cầu</dt><dd>Mức {r.target_level} · {LV_NAME[r.target_level - 1]}</dd>
         <dt>Trạng thái</dt><dd><Chip tone={st[1]}>{st[0]}</Chip></dd>
         <dt>Ghi chú cho GV</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{r.note || '—'}</dd>
         <dt>Nhắc gần nhất</dt><dd>{r.reminded_at ? new Date(r.reminded_at).toLocaleString('vi-VN') : '—'}</dd>
@@ -215,7 +213,8 @@ type OpenPlan = { plan_id: string; org_id: string; status: string; quota: number
 export function CompetencyGapsPage({ orgId }: { orgId: string }) {
   const comps = useCompetencies('teacher')
   const [year, setYear] = useState(schoolYear())
-  const [target, setTarget] = useState(2)
+  // 249 (chốt 22/12): năng lực Đạt / Chưa đạt theo tiêu chí; thiếu hụt = năng lực Chưa đạt (mức tính 1 < 2)
+  const target = 2
   const [rows, setRows] = useState<Gap[] | null>(null)
   const [plans, setPlans] = useState<OpenPlan[]>([])
   const [enrolled, setEnrolled] = useState<Set<string>>(new Set())
@@ -273,14 +272,14 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
   }
   function excel() {
     downloadXlsx(`khoang-thieu-hut-${year}`, [{ key: 't', label: 'Nhà giáo', width: 26 }, { key: 'o', label: 'Trường', width: 28 }, { key: 'c', label: 'Năng lực', width: 30 },
-      { key: 'l', label: 'Mức hiện tại' }, { key: 's', label: 'Chương trình gợi ý', width: 50 }],
-      shown.map(g => [g.teacher_name, g.org_name, g.competency_name, g.level, g.suggest.map(s => `${s.code ?? ''} ${s.title}`.trim()).join('; ')]), 'Thiếu hụt')
+      { key: 'l', label: 'Kết quả' }, { key: 's', label: 'Chương trình gợi ý', width: 50 }],
+      shown.map(g => [g.teacher_name, g.org_name, g.competency_name, 'Chưa đạt', g.suggest.map(s => `${s.code ?? ''} ${s.title}`.trim()).join('; ')]), 'Thiếu hụt')
   }
   const sugList = (gs: Gap[]) => { const g0 = gs[0]
               const sug = [...new Map(gs.flatMap(g => g.suggest).map(s => [s.id, s])).values()]
               return sug.length ? sug.map(s => {
                 const ps = plans.filter(p => p.org_id === g0.org_id && p.training_plans.training_plan_items.some(i => i.program_id === s.id))
-                return <div key={s.id} className="gaprow"><button type="button" className="namelink" title="Xem chi tiết chương trình" onClick={e => { e.stopPropagation(); setProg(s.id) }}>{s.code && <small className="sub">{s.code} · </small>}{s.title} <small className="sub">(mức đích {s.target_level})</small></button>
+                return <div key={s.id} className="gaprow"><button type="button" className="namelink" title="Xem chi tiết chương trình" onClick={e => { e.stopPropagation(); setProg(s.id) }}>{s.code && <small className="sub">{s.code} · </small>}{s.title}</button>
                   {ps.map(p => enrolled.has(p.plan_id + '|' + g0.teacher_id)
                     ? <Chip key={p.plan_id} tone="good">Đã ghi danh {p.training_plans.plan_code}</Chip>
                     : <button key={p.plan_id} type="button" className="linkbtn" onClick={e => { e.stopPropagation(); enroll(p.plan_id, g0.teacher_id, g0.teacher_name) }}>+ Ghi danh vào {p.training_plans.plan_code ?? p.training_plans.name}</button>)}
@@ -290,9 +289,9 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
     onBack={() => setProg(null)} onOpen={setProg} onMsg={setMsg} /></Suspense>
   return <>
     {rowGs && <Drawer title={rowGs[0].teacher_name} onClose={() => setRowT(null)}>
-      <p className="sub" style={{ marginTop: 0 }}>{rowGs[0].org_name ?? '—'} · năm học {year} · yêu cầu từ Mức {target}</p>
-      <h4 style={{ margin: '12px 0 6px' }}>Năng lực dưới mức yêu cầu</h4>
-      {rowGs.map(g => <div key={g.competency} className="gaprow">{g.competency_name} <LevelChip v={g.level} comp={comps.find(c => c.key === g.competency)} /></div>)}
+      <p className="sub" style={{ marginTop: 0 }}>{rowGs[0].org_name ?? '—'} · năm học {year}</p>
+      <h4 style={{ margin: '12px 0 6px' }}>Năng lực chưa đạt</h4>
+      {rowGs.map(g => <div key={g.competency} className="gaprow">{g.competency_name} <PassChip v={false} /></div>)}
       <h4 style={{ margin: '16px 0 6px' }}>Chương trình đào tạo gợi ý</h4>
       {sugList(rowGs)}
     </Drawer>}
@@ -315,7 +314,6 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
         nodes={perComp.map(([c, n]) => ({ key: c.key, label: c.name, count: n }))} />
       const left = <>
         <select value={year} onChange={e => setYear(e.target.value)} aria-label="Năm học">{years().map(y => <option key={y} value={y}>Năm học {y}</option>)}</select>
-        <select value={target} onChange={e => setTarget(+e.target.value)} aria-label="Mức yêu cầu">{[2, 3, 4].map(l => <option key={l} value={l}>Yêu cầu từ Mức {l} ({LV_NAME[l - 1]})</option>)}</select>
         <MultiFilters defs={of.defs} f={mf} />
         <InfoTip>{GAP_NOTE} Nút ghi danh hiện khi trường có đợt được giao đang chọn nhà giáo và đợt đó có chương trình được gợi ý.</InfoTip></>
       const right = <>
@@ -337,7 +335,7 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
             { key: 'name', label: 'Nhà giáo', fixed: true, text: gs => `${gs[0].teacher_name} ${gs[0].org_name ?? ''}`, cell: gs => <b>{gs[0].teacher_name}</b> },
             { key: 'org', label: 'Trường', text: gs => gs[0].org_name ?? '', cell: gs => gs[0].org_name ?? '—' },
             { key: 'gap', label: 'Năng lực dưới mức yêu cầu', text: gs => gs.map(g => g.competency_name).join(', '),
-              cell: gs => gs.map(g => <div key={g.competency} className="gaprow">{g.competency_name} <LevelChip v={g.level} comp={comps.find(c => c.key === g.competency)} /></div>) },
+              cell: gs => gs.map(g => <div key={g.competency} className="gaprow">{g.competency_name} <PassChip v={false} /></div>) },
             { key: 'sug', label: 'Chương trình đào tạo gợi ý', cell: sugList },
           ] as Col<BT>[]} />
       </>

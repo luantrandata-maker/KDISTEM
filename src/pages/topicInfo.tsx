@@ -26,11 +26,27 @@ export function TopicOverview({ t, module, textbook }: { t: ProgramTopic; module
       <div><small>Môn chủ trì</small><b>{t.main_subject || none}</b></div>
       <div><small>Môn phối hợp</small>{t.subjects.length ? <span>{t.subjects.map(x => <i key={x} className="tcpill">{x}</i>)}</span> : none}</div>
       <div><small>Sản phẩm</small>{t.product ? <b style={{ whiteSpace: 'pre-line' }}>{t.product}</b> : !t.product_images?.length && none}<ProductGallery paths={t.product_images} /></div>
+      <TeacherNeeds topicId={t.id} />
     </div>
     <div className="tcreq"><small>Yêu cầu cần đạt{req.length ? ` (${req.length})` : ''}</small>
       {req.length ? <ul>{req.map((x, k) => <li key={k}>{x}</li>)}</ul> : <div>{none}</div>}</div>
     {textbook && t.textbook_ref && <div className="tcreq"><small>Bài SGK liên quan</small><p style={{ whiteSpace: 'pre-line' }}>{t.textbook_ref}</p></div>}
   </div>
+}
+
+/** Giáo viên cần (249, chốt 22/12): tiêu chí năng lực của các mô-đun đào tạo đã nối với chủ đề này (training_program_units.topic_ids).
+ *  Chưa có mô-đun nào nối thì ẩn ô. */
+function TeacherNeeds({ topicId }: { topicId: string }) {
+  const [m, setM] = useState<{ title: string; mod_code: string | null; competency_codes: string[] | null }[]>([])
+  useEffect(() => {
+    // Gói giữ bản sao mô-đun của kho (220): bỏ trùng theo mã mô-đun
+    supabase.from('training_program_units').select('title, mod_code, competency_codes').eq('kind', 'subject').contains('topic_ids', [topicId])
+      .then(({ data }) => setM([...new Map(((data ?? []) as typeof m).map(x => [x.mod_code ?? x.title, x])).values()]))
+  }, [topicId])
+  if (!m.length) return null
+  const codes = [...new Set(m.flatMap(x => x.competency_codes ?? []))].sort()
+  return <div><small>Giáo viên cần</small><span>{codes.length ? codes.map(c => <i key={c} className="tcpill">{c}</i>) : null}
+    <span className="sub"> Mô-đun {m.map(x => x.mod_code ?? x.title).join(', ')}</span></span></div>
 }
 
 /** Phần thông tin chung đi theo phiên bản (194); học phần, khối, thứ tự, phần, trạng thái là cấu trúc khung, sửa thẳng */

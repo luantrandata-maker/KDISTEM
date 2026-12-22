@@ -62,7 +62,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (19/12, 240) Năng lực › Tiêu chí: `training_competency_codes.comp_key` (một năng lực / tiêu chí, không ghi mức); Danh mục năng lực có cây 5 năng lực + Chưa ghép, nhập Excel có cột Năng lực; mô-đun có cột Năng lực; gói đào tạo gợi ý năng lực đích từ tiêu chí của mô-đun (người soạn vẫn chọn).
 - [x] (19/12) Báo cáo đào tạo › Theo năng lực (KDI, Sở, trường): gói, mức cần đạt, đợt, lượt GV, Đạt, tiêu chí, mô-đun theo từng năng lực.
 - [x] (21/12) Gói đào tạo của trường trong Tổng quan đào tạo và Báo cáo › Tổng hợp (`training/schoolPacks.ts`, từ `school_training_list`): ô Trường có gói, GV theo hợp đồng (đã tham gia · còn), Gói sắp hết hạn; thẻ "Gói đào tạo của trường"; việc Gia hạn / Sắp đủ GV / Chưa có gói / Duyệt đề xuất / Phiên bản mới; Báo cáo lọc Trạng thái gói, cột gói ở xem theo Trường / Gói (trường có gói chưa có đợt vẫn hiện). Không dùng chữ "suất", "mua" trên các màn này. "Đã tham gia" chỉ đếm đợt ghi theo danh sách (239).
-- [ ] Nhóm nội dung ghép các mã còn "Chưa ghép" (KDI › Chương trình đào tạo › Mô-đun › ⋮ › Danh mục năng lực).
+- [x] (22/12) Ghép tiêu chí "Chưa ghép": Đánh giá năng lực nhà giáo › Khung năng lực › Tiêu chí, tick nhiều dòng → chọn năng lực → Ghép. Còn việc dữ liệu: KDI ghép nốt các mã trên hệ thống thật.
 - Đã chốt 18/12: Đánh giá năng lực nhà giáo giữ như hiện tại; không xuất dữ liệu đào tạo theo QĐ 2768/QĐ-BGDĐT (từ điển dữ liệu ngành).
 
 **Để bản 30/09/2027**
@@ -115,7 +115,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - Xen slide riêng của giáo viên vào học liệu KDI (hình P1-1, P1-2 ngày 16/12): **không làm** (chốt 17/12). Giáo viên cần điều chỉnh thì lấy bài đó về soạn thêm: Bài giảng › Kho chung › bấm bài KDI, chép thành bài của mình rồi sửa.
 - [ ] Khi giáo viên cần: lấy về soạn thêm cả bài giảng KDI dạng tệp PowerPoint / PDF, link (hiện chỉ chép được bài giảng tương tác).
 - [x] (17/12, 232) Bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) hiện ở màn Chủ đề của học sinh.
-- [ ] Phân phối: cho lưu nháp khi còn lỗi (vượt số tuần học).
+- [x] (22/12, 246) Phân phối: lưu nháp được khi còn chủ đề vượt số tuần học; chặn khi Gửi duyệt / Ban hành (trigger `ppct_org_weeks_guard`).
 - [x] (17/12, 234) Giáo viên giao Bài kiểm tra của chủ đề cho lớp: đề có sẵn làm trên máy, máy chấm; đề dạng tệp nộp ảnh / PDF.
 - [ ] Ngân hàng câu hỏi có câu tự luận (hiện chỉ trắc nghiệm, đúng / sai) để đề làm trên máy có phần tự luận giáo viên chấm.
 - [x] (16/12) Điện thoại (390px): mọi mục menu của 6 vai trò không còn tràn ngang cả trang; Lịch học của học sinh xem theo ngày.

@@ -86,7 +86,13 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
   const body = <>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     {/* 240 (chốt 19/12): Năng lực › Tiêu chí — cây 5 năng lực của khung nhà giáo + Chưa ghép; mỗi tiêu chí thuộc một năng lực */}
-    <DataTable id="competency-codes" rows={codes} cols={cols} rowKey={c => c.code} fit noun="tiêu chí" tree={tree}
+    {/* 22/12: tick nhiều tiêu chí rồi ghép một lần vào năng lực (ghép nốt các mã "Chưa ghép") */}
+    <DataTable id="competency-codes" rows={codes} cols={cols} rowKey={c => c.code} fit noun="tiêu chí" tree={tree} className={admin ? 'ttpick' : undefined}
+      bulk={admin ? (rs, clear) => <BulkComp n={rs.length} comps={comps} onPick={async k => {
+        const ok = await run(supabase.from('training_competency_codes').update({ comp_key: k || null, updated_at: new Date().toISOString() }).in('code', rs.map(r => r.code)),
+          k ? `Đã ghép ${rs.length} tiêu chí vào năng lực "${compName(k)}".` : `Đã bỏ ghép ${rs.length} tiêu chí.`)
+        if (ok) clear()
+      }} /> : undefined}
       onRow={admin ? c => setForm({ old: c.code, code: c.code, name: c.name, grp: c.grp ?? '', seq: String(c.seq), comp: c.comp_key ?? '' }) : undefined}
       rowMenu={admin ? c => [
         c.active ? { label: 'Ngừng dùng', danger: true, onClick: () => { if (confirm(`Ngừng dùng ${c.code}? Mô-đun đang gắn mã này vẫn giữ, mã không còn trong danh sách chọn.`)) run(supabase.from('training_competency_codes').update({ active: false }).eq('code', c.code), `Đã ngừng dùng ${c.code}.`) } }
@@ -113,6 +119,16 @@ export function CompetencyCodes({ onBack, embedded }: { onBack?: () => void; emb
   if (embedded) return <>{addBtn && <HeadAction>{addBtn}</HeadAction>}{body}</>
   return <ElView back="Gói đào tạo" onBack={onBack ?? (() => {})} title={<>Danh mục năng lực {unmapped > 0 && <span className="pill warn">{unmapped} tiêu chí chưa ghép năng lực</span>}</>}
     actions={addBtn}>{body}</ElView>
+}
+
+/** Thanh thao tác khi tick nhiều tiêu chí: chọn năng lực rồi Ghép */
+function BulkComp({ comps, onPick }: { n?: number; comps: { key: string; name: string }[]; onPick: (k: string) => void }) {
+  const [k, setK] = useState(comps[0]?.key ?? '')
+  return <span className="tools">
+    <span className="sub">Ghép vào</span>
+    <select value={k} onChange={e => setK(e.target.value)} aria-label="Năng lực">{comps.map(c => <option key={c.key} value={c.key}>{c.name}</option>)}<option value="">Chưa ghép (bỏ ghép)</option></select>
+    <button type="button" className="primary" onClick={() => onPick(k)}>Ghép</button>
+  </span>
 }
 
 // ===== Tab Gói đào tạo =====

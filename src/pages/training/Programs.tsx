@@ -443,7 +443,7 @@ export function ProgramDetail({ id, admin: _admin, go, onBack, onOpen, onMsg, in
   if (oc) {
     const sj = units.find(u => u.id === oc.parent_id)
     return <ContentDetail key={oc.id} title={oc.title} crumb={`${p.title} › ${sj?.title ?? ''}`} hours={Number(oc.hours)} detail={oc.detail ?? {}} editable={edit && !oc.source_id} hasTest={oc.has_test} passScore={p.pass_score}
-      notice={oc.source_id ? 'Bài lấy từ kho dùng chung: sửa và ban hành ở Chương trình đào tạo › Mô-đun & bài học.' : undefined}
+      notice={oc.source_id ? 'Bài lấy từ kho dùng chung: sửa và ban hành ở Chương trình đào tạo › Mô-đun & nội dung.' : undefined}
       initialTab={initialContent === oc.id ? 'test' : undefined} onBack={() => setOpenC(null)} onSave={dd => run(supabase.from('training_program_units').update({ detail: dd }).eq('id', oc.id))} />
   }
   const warn = [!contents.length && 'chưa có nội dung đào tạo nào', p.pass_score != null && !contents.some(u => u.has_test) && 'có điều kiện điểm bài kiểm tra nhưng chưa nội dung nào có bài kiểm tra',

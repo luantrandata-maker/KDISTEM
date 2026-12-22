@@ -172,7 +172,7 @@ export function TrainingReportPage() {
     downloadXlsx(`bao-cao-dao-tao${year.length === 1 ? '-' + year[0] : ''}`, [
       { key: 'd', label: 'Đợt', width: 34 }, { key: 'y', label: 'Năm học' }, { key: 'g', label: 'Gói', width: 26 }, { key: 't', label: 'Trường', width: 32 },
       { key: 'v', label: 'Tỉnh / Thành phố', width: 20 }, { key: 'pa', label: 'Đơn vị quản lý', width: 24 }, { key: 'w', label: 'Xã / phường', width: 20 }, { key: 'l', label: 'Cấp' }, { key: 'm', label: 'Cách ghi nhận' }, { key: 'e', label: 'Giáo viên' },
-      { key: 'p', label: 'Đạt' }, { key: 'f', label: 'Chưa đạt' }, { key: 'r', label: 'Tỉ lệ đạt (%)' }, { key: 'c', label: 'Chứng nhận' }, { key: 'h', label: 'Giờ bồi dưỡng' }, { key: 'fn', label: 'Số phiếu đánh giá' }, { key: 'fo', label: 'Hài lòng chung (/5)' }, { key: 'fa', label: 'TB 6 tiêu chí (/5)' }, { key: 's', label: 'Trạng thái' }],
+      { key: 'p', label: 'Đạt' }, { key: 'f', label: 'Chưa đạt' }, { key: 'r', label: 'Tỉ lệ đạt (%)' }, { key: 'c', label: 'Chứng nhận' }, { key: 'h', label: 'Giờ đào tạo' }, { key: 'fn', label: 'Số phiếu đánh giá' }, { key: 'fo', label: 'Hài lòng chung (/5)' }, { key: 'fa', label: 'TB 6 tiêu chí (/5)' }, { key: 's', label: 'Trạng thái' }],
       shown.map(r => [r.plan_name, r.year_name ?? '', r.pkg_title ?? r.programs ?? '', r.org_name, prov(r), par(r), ward(r), lvName(r.level), r.record_mode === 'count' ? 'Số lượng' : 'Danh sách',
         r.enrolled, r.passed, r.failed, pct(r.passed, r.enrolled), r.certs, Number(r.hours) || 0, r.fb_n, r.fb_overall ?? '', r.fb_avg ?? '', r.closed ? 'Đã kết thúc' : 'Đang triển khai']))
   }
@@ -200,7 +200,7 @@ export function TrainingReportPage() {
     { key: 'f', label: 'Chưa đạt', num: true, text: a => String(a.failed), cell: a => num(a.failed) },
     { key: 'r', label: 'Tỉ lệ đạt', text: a => String(pct(a.passed, a.enrolled)), cell: rate },
     { key: 'c', label: 'Chứng nhận', num: true, text: a => String(a.certs), cell: a => num(a.certs) },
-    { key: 'h', label: 'Giờ bồi dưỡng', num: true, text: a => String(a.hours), cell: a => num(a.hours) },
+    { key: 'h', label: 'Giờ đào tạo', num: true, text: a => String(a.hours), cell: a => num(a.hours) },
     { key: 'fb', label: 'Hài lòng', num: true, text: a => String(fb(a) ?? ''), cell: a => <span title={a.fbN ? `${a.fbN} phiếu đánh giá sau khoá` : 'Chưa có phiếu'}>{fbText(fb(a))}</span> },
   ]
   const totRow = (tot || gRows.length > 0) && <tfoot><tr className="tttot"><td>Tổng ({gRows.length})</td>{gCols.filter(c => !c.off).slice(1).map(c => <td key={c.key} className={c.num ? 'num' : ''}>{
@@ -226,7 +226,7 @@ export function TrainingReportPage() {
       ...(oneSchool ? [] : [{ label: 'Trường có gói đào tạo', value: `${withPack}/${scopeOrgs.size}`, sub: scopeOrgs.size - withPack ? `${scopeOrgs.size - withPack} trường chưa có gói` : 'mọi trường đã có gói' }]),
       { label: 'GV theo hợp đồng', value: totPack.seats ? `${num(totPack.used)}/${num(totPack.seats)}` : '—', sub: totPack.seats ? `đã tham gia · còn ${num(Math.max(0, totPack.seats - totPack.used))}` : 'Hợp đồng không giới hạn số GV' },
       { label: 'Đợt đào tạo', value: tot?.plans.size ?? 0, unit: 'đợt', sub: `${tot?.closed ?? 0} đã kết thúc` },
-      { label: 'Giáo viên tham gia', value: num(tot?.enrolled ?? 0), unit: 'lượt', sub: `${num(tot?.hours ?? 0)} giờ bồi dưỡng` },
+      { label: 'Giáo viên tham gia', value: num(tot?.enrolled ?? 0), unit: 'lượt', sub: `${num(tot?.hours ?? 0)} giờ đào tạo` },
       { label: 'Tỉ lệ đạt', value: tot?.enrolled ? `${pct(tot.passed, tot.enrolled)}%` : '—', sub: `${num(tot?.passed ?? 0)} Đạt · ${num(tot?.failed ?? 0)} Chưa đạt`,
         tone: !tot?.enrolled ? undefined : pct(tot.passed, tot.enrolled) >= 80 ? 'good' : pct(tot.passed, tot.enrolled) >= 50 ? 'warn' : 'bad' },
       { label: 'Chứng nhận đã cấp', value: num(tot?.certs ?? 0), unit: 'chứng nhận' },

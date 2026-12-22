@@ -161,7 +161,7 @@ function RegisterView({ r, onBack, onDone }: { r: Row; onBack: () => void; onDon
     {chk && !chk.errors.length && full.length > 0 && <div className="panel pdcard tlstack" role="alert"><b>{full.join('. ')}</b>
       <span className="sub">{r.reg_status === 'waitlist' ? `Bạn đang ở danh sách chờ${r.wait_pos ? `, thứ ${r.wait_pos}` : ''}.` : 'Bạn vẫn có thể gửi đăng ký chờ.'} Khi có người huỷ hoặc không được nhận, đơn vị tổ chức nhận người trong danh sách chờ theo thứ tự và bạn sẽ nhận thông báo.</span></div>}
     <section className="panel pdcard tlstack">
-      <div className="bar flat"><h3>Nội dung muốn học</h3>
+      <div className="bar flat"><h3>Nội dung muốn đào tạo</h3>
         <small className="sub">{learn.length}/{units?.length ?? 0} nội dung · {num(hours)} giờ{exempt.length ? ` · đề nghị miễn ${exempt.length}` : ''}</small></div>
       {!units ? <p className="sub">Đang tải…</p> : <div className="tpunittree">
         {groups.map(([g, us]) => <fieldset key={g}>

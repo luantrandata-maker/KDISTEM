@@ -288,7 +288,7 @@ function PkgDetail({ f, shownP, color, admin, ro, units, lib, onEdit, onLesson, 
   const lstate = (l: U): [string, string] => { if (!l.les_version) return ['KDI đang soạn', 'warn']; const g = l.source_id ? lib.get(l.source_id) : undefined
     return g?.les_dirty ? [`v${l.les_version} · đang soạn v${l.les_version + 1}`, 'warn'] : lessonState({ les_version: l.les_version, les_dirty: false }) }
   const cols: Col<Row>[] = [
-    { key: 'n', label: 'Mô-đun › Bài học', fixed: true, cell: r => r.k === 'm'
+    { key: 'n', label: 'Mô-đun › Nội dung', fixed: true, cell: r => r.k === 'm'
       ? <span className="pgm"><span className="pgcar" aria-hidden>{shut.has(r.u.id) ? '▸' : '▾'}</span><b title={r.u.mod_code ?? undefined}>{r.u.title}</b> <small className="sub">· {r.n} bài</small>
           {r.u.objective && <small className="pgobj">{r.u.objective}</small>}</span>
       : ro && !r.u.les_version ? <span className="pgl"><span className="pgoff">Bài {r.no} · {r.u.title}</span> <span className="pill warn">KDI đang soạn</span></span>
@@ -454,10 +454,10 @@ export function SchoolTrainingLessons() {
     if (error || !data) return setMsg(error?.message ?? 'Chưa xem được nội dung bài.')
     setMsg(''); setLesson(data as unknown as U)
   }
-  if (lesson) return <LessonPage l={lesson} mod={modOf(lesson.parent_id)} uses={[]} readOnly plain back="Bài học"
+  if (lesson) return <LessonPage l={lesson} mod={modOf(lesson.parent_id)} uses={[]} readOnly plain back="Nội dung"
     onBack={() => setLesson(null)} onChanged={() => {}} onDeleted={() => {}} />
   const cols: Col<U>[] = [
-    { key: 'title', label: 'Bài học', fixed: true, text: r => r.title, cell: r => r.les_version ? <b title={r.title}>{r.title}</b>
+    { key: 'title', label: 'Nội dung', fixed: true, text: r => r.title, cell: r => r.les_version ? <b title={r.title}>{r.title}</b>
       : <span className="pgl"><span className="pgoff">{r.title}</span> <span className="pill warn">KDI đang soạn</span></span> },
     { key: 'mod', label: 'Mô-đun', text: r => modOf(r.parent_id)?.title ?? '', cell: r => <span title={modOf(r.parent_id)?.title}>{modOf(r.parent_id)?.title ?? '—'}</span> },
     { key: 'pkg', label: 'Gói đào tạo', text: r => pkgOf.get(r.program_id) ?? '', cell: r => pkgOf.get(r.program_id) ?? '—' },

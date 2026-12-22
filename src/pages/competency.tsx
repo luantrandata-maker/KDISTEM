@@ -272,7 +272,7 @@ export function TrainingHistory({ teacherId, comps, name }: { teacherId: string;
     <div className="evgrid histcards">
       <div><b>{shown.length}</b><small>Đợt đào tạo tham gia</small></div>
       <div><b>{passed.length}</b><small>Đạt · {shown.filter(r => r.result === 'fail').length} chưa đạt · {shown.filter(r => r.result === 'pending').length} chưa kết luận</small></div>
-      <div><b>{hours.toLocaleString('vi-VN')}</b><small>Giờ bồi dưỡng (các đợt Đạt)</small></div>
+      <div><b>{hours.toLocaleString('vi-VN')}</b><small>Giờ đào tạo (các đợt Đạt)</small></div>
       <div><b>{certs}</b><small>Chứng chỉ còn hiệu lực</small></div>
     </div>
     <DataTable<Hist> id="lich-su-dao-tao" className="ttwrap" fitCols rows={rows} rowKey={r => r.plan_id} noun="đợt"
@@ -343,7 +343,7 @@ export function TrainingProgress({ teacherId, comps }: { teacherId: string; comp
     <div className="evgrid histcards">
       {SERIES.map(s => { const d = delta(s.k); return <div key={s.k}><b>{last(s.k) == null ? '—' : 'M' + num(last(s.k))}</b>
         <small>{s.label} gần nhất{d != null && pts.filter(p => p[s.k] != null).length > 1 ? ` · ${d > 0 ? 'tăng' : d < 0 ? 'giảm' : 'giữ'} ${d ? num(Math.abs(d)) + ' mức' : 'nguyên'} so với năm đầu` : ''}</small></div> })}
-      <div><b>{pts.reduce((a, p) => a + p.hours, 0).toLocaleString('vi-VN')}</b><small>Giờ bồi dưỡng qua {pts.length} năm học</small></div>
+      <div><b>{pts.reduce((a, p) => a + p.hours, 0).toLocaleString('vi-VN')}</b><small>Giờ đào tạo qua {pts.length} năm học</small></div>
     </div>
     <div className="panel progpanel">
       <h4 style={{ marginTop: 0 }}>Mức năng lực qua các năm học{sel ? `: ${sel.name}` : ' (trung bình)'}</h4>
@@ -367,7 +367,7 @@ export function TrainingProgress({ teacherId, comps }: { teacherId: string; comp
       <p className="sub" style={{ marginBottom: 0 }}>Mức đánh giá lấy từ bản đã nộp của từng năm học. Mức đạt qua đào tạo là mức đích của các chương trình đã Đạt và được cấp chứng chỉ, cộng dồn tới năm đó.</p>
     </div>
     <div className="wrap"><table className="libtable">
-      <thead><tr><th>Năm học</th><th>Đợt đào tạo</th><th>Đạt</th><th>Giờ bồi dưỡng</th>{SERIES.map(s => <th key={s.k}>{s.label}</th>)}</tr></thead>
+      <thead><tr><th>Năm học</th><th>Đợt đào tạo</th><th>Đạt</th><th>Giờ đào tạo</th>{SERIES.map(s => <th key={s.k}>{s.label}</th>)}</tr></thead>
       <tbody>{[...pts].reverse().map(p => <tr key={p.year}><td><b>{p.year}</b></td><td>{p.plans}</td><td>{p.passed}</td><td>{p.hours}</td>
         {SERIES.map(s => <td key={s.k}><LevelChip v={p[s.k]} comp={sel} /></td>)}</tr>)}</tbody>
     </table></div>
@@ -430,7 +430,7 @@ function TcSelf({ teacherId, orgId }: TCP) {
     setMsg([submit ? 'Đã nộp bản tự đánh giá.' : 'Đã lưu nháp.', false]); load()
   }
   return <div className="tcbody tlstack">
-    <HeadAction><InfoTip bare>Năm học {year}. Tự đánh giá theo {comps.length} năng lực của nhà giáo STEM (mức như chuẩn nghề nghiệp: Chưa đạt / Đạt / Khá / Tốt), sau đó trường xác nhận hoặc điều chỉnh. Kết quả để tham khảo khi lập kế hoạch bồi dưỡng, không thay cho chứng nhận đào tạo. Minh chứng ở tab Minh chứng do hệ thống tự tổng hợp.</InfoTip>
+    <HeadAction><InfoTip bare>Năm học {year}. Tự đánh giá theo {comps.length} năng lực của nhà giáo STEM (mức như chuẩn nghề nghiệp: Chưa đạt / Đạt / Khá / Tốt), sau đó trường xác nhận hoặc điều chỉnh. Kết quả để tham khảo khi lập kế hoạch đào tạo, không thay cho chứng nhận đào tạo. Minh chứng ở tab Minh chứng do hệ thống tự tổng hợp.</InfoTip>
       {mine.status === 'submitted' ? <span className="pill good">Đã nộp</span> : live && <><button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Nộp</button></>}</HeadAction>
     {round ? <div className={'panel roundbanner' + (!live && mine.status !== 'submitted' ? ' late' : '')}>
       <b>{round.name}</b>
@@ -441,7 +441,7 @@ function TcSelf({ teacherId, orgId }: TCP) {
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role={msg[1] ? 'alert' : 'status'}><b>{msg[0]}</b></p>}
     <section className="panel pdcard tlstack">
       <AssessForm comps={comps} value={mine.levels ?? {}} disabled={locked} onChange={v => setMine({ ...mine, levels: v })} />
-      <label className="field"><span>Tự nhận xét, nhu cầu bồi dưỡng</span>
+      <label className="field"><span>Tự nhận xét, nhu cầu đào tạo</span>
         <textarea rows={3} disabled={locked} value={mine.comment ?? ''} onChange={e => setMine({ ...mine, comment: e.target.value })} /></label>
     </section>
   </div>
@@ -459,7 +459,7 @@ function TcManager({ teacherId }: TCP) {
   if (mgr === undefined) return <p className="sub">Đang tải…</p>
   return <div className="tcbody">{mgr ? <section className="panel pdcard tlstack">
     <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
-    {mgr.comment && <p><b>Nhận xét:</b> {mgr.comment}</p>}{mgr.plan && <p><b>Kế hoạch bồi dưỡng:</b> {mgr.plan}</p>}
+    {mgr.comment && <p><b>Nhận xét:</b> {mgr.comment}</p>}{mgr.plan && <p><b>Kế hoạch đào tạo:</b> {mgr.plan}</p>}
   </section> : <p className="sub">Nhà trường chưa xác nhận năm học {year}.</p>}</div>
 }
 function TcEvidence({ teacherId }: TCP) {
@@ -514,7 +514,7 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
   const of = (id: string, k: 'self' | 'manager') => list.find(x => x.teacher_id === id && x.kind === k)
   function excel() {
     downloadXlsx(`danh-gia-nang-luc-gv-${year}`, [{ key: 'n', label: 'Nhà giáo', width: 26 }, { key: 'o', label: 'Trường', width: 28 }, ...comps.flatMap(c => [{ key: c.key + 's', label: c.name + ' (tự ĐG)', width: 14 }, { key: c.key + 'm', label: c.name + ' (trường)', width: 14 }]),
-      { key: 'cm', label: 'Nhận xét của trường', width: 40 }, { key: 'pl', label: 'Kế hoạch bồi dưỡng', width: 40 }],
+      { key: 'cm', label: 'Nhận xét của trường', width: 40 }, { key: 'pl', label: 'Kế hoạch đào tạo', width: 40 }],
       teachers.filter(t => fit(t)).map(t => { const s = of(t.id, 'self'), m = of(t.id, 'manager'); return [t.full_name, t.organizations?.name ?? '', ...comps.flatMap(c => [s?.levels[c.key] ?? '', m?.status === 'submitted' ? m.levels[c.key] ?? '' : '']), m?.comment ?? '', m?.plan ?? ''] }), 'Năng lực GV')
   }
   const cur = teachers.find(t => t.id === sel)
@@ -661,16 +661,16 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit: canEdit0, rou
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
         <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Trường xác nhận</h3>{!editing && <StChip v={TA_ST(mgr)} />}</div>
         {editing ? <>
-          <p className="sub" style={{ margin: 0 }}>{mgr ? 'Sửa mức từng năng lực, nhận xét và kế hoạch bồi dưỡng. Mỗi lần lưu được ghi vào lịch sử.' : 'Mức ban đầu lấy theo bản tự đánh giá của nhà giáo: giữ nguyên là xác nhận, sửa là điều chỉnh.'}</p>
+          <p className="sub" style={{ margin: 0 }}>{mgr ? 'Sửa mức từng năng lực, nhận xét và kế hoạch đào tạo. Mỗi lần lưu được ghi vào lịch sử.' : 'Mức ban đầu lấy theo bản tự đánh giá của nhà giáo: giữ nguyên là xác nhận, sửa là điều chỉnh.'}</p>
           <AssessForm comps={comps} value={form!.levels ?? {}} onChange={v => setForm({ ...form!, levels: v })} />
           <div className="formgrid">
             <label className="field"><span>Nhận xét</span><textarea rows={3} value={form!.comment ?? ''} onChange={e => setForm({ ...form!, comment: e.target.value })} /></label>
-            <label className="field"><span>Kế hoạch bồi dưỡng</span><textarea rows={3} value={form!.plan ?? ''} onChange={e => setForm({ ...form!, plan: e.target.value })} placeholder="VD: tham gia khoá Thiết kế bài học STEM HK2; dự giờ tiết mẫu…" /></label>
+            <label className="field"><span>Kế hoạch đào tạo</span><textarea rows={3} value={form!.plan ?? ''} onChange={e => setForm({ ...form!, plan: e.target.value })} placeholder="VD: tham gia khoá Thiết kế bài học STEM HK2; dự giờ tiết mẫu…" /></label>
           </div>
           <div className="formactions"><button type="button" onClick={() => { setForm(null); setMsg(null) }}>Huỷ thay đổi</button> <button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Xác nhận</button></div>
         </> : mgr ? <>
           <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
-          <dl className="tpkv"><dt>Nhận xét</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.comment || '—'}</dd><dt>Kế hoạch bồi dưỡng</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.plan || '—'}</dd></dl>
+          <dl className="tpkv"><dt>Nhận xét</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.comment || '—'}</dd><dt>Kế hoạch đào tạo</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.plan || '—'}</dd></dl>
         </> : <p className="sub" style={{ margin: 0 }}>Nhà trường chưa xác nhận.{canEdit ? ' Bấm "Xác nhận" để bắt đầu.' : ''}</p>}
       </section>
       <section className="panel" style={{ display: 'grid', gap: 12, marginTop: 14 }}>
@@ -751,7 +751,7 @@ function TeacherProfile({ t, year, comps, self, mgr }: { t: TRow; year: string; 
       </table></div>
       {mgr?.status === 'submitted' && (mgr.comment || mgr.plan) && <dl className="tpkv" style={{ marginTop: 10 }}>
         {mgr.comment && <><dt>Nhận xét của trường</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.comment}</dd></>}
-        {mgr.plan && <><dt>Kế hoạch bồi dưỡng</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.plan}</dd></>}</dl>}
+        {mgr.plan && <><dt>Kế hoạch đào tạo</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.plan}</dd></>}</dl>}
     </section>
     <section className="panel">
       <h3 style={{ marginTop: 0 }}>Chứng chỉ đào tạo</h3>

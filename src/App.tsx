@@ -327,8 +327,8 @@ const ORG_TAB: Record<string, [string, string, string?]> = {
 }
 /** Cổng Giáo viên (19/12): trang đào tạo cũ nay là tab của Đào tạo của tôi */
 const TEACHER_TAB: Record<string, [string, string, string?]> = {
-  'Lịch đào tạo': ['Đào tạo của tôi', 'Lịch học'], 'Đăng ký đào tạo': ['Đào tạo của tôi', 'Đăng ký'], 'Chứng chỉ đào tạo': ['Đào tạo của tôi', 'Chứng chỉ'],
-  'Bài giảng đào tạo': ['Đào tạo của tôi', 'Khoá học'],
+  'Lịch đào tạo': ['Đào tạo của tôi', 'Lịch đào tạo'], 'Đăng ký đào tạo': ['Đào tạo của tôi', 'Đăng ký'], 'Chứng chỉ đào tạo': ['Đào tạo của tôi', 'Chứng chỉ'],
+  'Bài giảng đào tạo': ['Đào tạo của tôi', 'Khoá đào tạo'],
 }
 /** Cổng Sở (242, chốt 21/12): Sở chỉ theo dõi, không còn mục Tổ chức đào tạo; link cũ về Báo cáo đào tạo › Giám sát */
 const DEPT_TAB: Record<string, [string, string, string?]> = {
@@ -442,7 +442,7 @@ const SCHOOL: PageMap = {
     ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])], ['Chứng chỉ ngoài', (q: any) => <ExternalCertsPage {...q} mode="school" />]]} />,
   'Lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Lịch đào tạo', TrainingCalendarPage]]} />,
   // Học liệu đào tạo của trường (chốt 18/12): một tab Bài học, chỉ xem bài của gói đào tạo trường đang dùng
-  'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Bài học', SchoolTrainingLessons]]} />,
+  'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Nội dung', SchoolTrainingLessons]]} />,
   'Chứng chỉ': TrainingCertificatesPage,
   'Đánh giá kết quả đào tạo': TrainingResultsPage,
   'Năm học & học kỳ': SchoolYears,   // chốt 08/12: gồm cả Ngày nghỉ & lễ của trường
@@ -496,9 +496,9 @@ const TEACHER: PageMap = {
   'Thư viện STEM': (p: any) => <TabbedPages {...p} tabs={[['Theo chương trình', LibraryPrograms], ['Kho học liệu', LibraryBrowse]]} />,
   'Định mức vật tư': MaterialNorms,
   // PH2 · PR D (13/12): một mục "Đào tạo của tôi"; các trang cũ giữ cho liên kết cũ (?dk= mở thẳng Đăng ký đào tạo)
-  // 19/12: 7 tab → 5; Luyện tập, Bài giảng của trường mở bằng nút ở tab Khoá học. Trang cũ (Lịch / Đăng ký / Chứng chỉ / Bài giảng đào tạo) về tab: TEACHER_TAB
-  'Đào tạo của tôi': (p: any) => <FramedTabs {...p} tabs={[['Đợt của tôi', TeacherTrainingMine], ['Khoá học', side(TeacherTrainingLearn, [['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons]])],
-    ['Lịch học', TeacherTrainingSchedule], ['Đăng ký', TeacherTrainingRegister], ['Chứng chỉ', TeacherCertificates],
+  // 19/12: 7 tab → 5; Luyện tập, Bài giảng của trường mở bằng nút ở tab Khoá đào tạo (22/12, trước là Khoá học). Trang cũ (Lịch / Đăng ký / Chứng chỉ / Bài giảng đào tạo) về tab: TEACHER_TAB
+  'Đào tạo của tôi': (p: any) => <FramedTabs {...p} tabs={[['Đợt của tôi', TeacherTrainingMine], ['Khoá đào tạo', side(TeacherTrainingLearn, [['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons]])],
+    ['Lịch đào tạo', TeacherTrainingSchedule], ['Đăng ký', TeacherTrainingRegister], ['Chứng chỉ', TeacherCertificates],
     ['Chứng chỉ ngoài', (q: any) => <ExternalCertsPage {...q} mode="teacher" />]]} />,
   'Lịch đào tạo': TeacherTrainingSchedule,
   'Đăng ký đào tạo': TeacherTrainingRegister,
@@ -618,7 +618,7 @@ const PLATFORM: PageMap = {
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Mô-đun', TrainingModulesPage],
     ['Gói đào tạo', (q: any) => <TrainingPkgPage {...q} noMore />], ['Trường áp dụng', TrainingSchoolsPage]]} />,
   // Như Học liệu PH1 (chốt 18/12): Bài học (danh sách bài, cây Gói › Mô-đun, 5 phần) · Đề kiểm tra · Ngân hàng câu hỏi. Đề luyện cho GV, khuôn học liệu 27/10: bỏ khỏi giao diện
-  'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Bài học', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,
+  'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Nội dung', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,
   // Khoá cũ "Kế hoạch & lịch đào tạo", hiện tên Tổ chức đào tạo. Giảng viên: nút cạnh "+ Lập đợt". Chứng nhận, Mẫu chứng nhận: nút ở tab Đánh giá và kết quả
   'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', side(PH1_TABS.plans, [['Giảng viên', PH1_TABS.trainers]])], ['Lịch đào tạo', PH1_TABS.cal],
     ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]])],

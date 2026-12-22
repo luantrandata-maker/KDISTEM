@@ -1168,7 +1168,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
         <div className="tools"><input placeholder="Tìm nhà giáo, môn…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm nhà giáo" />
           <small className="sub">Đã chọn {chosen.size}{row.quota != null && ` / ${row.quota}`}</small>
           {edit && hinted.length > 0 && <button type="button" disabled={busy} onClick={pickHinted}>Chọn {hinted.length} GV được gợi ý</button>}</div></div>
-      {hint.size > 0 && <p className="sub" style={{ margin: 0 }}>Gợi ý dựa trên đánh giá năng lực: nhà giáo có nhãn <span className="gaptag">thiếu …</span> đang dưới mức Đạt ở năng lực mà đợt này bồi dưỡng.</p>}
+      {hint.size > 0 && <p className="sub" style={{ margin: 0 }}>Gợi ý dựa trên đánh giá năng lực: nhà giáo có nhãn <span className="gaptag">thiếu …</span> đang dưới mức Đạt ở năng lực mà đợt này đào tạo.</p>}
       {!teachers ? <p className="sub">Đang tải…</p> : <div className="reggrid">
         {shown.map(t => <label className="roomrow" key={t.id}><span>{t.full_name}{t.subject && <small className="sub"> · {t.subject}</small>}
           {hint.has(t.id) && <span className="gaptag" title={hint.get(t.id)!.join(', ')}>thiếu {hint.get(t.id)!.join(', ')}</span>}

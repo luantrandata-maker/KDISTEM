@@ -36,7 +36,7 @@ type Gate = { mode: 'self' | 'trainer'; open: boolean; closes_at: string | null 
 type Gates = Record<string, Gate>
 function GateNote({ g }: { g: Gate }) {
   return g.open ? <small className="tlok"><b>Giảng viên đã mở đề</b>{g.closes_at ? `, đóng lúc ${fmtTime(g.closes_at)}` : ''}.</small>
-    : <small className="sub">Bài này do giảng viên mở đề trong hoặc sau buổi học. Chờ giảng viên mở đề rồi vào làm.</small>
+    : <small className="sub">Bài này do giảng viên mở đề trong hoặc sau buổi đào tạo. Chờ giảng viên mở đề rồi vào làm.</small>
 }
 type Metrics = { total: number | null; grade: string; suggest: 'pass' | 'fail'; scores: Record<'att' | 'tests' | 'final' | 'product', number | null>; weights: Record<'att' | 'tests' | 'final' | 'product', number> }
 type Finals = { finals: Final[]; metrics: Metrics; frame: { grades?: { label: string; min: number }[] } }
@@ -73,8 +73,8 @@ export function TeacherTrainingLearn({ teacherId }: TProps) {
   const done = rows.filter(r => r.units > 0 && r.done >= r.units).length
   return <>
     <StatCards items={[
-      { icon: 'book', value: rows.length, label: 'Khoá đang tham gia' }, { icon: 'clock', value: rows.length - done, label: 'Đang học' },
-      { icon: 'check', tone: 'good', value: done, label: 'Đã học xong nội dung' },
+      { icon: 'book', value: rows.length, label: 'Khoá đang tham gia' }, { icon: 'clock', value: rows.length - done, label: 'Đang đào tạo' },
+      { icon: 'check', tone: 'good', value: done, label: 'Đã xong nội dung' },
       { icon: 'upload', tone: rows.some(r => r.need_product && r.product_status !== 'accepted') ? 'warn' : '', value: rows.filter(r => r.need_product && r.product_status !== 'accepted').length, label: 'Sản phẩm cần nộp / sửa' },
     ]} />
     {err && <p className="msg" role="alert">{err}</p>}
@@ -89,7 +89,7 @@ export function TeacherTrainingLearn({ teacherId }: TProps) {
           <small className="sub">{r.done}/{r.units} nội dung · {pct(r.done, r.units)}%</small>
           {r.need_product && <><br /><small>Sản phẩm: {r.product_status ? PRODUCT_ST[r.product_status][0] : 'Chưa nộp'}</small></>}
         </div>
-        <button type="button" className="primary" onClick={() => setOpen(r.plan_id)}>{r.done ? 'Học tiếp' : 'Vào học'}</button>
+        <button type="button" className="primary" onClick={() => setOpen(r.plan_id)}>{r.done ? 'Tiếp tục' : 'Bắt đầu'}</button>
       </div>)}
       {!rows.length && <p className="sub">Bạn chưa được ghi danh vào khoá đào tạo nào. Trường chọn giáo viên tham gia ở mục Kế hoạch đào tạo.</p>}
     </div>
@@ -143,7 +143,7 @@ function CourseView({ planId, onBack }: { planId: string; onBack: () => void }) 
   return <ElView back="Khoá đào tạo của tôi" onBack={onBack} title={c.plan.name}
     sub={[c.plan.code, c.plan.org_name, c.programs.map(p => p.title).join(' · ')].filter(Boolean).join(' · ')}>
     <StatCards items={[
-      { icon: 'book', tone: done === c.units.length && done ? 'good' : '', value: `${done}/${c.units.length}`, label: 'Nội dung đã học', sub: `${pct(done, c.units.length)}%` },
+      { icon: 'book', tone: done === c.units.length && done ? 'good' : '', value: `${done}/${c.units.length}`, label: 'Nội dung đã xong', sub: `${pct(done, c.units.length)}%` },
       { icon: 'calendar', value: c.attendance.total ? `${pct(c.attendance.present, c.attendance.total)}%` : '—', label: 'Chuyên cần', sub: `${c.attendance.present}/${c.attendance.total} buổi · cần ${passAtt}%` },
       { icon: 'clipboard', value: `${c.units.filter(x => x.test && (x.best_score ?? -1) >= x.test.pass).length}/${c.units.filter(x => x.test).length}`, label: 'Bài kiểm tra đạt', sub: 'Theo điểm cao nhất' },
       { icon: 'package', tone: c.product?.status === 'accepted' ? 'good' : c.product?.status === 'returned' ? 'warn' : '', value: !needProduct ? 'Không yêu cầu' : c.product ? PRODUCT_ST[c.product.status][0] : 'Chưa nộp', label: 'Sản phẩm cuối khoá' },
@@ -171,7 +171,7 @@ function CourseView({ planId, onBack }: { planId: string; onBack: () => void }) 
             <small>Điểm cao nhất: <b>{num(f.best)}</b>{f.best != null && f.pass != null && (f.best >= f.pass ? ' · Đạt' : ' · Chưa đạt')}</small>
             {gates[f.program_id]?.mode === 'trainer' && <><br /><GateNote g={gates[f.program_id]} /></>}</div>
           {gates[f.program_id]?.mode === 'trainer' && !gates[f.program_id].open ? null
-            : !f.ready && gates[f.program_id]?.mode !== 'trainer' ? <small className="sub">Học xong tất cả nội dung của chương trình để làm đề cuối khoá.</small>
+            : !f.ready && gates[f.program_id]?.mode !== 'trainer' ? <small className="sub">Hoàn thành tất cả nội dung của chương trình để làm đề cuối khoá.</small>
             : f.attempts && f.used >= f.attempts && !f.open ? <small className="sub">Đã hết lượt làm bài.</small>
             : <button type="button" className="primary" onClick={() => setFinalRun(f)}>{f.open ? 'Làm tiếp' : f.used ? 'Làm lại' : 'Làm bài'}</button>}
         </section>)}
@@ -237,7 +237,7 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
   const now = Date.now()
   return <section className="panel pdcard tlstack">
     <div className="bar flat"><div><small className="sub">{u.subject} · Nội dung {u.ord}</small><h3>{u.title}</h3></div>
-      {u.done ? <span className="pill active">Đã hoàn thành</span> : <span className="pill maintenance">Đang học</span>}</div>
+      {u.done ? <span className="pill active">Đã hoàn thành</span> : <span className="pill maintenance">Đang đào tạo</span>}</div>
     {(body.goal || body.text || body.reqs?.length) && <dl className="tpkv">
       {body.goal && <><dt>Mục tiêu</dt><dd className="prewrap">{body.goal}</dd></>}
       {body.text && <><dt>Nội dung</dt><dd className="prewrap">{body.text}</dd></>}
@@ -256,7 +256,7 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
       </li>)}</ul>
     </div>}
 
-    {!!u.sessions.length && <div><b>Buổi học / lớp học ảo</b>
+    {!!u.sessions.length && <div><b>Buổi đào tạo / lớp trực tuyến</b>
       <ul className="tlitems">{u.sessions.map(s => {
         const live = now >= new Date(s.starts_at).getTime() - OPEN_MS && now <= new Date(s.ends_at).getTime() + OPEN_MS && !s.closed
         return <li key={s.id}>
@@ -290,7 +290,7 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
         : u.test.attempts && u.test.used >= u.test.attempts && !u.test.open ? <small className="sub">Đã hết lượt làm bài.</small>
         : <button type="button" className="primary" onClick={onTest}>{u.test.open ? 'Làm tiếp' : u.test.used ? 'Làm lại' : 'Làm bài'}</button>}
     </div>}
-    {!items.length && !u.test && !u.sessions.length && !body.text && <p className="sub">Nội dung này học ở buổi đào tạo, không có phần học trực tuyến.</p>}
+    {!items.length && !u.test && !u.sessions.length && !body.text && <p className="sub">Nội dung này học ở buổi đào tạo, không có phần trực tuyến.</p>}
   </section>
 }
 
@@ -388,7 +388,7 @@ function ProductPanel({ planId, p, allDone, onChange }: { planId: string; p: Pro
   }
   return <section className="panel pdcard tlstack">
     <div className="bar flat"><b>Sản phẩm cuối khoá</b>{p && <span className={`pill ${PRODUCT_ST[p.status][1]}`}>{PRODUCT_ST[p.status][0]}</span>}</div>
-    {!allDone && !p && <small className="sub">Nên nộp sau khi học xong các nội dung. Bạn vẫn nộp trước được.</small>}
+    {!allDone && !p && <small className="sub">Nên nộp sau khi hoàn thành các nội dung. Bạn vẫn nộp trước được.</small>}
     {p?.feedback && <p><small className="sub">Nhận xét của đơn vị tổ chức:</small><br />{p.feedback}</p>}
     {p && !edit && <dl className="tpkv">
       <dt>Link</dt><dd>{p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.url}</a> : '—'}</dd>
@@ -426,8 +426,8 @@ export function TeacherTrainingPractice({ teacherId }: TProps) {
     {err && <p className="msg" role="alert">{err}</p>}
     <DataTable<PExam> fit id="gv-luyentap" rows={rows} rowKey={x => x.id} noun="đề"
       onRow={x => { if (!(x.attempts && x.attempts - x.used <= 0 && !x.open)) setRun(x) }}
-      right={<InfoTip bare>Đề tự luyện của các chương trình đào tạo bạn đang học. Điểm luyện tập không tính vào kết quả đào tạo. Bấm một dòng để làm đề.</InfoTip>}
-      empty="Chưa có đề luyện nào cho các chương trình bạn đang học."
+      right={<InfoTip bare>Đề tự luyện của các chương trình đào tạo bạn đang tham gia. Điểm luyện tập không tính vào kết quả đào tạo. Bấm một dòng để làm đề.</InfoTip>}
+      empty="Chưa có đề luyện nào cho các chương trình bạn đang tham gia."
       cols={[
         { key: 't', label: 'Đề luyện', fixed: true, text: x => x.title, cell: x => <b title={x.note ?? undefined}>{x.title}</b> },
         { key: 's', label: 'Môn', text: x => x.subject + (x.grade ? ` · khối ${x.grade}` : ''), cell: x => x.subject + (x.grade ? ` · khối ${x.grade}` : '') },

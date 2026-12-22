@@ -225,7 +225,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     due: vn(soon[0].ends), tone: 'warn', act: 'Xem', go: open('plans'), rank: 2 })
   if (tNeed) tasks.push({ key: 'nd', kind: 'Đạt chuẩn', title: `Lập đợt cho ${tNeed} giáo viên chưa đạt chuẩn`, sub: 'Giáo viên đang dạy STEM chưa đào tạo, chưa đạt hoặc chứng nhận hết hạn',
     due: `Năm học ${year.replace('-', '–')}`, tone: 'warn', act: 'Lập đợt', go: open('ready'), rank: 1 })
-  if (lib && lib.lessons > lib.pub) tasks.push({ key: 'lib', kind: 'Học liệu', title: `Ban hành ${lib.lessons - lib.pub} bài học của gói đang dùng`, sub: `${lib.pub}/${lib.lessons} bài đã ban hành`,
+  if (lib && lib.lessons > lib.pub) tasks.push({ key: 'lib', kind: 'Học liệu', title: `Ban hành ${lib.lessons - lib.pub} nội dung của gói đang dùng`, sub: `${lib.pub}/${lib.lessons} nội dung đã ban hành`,
     due: '—', tone: '', act: 'Mở', go: open('lib'), rank: 3 })
   if (lib && lib.codes > lib.mapped) tasks.push({ key: 'cd', kind: 'Năng lực', title: `Ghép ${lib.codes - lib.mapped} tiêu chí vào năng lực`, sub: 'Đánh giá năng lực nhà giáo › Khung năng lực › Tiêu chí',
     due: '—', tone: '', act: 'Mở', go: () => go?.('Danh mục năng lực'), rank: 4 })
@@ -309,9 +309,9 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
           : <p className="sub">Không có đợt nào trong năm học này.</p>}
       </DashCard>
     </div>
-    {kdi && lib && <DashCard title="Tình hình học liệu đào tạo" info="Học liệu của các gói đào tạo đang dùng: bài học đã ban hành; tiêu chí năng lực đã ghép vào khung năng lực nhà giáo. Bấm để mở chỗ xử lý.">
+    {kdi && lib && <DashCard title="Tình hình học liệu đào tạo" info="Học liệu của các gói đào tạo đang dùng: nội dung đã ban hành; tiêu chí năng lực đã ghép vào khung năng lực nhà giáo. Bấm để mở chỗ xử lý.">
       <BarRows max={1} rows={[
-        { key: 'les', label: 'Bài học đã ban hành', onClick: open('lib'), parts: bar(lib.pub, lib.lessons), right: `${lib.pub}/${lib.lessons} bài`, note: `${lib.mods} mô-đun` },
+        { key: 'les', label: 'Nội dung đã ban hành', onClick: open('lib'), parts: bar(lib.pub, lib.lessons), right: `${lib.pub}/${lib.lessons} nội dung`, note: `${lib.mods} mô-đun` },
         { key: 'cd', label: 'Tiêu chí đã ghép năng lực', onClick: () => go?.('Chương trình đào tạo'), parts: bar(lib.mapped, lib.codes), right: `${lib.mapped}/${lib.codes} tiêu chí` },
       ]} />
     </DashCard>}

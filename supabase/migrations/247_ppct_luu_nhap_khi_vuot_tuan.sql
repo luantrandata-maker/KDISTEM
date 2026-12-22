@@ -1,4 +1,4 @@
--- 246 · Phân phối của trường: cho lưu nháp khi còn chủ đề vượt số tuần học (chốt 22/12/2026)
+-- 247 (trước đặt số 246, trùng số với 246_ph2_so_lop_toi_da đã chạy trên Supabase) · Phân phối của trường: cho lưu nháp khi còn chủ đề vượt số tuần học (chốt 22/12/2026)
 -- Trước đây ppct_org_write báo lỗi ngay khi lưu, người soạn mất phần đang làm.
 -- Nay: lưu được bản nháp. Chỉ chặn khi bản chuyển sang Chờ duyệt (pending) hoặc Đã ban hành (approved)
 -- (Gửi duyệt, Duyệt & ban hành, Ban hành thẳng khi tắt duyệt), bằng trigger trên ppct_org_plans.

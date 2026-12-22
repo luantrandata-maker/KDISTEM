@@ -160,7 +160,9 @@ const TrainingMonitorHub = lazy(() => import('./pages/training/Monitor').then(m 
 const TrainingReportPage = lazy(() => import('./pages/training/Report').then(m => ({ default: m.TrainingReportPage })))
 const SchoolTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} profile />
 const AllTeacherProfiles = (p: any) => <SchoolTeacherAssessments {...p} orgId={null} profile readOnly />
-const SchoolCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', SchoolTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
+const SchoolCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', SchoolTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage],
+  // 22/12: Chứng chỉ (chứng nhận KDI + chứng chỉ ngoài) chuyển từ Tổ chức đào tạo về đây
+  ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="school" />]]} />
 const AuthorityCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', AllTeacherProfiles], ['Đợt đánh giá', AssessmentRoundsPage], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
 // Quản trị hệ thống thao tác như người dùng (26/10): màn bọc AllOrgs hiện dữ liệu tất cả đơn vị trong một danh sách, sửa thẳng;
 // thêm mới thì chọn đơn vị ngay trong form
@@ -190,7 +192,7 @@ function WithSide({ main: Main, side, menu, ...p }: { main: ComponentType<any>; 
 const side = (main: ComponentType<any>, s: [string, ComponentType<any>, 'self'?][], menu?: boolean) => (p: any) => <WithSide {...p} main={main} side={s} menu={menu} />
 const SchoolTrainingMonitor = (p: any) => <TrainingMonitorHub {...p} work />
 const PlatformCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ năng lực', PH1_TABS.profiles],
-  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage]]} />
+  ['Đợt đánh giá', PH1_TABS.rounds], ['Khoảng thiếu hụt', CompetencyGapsPage], ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="kdi" />]]} />
 const PlatformSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.PlatformSupport })))
 // Đợt 2 (025): triển khai khách hàng, danh mục gói, đơn đặt gói, thông báo hàng loạt, tích hợp
 const PlatformRollout = lazy(() => import('./pages/platform/Rollout').then(m => ({ default: m.PlatformRollout })))
@@ -317,7 +319,7 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
   // 22/12: trang cũ về chứng nhận / kết quả thành tab, để bỏ khỏi LEGACY_PAGES
-  'Chứng chỉ': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
+  'Chứng chỉ ngoài': ['Đánh giá năng lực nhà giáo', 'Chứng chỉ'], 'Chứng chỉ': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   // 22/12: Khung năng lực nhà giáo chuyển sang Chương trình đào tạo (KDI soạn gói cạnh khung)
   'Danh mục năng lực': ['Chương trình đào tạo', 'Khung năng lực', 'Tiêu chí'], 'Khung năng lực nhà giáo': ['Chương trình đào tạo', 'Khung năng lực'],
 }
@@ -443,7 +445,7 @@ const SCHOOL: PageMap = {
   'Chương trình đào tạo': (p: any) => <FramedTabs {...p} view="school" tabs={[['Gói đào tạo', TrainingPkgPage], ['Trường áp dụng', TrainingSchoolsPage]]} />,
   // Tổ chức đào tạo (chốt 18/12, khoá cũ "Kế hoạch đào tạo"): Đợt · Lịch · Giáo viên tham gia · Đánh giá và kết quả (Chứng nhận mở bằng nút); bỏ Lớp học ảo (buổi trực tuyến có ở Lịch)
   'Kế hoạch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', SchoolTrainingPlans], ['Lịch đào tạo', TrainingCalendarPage], ['Giáo viên tham gia', SchoolParticipantsPage],
-    ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])], ['Chứng chỉ ngoài', (q: any) => <ExternalCertsPage {...q} mode="school" />]]} />,
+    ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage]])]]} />,
   'Lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Lịch đào tạo', TrainingCalendarPage]]} />,
   // Học liệu đào tạo của trường (chốt 18/12): một tab Bài học, chỉ xem bài của gói đào tạo trường đang dùng
   'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Nội dung', SchoolTrainingLessons]]} />,
@@ -502,8 +504,9 @@ const TEACHER: PageMap = {
   // PH2 · PR D (13/12): một mục "Đào tạo của tôi"; các trang cũ giữ cho liên kết cũ (?dk= mở thẳng Đăng ký đào tạo)
   // 19/12: 7 tab → 5; Luyện tập, Bài giảng của trường mở bằng nút ở tab Khoá đào tạo (22/12, trước là Khoá học). Trang cũ (Lịch / Đăng ký / Chứng chỉ / Bài giảng đào tạo) về tab: TEACHER_TAB
   'Đào tạo của tôi': (p: any) => <FramedTabs {...p} tabs={[['Đợt của tôi', TeacherTrainingMine], ['Khoá đào tạo', side(TeacherTrainingLearn, [['Luyện tập', TeacherTrainingPractice], ['Bài giảng của trường', TeacherTrainingLessons]])],
-    ['Lịch đào tạo', TeacherTrainingSchedule], ['Đăng ký', TeacherTrainingRegister], ['Chứng chỉ', TeacherCertificates],
-    ['Chứng chỉ ngoài', (q: any) => <ExternalCertsPage {...q} mode="teacher" />]]} />,
+    ['Lịch đào tạo', TeacherTrainingSchedule], ['Đăng ký', TeacherTrainingRegister],
+    // 22/12: một tab Chứng chỉ gộp chứng nhận KDI + chứng chỉ ngoài
+    ['Chứng chỉ', (q: any) => <ExternalCertsPage {...q} mode="teacher" />]]} />,
   'Lịch đào tạo': TeacherTrainingSchedule,
   'Đăng ký đào tạo': TeacherTrainingRegister,
   'Chứng chỉ đào tạo': TeacherCertificates,
@@ -625,8 +628,7 @@ const PLATFORM: PageMap = {
   'Học liệu đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Nội dung', TrainingKhoPage], ['Đề kiểm tra', TrainingExamList], ['Ngân hàng câu hỏi', QuestionBank]]} />,
   // Khoá cũ "Kế hoạch & lịch đào tạo", hiện tên Tổ chức đào tạo. Giảng viên: nút cạnh "+ Lập đợt". Chứng nhận, Mẫu chứng nhận: nút ở tab Đánh giá và kết quả
   'Kế hoạch & lịch đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Đợt đào tạo', side(PH1_TABS.plans, [['Giảng viên', PH1_TABS.trainers]])], ['Lịch đào tạo', PH1_TABS.cal],
-    ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]])],
-    ['Chứng chỉ ngoài', (q: any) => <ExternalCertsPage {...q} mode="kdi" />]]} />,
+    ['Giáo viên tham gia', TrainingParticipantsPage], ['Đánh giá và kết quả', side(TrainingResultsPage, [['Chứng nhận', TrainingCertificatesPage], ['Mẫu chứng nhận', CertTemplatesPage]])]]} />,
   // Giám sát (trùng Tổng hợp + Giáo viên tham gia) và Dự tính GV (137, chương trình giáo dục kiểu cũ): bỏ khỏi giao diện 18/12
   'Tổng quan đào tạo': ph2Overview('kdi'),
   'Báo cáo đào tạo': (p: any) => <FramedTabs {...p} tabs={[['Tổng hợp', allOrgs(TrainingReportPage)], ['Đáp ứng chương trình', PlatformReadiness], ['Kết quả bài kiểm tra', TrainingExamStats], ['Theo năng lực', TrainingCompetencyReport]]} />,

@@ -227,7 +227,7 @@ export function SessCal({ rows, label, planName, onOpen, hol, info, status }: { 
   // Thứ tự: giờ · trạng thái › kế hoạch › chương trình › nội dung › hình thức, đơn vị, điểm danh
   const plan = (s: Sess) => planName(s.plan_id)
   const tip = (s: Sess) => { const st = sessSt(s, now), hn = holD(new Date(s.starts_at)), p = prog(s), u = conts(s)
-    return [`${hm(s.starts_at)}–${hm(s.ends_at)} · ${ST[st][0]}`, 'Kế hoạch: ' + plan(s), p && 'Chương trình: ' + p, 'Nội dung: ' + (u.length ? u.join('; ') : s.title),
+    return [`${hm(s.starts_at)}–${hm(s.ends_at)} · ${ST[st][0]}`, 'Đợt: ' + plan(s), p && 'Chương trình: ' + p, 'Nội dung: ' + (u.length ? u.join('; ') : s.title),
       label(s), hn && '⚠ Ngày nghỉ: ' + hn].filter(Boolean).join('\n') }
   const sub2 = (s: Sess) => [plan(s), prog(s)].filter(Boolean).join(' › ')
   const popRef = useRef<HTMLDivElement>(null)
@@ -277,7 +277,7 @@ export function SessCal({ rows, label, planName, onOpen, hol, info, status }: { 
     <ul>{on(d).map(s => { const st = sessSt(s, now), p = prog(s), u = conts(s)
       return <li key={s.id}><button type="button" className={'tpcalpopev ' + TONE[st]} title={tip(s)} onClick={() => { setPick(null); onOpen(s.id) }}>
         <b>{hm(s.starts_at)}–{hm(s.ends_at)} · {s.title}</b>
-        <small><span className="sub">Kế hoạch:</span> {plan(s)}</small>
+        <small><span className="sub">Đợt:</span> {plan(s)}</small>
         {p && <small className="tpcalprog"><span className="sub">Chương trình:</span> {p}</small>}
         {u.length > 0 && <small><span className="sub">Nội dung:</span> {u.join('; ')}</small>}
         <small>{[ST[st][0], label(s)].filter(Boolean).join(' · ')}</small></button></li> })}</ul>
@@ -374,11 +374,11 @@ function AutoSchedule({ plans, initial, onBack, onDone }: { plans: Plan[]; initi
   }
   const p = plans.find(x => x.id === plan)
   const onHol = preview.filter(x => hol.holName(dayKey(x.day)))
-  return <ElView back="Lịch đào tạo" onBack={onBack} title="Xếp lịch từ kế hoạch" sub="Mỗi nội dung đào tạo thành một buổi, theo thứ tự chương trình › môn › nội dung. Nội dung đã có buổi thì bỏ qua."
+  return <ElView back="Lịch đào tạo" onBack={onBack} title="Xếp lịch từ đợt" sub="Mỗi nội dung đào tạo thành một buổi, theo thứ tự chương trình › môn › nội dung. Nội dung đã có buổi thì bỏ qua."
     actions={<button type="button" className="primary" disabled={busy || !todo.length || !start} onClick={go}>Xếp {todo.length || ''} buổi</button>}>
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
       <div className="formgrid">
-        <label className="field" style={{ gridColumn: '1/-1' }}><span>Kế hoạch đào tạo</span><select value={plan} onChange={e => setPlan(e.target.value)}>
+        <label className="field" style={{ gridColumn: '1/-1' }}><span>Đợt đào tạo</span><select value={plan} onChange={e => setPlan(e.target.value)}>
           {plans.filter(x => x.pub_status === 'published').map(x => <option key={x.id} value={x.id}>{x.plan_code} · {x.name}</option>)}</select></label>
         <label className="field"><span>Ngày bắt đầu</span><input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
         <label className="field"><span>Giờ bắt đầu mỗi ngày</span><input type="time" value={time} onChange={e => setTime(e.target.value)} /></label>
@@ -391,7 +391,7 @@ function AutoSchedule({ plans, initial, onBack, onDone }: { plans: Plan[]; initi
       {onHol.length > 0 && <p className="warnline" style={{ margin: 0 }}>⚠ {onHol.length} buổi rơi vào ngày nghỉ: {[...new Set(onHol.map(x => `${x.day.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} (${hol.holName(dayKey(x.day))})`))].join('; ')}. Đổi ngày bắt đầu hoặc sửa ngày từng buổi sau khi xếp.</p>}
       <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Xem trước</h3><small className="sub">{p?.plan_code} · {todo.length} buổi mới · {done.size} nội dung đã có buổi</small></div>
       {!units ? <p className="sub">Đang tải…</p> : <DataTable id="sched-preview" simple noTools fitCols className="ttwrap" rows={preview} rowKey={x => x.u.id}
-        empty={units.length ? 'Tất cả nội dung đã có buổi.' : 'Kế hoạch chưa có nội dung đào tạo (kế hoạch cũ hoặc chưa chọn chương trình). Dùng "Thêm buổi".'}
+        empty={units.length ? 'Tất cả nội dung đã có buổi.' : 'Đợt chưa có nội dung đào tạo (đợt cũ hoặc chưa chọn chương trình). Dùng "Thêm buổi".'}
         cols={[
           { key: 'k', label: '#', num: true, text: x => String(preview.indexOf(x) + 1), cell: x => preview.indexOf(x) + 1 },
           { key: 'u', label: 'Nội dung đào tạo', fixed: true, text: x => x.u.title, cell: x => <>{x.u.title} <small className="sub">· {num(Number(x.u.hours))} giờ</small></> },
@@ -411,7 +411,7 @@ const fromSess = (s: Sess): Info => ({ plan_id: s.plan_id, unit_ids: unitsOf(s),
 const toRow = (f: Info) => ({ plan_id: f.plan_id, unit_ids: f.unit_ids, title: f.title.trim(), starts_at: new Date(f.starts_at).toISOString(), ends_at: new Date(f.ends_at).toISOString(),
   mode: f.mode, location: f.location.trim() || null, meeting_url: f.meeting_url.trim() || null, trainer_ids: f.trainer_ids, trainer: f.trainer_ids.length ? null : f.trainer.trim() || null, assistant_ids: f.assistant_ids, note: f.note.trim() || null, recording_url: f.recording_url.trim() || null,
   checkin_before: f.checkin_before, checkin_after: f.checkin_after })
-const badInfo = (f: Info) => !f.plan_id || !f.title.trim() || !f.starts_at || !f.ends_at ? 'Nhập kế hoạch, tên buổi, giờ bắt đầu và kết thúc.'
+const badInfo = (f: Info) => !f.plan_id || !f.title.trim() || !f.starts_at || !f.ends_at ? 'Nhập đợt, tên buổi, giờ bắt đầu và kết thúc.'
   : f.ends_at <= f.starts_at ? 'Giờ kết thúc phải sau giờ bắt đầu.' : f.meeting_url.trim() && !/^https?:\/\//i.test(f.meeting_url.trim()) ? 'Link họp phải bắt đầu bằng http:// hoặc https://'
   : f.recording_url.trim() && !/^https?:\/\//i.test(f.recording_url.trim()) ? 'Link bản ghi phải bắt đầu bằng http:// hoặc https://' : ''
 
@@ -422,11 +422,11 @@ function InfoFields({ f, set, plans, lockPlan }: { f: Info; set: (f: Info) => vo
   const hol = useHolidays(orgOf)
   const hn = f.starts_at ? hol.holName(f.starts_at.slice(0, 10)) : ''
   return <div className="formgrid">
-    <label className="field" style={{ gridColumn: '1/-1' }}><span>Kế hoạch đào tạo *</span><select value={f.plan_id} disabled={lockPlan} onChange={e => set({ ...f, plan_id: e.target.value, unit_ids: [] })}>
-      <option value="">— Chọn kế hoạch —</option>{plans.filter(p => p.pub_status === 'published' || p.id === f.plan_id).map(p => <option key={p.id} value={p.id}>{p.plan_code} · {p.name}</option>)}</select></label>
+    <label className="field" style={{ gridColumn: '1/-1' }}><span>Đợt đào tạo *</span><select value={f.plan_id} disabled={lockPlan} onChange={e => set({ ...f, plan_id: e.target.value, unit_ids: [] })}>
+      <option value="">— Chọn đợt —</option>{plans.filter(p => p.pub_status === 'published' || p.id === f.plan_id).map(p => <option key={p.id} value={p.id}>{p.plan_code} · {p.name}</option>)}</select></label>
     <div className="field" style={{ gridColumn: '1/-1' }}><span>Nội dung đào tạo của buổi (chọn được nhiều nội dung, điểm danh chung một lần)</span>
-      <MultiSelect value={f.unit_ids} ariaLabel="Nội dung đào tạo của buổi" placeholder={f.plan_id ? 'Chọn nội dung…' : 'Chọn kế hoạch trước'} disabled={!f.plan_id}
-        empty="Kế hoạch chưa có nội dung đào tạo" options={units.map(u => ({ value: u.id, label: `${u.title} (${num(Number(u.hours))} giờ)` }))}
+      <MultiSelect value={f.unit_ids} ariaLabel="Nội dung đào tạo của buổi" placeholder={f.plan_id ? 'Chọn nội dung…' : 'Chọn đợt trước'} disabled={!f.plan_id}
+        empty="Đợt chưa có nội dung đào tạo" options={units.map(u => ({ value: u.id, label: `${u.title} (${num(Number(u.hours))} giờ)` }))}
         onChange={ids => {
           const pick = units.filter(u => ids.includes(u.id)), first = pick[0]
           const auto = (xs: string[]) => units.filter(u => xs.includes(u.id)).map(u => u.title).join('; ').slice(0, 200)
@@ -440,10 +440,10 @@ function InfoFields({ f, set, plans, lockPlan }: { f: Info; set: (f: Info) => vo
     <label className="field"><span>Hình thức</span><select value={f.mode} onChange={e => set({ ...f, mode: e.target.value as Mode })}><option value="offline">Trực tiếp</option><option value="online">Trực tuyến</option></select></label>
     {hn && <p className="warnline" style={{ gridColumn: '1/-1', margin: 0 }}>⚠ Ngày học rơi vào ngày nghỉ: {hn}. Kiểm tra lại ngày nếu không cố ý xếp buổi vào ngày này.</p>}
     <div className="field" style={{ gridColumn: '1/-1' }}><span>Giảng viên (chọn được nhiều người)</span>
-      {orgOf ? <TrainerPick orgId={orgOf} value={f.trainer_ids} onChange={ids => set({ ...f, trainer_ids: ids, trainer: '' })} /> : <small className="sub">Chọn kế hoạch trước.</small>}
+      {orgOf ? <TrainerPick orgId={orgOf} value={f.trainer_ids} onChange={ids => set({ ...f, trainer_ids: ids, trainer: '' })} /> : <small className="sub">Chọn đợt trước.</small>}
       {!f.trainer_ids.length && f.trainer && <small className="sub">Đang ghi tay: {f.trainer}</small>}</div>
     <div className="field" style={{ gridColumn: '1/-1' }}><span>Trợ giảng</span>
-      {orgOf ? <TrainerPick orgId={orgOf} value={f.assistant_ids} ariaLabel="Trợ giảng" placeholder="Chọn trợ giảng…" onChange={ids => set({ ...f, assistant_ids: ids })} /> : <small className="sub">Chọn kế hoạch trước.</small>}</div>
+      {orgOf ? <TrainerPick orgId={orgOf} value={f.assistant_ids} ariaLabel="Trợ giảng" placeholder="Chọn trợ giảng…" onChange={ids => set({ ...f, assistant_ids: ids })} /> : <small className="sub">Chọn đợt trước.</small>}</div>
     <div className="field" style={{ gridColumn: '1/-1' }}><span>Khung giờ điểm danh</span>
       <div className="tools" style={{ flexWrap: 'wrap' }}>
         <select aria-label="Mở điểm danh" value={f.checkin_before} onChange={e => set({ ...f, checkin_before: Number(e.target.value) })}>
@@ -473,7 +473,7 @@ function SessionForm({ orgId, plans, initial, onBack, onDone }: { orgId: string;
     if (error) return setErr(errText(error.message))
     onDone((data as { id: string }).id)
   }
-  return <ElView back="Lịch đào tạo" onBack={onBack} title="Thêm buổi đào tạo" sub="Nhà giáo đã ghi danh vào kế hoạch tự có tên trong danh sách điểm danh của buổi."
+  return <ElView back="Lịch đào tạo" onBack={onBack} title="Thêm buổi đào tạo" sub="Nhà giáo đã ghi danh vào đợt tự có tên trong danh sách điểm danh của buổi."
     actions={<button type="button" className="primary" disabled={busy} onClick={save}>Lưu buổi</button>}>
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
       <InfoFields f={f} set={setF} plans={plans} />
@@ -513,7 +513,7 @@ function SessionContent({ unitId, can, onOpen, label = 'Nội dung đào tạo' 
         <dl className="tpkv">
           <dt>Chương trình</dt><dd>{d.prog ? <><b>{[d.prog.code, d.prog.title].filter(Boolean).join(' · ')}</b> <small className="sub">v{d.prog.version_no}{d.prog.builder ? ` · XD: ${d.prog.builder}` : ''}</small></> : '—'}</dd>
           <dt>Nội dung</dt><dd>{d.subj ? `${d.subj} › ` : ''}<b>{d.u.title}</b></dd>
-          <dt>Thời lượng</dt><dd>{String(Number(d.u.hours)).replace('.', ',')} giờ{d.u.mode ? ` · ${MODE[d.u.mode]}` : ''}{d.u.has_test ? ' · có bài test' : ''}</dd>
+          <dt>Thời lượng</dt><dd>{String(Number(d.u.hours)).replace('.', ',')} giờ{d.u.mode ? ` · ${MODE[d.u.mode]}` : ''}{d.u.has_test ? ' · có bài kiểm tra' : ''}</dd>
         </dl>
         <div className="tools" style={{ flexWrap: 'wrap' }}>
           <button type="button" onClick={() => onOpen({ detail: d.u, crumb: [d.prog?.title, d.subj].filter(Boolean).join(' › ') })}>
@@ -618,7 +618,7 @@ export function SessionDetail({ id, plan, can, onBack, onMsg }: { id: string; pl
           <InfoFields f={f} set={setF} plans={plans} lockPlan />
           <div className="formactions"><button type="button" className="primary" onClick={saveInfo}>Lưu</button> <button type="button" onClick={() => { setF(fromSess(s)); setEdit(false) }}>Huỷ</button></div>
         </> : <dl className="tpkv">
-          <dt>Kế hoạch</dt><dd>{plan ? `${plan.plan_code} · ${plan.name}` : '—'}</dd>
+          <dt>Đợt</dt><dd>{plan ? `${plan.plan_code} · ${plan.name}` : '—'}</dd>
           <dt>Thời gian</dt><dd>{dd(s.starts_at)}, {hm(s.starts_at)}–{hm(s.ends_at)}</dd>
           <dt>Điểm danh</dt><dd>Mở {ckWindow(s.checkin_before, s.checkin_after)}</dd>
           <dt>{s.mode === 'online' ? 'Link họp' : 'Địa điểm'}</dt><dd>{s.mode === 'online' ? (s.meeting_url ? <a href={s.meeting_url} target="_blank" rel="noreferrer">Mở phòng họp ↗</a> : <span className="warnline">Chưa có link họp</span>) : s.location || '—'}</dd>
@@ -643,7 +643,7 @@ export function SessionDetail({ id, plan, can, onBack, onMsg }: { id: string; pl
       <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Điểm danh</h3>
         <small className="sub">{rows.length} nhà giáo · {present} có mặt · {absent} vắng{pend ? ` · ${pend} xin vắng chờ duyệt` : ''}{closed ? ' · đã chốt' : ''}</small></div>
       <DataTable id="sess-att" simple noTools fitCols className="ttwrap" rows={sorted} rowKey={a => a.teacher_id}
-        empty="Chưa có nhà giáo. Nhà giáo được trường chọn trong kế hoạch sẽ tự có tên ở đây." cols={[
+        empty="Chưa có nhà giáo. Nhà giáo được trường chọn trong đợt sẽ tự có tên ở đây." cols={[
         { key: 'n', label: 'Nhà giáo', fixed: true, text: a => a.teachers?.full_name ?? '', cell: a => <><b>{a.teachers?.full_name ?? '—'}</b>{a.teachers?.subject && <small className="sub"> · {a.teachers.subject}</small>}</> },
         { key: 'o', label: 'Trường', text: a => a.teachers?.organizations?.name ?? '', cell: a => a.teachers?.organizations?.name ?? '—' },
         { key: 'p', label: 'Điểm danh', text: a => a.present == null ? 'Chưa ghi' : a.present ? 'Có mặt' : 'Vắng', cell: a => <>

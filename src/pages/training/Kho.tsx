@@ -35,7 +35,7 @@ const errText = (m: string) => /42501|permission|quyền/i.test(m) ? 'Bạn khô
 
 // 5 phần của bài (bài test tính là có khi đã chọn câu hỏi / có link)
 const PARTS: { key: ListKey | 'test'; label: string }[] = [
-  { key: 'lectures', label: 'Bài giảng' }, { key: 'docs', label: 'Tài liệu' }, { key: 'mats', label: 'Vật tư' }, { key: 'acts', label: 'Hoạt động' }, { key: 'test', label: 'Bài test' }]
+  { key: 'lectures', label: 'Bài giảng' }, { key: 'docs', label: 'Tài liệu' }, { key: 'mats', label: 'Vật tư' }, { key: 'acts', label: 'Hoạt động' }, { key: 'test', label: 'Bài kiểm tra' }]
 const partN = (d: Detail | null | undefined, k: ListKey | 'test') => k === 'test' ? (d?.test?.kind === 'link' ? (d.test.url ? 1 : 0) : d?.test?.qids?.length ? 1 : 0) : d?.[k]?.length ?? 0
 const partsHave = (d: Detail | null | undefined) => PARTS.filter(p => partN(d, p.key) > 0).length
 
@@ -421,7 +421,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
             {!parts.length && <p className="tcempty">Bài chưa có học liệu.</p>}
             {parts.map((p, i) => <section key={p.key} className="tcsec" ref={el => { refs.current[p.key] = el }}>
               <div className="tcsech"><span className="tcno">{i + 1}</span><h3>{p.label}</h3>
-                <small className={partN(d, p.key) ? 'sub' : 'tcnone'}>{p.key === 'test' ? (view.has_test ? (partN(d, 'test') ? (d.test?.kind === 'link' ? 'Làm qua link' : `${d.test?.qids?.length ?? 0} câu`) : 'Chưa có đề') : 'Bài không có test')
+                <small className={partN(d, p.key) ? 'sub' : 'tcnone'}>{p.key === 'test' ? (view.has_test ? (partN(d, 'test') ? (d.test?.kind === 'link' ? 'Làm qua link' : `${d.test?.qids?.length ?? 0} câu`) : 'Chưa có đề') : 'Bài không có bài kiểm tra')
                   : partN(d, p.key) ? `${partN(d, p.key)} mục` : 'Chưa có'}</small></div>
               {p.key === 'test' ? (view.has_test || d.test?.qids?.length || d.test?.url
                 ? <TestEditor topic={view.title} t={d.test ?? {}} edit={!!ed} passScore={null} hasTest={view.has_test} onChange={t => setD({ ...d, test: t })} />

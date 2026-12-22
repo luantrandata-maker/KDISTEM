@@ -22,8 +22,8 @@ export function ExamModePick({ value, edit, onChange }: { value?: 'self' | 'trai
     <div className="distpills" role="radiogroup" aria-label="Ai mở đề" style={{ margin: 0 }}>
       {([['self', 'Học viên tự làm khi học xong'], ['trainer', 'Giảng viên mở đề']] as ['self' | 'trainer', string][]).map(([k, l]) =>
         <button key={k} type="button" role="radio" aria-checked={v === k} className={v === k ? 'on' : ''} disabled={!edit} onClick={() => onChange(k)}>{l}</button>)}</div>
-    <small className="sub">{v === 'trainer' ? 'Nhà giáo chỉ vào làm khi giảng viên bấm "Mở đề" ở buổi học (trong hoặc sau khi dạy). Kế hoạch đào tạo có thể đặt chung cho cả khoá.'
-      : 'Nhà giáo tự học nội dung rồi làm bài, nộp bài lúc nào cũng được. Kế hoạch đào tạo có thể đặt chung cho cả khoá.'}</small></div>
+    <small className="sub">{v === 'trainer' ? 'Nhà giáo chỉ vào làm khi giảng viên bấm "Mở đề" ở buổi học (trong hoặc sau khi dạy). Đợt đào tạo có thể đặt chung cho cả khoá.'
+      : 'Nhà giáo tự học nội dung rồi làm bài, nộp bài lúc nào cũng được. Đợt đào tạo có thể đặt chung cho cả khoá.'}</small></div>
 }
 type Col = { key: string; label: string; type?: 'text' | 'url' | 'number' | 'select'; options?: [string, string][]; width?: number; placeholder?: string }
 export type ListKey = 'lectures' | 'docs' | 'mats' | 'acts'
@@ -135,11 +135,11 @@ export function TestEditor({ t, edit, passScore, hasTest, onChange, limited = fa
       <button key={k} type="button" role="radio" aria-checked={(t.kind ?? 'bank') === k} className={(t.kind ?? 'bank') === k ? 'on' : ''} disabled={!edit}
         onClick={() => onChange({ ...t, kind: k })}>{l}</button>)}</div>
   if (link) return <div style={{ display: 'grid', gap: 12 }}>
-    {!hasTest && <p className="warnline">Nội dung này đang không bật "Có bài test". Bật ở bảng nội dung để nhà giáo làm bài.</p>}
+    {!hasTest && <p className="warnline">Nội dung này đang không bật "Có bài kiểm tra". Bật ở bảng nội dung để nhà giáo làm bài.</p>}
     {!limited && kindPick}
     {!limited && <ExamModePick value={t.mode} edit={edit} onChange={m => onChange({ ...t, mode: m })} />}
     <div><InfoTip>Nhà giáo mở hết bài giảng, tài liệu rồi bấm "Làm bài" để mở link. Mở link là học tiếp được nội dung sau.
-      Điểm do người tổ chức nhập ở Đánh giá kết quả đào tạo › Chấm điểm › Điểm bài test (gõ tay hoặc nhập file Excel), đủ điểm đạt mới tính bài test đạt.</InfoTip></div>
+      Điểm do người tổ chức nhập ở Đánh giá kết quả đào tạo › Chấm điểm › Điểm bài kiểm tra (gõ tay hoặc nhập file Excel), đủ điểm đạt mới tính bài kiểm tra đạt.</InfoTip></div>
     <label className="field"><span>Link bài kiểm tra</span><input type="url" disabled={!edit} value={t.url ?? ''} placeholder="https://forms.gle/…"
       onChange={e => onChange({ ...t, url: e.target.value })} /></label>
     <div className="formgrid">
@@ -151,7 +151,7 @@ export function TestEditor({ t, edit, passScore, hasTest, onChange, limited = fa
     {t.url && /^https?:\/\//i.test(t.url) && <a className="linkbtn" href={t.url} target="_blank" rel="noreferrer">Mở thử link ↗</a>}
   </div>
   return <div style={{ display: 'grid', gap: 12 }}>
-    {!hasTest && <p className="warnline">Nội dung này đang không bật "Có bài test". Bật ở bảng nội dung để nhà giáo làm bài.</p>}
+    {!hasTest && <p className="warnline">Nội dung này đang không bật "Có bài kiểm tra". Bật ở bảng nội dung để nhà giáo làm bài.</p>}
     {!limited && kindPick}
     {!limited && <ExamModePick value={t.mode} edit={edit} onChange={m => onChange({ ...t, mode: m })} />}
     <div><InfoTip>Nhà giáo làm bài sau khi mở hết bài giảng và tài liệu của nội dung. Đạt điểm đạt thì nội dung được tính hoàn thành và mở nội dung tiếp theo.</InfoTip></div>

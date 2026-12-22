@@ -156,7 +156,7 @@ export function ClassCompetencies({ teacherId }: { teacherId: string | null }) {
 }
 
 // ================= Đánh giá năng lực nhà giáo =================
-type TA = { id: string; org_id: string; teacher_id: string; school_year: string; kind: 'self' | 'manager'; levels: Record<string, number>; comment: string | null; plan: string | null; status: 'draft' | 'submitted'; submitted_at: string | null }
+type TA = { id: string; org_id: string; teacher_id: string; school_year: string; kind: 'self' | 'manager'; levels: Record<string, number>; comment: string | null; plan: string | null; status: 'draft' | 'submitted'; submitted_at: string | null; round_id?: string | null }
 type Evd = Record<string, number>
 const EV_LABEL: [string, string][] = [['training_completed', 'Khoá đào tạo hoàn thành'], ['training_present', 'Buổi đào tạo có mặt'], ['certificates', 'Chứng chỉ'], ['test_avg', 'Điểm kiểm tra đào tạo TB'],
   ['stem_taught_12m', 'Tiết STEM đã dạy (12 tháng)'], ['lesson_plans', 'Giáo án / bài giảng tự soạn'], ['rubric_assignments', 'Bài giao có chấm theo tiêu chí']]
@@ -374,16 +374,23 @@ export function TrainingProgress({ teacherId, comps }: { teacherId: string; comp
   </>
 }
 
-// Đợt đánh giá đang mở cho năm học (GV thấy hạn nộp)
-type OpenRound = { id: string; name: string; due_on: string; target_level: number; note: string | null }
-function useOpenRounds(year: string) {
-  const [rows, setRows] = useState<OpenRound[]>([])
+// Đợt đánh giá của năm học (244, chốt 21/12): mỗi bản đánh giá gắn một đợt; đợt đóng, chưa mở hoặc quá hạn thì khoá
+type OpenRound = { id: string; name: string; opens_on: string; due_on: string; target_level: number; note: string | null; status: 'open' | 'closed' }
+const todayIso = () => new Date().toISOString().slice(0, 10)
+/** Đợt còn nhận bài: đang mở và hôm nay nằm trong thời gian của đợt */
+export const roundLive = (r: OpenRound | null | undefined) => !!r && r.status === 'open' && r.opens_on <= todayIso() && todayIso() <= r.due_on
+const roundWhy = (r: OpenRound | null | undefined) => !r ? 'Chưa có đợt đánh giá đang mở' : r.status !== 'open' ? 'Đợt đánh giá đã đóng'
+  : todayIso() < r.opens_on ? `Đợt mở từ ${new Date(r.opens_on).toLocaleDateString('vi-VN')}` : todayIso() > r.due_on ? 'Đợt đánh giá đã quá hạn' : ''
+function useRounds(year: string) {
+  const [rows, setRows] = useState<OpenRound[] | null>(null)
   useEffect(() => {
-    supabase.from('assessment_rounds').select('id, name, due_on, target_level, note').eq('status', 'open').eq('school_year', year).order('due_on')
+    supabase.from('assessment_rounds').select('id, name, opens_on, due_on, target_level, note, status').eq('school_year', year).order('due_on', { ascending: false })
       .then(({ data }) => setRows((data as OpenRound[]) ?? []))
   }, [year])
   return rows
 }
+/** Đợt dùng mặc định: đợt đang nhận bài, không có thì đợt mới nhất */
+const pickRound = (rs: OpenRound[] | null) => rs ? rs.find(roundLive) ?? rs[0] ?? null : null
 // Tên mức năng lực: KDI đổi tên trong Khung năng lực (lib/levels cập nhật tại chỗ)
 export const LV_NAME = ['Chưa đạt', 'Đạt', 'Khá', 'Tốt']
 export const SLV_NAME = ['Mức 1', 'Mức 2', 'Mức 3', 'Mức 4']
@@ -394,13 +401,13 @@ const avgLv = (l: Record<string, number>) => { const v = Object.values(l); retur
  *  Minh chứng (minh chứng, chứng chỉ, mức đạt qua đào tạo, chương trình đáp ứng, lịch sử, tiến bộ). Chú thích vào ⓘ, không dòng mô tả. */
 type TCP = { teacherId: string | null; orgId: string | null }
 export function TeacherCompetencyProfile(p: TCP) {
-  return <FramedTabs {...p} tabs={[['Tự đánh giá', TcSelf], ['Đánh giá của nhà trường', TcManager], ['Minh chứng', TcEvidence]]} />
+  return <FramedTabs {...p} tabs={[['Tự đánh giá', TcSelf], ['Trường xác nhận', TcManager], ['Minh chứng', TcEvidence]]} />
 }
 function TcSelf({ teacherId, orgId }: TCP) {
   const comps = useCompetencies('teacher')
   const year = schoolYear()
   const [mine, setMine] = useState<Partial<TA> | null>(null)
-  const rounds = useOpenRounds(year)
+  const rounds = useRounds(year)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   async function load() {
     if (!teacherId) return
@@ -409,26 +416,28 @@ function TcSelf({ teacherId, orgId }: TCP) {
   }
   useEffect(() => { load() }, [teacherId])
   if (!teacherId) return <p className="sub">Tài khoản chưa liên kết hồ sơ nhà giáo.</p>
-  if (!mine) return <p className="sub">Đang tải…</p>
-  const locked = mine.status === 'submitted'
+  if (!mine || !rounds) return <p className="sub">Đang tải…</p>
+  const round = (mine.round_id && rounds.find(r => r.id === mine.round_id)) || pickRound(rounds)
+  const live = roundLive(round)
+  const locked = mine.status === 'submitted' || !live
   async function save(submit: boolean) {
+    if (!round || !live) return setMsg([roundWhy(round), true])
     if (submit && comps.some(c => !mine!.levels?.[c.key])) return setMsg([`Chọn mức cho đủ ${comps.length} năng lực trước khi nộp.`, true])
     if (submit && !confirm('Nộp bản tự đánh giá? Sau khi nộp, muốn sửa phải nhờ quản trị trường mở lại.')) return
-    const row = { org_id: orgId, teacher_id: teacherId, school_year: year, kind: 'self', levels: mine!.levels ?? {}, comment: mine!.comment || null, status: submit ? 'submitted' : 'draft' }
+    const row = { org_id: orgId, teacher_id: teacherId, school_year: year, kind: 'self', round_id: round.id, levels: mine!.levels ?? {}, comment: mine!.comment || null, status: submit ? 'submitted' : 'draft' }
     const { error } = mine!.id ? await supabase.from('teacher_assessments').update(row).eq('id', mine!.id) : await supabase.from('teacher_assessments').insert(row)
     if (error) return setMsg([error.message, true])
     setMsg([submit ? 'Đã nộp bản tự đánh giá.' : 'Đã lưu nháp.', false]); load()
   }
   return <div className="tcbody tlstack">
-    <HeadAction><InfoTip bare>Năm học {year}. Tự đánh giá theo {comps.length} năng lực của nhà giáo STEM (mức như chuẩn nghề nghiệp: Chưa đạt / Đạt / Khá / Tốt). Minh chứng ở tab Minh chứng do hệ thống tự tổng hợp.</InfoTip>
-      {locked ? <span className="pill good">Đã nộp</span> : <><button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Nộp</button></>}</HeadAction>
-    {rounds.map(r => { const late = r.due_on < new Date().toISOString().slice(0, 10); return (
-      <div key={r.id} className={'panel roundbanner' + (late && !locked ? ' late' : '')}>
-        <b>{r.name}</b>
-        <span>Hạn nộp tự đánh giá {new Date(r.due_on).toLocaleDateString('vi-VN')} · mức yêu cầu: Mức {r.target_level} ({LV_NAME[r.target_level - 1]})
-          {locked ? ' · em đã nộp' : late ? ' · đã quá hạn, hãy nộp ngay' : ''}</span>
-        {r.note && <small className="sub">{r.note}</small>}
-      </div>) })}
+    <HeadAction><InfoTip bare>Năm học {year}. Tự đánh giá theo {comps.length} năng lực của nhà giáo STEM (mức như chuẩn nghề nghiệp: Chưa đạt / Đạt / Khá / Tốt), sau đó trường xác nhận hoặc điều chỉnh. Kết quả để tham khảo khi lập kế hoạch bồi dưỡng, không thay cho chứng nhận đào tạo. Minh chứng ở tab Minh chứng do hệ thống tự tổng hợp.</InfoTip>
+      {mine.status === 'submitted' ? <span className="pill good">Đã nộp</span> : live && <><button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Nộp</button></>}</HeadAction>
+    {round ? <div className={'panel roundbanner' + (!live && mine.status !== 'submitted' ? ' late' : '')}>
+      <b>{round.name}</b>
+      <span>Từ {new Date(round.opens_on).toLocaleDateString('vi-VN')} đến {new Date(round.due_on).toLocaleDateString('vi-VN')} · mức yêu cầu: Mức {round.target_level} ({LV_NAME[round.target_level - 1]})
+        {mine.status === 'submitted' ? ' · đã nộp' : !live ? ` · ${roundWhy(round).toLowerCase()}, không nộp được nữa` : ''}</span>
+      {round.note && <small className="sub">{round.note}</small>}
+    </div> : <p className="sub">Chưa có đợt đánh giá nào trong năm học {year}.</p>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role={msg[1] ? 'alert' : 'status'}><b>{msg[0]}</b></p>}
     <section className="panel pdcard tlstack">
       <AssessForm comps={comps} value={mine.levels ?? {}} disabled={locked} onChange={v => setMine({ ...mine, levels: v })} />
@@ -443,7 +452,7 @@ function TcManager({ teacherId }: TCP) {
   const [mgr, setMgr] = useState<TA | null | undefined>(undefined)
   useEffect(() => {
     if (!teacherId) return
-    supabase.from('teacher_assessments').select('*').eq('teacher_id', teacherId).eq('school_year', year).eq('kind', 'manager').eq('status', 'submitted')
+    supabase.from('teacher_assessments').select('*').eq('teacher_id', teacherId).eq('school_year', year).eq('kind', 'manager').eq('status', 'submitted').order('submitted_at', { ascending: false }).limit(1)
       .then(({ data }) => setMgr(((data as TA[]) ?? [])[0] ?? null))
   }, [teacherId])
   if (!teacherId) return <p className="sub">Tài khoản chưa liên kết hồ sơ nhà giáo.</p>
@@ -451,7 +460,7 @@ function TcManager({ teacherId }: TCP) {
   return <div className="tcbody">{mgr ? <section className="panel pdcard tlstack">
     <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
     {mgr.comment && <p><b>Nhận xét:</b> {mgr.comment}</p>}{mgr.plan && <p><b>Kế hoạch bồi dưỡng:</b> {mgr.plan}</p>}
-  </section> : <p className="sub">Nhà trường chưa đánh giá năm học {year}.</p>}</div>
+  </section> : <p className="sub">Nhà trường chưa xác nhận năm học {year}.</p>}</div>
 }
 function TcEvidence({ teacherId }: TCP) {
   const comps = useCompetencies('teacher')
@@ -475,6 +484,7 @@ type TRow = { id: string; full_name: string; org_id: string; email?: string | nu
 export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: string | null; readOnly?: boolean; profile?: boolean }) {
   const comps = useCompetencies('teacher')
   const year = schoolYear()
+  const rounds = useRounds(year)
   const [teachers, setTeachers] = useState<TRow[]>([])
   const [list, setList] = useState<TA[]>([])
   // Lọc chọn nhiều: đơn vị quản lý, trường, nhà giáo, môn, tình trạng đánh giá
@@ -508,7 +518,7 @@ export function SchoolTeacherAssessments({ orgId, readOnly, profile }: { orgId: 
       teachers.filter(t => fit(t)).map(t => { const s = of(t.id, 'self'), m = of(t.id, 'manager'); return [t.full_name, t.organizations?.name ?? '', ...comps.flatMap(c => [s?.levels[c.key] ?? '', m?.status === 'submitted' ? m.levels[c.key] ?? '' : '']), m?.comment ?? '', m?.plan ?? ''] }), 'Năng lực GV')
   }
   const cur = teachers.find(t => t.id === sel)
-  if (cur) return <TeacherAssessDetail t={cur} year={year} comps={comps} self={of(cur.id, 'self')} mgr={of(cur.id, 'manager')} canEdit={canEdit}
+  if (cur) return <TeacherAssessDetail t={cur} year={year} comps={comps} self={of(cur.id, 'self')} mgr={of(cur.id, 'manager')} canEdit={canEdit} rounds={rounds ?? []}
     initialTab={profile ? 'profile' : 'assess'} back={profile ? 'Hồ sơ năng lực' : 'Đánh giá năng lực nhà giáo'} onBack={() => setSel(null)} onChanged={load} />
   const stOf = (t: TRow) => { const s = of(t.id, 'self'), m = of(t.id, 'manager')
     return m?.status === 'submitted' ? 'mgr' : s?.status === 'submitted' ? 'self' : s || m ? 'draft' : 'none' }
@@ -611,19 +621,25 @@ const StChip = ({ v }: { v: [string, string] }) => <span className={`plbadge ${v
 
 /** Trang riêng của một nhà giáo: xem đánh giá; bấm "Đánh giá" / "Sửa đánh giá" để chỉnh (giống các trang phân hệ 2). */
 type DTab = 'profile' | 'assess' | 'evidence' | 'training'
-function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit, initialTab = 'assess', back, onBack, onChanged }: { t: TRow; year: string; comps: Comp[]; self?: TA; mgr?: TA; canEdit: boolean
-  initialTab?: DTab; back: string; onBack: () => void; onChanged: () => Promise<void> }) {
+function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit: canEdit0, rounds, initialTab = 'assess', back, onBack, onChanged }: { t: TRow; year: string; comps: Comp[]; self?: TA; mgr?: TA; canEdit: boolean
+  rounds: OpenRound[]; initialTab?: DTab; back: string; onBack: () => void; onChanged: () => Promise<void> }) {
+  // 244: bản đánh giá theo đợt; đợt đóng / quá hạn thì chỉ xem
+  const rid = mgr?.round_id ?? self?.round_id
+  const round = (rid && rounds.find(r => r.id === rid)) || pickRound(rounds)
+  const canEdit = canEdit0 && roundLive(round)
   const [tab, setTab] = useState<DTab>(initialTab)
   const [form, setForm] = useState<Partial<TA> | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  const [hk, setHk] = useState(0)
   const startEdit = () => { setMsg(null); setTab('assess'); setForm(mgr ? { ...mgr, levels: { ...mgr.levels } } : { levels: { ...(self?.levels ?? {}) }, comment: '', plan: '', status: 'draft' }) }
   async function save(submit: boolean) {
     if (!form) return
     if (submit && comps.some(c => !form.levels?.[c.key])) return setMsg([`Chọn mức cho đủ ${comps.length} năng lực.`, true])
-    const row = { org_id: t.org_id, teacher_id: t.id, school_year: year, kind: 'manager', levels: form.levels ?? {}, comment: form.comment?.trim() || null, plan: form.plan?.trim() || null, status: submit ? 'submitted' : 'draft' }
+    if (!round) return setMsg([roundWhy(round), true])
+    const row = { org_id: t.org_id, teacher_id: t.id, school_year: year, kind: 'manager', round_id: round.id, levels: form.levels ?? {}, comment: form.comment?.trim() || null, plan: form.plan?.trim() || null, status: submit ? 'submitted' : 'draft' }
     const { error } = mgr ? await supabase.from('teacher_assessments').update(row).eq('id', mgr.id) : await supabase.from('teacher_assessments').insert(row)
-    if (error) return setMsg([/row-level/i.test(error.message) ? 'Chỉ Hiệu trưởng / QTV của trường đánh giá được.' : error.message, true])
-    setForm(null); setMsg([submit ? 'Đã lưu đánh giá.' : 'Đã lưu nháp.', false]); await onChanged()
+    if (error) return setMsg([/row-level/i.test(error.message) ? 'Chỉ Hiệu trưởng / QTV của trường xác nhận được.' : error.message, true])
+    setForm(null); setMsg([submit ? 'Đã xác nhận.' : 'Đã lưu nháp.', false]); setHk(k => k + 1); await onChanged()
   }
   async function reopen() {
     if (!self || !confirm('Mở lại bản tự đánh giá để nhà giáo sửa?')) return
@@ -632,10 +648,10 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit, initialTab = 
   }
   const editing = !!form
   return <ElView back={back} onBack={onBack} title={t.full_name}
-    sub={<>{t.organizations?.name ?? '—'} · năm học {year} · tự đánh giá <StChip v={TA_ST(self)} /> · trường đánh giá <StChip v={TA_ST(mgr)} /></>}
+    sub={<>{t.organizations?.name ?? '—'} · {round ? round.name : `năm học ${year}`}{canEdit0 && round && !roundLive(round) ? ` (${roundWhy(round).toLowerCase()})` : ''} · tự đánh giá <StChip v={TA_ST(self)} /> · trường xác nhận <StChip v={TA_ST(mgr)} /></>}
     actions={canEdit && !editing && <>
       {self?.status === 'submitted' && <button type="button" onClick={reopen}>Mở lại cho GV sửa</button>}
-      <button type="button" className="primary" onClick={startEdit}>{mgr ? 'Sửa đánh giá' : 'Đánh giá'}</button></>}>
+      <button type="button" className="primary" onClick={startEdit}>{mgr ? 'Sửa xác nhận' : 'Xác nhận'}</button></>}>
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     <div className="segmented" style={{ marginBottom: 12 }}>
       {([['profile', 'Hồ sơ năng lực'], ['assess', 'Đánh giá năm học'], ['evidence', 'Minh chứng'], ['training', 'Đào tạo & tiến bộ']] as const).map(([k, l]) =>
@@ -643,19 +659,19 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit, initialTab = 
     </div>
     {tab === 'assess' && <>
       <section className="panel" style={{ display: 'grid', gap: 12 }}>
-        <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Đánh giá của nhà trường</h3>{!editing && <StChip v={TA_ST(mgr)} />}</div>
+        <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Trường xác nhận</h3>{!editing && <StChip v={TA_ST(mgr)} />}</div>
         {editing ? <>
-          <p className="sub" style={{ margin: 0 }}>{mgr ? 'Sửa mức từng năng lực, nhận xét và kế hoạch bồi dưỡng.' : 'Mức ban đầu lấy theo bản tự đánh giá của nhà giáo (nếu có).'}</p>
+          <p className="sub" style={{ margin: 0 }}>{mgr ? 'Sửa mức từng năng lực, nhận xét và kế hoạch bồi dưỡng. Mỗi lần lưu được ghi vào lịch sử.' : 'Mức ban đầu lấy theo bản tự đánh giá của nhà giáo: giữ nguyên là xác nhận, sửa là điều chỉnh.'}</p>
           <AssessForm comps={comps} value={form!.levels ?? {}} onChange={v => setForm({ ...form!, levels: v })} />
           <div className="formgrid">
             <label className="field"><span>Nhận xét</span><textarea rows={3} value={form!.comment ?? ''} onChange={e => setForm({ ...form!, comment: e.target.value })} /></label>
             <label className="field"><span>Kế hoạch bồi dưỡng</span><textarea rows={3} value={form!.plan ?? ''} onChange={e => setForm({ ...form!, plan: e.target.value })} placeholder="VD: tham gia khoá Thiết kế bài học STEM HK2; dự giờ tiết mẫu…" /></label>
           </div>
-          <div className="formactions"><button type="button" onClick={() => { setForm(null); setMsg(null) }}>Huỷ thay đổi</button> <button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Lưu đánh giá</button></div>
+          <div className="formactions"><button type="button" onClick={() => { setForm(null); setMsg(null) }}>Huỷ thay đổi</button> <button type="button" onClick={() => save(false)}>Lưu nháp</button> <button type="button" className="primary" onClick={() => save(true)}>Xác nhận</button></div>
         </> : mgr ? <>
           <AssessForm comps={comps} value={mgr.levels} onChange={() => {}} disabled />
           <dl className="tpkv"><dt>Nhận xét</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.comment || '—'}</dd><dt>Kế hoạch bồi dưỡng</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mgr.plan || '—'}</dd></dl>
-        </> : <p className="sub" style={{ margin: 0 }}>Nhà trường chưa đánh giá năm học này.{canEdit ? ' Bấm "Đánh giá" để bắt đầu.' : ''}</p>}
+        </> : <p className="sub" style={{ margin: 0 }}>Nhà trường chưa xác nhận.{canEdit ? ' Bấm "Xác nhận" để bắt đầu.' : ''}</p>}
       </section>
       <section className="panel" style={{ display: 'grid', gap: 12, marginTop: 14 }}>
         <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Tự đánh giá của nhà giáo</h3><StChip v={TA_ST(self)} /></div>
@@ -664,6 +680,7 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit, initialTab = 
           <dl className="tpkv"><dt>GV tự nhận xét</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{self.comment || '—'}</dd></dl>
         </> : <p className="sub" style={{ margin: 0 }}>Nhà giáo chưa tự đánh giá.</p>}
       </section>
+      <AssessHistory ids={[self?.id, mgr?.id].filter(Boolean) as string[]} comps={comps} k={hk} />
     </>}
     {tab === 'profile' && <TeacherProfile t={t} year={year} comps={comps} self={self} mgr={mgr} />}
     {tab === 'evidence' && <section className="panel"><h3 style={{ marginTop: 0 }}>Minh chứng</h3><Evidence teacherId={t.id} /></section>}
@@ -675,6 +692,28 @@ function TeacherAssessDetail({ t, year, comps, self, mgr, canEdit, initialTab = 
       <section className="panel"><h3 style={{ marginTop: 0 }}>Tiến bộ qua các năm</h3><TrainingProgress teacherId={t.id} comps={comps} /></section>
     </div>}
   </ElView>
+}
+
+// 244: lịch sử thay đổi của bản tự đánh giá và bản trường xác nhận
+type ALog = { id: number; assessment_id: string; kind: 'self' | 'manager'; levels: Record<string, number>; status: string; comment: string | null; changed_at: string; profiles: { full_name: string | null } | null }
+function AssessHistory({ ids, comps, k }: { ids: string[]; comps: Comp[]; k: number }) {
+  const [rows, setRows] = useState<ALog[] | null>(null)
+  useEffect(() => {
+    if (!ids.length) { setRows([]); return }
+    supabase.from('teacher_assessment_log').select('id, assessment_id, kind, levels, status, comment, changed_at, profiles:changed_by(full_name)').in('assessment_id', ids).order('changed_at', { ascending: false })
+      .then(({ data }) => setRows((data as unknown as ALog[]) ?? []))
+  }, [ids.join(), k])   // eslint-disable-line react-hooks/exhaustive-deps
+  return <section className="panel" style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+    <h3 style={{ margin: 0 }}>Lịch sử thay đổi</h3>
+    {!rows ? <p className="sub">Đang tải…</p> : <DataTable id="assess-log" simple fitCols noTools className="ttwrap" rows={rows} rowKey={r => String(r.id)} noun="lần lưu"
+      empty="Chưa có lần lưu nào." cols={[
+        { key: 'at', label: 'Lúc', text: r => r.changed_at, cell: r => new Date(r.changed_at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) },
+        { key: 'who', label: 'Người lưu', text: r => r.profiles?.full_name ?? '', cell: r => r.profiles?.full_name ?? '—' },
+        { key: 'k', label: 'Bản', text: r => r.kind === 'self' ? 'Tự đánh giá' : 'Trường xác nhận', cell: r => r.kind === 'self' ? 'Tự đánh giá' : 'Trường xác nhận' },
+        { key: 'st', label: 'Trạng thái', text: r => r.status, cell: r => r.status === 'submitted' ? (r.kind === 'self' ? 'Đã nộp' : 'Đã xác nhận') : 'Nháp' },
+        ...comps.map(c => ({ key: 'c-' + c.key, label: c.name, cell: (r: ALog) => <LevelChip v={r.levels[c.key] ?? null} comp={c} /> })),
+      ]} />}
+  </section>
 }
 
 // ===== Hồ sơ năng lực nhà giáo: thông tin, năng lực hiện tại, chứng chỉ, chương trình giáo dục đáp ứng =====

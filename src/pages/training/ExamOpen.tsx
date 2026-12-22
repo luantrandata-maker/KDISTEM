@@ -42,7 +42,7 @@ export function SessionExams({ planId, sessionId, offline }: { planId: string; s
       p_audience: a, p_minutes: d ? Number(d) : null })
     setBusy('')
     if (error) return setMsg(errText(error.message))
-    setMsg(`Đã mở "${e.title}" cho ${a === 'session' ? 'học viên có mặt ở buổi này' : 'tất cả học viên của kế hoạch'}.`)
+    setMsg(`Đã mở "${e.title}" cho ${a === 'session' ? 'học viên có mặt ở buổi này' : 'tất cả học viên của đợt'}.`)
     setSee(key(e)); load()
   }
   async function close(e: Ex) {
@@ -62,8 +62,8 @@ export function SessionExams({ planId, sessionId, offline }: { planId: string; s
       <small className="sub">{led.length} đề do giảng viên mở{self.length ? ` · ${self.length} đề học viên tự làm (không cần mở)` : ''}</small></div>
     {err && <p className="msg">{err}</p>}
     {msg && <p className="sub" role="status"><b>{msg}</b></p>}
-    {!led.length && !err && <p className="sub" style={{ margin: 0 }}>Các đề của kế hoạch này để học viên tự làm khi học xong. Muốn giảng viên mở đề trong buổi học thì đổi
-      "Làm bài kiểm tra" ở Kế hoạch đào tạo › Thông tin kế hoạch, hoặc chọn "Giảng viên mở đề" ở từng bài kiểm tra của chương trình.</p>}
+    {!led.length && !err && <p className="sub" style={{ margin: 0 }}>Các đề của đợt này để học viên tự làm khi học xong. Muốn giảng viên mở đề trong buổi học thì đổi
+      "Làm bài kiểm tra" ở Tổ chức đào tạo › Thông tin đợt, hoặc chọn "Giảng viên mở đề" ở từng bài kiểm tra của chương trình.</p>}
     {led.map(e => {
       const k = key(e), w = e.window, n = e.rows.length
       const started = e.rows.filter(r => r.started_at || r.opened).length, sent = e.rows.filter(r => r.submitted_at).length
@@ -79,13 +79,13 @@ export function SessionExams({ planId, sessionId, offline }: { planId: string; s
         {!w?.open && <div className="tools" style={{ flexWrap: 'wrap' }}>
           <select value={aud[k] ?? 'session'} aria-label="Ai được làm" onChange={ev => setAud({ ...aud, [k]: ev.target.value as 'session' | 'all' })}>
             <option value="session">Học viên có mặt ở buổi này{offline ? ' (đã điểm danh)' : ''}</option>
-            <option value="all">Tất cả học viên của kế hoạch</option></select>
+            <option value="all">Tất cả học viên của đợt</option></select>
           <select value={dur[k] ?? ''} aria-label="Thời gian mở đề" onChange={ev => setDur({ ...dur, [k]: ev.target.value })}>
             {DUR.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           <button type="button" className="primary" disabled={busy === k} onClick={() => open(e)}>{w ? 'Mở lại đề' : 'Mở đề'}</button>
         </div>}
         {w && <>
-          <small className="sub">{w.audience === 'session' ? 'Cho học viên có mặt ở buổi' : 'Cho tất cả học viên của kế hoạch'} · mở lúc {hm(w.opened_at)} ·
+          <small className="sub">{w.audience === 'session' ? 'Cho học viên có mặt ở buổi' : 'Cho tất cả học viên của đợt'} · mở lúc {hm(w.opened_at)} ·
             {e.test_kind === 'link' ? ` ${started}/${n} đã mở bài` : ` ${started}/${n} đã vào làm · ${sent}/${n} đã nộp`}
             {' '}<button type="button" className="linkbtn" onClick={() => setSee(see === k ? null : k)}>{see === k ? 'Ẩn danh sách' : 'Xem danh sách'}</button></small>
           {see === k && <div className="wrap"><table className="libtable">
@@ -97,7 +97,7 @@ export function SessionExams({ planId, sessionId, offline }: { planId: string; s
                 : r.opened ? <Chip tone="warn">Đã mở link</Chip> : <small className="sub">Chưa vào</small>}</td>
               <td className="num">{num(r.score)}</td>
             </tr>)}
-              {!n && <tr><td colSpan={4}><small className="sub">{w.audience === 'session' ? 'Chưa học viên nào điểm danh có mặt ở buổi này.' : 'Kế hoạch chưa có học viên học nội dung này.'}</small></td></tr>}</tbody>
+              {!n && <tr><td colSpan={4}><small className="sub">{w.audience === 'session' ? 'Chưa học viên nào điểm danh có mặt ở buổi này.' : 'Đợt chưa có học viên học nội dung này.'}</small></td></tr>}</tbody>
           </table></div>}
         </>}
       </div>

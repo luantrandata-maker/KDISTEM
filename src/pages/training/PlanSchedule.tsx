@@ -209,7 +209,7 @@ export function checks(s: Schedule, plan: SPlan) {
     if (a.date === b.date && mins(b.from) < mins(a.to)) out.push({ level: 'warn', text: `Trùng giờ ngày ${vnDay(a.date)}: “${a.title}” và “${b.title}”` })
   }
   const out_ = done.filter(r => (plan.starts_on && r.date < plan.starts_on) || (plan.ends_on && r.date > plan.ends_on))
-  if (out_.length) out.push({ level: 'warn', text: `${out_.length} buổi nằm ngoài thời gian kế hoạch (${plan.starts_on ? vnDay(plan.starts_on) : '…'} – ${plan.ends_on ? vnDay(plan.ends_on) : '…'})` })
+  if (out_.length) out.push({ level: 'warn', text: `${out_.length} buổi nằm ngoài thời gian đợt (${plan.starts_on ? vnDay(plan.starts_on) : '…'} – ${plan.ends_on ? vnDay(plan.ends_on) : '…'})` })
   const onHol = done.filter(r => s.hol.holOn(r.date).length)
   if (onHol.length) out.push({ level: 'warn', text: `${onHol.length} buổi rơi vào ngày nghỉ: ${[...new Set(onHol.map(r => `${vnDay(r.date)} (${s.hol.holName(r.date)})`))].slice(0, 4).join('; ')}${onHol.length > 4 ? '…' : ''}` })
   const noLoc = done.filter(r => r.mode === 'offline' && !r.location.trim())
@@ -458,7 +458,7 @@ export function PlanSessions({ s, plan, no, checks: withChecks, extra, tabs }: {
       </div>
       {withChecks && list.length > 0 && <ul>{list.map((c, k) => <li key={k} className={c.level}>{c.level === 'error' ? '⊗' : '⚠'} {c.text}</li>)}</ul>}
     </div>
-    {!s.order.length ? <p className="sub" style={{ margin: 0 }}>Kế hoạch chưa có chương trình đào tạo.</p> : <div className="slwrap distslwrap">
+    {!s.order.length ? <p className="sub" style={{ margin: 0 }}>Đợt chưa có chương trình đào tạo.</p> : <div className="slwrap distslwrap">
       <nav className="slnav" aria-label="Chương trình">
         {nav(null, 'Tất cả', done)}
         {s.order.map((pid, k) => nav(pid, <><i className="distdot" style={{ background: colorOf(k) }} />{code(pid)}</>, done.filter(r => r.program_id === pid)))}

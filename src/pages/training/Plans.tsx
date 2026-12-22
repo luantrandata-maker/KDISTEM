@@ -67,7 +67,7 @@ const SEL = 'id, org_id, plan_code, name, pub_status, status, year_name, term, m
 type ExamMode = 'content' | 'self' | 'trainer'
 const EXAM_MODE: [ExamMode, string][] = [['content', 'Theo cài đặt từng bài trong chương trình'], ['self', 'Học viên tự làm tất cả các bài'], ['trainer', 'Giảng viên mở đề tất cả các bài']]
 const errText = (m: string) => /schema cache|does not exist|column .* of relation/i.test(m) ? 'Hãy chạy migration 084 trên Supabase.'
-  : /row-level|42501|permission/i.test(m) ? 'Bạn không có quyền với kế hoạch đào tạo này.' : m
+  : /row-level|42501|permission/i.test(m) ? 'Bạn không có quyền với đợt đào tạo này.' : m
 const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
 const day = (d: string | null) => d ? new Date(d + (d.length === 10 ? 'T00:00' : '')).toLocaleDateString('vi-VN') : ''
 const money = (n: number | null) => n == null ? '—' : n.toLocaleString('vi-VN') + ' đ'
@@ -369,7 +369,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   // Chuyển chương trình trong kế hoạch sang phiên bản ban hành mới nhất (126)
   const upgrade = async (i: Item) => {
     const n = newerOf(i); if (!n) return
-    if (!confirm(`Chuyển "${i.training_programs?.title ?? n.title}" trong kế hoạch sang phiên bản v${n.version_no}?\n\nNội dung đã chọn, buổi đã xếp và nội dung nhà giáo đăng ký được nối sang nội dung cùng tên của v${n.version_no}. Nội dung không còn trong v${n.version_no} sẽ bỏ khỏi lựa chọn; buổi của nội dung đó giữ nguyên nhưng không gắn nội dung.`)) return
+    if (!confirm(`Chuyển "${i.training_programs?.title ?? n.title}" trong đợt sang phiên bản v${n.version_no}?\n\nNội dung đã chọn, buổi đã xếp và nội dung nhà giáo đăng ký được nối sang nội dung cùng tên của v${n.version_no}. Nội dung không còn trong v${n.version_no} sẽ bỏ khỏi lựa chọn; buổi của nội dung đó giữ nguyên nhưng không gắn nội dung.`)) return
     setBusy(true)
     const { data, error } = await supabase.rpc('training_plan_item_upgrade', { p_plan: i.plan_id, p_program: i.program_id })
     setBusy(false)
@@ -384,7 +384,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const fits = (g: Prog) => !lvl || !g.levels?.length || g.levels.includes(lvl)
   async function toggleProg(g: Prog, on: boolean) {
     if (on) await run(supabase.from('training_plan_items').insert({ plan_id: p!.id, program_id: g.id, seq: items.reduce((m, i) => Math.max(m, i.seq), 0) + 1 }))
-    else if (confirm(`Bỏ chương trình "${g.title}" khỏi kế hoạch? Lịch đã xếp của chương trình này cần xoá ở bước Xếp lịch.`)) await run(supabase.from('training_plan_items').delete().eq('plan_id', p!.id).eq('program_id', g.id))
+    else if (confirm(`Bỏ chương trình "${g.title}" khỏi đợt? Lịch đã xếp của chương trình này cần xoá ở bước Xếp lịch.`)) await run(supabase.from('training_plan_items').delete().eq('plan_id', p!.id).eq('program_id', g.id))
   }
   async function move(k: number, d: -1 | 1) {
     const a = items[k], b = items[k + d]; if (!b) return
@@ -404,17 +404,17 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   }
   // Kết thúc kế hoạch (118): chốt điểm danh các buổi, đóng đăng ký, báo GV; kết quả và chứng chỉ vẫn làm tiếp ở bước 5
   async function closePlan() {
-    const note = prompt('Kết thúc kế hoạch đào tạo?\n\nHệ thống chốt điểm danh tất cả buổi (chưa điểm danh = vắng), đóng đăng ký, không ghi danh thêm và báo cho nhà giáo có tên. Kết quả, chứng chỉ vẫn làm tiếp ở thẻ Kết quả & chứng chỉ. Mở lại được nếu cần.\n\nGhi chú (không bắt buộc):', '')
+    const note = prompt('Kết thúc đợt đào tạo?\n\nHệ thống chốt điểm danh tất cả buổi (chưa điểm danh = vắng), đóng đăng ký, không ghi danh thêm và báo cho nhà giáo có tên. Kết quả, chứng chỉ vẫn làm tiếp ở thẻ Kết quả & chứng chỉ. Mở lại được nếu cần.\n\nGhi chú (không bắt buộc):', '')
     if (note === null) return
     const { data, error } = await supabase.rpc('training_plan_close', { p_plan: p!.id, p_note: note.trim() || null })
     if (error) { setMsg([errText(error.message), true]); return }
     const r = data as { enrolled: number; passed: number; failed: number; pending: number }
-    setMsg([`Đã kết thúc kế hoạch: ${r.enrolled} nhà giáo · ${r.passed} Đạt · ${r.failed} Chưa đạt · ${r.pending} chưa kết luận. Mở thẻ Kết quả & chứng chỉ để kết luận và cấp chứng chỉ.`, false])
+    setMsg([`Đã kết thúc đợt: ${r.enrolled} nhà giáo · ${r.passed} Đạt · ${r.failed} Chưa đạt · ${r.pending} chưa kết luận. Mở thẻ Kết quả & chứng chỉ để kết luận và cấp chứng chỉ.`, false])
     setTab('results'); load()
   }
   async function reopenPlan() {
-    if (!confirm('Mở lại kế hoạch đã kết thúc? Tự đăng ký vẫn tắt, bật lại ở thẻ Giáo viên tham gia nếu cần.')) return
-    run(supabase.rpc('training_plan_reopen', { p_plan: p!.id }), 'Đã mở lại kế hoạch.')
+    if (!confirm('Mở lại đợt đã kết thúc? Tự đăng ký vẫn tắt, bật lại ở thẻ Giáo viên tham gia nếu cần.')) return
+    run(supabase.rpc('training_plan_reopen', { p_plan: p!.id }), 'Đã mở lại đợt.')
   }
   async function del() {
     if (!confirm(`Xoá bản nháp "${p!.name}"? Lịch đã xếp cũng bị xoá.`)) return
@@ -429,11 +429,11 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     if (!ok && !note?.trim()) return
     run(supabase.rpc('training_plan_review', { p_plan: p!.id, p_org: o.org_id, p_approve: ok, p_note: note }), ok ? 'Đã chốt danh sách.' : 'Đã trả lại danh sách cho trường.')
   }
-  const unassign = (o: POrg) => confirm(`Bỏ gán ${names.get(o.org_id) ?? 'trường'}? ${enrOf(o.org_id).length} nhà giáo đã chọn cũng bị bỏ khỏi kế hoạch.`)
+  const unassign = (o: POrg) => confirm(`Bỏ gán ${names.get(o.org_id) ?? 'trường'}? ${enrOf(o.org_id).length} nhà giáo đã chọn cũng bị bỏ khỏi đợt.`)
     && run(supabase.rpc('training_plan_unassign', { p_plan: p!.id, p_org: o.org_id }), 'Đã bỏ gán trường.')
   const setQuota = (o: POrg, v: string) => run(supabase.rpc('training_plan_assign', { p_plan: p!.id, p_orgs: [o.org_id], p_quota: v === '' ? null : Number(v) }))
-  const removeEnr = (e: Enr) => confirm(`Bỏ ${e.teachers?.full_name ?? 'nhà giáo'} khỏi kế hoạch?`)
-    && run(supabase.from('training_enrollments').delete().eq('plan_id', e.plan_id).eq('teacher_id', e.teacher_id), `Đã bỏ ${e.teachers?.full_name ?? 'nhà giáo'} khỏi kế hoạch.`)
+  const removeEnr = (e: Enr) => confirm(`Bỏ ${e.teachers?.full_name ?? 'nhà giáo'} khỏi đợt?`)
+    && run(supabase.from('training_enrollments').delete().eq('plan_id', e.plan_id).eq('teacher_id', e.teacher_id), `Đã bỏ ${e.teachers?.full_name ?? 'nhà giáo'} khỏi đợt.`)
   const validity = !items.length ? null : scErr.length ? <Chip tone="bad">⊗ {scErr.length} lỗi lịch</Chip> : sc.length ? <Chip tone="warn">⚠ {sc.length} lưu ý</Chip> : <Chip tone="good">✓ Lịch hợp lệ</Chip>
 
   const examSel = <select value={p.exam_mode ?? 'content'} aria-label="Cách làm bài kiểm tra" onChange={e => run(supabase.from('training_plans').update({ exam_mode: e.target.value }).eq('id', p.id), 'Đã đổi cách làm bài kiểm tra.')}>
@@ -479,15 +479,16 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
 
   /** Dành cho · Chương trình · Tổ chức */
   const forStrip = <div className="distfor">
-    <div className="distforrow"><span className="distforlab">Dành cho</span>
-      <span className="distforpath">{cls.path(p.node_id).length ? cls.path(p.node_id).map((n, k) => <Fragment key={n.id}>{k > 0 && <span className="sep">›</span>}<b>{n.name}</b></Fragment>) : <b>Chưa phân loại</b>}</span></div>
+    {/* 21/12: bỏ dòng "Dành cho" (đã bỏ Khung phân loại); đợt cũ có phân loại vẫn hiện */}
+    {cls.path(p.node_id).length > 0 && <div className="distforrow"><span className="distforlab">Dành cho</span>
+      <span className="distforpath">{cls.path(p.node_id).map((n, k) => <Fragment key={n.id}>{k > 0 && <span className="sep">›</span>}<b>{n.name}</b></Fragment>)}</span></div>}
     {!editing && <div className="distforrow"><span className="distforlab">Chương trình ({items.length})</span>
       <span className="distforprogs">{progCodes.length ? progCodes.map(({ i, k, code, title }) => <span key={i.program_id} className="distforprog"><i style={{ background: colorOf(k) }} /><b>{code}</b><span>{title}</span>
         <small>{num(hoursOf(i))} giờ{i.quota ? ` · chỉ tiêu ${i.quota} GV` : ''}{i.trainer ? ` · ${i.trainer}` : ''}</small></span>) : <span className="sub">Chưa chọn chương trình</span>}</span></div>}
     {!editing && <div className="distforrow"><span className="distforlab">Tổ chức</span>
       <span className="distforpath tporg"><span>{MODE[p.mode] ?? p.mode}</span><span className="sep">·</span><span>Đơn vị đào tạo <b>{p.provider || '—'}</b></span><span className="sep">·</span>
         <span>Kinh phí {money(p.budget)}</span><span className="sep">·</span><span>Tối đa: {p.max_learners ? `${p.max_learners} nhà giáo` : 'không giới hạn'}</span><span className="sep">·</span>
-        <span>Bài kiểm tra: {can && !p.closed_at ? examSel : EXAM_MODE.find(x => x[0] === (p.exam_mode ?? 'content'))?.[1]}</span></span></div>}
+        <span>Bài kiểm tra: {EXAM_MODE.find(x => x[0] === (p.exam_mode ?? 'content'))?.[1]}</span></span></div>}
     {!editing && p.note && <div className="distforrow"><span className="distforlab">Ghi chú</span><span className="distforpath" style={{ whiteSpace: 'pre-wrap' }}>{p.note}</span></div>}
   </div>
 
@@ -504,7 +505,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
           setMsg([`Đã đổi ${names.get(o.org_id) ?? 'trường'} sang ghi theo ${m === 'count' ? 'số lượng' : 'danh sách'}.`, false]); await load() }}
         onHeadcount={(o, n) => run(supabase.rpc('training_plan_org_update', { p_plan: p.id, p_org: o.org_id, p_headcount: n }), `Đã ghi ${n} giáo viên cho ${names.get(o.org_id) ?? 'trường'}.`)} />
     </div>
-  const tabs: [Tab, string][] = [['sched', 'Lịch đào tạo'], ['exams', 'Đề kiểm tra'], ['reg', `Giáo viên tham gia${orgs.length ? ` (${orgs.length} trường)` : ''}`], ['results', 'Kết quả & chứng chỉ']]
+  const tabs: [Tab, string][] = [['sched', 'Lịch đào tạo'], ['exams', 'Đề kiểm tra'], ['reg', `Giáo viên tham gia${orgs.length ? ` (${orgs.length} trường)` : ''}`], ['results', 'Đánh giá và kết quả']]
   const tabBar = <div className="segmented pdtabs tpdtabs" role="tablist">{tabs.map(([k, l]) =>
     <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
 
@@ -550,7 +551,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
       <h3><i>1</i>Chương trình <small className="sub">{items.length} chương trình · {num(totalHours)} giờ{totalQuota ? ` · chỉ tiêu ${totalQuota} GV` : ''}</small></h3>
       <div className={edit ? "tppick" : ""}>
         {edit && <div>
-          <p className="distpickhead"><b>Chương trình đào tạo đã ban hành</b> <span className="sub">{lvl ? `ưu tiên chương trình dùng cho ${cls.path(p.node_id).find(n => n.edu_level)?.name}` : 'tick để thêm vào kế hoạch'}</span></p>
+          <p className="distpickhead"><b>Chương trình đào tạo đã ban hành</b> <span className="sub">{lvl ? `ưu tiên chương trình dùng cho ${cls.path(p.node_id).find(n => n.edu_level)?.name}` : 'tick để thêm vào đợt'}</span></p>
           {[...progs].filter(g => g.status === 'published').sort((a, b) => Number(fits(b)) - Number(fits(a))).map(g => { const on = items.some(i => i.program_id === g.id)
             return <div key={g.id} className={'distprogcard' + (on ? ' on' : '') + (fits(g) ? '' : ' off')}>
               <label className="distproghead"><input type="checkbox" checked={on} onChange={() => toggleProg(g, !on)} />
@@ -562,7 +563,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
         <div className="tpitems">
           {/* Chuẩn 18/12: DataTable thay bảng tự viết */}
           <DataTable id="plan-items" simple noTools fitCols className="ttwrap" rows={items} rowKey={i => i.program_id}
-            empty={edit ? 'Tick chương trình bên trái để thêm vào kế hoạch.' : 'Kế hoạch chưa gắn chương trình đào tạo.'}
+            empty={edit ? 'Tick chương trình bên trái để thêm vào đợt.' : 'Đợt chưa gắn chương trình đào tạo.'}
             foot={items.length > 1 ? <tfoot><tr className="tttot"><td /><td>Tổng</td><td className="num">{num(totalHours)}</td><td className="num">{totalQuota || '—'}</td><td /><td />{edit && <td />}</tr></tfoot> : undefined}
             cols={[
               { key: 'k', label: 'STT', num: true, text: i => String(items.indexOf(i) + 1), cell: i => items.indexOf(i) + 1 },
@@ -634,11 +635,11 @@ function DirectAdd({ planId, enr, onDone }: { planId: string; enr: Enr[]; onDone
     setBusy(true)
     const { error } = await supabase.rpc('training_plan_add_me', { p_plan: planId, p_approve: true })
     setBusy(false)
-    onDone(error ? [errText(error.message), true] : ['Đã ghi danh anh/chị vào kế hoạch. Chuyển sang vai trò Nhà giáo để xem lịch, học và quét QR điểm danh.', false])
+    onDone(error ? [errText(error.message), true] : ['Đã ghi danh anh/chị vào đợt. Chuyển sang vai trò Nhà giáo để xem lịch, học và quét QR điểm danh.', false])
   }
   return <section className="panel" style={{ display: 'grid', gap: 12 }}>
     <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Thêm nhà giáo trực tiếp</h3>
-      <div className="tools">{meIn ? <Chip tone="good">✓ Bạn đã có tên trong kế hoạch</Chip>
+      <div className="tools">{meIn ? <Chip tone="good">✓ Bạn đã có tên trong đợt</Chip>
         : <button type="button" disabled={busy} onClick={addMe}>Ghi danh tôi vào khoá này</button>}</div></div>
     <small className="sub">Chọn nhà giáo của bất kỳ trường nào, không cần chờ trường gửi danh sách. Trường chưa được gán sẽ tự được gán.</small>
     <div className="tools" style={{ flexWrap: 'wrap' }}>
@@ -778,7 +779,7 @@ function SelfRegister({ p, can, regs, orgs, names, onSave, onInvite, onReview }:
   const pend = regs.filter(r => r.status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at))
   if (!can && !p.self_register) return null
   return <section className="panel" style={{ display: 'grid', gap: 10 }}>
-    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{`Nhà giáo đăng ký ở mục Đăng ký đào tạo (hoặc bấm link mời). Hệ thống kiểm tra hạn đăng ký, chương trình tiên quyết, chỉ tiêu của trường và trùng lịch; nội dung đã đạt ở kế hoạch trước được đề xuất miễn. Trường chốt danh sách như thường lệ.${p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy kế hoạch sau khi ban hành và gán trường.' : ''}`}</InfoTip></h3>
+    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Nhà giáo tự đăng ký <InfoTip bare>{`Nhà giáo đăng ký ở mục Đăng ký đào tạo (hoặc bấm link mời). Hệ thống kiểm tra hạn đăng ký, chương trình tiên quyết, chỉ tiêu của trường và trùng lịch; nội dung đã đạt ở đợt trước được đề xuất miễn. Trường chốt danh sách như thường lệ.${p.pub_status === 'draft' ? ' Nhà giáo chỉ thấy đợt sau khi ban hành và gán trường.' : ''}`}</InfoTip></h3>
       {p.self_register && <small className="sub">{regs.length} lượt đăng ký · {n('pending')} chờ duyệt{n('waitlist') ? ` · ${n('waitlist')} trong danh sách chờ` : ''} · {n('accepted')} đã duyệt · {n('rejected')} không duyệt</small>}</div>
     {can ? <>
       <div className="tools" style={{ flexWrap: 'wrap', alignItems: 'end' }}>
@@ -826,16 +827,16 @@ function Capacity({ p, can, enr, regs, orgs, names, onSave, onReview }: { p: TPl
   const next = v === '' ? null : Math.max(1, Math.round(Number(v) || 1))
   const pct = max ? Math.min(100, Math.round(used * 100 / max)) : 0
   return <section className="panel" style={{ display: 'grid', gap: 10 }}>
-    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Số lượng <InfoTip bare>{'Số đã dùng gồm nhà giáo có tên và đăng ký đang chờ duyệt. Khi đủ, nhà giáo được báo "Kế hoạch đã đủ số lượng" và có thể gửi đăng ký chờ; đơn vị lập kế hoạch nhận thông báo lúc đạt 90% và 100%, và khi có chỗ trống mà còn người chờ. Chỉ tiêu từng trường vẫn áp dụng.'}</InfoTip></h3>
+    <div className="bar" style={{ margin: 0 }}><h3 style={{ margin: 0 }}>Số lượng <InfoTip bare>{'Số đã dùng gồm nhà giáo có tên và đăng ký đang chờ duyệt. Khi đủ, nhà giáo được báo "Đợt đã đủ số lượng" và có thể gửi đăng ký chờ; đơn vị lập đợt nhận thông báo lúc đạt 90% và 100%, và khi có chỗ trống mà còn người chờ. Chỉ tiêu từng trường vẫn áp dụng.'}</InfoTip></h3>
       <small className="sub">{max ? `${used}/${max} chỗ đã dùng` : `${used} nhà giáo`} ({enr} có tên{pend ? `, ${pend} chờ duyệt` : ''}){wait.length ? ` · ${wait.length} trong danh sách chờ` : ''}</small></div>
     {max != null && <div className="capbar" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={used} aria-label="Chỗ đã dùng">
       <i style={{ width: pct + '%' }} className={used >= max ? 'full' : pct >= 90 ? 'near' : ''} /></div>}
     {can ? <div className="tools" style={{ flexWrap: 'wrap', alignItems: 'end' }}>
-      <label className="field" style={{ margin: 0 }}><span>Số lượng tối đa (GV, cả kế hoạch)</span>
+      <label className="field" style={{ margin: 0 }}><span>Số lượng tối đa (GV, cả đợt)</span>
         <input type="number" min={1} value={v} onChange={e => setV(e.target.value)} placeholder="Không giới hạn" style={{ width: 170 }} /></label>
       <button type="button" className="primary" disabled={next === max} onClick={() => onSave(next)}>Lưu</button>
       {next != null && next < used && <small className="warnline">Thấp hơn số đã dùng ({used}): người đã có tên giữ nguyên, chỉ chặn đăng ký mới.</small>}
-    </div> : <p className="sub" style={{ margin: 0 }}>{max ? `Tối đa ${max} nhà giáo cho cả kế hoạch.` : 'Không giới hạn số lượng cho cả kế hoạch.'}</p>}
+    </div> : <p className="sub" style={{ margin: 0 }}>{max ? `Tối đa ${max} nhà giáo cho cả đợt.` : 'Không giới hạn số lượng cho cả đợt.'}</p>}
     {max != null && sumQuota != null && sumQuota > max && <small className="sub">Tổng chỉ tiêu các trường ({sumQuota}) lớn hơn số lượng tối đa ({max}): trường nào đăng ký trước được trước.</small>}
     {wait.length > 0 && <DataTable id="plan-wait" simple noTools fitCols className="ttwrap" rows={wait} rowKey={r => r.teacher_id} cols={[
       { key: 'k', label: 'Thứ tự', num: true, text: r => String(wait.indexOf(r) + 1), cell: r => wait.indexOf(r) + 1 }, regWho,
@@ -906,9 +907,9 @@ function AssignSchools({ plan, taken, onBack, onDone }: { plan: TPlan; taken: Se
     const { error } = await supabase.rpc('training_plan_assign', { p_plan: plan.id, p_orgs: [...sel], p_quota: q })
     setBusy(false)
     if (error) return setErr(errText(error.message))
-    onDone(`Đã gán ${sel.size} trường. Trường sẽ thấy kế hoạch ở mục Kế hoạch đào tạo và chọn nhà giáo.`)
+    onDone(`Đã gán ${sel.size} trường. Trường sẽ thấy đợt ở mục Tổ chức đào tạo và chọn nhà giáo.`)
   }
-  return <ElView back={plan.name} onBack={onBack} title="Gán trường" sub={`${plan.plan_code} · chọn các trường tham gia kế hoạch`}
+  return <ElView back={plan.name} onBack={onBack} title="Gán trường" sub={`${plan.plan_code} · chọn các trường tham gia đợt`}
     actions={<button type="button" className="primary" disabled={!sel.size || busy} onClick={save}>Gán {sel.size || ''} trường</button>}>
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
       <div className="bar" style={{ margin: 0 }}>
@@ -1029,7 +1030,7 @@ export function SchoolPlanWork({ planId, orgId, onBack }: { planId: string; orgI
         supabase.from('training_plan_orgs').select(`plan_id, org_id, quota, status, note, submitted_at, decided_at, invited_at, record_mode, headcount, training_plans(${SEL})`).eq('plan_id', planId).eq('org_id', orgId).maybeSingle(),
         supabase.from('training_plan_items').select('plan_id, program_id, seq, quota, trainer, trainer_ids, assistant, assistant_ids, note, units, training_programs(code, title, ct_code)').eq('plan_id', planId),
       ])
-      if (a.error || !a.data || !(a.data as unknown as Assigned).training_plans) return setErr(a.error ? errText(a.error.message) : 'Không tìm thấy kế hoạch được giao cho trường này.')
+      if (a.error || !a.data || !(a.data as unknown as Assigned).training_plans) return setErr(a.error ? errText(a.error.message) : 'Không tìm thấy đợt được giao cho trường này.')
       setRow(a.data as unknown as Assigned); setItems((i.data as unknown as Item[]) ?? [])
     })()
   }, [planId, orgId])
@@ -1038,7 +1039,7 @@ export function SchoolPlanWork({ planId, orgId, onBack }: { planId: string; orgI
   return <SchoolPlanTeachers row={row} orgId={orgId} items={items} backLabel="Giám sát" onBack={() => onBack()} onMsg={m => onBack(m)} />
 }
 
-function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Kế hoạch được giao' }: { row: Assigned; orgId: string; items: Item[]; onBack: () => void; onMsg: (m: [string, boolean]) => void; backLabel?: string }) {
+function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đợt được giao' }: { row: Assigned; orgId: string; items: Item[]; onBack: () => void; onMsg: (m: [string, boolean]) => void; backLabel?: string }) {
   const p = row.training_plans!
   const progs = usePrograms()
   const [teachers, setTeachers] = useState<{ id: string; full_name: string; subject: string | null }[] | null>(null)
@@ -1135,7 +1136,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
     {hcOver && <p className="warnline">Số giáo viên {hc} vượt chỉ tiêu {row.quota}.</p>}
     {edit && pendN > 0 && <p className="warnline">Còn {pendN} đăng ký của nhà giáo chờ duyệt: duyệt hoặc không duyệt trước khi chốt danh sách.</p>}
     <section className="panel" style={{ display: 'grid', gap: 12 }}>
-      <h3 style={{ margin: 0 }}>Thông tin kế hoạch</h3>
+      <h3 style={{ margin: 0 }}>Thông tin đợt</h3>
       <dl className="tpkv">
         <dt>Năm học · đợt</dt><dd>{[p.year_name, p.term && TERM[p.term]].filter(Boolean).join(' · ') || '—'}</dd>
         <dt>Thời gian</dt><dd>{span(p) || '—'}</dd>
@@ -1167,7 +1168,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'K�
         <div className="tools"><input placeholder="Tìm nhà giáo, môn…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm nhà giáo" />
           <small className="sub">Đã chọn {chosen.size}{row.quota != null && ` / ${row.quota}`}</small>
           {edit && hinted.length > 0 && <button type="button" disabled={busy} onClick={pickHinted}>Chọn {hinted.length} GV được gợi ý</button>}</div></div>
-      {hint.size > 0 && <p className="sub" style={{ margin: 0 }}>Gợi ý dựa trên đánh giá năng lực: nhà giáo có nhãn <span className="gaptag">thiếu …</span> đang dưới mức Đạt ở năng lực mà kế hoạch này bồi dưỡng.</p>}
+      {hint.size > 0 && <p className="sub" style={{ margin: 0 }}>Gợi ý dựa trên đánh giá năng lực: nhà giáo có nhãn <span className="gaptag">thiếu …</span> đang dưới mức Đạt ở năng lực mà đợt này bồi dưỡng.</p>}
       {!teachers ? <p className="sub">Đang tải…</p> : <div className="reggrid">
         {shown.map(t => <label className="roomrow" key={t.id}><span>{t.full_name}{t.subject && <small className="sub"> · {t.subject}</small>}
           {hint.has(t.id) && <span className="gaptag" title={hint.get(t.id)!.join(', ')}>thiếu {hint.get(t.id)!.join(', ')}</span>}

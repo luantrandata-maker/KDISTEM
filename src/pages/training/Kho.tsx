@@ -125,12 +125,12 @@ export function TrainingLibraryPage() {
     const nodes: TreeNode[] = [...pk.entries()].sort((a, b) => a[0] === NO_PKG ? 1 : b[0] === NO_PKG ? -1 : a[0].localeCompare(b[0], 'vi'))
       .map(([g, m]) => ({ key: g, label: g === NO_PKG ? 'Chưa dùng trong gói' : g, count: [...m.values()].reduce((a, b) => a + b, 0),
         kids: mods.filter(x => m.has(x.id)).map(x => ({ key: x.id, label: x.mod_code ? `${x.mod_code} ${x.title}` : x.title, count: m.get(x.id) ?? 0 })) }))
-    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={sel} onSel={setSel} label="Gói › Mô-đun" unit="bài" />,
+    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={sel} onSel={setSel} label="Gói › Mô-đun" unit="nội dung" />,
       keep: r => sel === 'all' || (sel.startsWith('a:') ? pkgsOf(r.parent_id).includes(sel.slice(2)) : sel.slice(sel.indexOf('|') + 1) === r.parent_id) }
   }
   return <>
-    {mods.length > 0 && <HeadAction><button type="button" className="primary ttadd" onClick={() => setNewLesson(true)}>+ Thêm bài</button></HeadAction>}
-    <DataTable fit id="kho-hoc-lieu" rows={lessons} rowKey={r => r.id} cols={cols} noun="bài" tree={tree}
+    {mods.length > 0 && <HeadAction><button type="button" className="primary ttadd" onClick={() => setNewLesson(true)}>+ Thêm nội dung</button></HeadAction>}
+    <DataTable fit id="kho-hoc-lieu" rows={lessons} rowKey={r => r.id} cols={cols} noun="nội dung" tree={tree}
       onRow={r => setOpen(r.id)} empty={lib === undefined ? 'Đang tải…' : mods.length ? 'Chưa có nội dung.' : 'Chưa có mô-đun: thêm ở màn Mô-đun.'} />
   </>
 }
@@ -174,22 +174,22 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
     ]
     const mUses = usesOfMod(uses, m.id)
     async function delMod() {
-      if (!m || !confirm(`Xoá mô-đun "${m.title}"${ls.length ? ` và ${ls.length} bài` : ''}?`)) return
+      if (!m || !confirm(`Xoá mô-đun "${m.title}"${ls.length ? ` và ${ls.length} nội dung` : ''}?`)) return
       const { error } = await supabase.from('training_program_units').delete().eq('id', m.id)
       if (error) return setMsg([errText(error.message), true])
       setOpen(null); setMsg([`Đã xoá mô-đun "${m.title}".`, false]); reload()
     }
     // 21/12: ✎ 🗑 của mô-đun trên đầu trang cạnh + Thêm bài; thêm bài ở khung phải của bảng bài
     return <ElView back="Mô-đun" onBack={() => { setOpen(null); setMsg(null) }} title={m.title}
-      actions={<><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setNewLesson(true) }}>+ Thêm bài</button>
+      actions={<><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setNewLesson(true) }}>+ Thêm nội dung</button>
         <ActionBar items={[{ key: 'e', label: 'Sửa mô-đun', icon: 'pencil', onClick: () => setModForm(m) },
           !mUses.length && { key: 'd', label: 'Xoá mô-đun', icon: 'trash', kind: 'danger', onClick: delMod }]} /></>}>
       {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
       <ModulePanel m={m} lessons={ls} refs={refs} uses={mUses} />
-      <DataTable id="modun-bai" simple fitCols className="ttwrap" rows={ls} rowKey={r => r.id} cols={lcols} noun="bài" onRow={r => { setNewLesson(false); setLesson(r.id) }}
+      <DataTable id="modun-bai" simple fitCols className="ttwrap" rows={ls} rowKey={r => r.id} cols={lcols} noun="nội dung" onRow={r => { setNewLesson(false); setLesson(r.id) }}
         pane={newLesson ? <LessonNew split mods={mods} lib={lib ?? null} def={m.id} lessons={lessons} onBack={() => setNewLesson(false)}
           onSaved={id => { setNewLesson(false); reload(); setLesson(id) }} /> : null} paneCols={['no', 'title', 'h', 'st']} selKey={null}
-        empty="Mô-đun chưa có bài. Bấm &quot;+ Thêm bài&quot;." />
+        empty="Mô-đun chưa có nội dung. Bấm &quot;+ Thêm nội dung&quot;." />
     </ElView>
   }
   const cols: Col<KUnit>[] = [
@@ -208,7 +208,7 @@ export function TrainingModulesPage({ go }: { go?: (page: string) => void }) {
     { key: 'pub', label: 'Học liệu', text: r => `${pubOf(r.id)}/${lesOf(r.id).length}`,
       cell: r => !lesOf(r.id).length ? '—' : go ? <button type="button" className="linkbtn" title="Mở Học liệu đào tạo"
         onClick={e => { e.stopPropagation(); go('Học liệu đào tạo') }}>{pubOf(r.id)}/{lesOf(r.id).length} đã ban hành ›</button>
-        : <span title="Số bài đã ban hành / tổng số bài">{pubOf(r.id)}/{lesOf(r.id).length} đã ban hành</span> },
+        : <span title="Số nội dung đã ban hành / tổng số nội dung">{pubOf(r.id)}/{lesOf(r.id).length} đã ban hành</span> },
   ]
   return <>
     <HeadAction><button type="button" className="primary ttadd" onClick={() => setModForm('new')}>+ Thêm mô-đun</button></HeadAction>
@@ -230,7 +230,7 @@ function ModulePanel({ m, lessons, refs, uses }: { m: KUnit; lessons: KUnit[]; r
   // Thông tin chung: tên ở đầu trang, ở đây nhãn + giá trị xếp 2 cột (21/12)
   return <div className="panel mdhead">
     <dl className="mdkv mdkv2">
-      <dt>Mã</dt><dd>{[m.mod_code, `${lessons.length} bài`, `${num(hours)} giờ`].filter(Boolean).join(' · ')}</dd>
+      <dt>Mã</dt><dd>{[m.mod_code, `${lessons.length} nội dung`, `${num(hours)} giờ`].filter(Boolean).join(' · ')}</dd>
       <dt>Yêu cầu tối thiểu</dt><dd>{m.min_req || '—'}</dd>
       <dt>Tiêu chí năng lực</dt><dd>{codeChips(m.competency_codes, refs)}</dd>
       <dt>Gói đang dùng</dt><dd>{uses.length ? uses.map(u => u.title).join(', ') : '—'}</dd>
@@ -286,7 +286,7 @@ function LessonNew({ mods, lib, def, lessons, onBack, onSaved, back = 'Học li�
   const [f, setF] = useState({ title: '', mod: def ?? mods[0]?.id ?? '', hours: 2, mode: 'offline' as Mode, test: false })
   const [err, setErr] = useState('')
   async function save() {
-    if (!f.title.trim()) return setErr('Nhập tên bài.')
+    if (!f.title.trim()) return setErr('Nhập tên nội dung.')
     if (!f.mod || !lib) return setErr('Chọn mô-đun.')
     const seq = Math.max(0, ...lessons.filter(l => l.parent_id === f.mod).map(l => l.seq)) + 1
     const { data, error } = await supabase.from('training_program_units').insert({ program_id: lib, parent_id: f.mod, kind: 'content', seq, title: f.title.trim(),
@@ -347,11 +347,11 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
   }
   async function save() {
     if (!ed) return
-    if (!ed.title.trim()) return setMsg(['Nhập tên bài.', true])
+    if (!ed.title.trim()) return setMsg(['Nhập tên nội dung.', true])
     const clean: Detail = { ...ed.detail, body: { ...ed.detail.body, reqs: (ed.detail.body?.reqs ?? []).map(s => s.trim()).filter(Boolean) },
       ...Object.fromEntries((Object.keys(LISTS) as ListKey[]).map(k => [k, (ed.detail[k] ?? []).filter(r => Object.values(r).some(v => String(v ?? '').trim()))])) }
     if (await run(supabase.from('training_program_units').update({ title: ed.title.trim(), hours: ed.hours, mode: ed.mode, has_test: ed.has_test, detail: clean }).eq('id', l.id),
-      l.les_version ? `Đã lưu. Bài đang soạn v${l.les_version + 1}, gói vẫn dùng v${l.les_version} tới khi Ban hành.` : 'Đã lưu.')) setEd(null)
+      l.les_version ? `Đã lưu. Nội dung đang soạn v${l.les_version + 1}, gói vẫn dùng v${l.les_version} tới khi Ban hành.` : 'Đã lưu.')) setEd(null)
   }
   async function publish() {
     const nv = l.les_version + 1
@@ -361,9 +361,9 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
   }
   const acts: (Act | false)[] = ed || readOnly ? [] : [
     canPub && { key: 'pub', label: `Ban hành v${l.les_version + 1}`, kind: 'primary', disabled: busy, onClick: publish },
-    { key: 'edit', label: 'Sửa bài', icon: 'pencil', onClick: () => { setSnap(null); setEd({ title: l.title, hours: l.hours, mode: l.mode, has_test: l.has_test, detail: JSON.parse(JSON.stringify(l.detail ?? {})) }) } },
-    !l.les_version && { key: 'del', label: 'Xoá bài', icon: 'trash', kind: 'danger', onClick: async () => {
-      if (!confirm(`Xoá bài "${l.title}"?`)) return
+    { key: 'edit', label: 'Sửa nội dung', icon: 'pencil', onClick: () => { setSnap(null); setEd({ title: l.title, hours: l.hours, mode: l.mode, has_test: l.has_test, detail: JSON.parse(JSON.stringify(l.detail ?? {})) }) } },
+    !l.les_version && { key: 'del', label: 'Xoá nội dung', icon: 'trash', kind: 'danger', onClick: async () => {
+      if (!confirm(`Xoá nội dung "${l.title}"?`)) return
       const { error } = await supabase.from('training_program_units').delete().eq('id', l.id)
       if (error) setMsg([errText(error.message), true]); else onDeleted() } },
     l.les_dirty && { key: 'drop', label: `Huỷ thay đổi, quay về v${l.les_version}`, icon: 'trash', kind: 'danger', onClick: () => {
@@ -384,9 +384,9 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
           <button type="button" className="linkbtn" onClick={() => setSnap(null)}>Quay lại bản hiện tại</button></div>
         : l.les_dirty ? <div className="tcverban"><span>ⓘ Các gói đang dùng <b>v{l.les_version}</b>{live ? ` (ban hành ${day(live.published_at)})` : ''}. Thay đổi đang soạn chỉ áp dụng khi bấm Ban hành.</span>
           {live && <button type="button" className="linkbtn" onClick={() => setSnap(live)}>Xem v{l.les_version}</button>}</div>
-        : !l.les_version ? <div className="tcverban"><span>ⓘ Bài chưa ban hành: gói đào tạo hiện "KDI đang soạn", giáo viên chưa học được.</span></div> : null}
+        : !l.les_version ? <div className="tcverban"><span>ⓘ Nội dung chưa ban hành: gói đào tạo hiện "KDI đang soạn", giáo viên chưa học được.</span></div> : null}
       <div className="tcone">
-        <nav className="tctoc" aria-label="Mục lục bài"><div className="tctocin">
+        <nav className="tctoc" aria-label="Mục lục nội dung"><div className="tctocin">
           <p className="tctoch">Mục lục</p>
           <button type="button" className={cur === 'ov' ? 'on' : ''} onClick={() => goto('ov')}><span className="tcst ov" aria-hidden>i</span>Thông tin chung</button>
           {parts.map(p => { const n = partN(d, p.key); return <button key={p.key} type="button" className={cur === p.key ? 'on' : ''} onClick={() => goto(p.key)}>
@@ -403,11 +403,11 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
                 <option value="">—</option><option value="offline">Trực tiếp</option><option value="online">Trực tuyến</option></select></label>
               <label className="field"><span>Bài kiểm tra</span><select value={ed.has_test ? 'y' : 'n'} onChange={e => setEd({ ...ed, has_test: e.target.value === 'y' })}>
                 <option value="n">Không có</option><option value="y">Có bài kiểm tra</option></select></label>
-              <label className="field wide"><span>Mục tiêu</span><textarea rows={2} value={body.goal ?? ''} onChange={e => setD({ ...d, body: { ...body, goal: e.target.value } })} placeholder="Học xong bài, giáo viên làm được gì" /></label>
+              <label className="field wide"><span>Mục tiêu</span><textarea rows={2} value={body.goal ?? ''} onChange={e => setD({ ...d, body: { ...body, goal: e.target.value } })} placeholder="Học xong nội dung này, giáo viên làm được gì" /></label>
               <label className="field wide"><span>Nội dung chính</span><textarea rows={4} value={body.text ?? ''} onChange={e => setD({ ...d, body: { ...body, text: e.target.value } })} /></label>
               <label className="field wide"><span>Yêu cầu cần đạt (mỗi dòng một yêu cầu)</span><textarea rows={3} value={(body.reqs ?? []).join('\n')} onChange={e => setD({ ...d, body: { ...body, reqs: e.target.value.split('\n') } })} /></label>
             </div> : <dl className="tpkv">
-              <dt>Thứ tự</dt><dd>Bài {l.seq} của mô-đun</dd>
+              <dt>Thứ tự</dt><dd>Nội dung {l.seq} của mô-đun</dd>
               <dt>Số giờ</dt><dd>{num(view.hours)} giờ</dd>
               <dt>Hình thức</dt><dd>{MODE[view.mode ?? ''] ?? '—'}</dd>
               <dt>Mục tiêu</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{body.goal || '—'}</dd>
@@ -418,7 +418,7 @@ export function LessonPage({ l, mod, uses, onBack, onChanged, onDeleted, readOnl
           </section>
           <div className="tcbox tcsix">
             <p className="tcsixh">Nội dung đào tạo</p>
-            {!parts.length && <p className="tcempty">Bài chưa có học liệu.</p>}
+            {!parts.length && <p className="tcempty">Nội dung chưa có học liệu.</p>}
             {parts.map((p, i) => <section key={p.key} className="tcsec" ref={el => { refs.current[p.key] = el }}>
               <div className="tcsech"><span className="tcno">{i + 1}</span><h3>{p.label}</h3>
                 <small className={partN(d, p.key) ? 'sub' : 'tcnone'}>{p.key === 'test' ? (view.has_test ? (partN(d, 'test') ? (d.test?.kind === 'link' ? 'Làm qua link' : `${d.test?.qids?.length ?? 0} câu`) : 'Chưa có đề') : 'Bài không có bài kiểm tra')

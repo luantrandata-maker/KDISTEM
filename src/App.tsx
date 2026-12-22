@@ -316,6 +316,8 @@ const PLATFORM_TAB: Record<string, [string, string, string?]> = {
   'Mô-đun đào tạo': ['Chương trình đào tạo', 'Mô-đun'], 'Kiểm tra & luyện tập': ['Học liệu đào tạo', 'Đề kiểm tra'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch & lịch đào tạo', 'Giáo viên tham gia'], 'Giám sát & kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   'Giám sát đào tạo': ['Báo cáo đào tạo', 'Tổng hợp'], 'Lịch đào tạo': ['Kế hoạch & lịch đào tạo', 'Lịch đào tạo'],
+  // 22/12: trang cũ về chứng nhận / kết quả thành tab, để bỏ khỏi LEGACY_PAGES
+  'Chứng chỉ': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch & lịch đào tạo', 'Đánh giá và kết quả'],
   // 22/12: Khung năng lực nhà giáo chuyển sang Chương trình đào tạo (KDI soạn gói cạnh khung)
   'Danh mục năng lực': ['Chương trình đào tạo', 'Khung năng lực', 'Tiêu chí'], 'Khung năng lực nhà giáo': ['Chương trình đào tạo', 'Khung năng lực'],
 }
@@ -325,6 +327,7 @@ const ORG_TAB: Record<string, [string, string, string?]> = {
   'Giám sát Đào tạo GV': ['Báo cáo đào tạo', 'Giám sát'], 'Lịch đào tạo': ['Kế hoạch đào tạo', 'Lịch đào tạo'],
   'Giáo viên tham gia đào tạo': ['Kế hoạch đào tạo', 'Giáo viên tham gia'],
   'Trường áp dụng đào tạo': ['Chương trình đào tạo', 'Trường áp dụng'],
+  'Chứng chỉ': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'], 'Chứng chỉ đào tạo': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'], 'Đánh giá kết quả đào tạo': ['Kế hoạch đào tạo', 'Đánh giá và kết quả'],
 }
 /** Cổng Giáo viên (19/12): trang đào tạo cũ nay là tab của Đào tạo của tôi */
 const TEACHER_TAB: Record<string, [string, string, string?]> = {

@@ -11,23 +11,21 @@ $$;
 revoke all on function public.training_view_teacher(uuid) from public, anon;
 grant execute on function public.training_view_teacher(uuid) to authenticated;
 
-drop function if exists public.training_my_courses();
-create or replace function public.training_my_courses(p_teacher uuid default null)
-returns table (plan_id uuid, plan_code text, name text, org_name text, starts_on date, ends_on date, programs text,
-               units int, done int, need_product boolean, product_status text)
-language sql stable security definer set search_path = public as $$
-  select p.id, p.plan_code, p.name, o.name, p.starts_on, p.ends_on,
-         (select string_agg(g.title, ' · ' order by i.seq) from training_plan_items i join training_programs g on g.id = i.program_id where i.plan_id = p.id),
-         (select count(*) from public.training_plan_units(p.id))::int,
-         (select count(*) from public.training_plan_units(p.id) x where public.training_unit_done(p.id, x.unit_id, e.teacher_id))::int,
-         exists (select 1 from training_plan_items i join training_programs g on g.id = i.program_id where i.plan_id = p.id and g.need_product),
-         (select d.status from training_products d where d.plan_id = p.id and d.teacher_id = e.teacher_id)
-    from training_enrollments e
-    join training_plans p on p.id = e.plan_id and p.pub_status = 'published'
-    left join organizations o on o.id = p.org_id
-   where e.teacher_id = public.training_view_teacher(p_teacher)
-   order by p.starts_on desc nulls last, p.name
-$$;
+-- training_my_courses: đã được 098 vá bằng pg_get_functiondef (đếm nội dung của GV), nên tạo bản mới từ bản đang chạy
+do $$
+declare d text;
+begin
+  if to_regprocedure('public.training_my_courses()') is not null then
+    d := pg_get_functiondef('public.training_my_courses()'::regprocedure);
+    d := replace(d, 'public.training_my_courses()', 'public.training_my_courses(p_teacher uuid DEFAULT NULL::uuid)');
+    d := replace(d, 'public.my_teacher_id()', 'public.training_view_teacher(p_teacher)');
+    if position('training_view_teacher(p_teacher)' in d) = 0 or position('p_teacher uuid' in d) = 0 then
+      raise exception '253: không sửa được training_my_courses';
+    end if;
+    drop function public.training_my_courses();
+    execute d;
+  end if;
+end $$;
 revoke all on function public.training_my_courses(uuid) from public, anon;
 grant execute on function public.training_my_courses(uuid) to authenticated;
 

@@ -121,7 +121,7 @@ export function TrainingPkgPage({ view, go, noMore }: { view?: 'school' | 'dept'
   async function openLesson(u: U) {
     if (!ro) return setLesson(u)
     const { data, error } = await supabase.from('training_program_units').select(USEL).eq('id', u.id).maybeSingle()
-    if (error || !data) return setMsg([error?.message ?? 'Trường chưa có gói này nên chưa xem được nội dung bài.', true])
+    if (error || !data) return setMsg([error?.message ?? 'Trường chưa có gói này nên chưa xem được nội dung.', true])
     setMsg(null); setLesson(data as unknown as U)
   }
 
@@ -507,7 +507,7 @@ export function SchoolTrainingLessons() {
   async function open(u: U) {
     if (!u.les_version) return
     const { data, error } = await supabase.from('training_program_units').select(USEL).eq('id', u.id).maybeSingle()
-    if (error || !data) return setMsg(error?.message ?? 'Chưa xem được nội dung bài.')
+    if (error || !data) return setMsg(error?.message ?? 'Chưa xem được nội dung.')
     setMsg(''); setLesson(data as unknown as U)
   }
   if (lesson) return <LessonPage l={lesson} mod={modOf(lesson.parent_id)} uses={[]} readOnly plain back="Nội dung"
@@ -525,12 +525,12 @@ export function SchoolTrainingLessons() {
     for (const l of shown) { const m = pk.get(l.program_id) ?? new Map<string, number>(); m.set(l.parent_id ?? '', (m.get(l.parent_id ?? '') ?? 0) + 1); pk.set(l.program_id, m) }
     const nodes: TreeNode[] = [...pk.entries()].map(([p, m]) => ({ key: p, label: pkgOf.get(p) ?? 'Gói', count: [...m.values()].reduce((a, b) => a + b, 0),
       kids: [...m.entries()].sort((a, b) => (modOf(a[0])?.seq ?? 0) - (modOf(b[0])?.seq ?? 0)).map(([id, n]) => ({ key: id, label: modOf(id)?.title ?? '—', count: n })) }))
-    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={sel} onSel={setSel} label="Gói › Mô-đun" unit="bài" />,
+    return { aside: <GroupTree nodes={nodes} total={shown.length} sel={sel} onSel={setSel} label="Gói › Mô-đun" unit="nội dung" />,
       keep: r => sel === 'all' || (sel.startsWith('a:') ? r.program_id === sel.slice(2) : sel.slice(sel.indexOf('|') + 1) === r.parent_id) }
   }
   return <>
     {msg && <p className="msg" role="alert">{msg}</p>}
-    <DataTable fit id="truong-hoclieu-dt" rows={rows} rowKey={r => r.id} cols={cols} noun="bài" tree={tree} onRow={r => open(r)}
-      empty={units === null ? 'Đang tải…' : using?.length ? 'Gói đào tạo chưa có bài.' : 'Trường chưa có gói đào tạo đang dùng.'} />
+    <DataTable fit id="truong-hoclieu-dt" rows={rows} rowKey={r => r.id} cols={cols} noun="nội dung" tree={tree} onRow={r => open(r)}
+      empty={units === null ? 'Đang tải…' : using?.length ? 'Gói đào tạo chưa có nội dung.' : 'Trường chưa có gói đào tạo đang dùng.'} />
   </>
 }

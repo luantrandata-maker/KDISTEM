@@ -219,7 +219,8 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
   const drill = oneProv || fProv.length === 1
   const byPkg = sum(pkgKey), byArea = sum(drill ? ward : prov), byLv = sum(r => lvName(r.level))
   const mx = (l: Agg[]) => Math.max(1, ...l.map(a => a.gv))
-  const stepOrgs = [...new Set(inYear.filter(geo).map(r => r.org_id))]
+  // 22/12: tính trên mọi trường có gói đào tạo (không chỉ trường đã có đợt), để bước "Được giao đợt" thấy trường chưa được giao
+  const stepOrgs = [...new Set([...inYear.filter(geo).map(r => r.org_id), ...pOrgs])]
   const stepN = STEPS.map((label, i) => ({ label, n: stepOrgs.filter(o => stepOf(o)[i]).length }))
 
   // Việc cần làm (KDI), như PH1

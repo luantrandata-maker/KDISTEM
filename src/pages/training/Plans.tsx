@@ -9,6 +9,7 @@ import { DetailHead } from '../../components/DetailHead'
 import { ActionBar } from '../../components/ActionBar'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { enrollCheck } from './enrollCheck'
 import { loadOutline } from '../../lib/trainingOutline'
 import { OrgPick, useAllMode, useOrgName, useProvinceOf } from '../../components/OrgScope'
 import { MultiSelect } from '../../components/MultiSelect'
@@ -337,9 +338,10 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const editing = editSt ?? edit
   const editSched = can && p.pub_status !== 'archived'
   // Duyệt / từ chối đăng ký của GV (đơn vị tổ chức): danh sách chờ duyệt và danh sách chờ chỗ
-  const reviewReg = (r: Reg, ok: boolean) => {
+  const reviewReg = async (r: Reg, ok: boolean) => {
     const reason = ok ? null : prompt(`Lý do không duyệt ${r.teachers?.full_name ?? 'nhà giáo'} (nhà giáo sẽ nhận được thông báo):`)
     if (!ok && !reason?.trim()) return
+    if (ok) { const c = await enrollCheck(r.plan_id, [r.teacher_id]); if (c.err) return alert(c.err); if (!c.ok) return }
     run(supabase.rpc('training_registration_review', { p_plan: r.plan_id, p_teacher: r.teacher_id, p_accept: ok, p_reason: reason }),
       ok ? `Đã duyệt ${r.teachers?.full_name ?? 'nhà giáo'}. Nhà giáo có tên tham gia và nhận được thông báo.` : 'Đã từ chối và báo cho nhà giáo.')
   }
@@ -629,6 +631,7 @@ function DirectAdd({ planId, enr, onDone }: { planId: string; enr: Enr[]; onDone
   const shown = (pool ?? []).filter(t => !q || `${t.full_name} ${t.subject ?? ''}`.toLowerCase().includes(q.toLowerCase()))
   const free = shown.filter(t => !t.enrolled)
   async function add() {
+    const c = await enrollCheck(planId, [...pick]); if (c.err) return onDone([c.err, true]); if (!c.ok) return
     setBusy(true)
     const { data, error } = await supabase.rpc('training_plan_add_teachers', { p_plan: planId, p_teachers: [...pick], p_approve: true })
     setBusy(false)
@@ -1103,6 +1106,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
   const over = row.quota != null && chosen.size > row.quota
   async function toggle(id: string, on: boolean) {
     setMsg(null)
+    if (on) { const c = await enrollCheck(row.plan_id, [id]); if (c.err) return setMsg([c.err, true]); if (!c.ok) return }
     const { error } = on ? await supabase.from('training_enrollments').insert({ org_id: orgId, plan_id: row.plan_id, teacher_id: id })
       : await supabase.from('training_enrollments').delete().eq('plan_id', row.plan_id).eq('teacher_id', id)
     if (error) setMsg([errText(error.message), true])
@@ -1113,6 +1117,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
     const room = row.quota != null ? Math.max(0, row.quota - chosen.size) : hinted.length
     const add = hinted.slice(0, room)
     if (!add.length) return setMsg(['Đã đủ chỉ tiêu, không thêm được nhà giáo.', true])
+    const c = await enrollCheck(row.plan_id, add.map(t => t.id)); if (c.err) return setMsg([c.err, true]); if (!c.ok) return
     setBusy(true); setMsg(null)
     const { error } = await supabase.from('training_enrollments').insert(add.map(t => ({ org_id: orgId, plan_id: row.plan_id, teacher_id: t.id })))
     setBusy(false)
@@ -1137,6 +1142,7 @@ function SchoolPlanTeachers({ row, orgId, items, onBack, onMsg, backLabel = 'Đ�
     const reason = ok ? null : prompt(`Lý do không duyệt ${r.teachers?.full_name ?? 'nhà giáo'} (nhà giáo sẽ nhận được thông báo):`)
     if (!ok && !reason?.trim()) return
     setMsg(null)
+    if (ok) { const c = await enrollCheck(r.plan_id, [r.teacher_id]); if (c.err) return setMsg([c.err, true]); if (!c.ok) return }
     const { error } = await supabase.rpc('training_registration_review', { p_plan: r.plan_id, p_teacher: r.teacher_id, p_accept: ok, p_reason: reason })
     setMsg(error ? [errText(error.message), true] : [ok ? `Đã nhận ${r.teachers?.full_name}. Nhà giáo đã có tên trong danh sách.` : 'Đã từ chối và báo cho nhà giáo.', false])
     load()

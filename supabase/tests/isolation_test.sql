@@ -4811,6 +4811,33 @@ select pg_temp.chk('kdi', 'GT 237: số suất phải lớn hơn 0', $q$select s
 select pg_temp.probe('kdi@iso-test.local', $q$select school_training_assign(f2, array[tr], y, y, '', null, current_date, null) from iso222$q$, true);
 select pg_temp.chk('iso_admin', 'GT 237: tới ngày kích hoạt thì dùng được', $q$select string_agg(state || coalesce(contract_no, '-') || coalesce(seats::text, '-'), '') from school_training_list()$q$, 'live--');
 select pg_temp.chk('admin_kb', 'GT 237: trường không gọi được kiểm tra suất của đợt khác', $q$select count(*) from training_plan_over_seats(gen_random_uuid(), array[(select tr from iso222)], 99)$q$, '0');
+-- 261: ghi danh kiểm gói của trường (đợt trường / Sở: chặn; đợt KDI: chỉ cảnh báo) và số suất
+create temp table iso261 as select (select id from training_plans where name = 'ISO222 đợt của trường') as sp,
+  array(select id from teachers where org_id = pg_temp.oid_('THCS-KB') and coalesce(email, '') not like '%iso-test%' order by full_name limit 2) as kbt,
+  (select id from teachers where org_id = pg_temp.oid_('THCS-PH') and coalesce(email, '') not like '%iso-test%' order by full_name limit 1) as pht, null::uuid as kp;
+insert into training_plans (org_id, name, pub_status) select platform_org_id(), 'ISO222 đợt của KDI', 'draft';
+update iso261 set kp = (select id from training_plans where name = 'ISO222 đợt của KDI');
+insert into training_plan_items (plan_id, program_id) select kp, (select v2 from iso222) from iso261;
+insert into training_plan_items (plan_id, program_id) select sp, (select v2 from iso222) from iso261 where not exists (select 1 from training_plan_items i where i.plan_id = sp);
+grant select on iso261 to public;
+select pg_temp.chk('kdi', 'GT 261: đợt của trường: GV trường không có gói thì chặn ghi danh', $q$insert into training_enrollments (org_id, plan_id, teacher_id) select pg_temp.oid_('THCS-PH'), sp, pht from iso261 returning 1$q$, 'ERR 22023');
+do $$ declare r text := 'rows:1'; begin
+  begin insert into training_registrations (plan_id, teacher_id, org_id, status) select sp, pht, pg_temp.oid_('THCS-PH'), 'pending' from iso261;
+  exception when others then r := 'ERR ' || sqlstate; end;
+  insert into t_result (who, name, expect, got, ok) values ('db', 'GT 261: đợt của trường: chặn cả đăng ký', 'ERR 22023', r, r = 'ERR 22023');
+end $$;
+select pg_temp.chk('kdi', 'GT 261: đợt của trường: GV trường có gói ghi danh được', $q$insert into training_enrollments (org_id, plan_id, teacher_id) select pg_temp.oid_('THCS-KB'), sp, kbt[1] from iso261 returning 1$q$, 'rows:1');
+select pg_temp.chk('kdi', 'GT 261: đợt của KDI: trường không có gói vẫn ghi danh được', $q$insert into training_enrollments (org_id, plan_id, teacher_id) select pg_temp.oid_('THCS-PH'), kp, pht from iso261 returning 1$q$, 'rows:1');
+select pg_temp.chk('kdi', 'GT 261: kiểm trước: đợt của trường báo thiếu gói, sẽ bị chặn', $q$select string_agg(no_pkg || ':' || blocked, ',') from iso261, training_enroll_check(sp, array[pht])$q$, 'true:true');
+select pg_temp.chk('kdi', 'GT 261: kiểm trước: đợt KDI chỉ báo thiếu gói', $q$select string_agg(no_pkg || ':' || blocked || ':' || adding, ',') from iso261, training_enroll_check(kp, array[(select id from teachers where org_id = pg_temp.oid_('THCS-PH') and id <> pht limit 1)])$q$, 'true:false:1');
+update school_training_packages set seats = 1 where org_id = pg_temp.oid_('THCS-KB') and family_id = (select f from iso222);
+select pg_temp.chk('admin_kb', 'GT 261: kiểm trước: vượt số suất (đã dùng 0 + thêm 2 > 1)', $q$select string_agg(no_pkg || ':' || used || '+' || adding || '/' || seats, ',') from iso261, training_enroll_check(sp, kbt)$q$, 'false:0+2/1');
+select pg_temp.chk('admin_kb', 'GT 261: kiểm trước: không vượt thì không có dòng', $q$select count(*) from iso261, training_enroll_check(sp, kbt[1:1])$q$, '0');
+select pg_temp.chk('admin_ph', 'GT 261: trường không xem được giáo viên trường khác', $q$select count(*) from iso261, training_enroll_check(sp, kbt)$q$, '0');
+update school_training_packages set seats = null where org_id = pg_temp.oid_('THCS-KB') and family_id = (select f from iso222);
+set session_replication_role = 'replica';
+delete from training_enrollments where plan_id in (select sp from iso261 union select kp from iso261);
+set session_replication_role = 'origin';
 -- Dọn
 set session_replication_role = 'replica';
 delete from training_plan_orgs where plan_id in (select id from training_plans where name like 'ISO222%');

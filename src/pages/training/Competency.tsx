@@ -4,6 +4,7 @@ import { HeadAction } from '../../components/PageFrame'
 import { Drawer } from '../../components/Drawer'
 const ProgramDetail = lazy(() => import('./Programs').then(m => ({ default: m.ProgramDetail })))
 import { supabase } from '../../lib/supabase'
+import { enrollCheck } from './enrollCheck'
 import { OrgPick } from '../../components/OrgScope'
 import { downloadXlsx } from '../../lib/sheet'
 import { ElView, HeadSave } from '../../components/ElView'
@@ -266,6 +267,7 @@ export function CompetencyGapsPage({ orgId }: { orgId: string }) {
   const gapActive = card ?? (comp && top && top[1] && comp === top[0].key ? 'top' : null)
 
   async function enroll(planId: string, teacherId: string, name: string) {
+    const c = await enrollCheck(planId, [teacherId]); if (c.err) return setMsg([c.err, true]); if (!c.ok) return
     const { error } = await supabase.from('training_enrollments').insert({ org_id: orgId, plan_id: planId, teacher_id: teacherId })
     if (error) return setMsg([errText(error.message), true])
     setMsg([`Đã ghi danh ${name} vào đợt. Nhớ gửi danh sách duyệt ở mục Tổ chức đào tạo.`, false]); loadPlans()

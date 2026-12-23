@@ -67,12 +67,12 @@ export function CoverPicker({ value, onChange, program, disabled, image, onImage
 }
 
 /** Ảnh bìa không bắt buộc (hoạt động, đề xuất 23/12): ô xem trước + Tải ảnh lên / Đổi ảnh / Bỏ ảnh; chưa có ảnh thì xem trước là `empty` (biểu tượng to). */
-export function ImageCover({ url, onFile, empty, disabled, busy }: { url?: string | null; onFile: (f: File | null) => void; empty: React.ReactNode; disabled?: boolean; busy?: boolean }) {
+export function ImageCover({ url, onFile, empty, disabled, busy, emptyStyle, hint = 'Không có ảnh thì thẻ hiện biểu tượng của loại hoạt động.' }: { url?: string | null; onFile: (f: File | null) => void; empty: React.ReactNode; disabled?: boolean; busy?: boolean; emptyStyle?: React.CSSProperties; hint?: string }) {
   return <div className="coverpick imgcover">
-    <div className="coverprev" style={url ? { backgroundImage: `url("${url}")` } : undefined}>{!url && empty}</div>
+    <div className="coverprev" style={url ? { backgroundImage: `url("${url}")` } : emptyStyle}>{!url && empty}</div>
     <div className="coveropts"><div className="coverrow coverup">
       <label><input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={disabled || busy} onChange={e => { onFile(e.target.files?.[0] ?? null); e.target.value = '' }} />{busy ? 'Đang tải ảnh…' : url ? 'Đổi ảnh' : '↑ Tải ảnh lên'}</label>
-      {url && !busy && <button type="button" className="linkish" disabled={disabled} onClick={() => onFile(null)}>Bỏ ảnh, dùng biểu tượng</button>}
-    </div><small className="sub">JPG, PNG, WebP · ảnh lớn tự thu nhỏ · nên ngang 16:9. Không có ảnh thì thẻ hiện biểu tượng của loại hoạt động.</small></div>
+      {url && !busy && <button type="button" className="linkish" disabled={disabled} onClick={() => onFile(null)}>Bỏ ảnh</button>}
+    </div><small className="sub">JPG, PNG, WebP · ảnh lớn tự thu nhỏ · nên ngang 16:9. {hint}</small></div>
   </div>
 }

@@ -1,5 +1,6 @@
 import { Fragment, Suspense, lazy, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { enrollCheck } from './training/enrollCheck'
 import { useAllMode } from '../components/OrgScope'
 import { sessionState, STATE_LABEL, fmtDate, fmtTime } from '../lib/time'
 import FormPanel from '../components/FormPanel'
@@ -53,7 +54,8 @@ export function TrainingPlans({ orgId }: { orgId: string }) {
     setAdding(false); load()
   }
   async function toggleEnroll(plan: string, teacher: string, on: boolean) {
-    if (on) await supabase.from('training_enrollments').insert({ org_id: orgId, plan_id: plan, teacher_id: teacher })
+    if (on) { const c = await enrollCheck(plan, [teacher]); if (c.err) alert(c.err); if (!c.ok) return
+      const { error } = await supabase.from('training_enrollments').insert({ org_id: orgId, plan_id: plan, teacher_id: teacher }); if (error) alert(error.message) }
     else await supabase.from('training_enrollments').delete().eq('plan_id', plan).eq('teacher_id', teacher)
     load()
   }

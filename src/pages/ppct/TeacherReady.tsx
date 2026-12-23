@@ -3,6 +3,7 @@
 // Tổng quan và màn Đáp ứng chương trình. Thiếu giáo viên đạt chuẩn chỉ cảnh báo, không chặn ban hành.
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { enrollCheck } from '../training/enrollCheck'
 import { levelOf } from '../../lib/eduLevels'
 import { ONLY_PH1 } from '../../lib/nav'
 import { trackName } from '../../lib/stemTracks'
@@ -92,6 +93,7 @@ export function TeacherReady({ g, org, year, kdi, go }: { g: GradeReady; org: st
     const ts = lack.filter(t => planFor(t)?.id === p.id)
     if (p.list) {
       if (!confirm(`Thêm ${ts.map(t => t.name).join(', ')} vào danh sách đợt "${p.name}"? Màn đợt sẽ mở để kiểm tra rồi Chốt danh sách.`)) return
+      const c = await enrollCheck(p.id, ts.map(t => t.id)); if (c.err) return setMsg([c.err, true]); if (!c.ok) return
       setBusy(true); setMsg(null)
       const { error } = await supabase.from('training_enrollments').upsert(ts.map(t => ({ org_id: org, plan_id: p.id, teacher_id: t.id })), { onConflict: 'plan_id,teacher_id', ignoreDuplicates: true })
       setBusy(false)

@@ -20,7 +20,7 @@ type Rep = { plan_id: string; plan_name: string; year_name: string | null; start
   org_id: string; org_name: string; level: string | null; province: string | null; ward: string | null; pkg_id: string | null; pkg_title: string | null
   record_mode: 'list' | 'count'; enrolled: number; passed: number; failed: number; certs: number }
 type POrg = { plan_id: string; org_id: string; status: 'assigned' | 'submitted' | 'approved' | 'returned' }
-type Issue = { kind: 'pick' | 'ready' | 'late' | 'expire' | 'full' | 'nopack' | 'newer'; text: string; bad?: boolean }
+type Issue = { kind: 'pick' | 'ready' | 'late' | 'expire' | 'full' | 'over' | 'nopack' | 'newer'; text: string; bad?: boolean }
 type School = { org_id: string; name: string; issues: Issue[] }
 type Task = { key: string; kind: string; title: string; sub: string; due: string; tone: 'bad' | 'warn' | ''; act: string; go: () => void; rank: number }
 type Agg = { k: string; rs: Rep[]; schools: number; gv: number }
@@ -177,7 +177,9 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
   const liveP = pShown.filter(p => p.state === 'live')
   const seats = liveP.reduce((a, p) => a + (p.seats ?? 0), 0), used = liveP.reduce((a, p) => a + (p.seats ? p.seats_used ?? 0 : 0), 0)
   const expiringOrgs = new Set(liveP.filter(isExpiring).map(p => p.org_id))
-  const fullOrgs = new Set(liveP.filter(nearFull).map(p => p.org_id))
+  // 261: vượt số GV theo hợp đồng (ghi danh chỉ cảnh báo, không chặn) tách khỏi "Sắp đủ"
+  const overP = liveP.filter(p => !!p.seats && (p.seats_used ?? 0) > p.seats), overOrgs = new Set(overP.map(p => p.org_id))
+  const fullOrgs = new Set(liveP.filter(p => nearFull(p) && !overOrgs.has(p.org_id)).map(p => p.org_id))
   const newerOrgs = new Set(liveP.filter(p => p.latest_no != null && p.latest_no > p.version_no).map(p => p.org_id))
   const noPackGv = noPack.reduce((a, o) => a + [...(tByOrg.get(o)?.values() ?? [])].filter(x => x === 'noprog').length, 0)
   const noPackTeach = noPack.filter(o => [...(tByOrg.get(o)?.values() ?? [])].some(x => x === 'noprog'))
@@ -200,6 +202,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     const late = new Set(shown.filter(r => r.org_id === o && !r.closed && (days(r.ends_on) ?? 1) < 0 && r.passed + r.failed < r.enrolled).map(r => r.plan_id)).size
     if (late) iss.push({ kind: 'late', text: `${late} đợt quá hạn nhập kết quả`, bad: true })
     if (expiringOrgs.has(o)) iss.push({ kind: 'expire', text: 'Gói hết hạn năm học này' })
+    if (overOrgs.has(o)) iss.push({ kind: 'over', text: 'Vượt số GV theo hợp đồng', bad: true })
     if (fullOrgs.has(o)) iss.push({ kind: 'full', text: 'Sắp đủ số GV theo hợp đồng', bad: true })
     if (noPackTeach.includes(o)) iss.push({ kind: 'nopack', text: 'Dạy STEM, chưa có gói đào tạo' })
     if (newerOrgs.has(o)) iss.push({ kind: 'newer', text: 'Có phiên bản gói mới' })
@@ -239,6 +242,8 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     due: '—', tone: '', act: 'Mở', go: () => go?.('Danh mục năng lực'), rank: 4 })
   if (expiringOrgs.size) tasks.push({ key: 'ex', kind: 'Gia hạn', title: `Gia hạn gói đào tạo cho ${expiringOrgs.size} trường`, sub: 'Gói đang dùng hết hạn trong năm học này',
     due: `Hết năm học ${currentYear().replace('-', '–')}`, tone: 'warn', act: 'Xem', go: open('packs'), rank: 1 })
+  if (overOrgs.size) tasks.push({ key: 'ov', kind: 'Vượt số suất', title: `${overOrgs.size} trường vượt số GV theo hợp đồng`,
+    sub: overP.map(p => `${p.org_name}: ${p.seats_used}/${p.seats}`).join(', '), due: 'Cần làm ngay', tone: 'bad', act: 'Xem', go: open('packs'), rank: 0 })
   if (fullOrgs.size) tasks.push({ key: 'fu', kind: 'Sắp đủ GV', title: `${fullOrgs.size} trường còn dưới 10% số GV theo hợp đồng`, sub: 'Cần bổ sung hợp đồng nếu trường cử thêm giáo viên',
     due: 'Cần làm ngay', tone: 'bad', act: 'Xem', go: open('packs'), rank: 0 })
   if (noPackTeach.length) tasks.push({ key: 'np', kind: 'Chưa có gói', title: `${noPackTeach.length} trường dạy STEM chưa có gói đào tạo · ${noPackGv} GV`, sub: 'Giáo viên đang dạy STEM chưa có gói đào tạo để đạt chuẩn',
@@ -335,7 +340,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     <DashCard id="ph2-help" title={oneSchool ? 'Việc cần xử lý' : 'Trường cần hỗ trợ'} right={oneSchool ? `${schools.reduce((a, s) => a + s.issues.length, 0)} việc` : `${schools.length} trường`}
       info="Chưa gửi danh sách giáo viên cho đợt được giao, có giáo viên đang dạy STEM chưa đạt chuẩn, có đợt đã hết hạn mà chưa có kết quả, gói hết hạn năm học này, sắp đủ số giáo viên theo hợp đồng, dạy STEM mà chưa có gói đào tạo, hoặc có phiên bản gói mới. Bấm dòng để mở chỗ xử lý.">
       <DataTable<School> id={'ph2-help-' + scope} className="ttwrap" fitCols simple noFoot noTools rows={schools} rowKey={s => s.org_id} noun="trường" empty={oneSchool ? 'Không có việc nào cần xử lý.' : 'Không có trường nào cần hỗ trợ.'}
-        onRow={s => { const k = s.issues[0]?.kind; (k === 'ready' || k === 'nopack' ? open('ready') : k === 'late' ? open('results') : k === 'expire' || k === 'full' || k === 'newer' ? open(scope === 'school' && k !== 'newer' ? 'orders' : 'packs') : open(scope === 'school' ? 'plans' : 'people'))() }}
+        onRow={s => { const k = s.issues[0]?.kind; (k === 'ready' || k === 'nopack' ? open('ready') : k === 'late' ? open('results') : k === 'expire' || k === 'full' || k === 'over' || k === 'newer' ? open(scope === 'school' && k !== 'newer' ? 'orders' : 'packs') : open(scope === 'school' ? 'plans' : 'people'))() }}
         cols={[
           ...(oneSchool ? [] : [{ key: 'n', label: 'Trường', fixed: true, text: (s: School) => s.name, cell: (s: School) => <b>{s.name}</b> },
             { key: 'p', label: 'Tỉnh', text: (s: School) => orgOf.get(s.org_id)?.province ?? '', cell: (s: School) => orgOf.get(s.org_id)?.province ?? '—' }]),

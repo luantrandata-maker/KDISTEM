@@ -15,7 +15,7 @@ import { GradeChecks, GradeMulti, SubjectMulti } from '../../components/Pickers'
 import { fetchAll, supabase } from '../../lib/supabase'
 import { downloadXlsx, importSummary, type Column } from '../../lib/sheet'
 import { OrgPick, useAllMode, useOrgName, useUnitName } from '../../components/OrgScope'
-import { uploadLearningFile, openFile, MAX_FILE_MB } from '../../lib/files'
+import { uploadLearningFile, uploadSlideImage, openFile, MAX_FILE_MB } from '../../lib/files'
 import { Tabs } from '../teacher/common'
 import { CourseViewer } from './CourseViewer'
 import QuestionBank from './Bank'
@@ -24,7 +24,8 @@ import { ElView, HeadSave } from '../../components/ElView'
 import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { StatusSwitch, type StatusStep } from '../../components/StatusSwitch'
-import { CourseCard } from '../../components/ContentCard'
+import { CourseCard, cardBg, courseLook } from '../../components/ContentCard'
+import { ImageCover } from '../../components/Cover'
 import { useElSource } from './source'
 import { StatCards } from '../../components/StatCards'
 import { useSubjects } from '../subjects'
@@ -447,6 +448,16 @@ function Courses({ orgId }: { orgId: string | null }) {
   // Khoá vừa tạo: mở thẳng trang chi tiết với ô thêm bài học sẵn sàng
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const subjList = useSubjects().subjects
+  // Ảnh bìa tải lên kho công khai slide-images (như bài giảng, hoạt động); đơn vị của khoá đang soạn
+  const [upBusy, setUpBusy] = useState(false)
+  async function setCover(f: File | null) {
+    if (!f) return setForm(fm => fm && { ...fm, cover_url: null })
+    const org = (every ? form?.org : orgId) || orgId; if (!org) return setMsg(['Chọn đơn vị trước khi tải ảnh.', true])
+    setUpBusy(true)
+    try { const url = await uploadSlideImage(org, f); setForm(fm => fm && { ...fm, cover_url: url }) }
+    catch (e) { setMsg([e instanceof Error ? e.message : String(e), true]) }
+    finally { setUpBusy(false) }
+  }
   // Quản trị hệ thống: thấy khoá học của tất cả đơn vị, sửa thẳng; lớp/nhóm theo đơn vị của khoá đang soạn
   const every = useAllMode(), orgName = useOrgName(), tctx = useOrgCtx(every && form ? form.org || null : null)
   const fClasses = every ? tctx.classes : classes, fGroups = every ? tctx.groups : groups
@@ -547,7 +558,6 @@ function Courses({ orgId }: { orgId: string | null }) {
             <SubjectMulti value={fs} onChange={v => setForm({ ...form, subjects: v, subject: v[0] ?? null })} placeholder="Chọn môn…" ariaLabel="Môn của khoá học" /></div>
           <div className="field"><span>Khối *</span>
             <GradeChecks org={fOrg} value={fg} onChange={v => setForm({ ...form, grades: v, grade: [...v].sort((a, b) => a - b)[0] ?? null })} ariaLabel="Khối của khoá học" /></div>
-          <label className="field"><span>Ảnh bìa (https://…)</span><input value={form.cover_url ?? ''} onChange={e => setForm({ ...form, cover_url: e.target.value })} placeholder="Không bắt buộc" /></label>
           {/* Cách học (217–218, chốt 15/12): học theo thứ tự (khoá từng bài), không cho tua video YouTube, tốc độ phát tối đa; một hàng 3 ô */}
           <div className="field"><span>Học theo thứ tự</span>
             <span className="elswitch"><label><input type="checkbox" checked={!!form.sequential} onChange={e => setForm({ ...form, sequential: e.target.checked })} /> Bài sau mở khi xong bài trước</label>
@@ -561,6 +571,9 @@ function Courses({ orgId }: { orgId: string | null }) {
           <div className="field wide"><span>Đối tượng</span>{fSchool ? <AudiencePicker key={(form.id ?? 'new') + fOrg} orgId={fOrg} classes={fClasses} groups={fGroups} value={form} onChange={v => setForm(f => f && { ...f, ...v })} grades={fg} />
                 : <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={form.shared} onChange={e => setForm({ ...form, shared: e.target.checked })} /> {fPlat ? 'Học sinh tất cả trường trong hệ thống' : 'Học sinh tất cả trường trực thuộc'}</label>}</div>
           <label className="field wide"><span>Giới thiệu khoá học</span><textarea rows={4} value={form.description ?? ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Học sinh thấy phần này khi mở khoá học" /></label>
+          {/* Ảnh bìa tải lên, cuối form như bài giảng / hoạt động (chốt 23/12); chưa có ảnh thì xem trước bìa mặc định theo môn */}
+          <div className="field wide"><span>Ảnh bìa (không bắt buộc)</span><ImageCover url={form.cover_url} busy={upBusy} onFile={setCover} hint="Không có ảnh thì thẻ dùng màu và biểu tượng theo môn."
+            emptyStyle={cardBg(courseLook(fs[0])[0])} empty={<span className="ecbigic"><Icon n={courseLook(fs[0])[1]} size={40} /></span>} /></div>
         </div>
       </form></ElView>
   }

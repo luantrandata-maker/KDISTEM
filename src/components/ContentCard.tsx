@@ -38,10 +38,13 @@ const COVER: [RegExp, string, string][] = [
   [/công nghệ|sản phẩm/i, '#9333ea', 'wrench'],
   [/trải nghiệm|mĩ thuật|mỹ thuật|ngoại khoá|ngoại khóa|câu lạc bộ|clb/i, '#c2410c', 'bulb'],
 ]
+/** Bìa mặc định của khoá học theo môn đầu tiên: [màu, biểu tượng] */
+export const courseLook = (subject?: string | null): [string, string] => { const [, c, i] = COVER.find(([re]) => re.test(subject ?? '')) ?? [null, '#13428a', 'book']; return [c, i] }
+
 export function CourseCard({ title, cover, subjects, grades, lessons, unit, mine, foot, onOpen }: {
   title: string; cover?: string | null; subjects: string[]; grades: number[]; lessons: number; unit: string; mine: boolean; foot: ReactNode; onOpen: () => void
 }) {
-  const [, color, icon] = COVER.find(([re]) => re.test(subjects[0] ?? '')) ?? [null, '#13428a', 'book']
+  const [color, icon] = courseLook(subjects[0])
   return <ContentCard title={title} bg={cardBg(color, cover)} icon={cover ? null : icon} label={unit} labelTitle={'Đơn vị soạn: ' + unit} mine={mine} grades={grades}
     meta={[subjects.join(', '), `${lessons} bài`].filter(Boolean).join(' · ')} foot={foot} onOpen={onOpen} />
 }

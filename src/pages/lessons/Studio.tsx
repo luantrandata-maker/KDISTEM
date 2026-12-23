@@ -1,3 +1,4 @@
+import { uploadSlideImage } from '../../lib/files'
 import { DataTable, type Col } from '../../components/DataTable'
 import { ViewToggle, useViewMode } from '../../components/ViewToggle'
 import { ContentCard } from '../../components/ContentCard'
@@ -456,6 +457,7 @@ function InfoView({ p, topic }: { p: LPlan; topic: string }) {
 }
 
 function InfoTab({ p, upd, ro, templates, programs, units }: TabP & { templates: Template[]; programs: ReturnType<typeof useProgramOptions>['programs']; units: ReturnType<typeof useProgramOptions>['units'] }) {
+  const [upBusy, setUpBusy] = useState(false)   // ảnh bìa tải lên (260)
   const l = asLesson(p.lesson) ?? emptyLesson(p.program)
   function pickTemplate(tid: string) {
     const t = templates.find(x => x.id === tid)
@@ -485,8 +487,12 @@ function InfoTab({ p, upd, ro, templates, programs, units }: TabP & { templates:
         <textarea rows={3} value={(l.goals ?? []).join('\n')} onChange={e => upd({ lesson: { ...l, goals: e.target.value.split('\n') } })} /></label>
       <label className="field lstop"><span>Thẻ (cách nhau dấu phẩy)</span><input value={(l.tags ?? []).join(', ')} placeholder="Có giáo cụ ảo, Có kéo-thả"
         onChange={e => upd({ lesson: { ...l, tags: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} /></label>
-      <div className="field s2"><span>Ảnh bìa</span><CoverPicker value={l.cover} program={p.program} disabled={ro} onChange={c => upd({ lesson: { ...l, cover: c } })} /></div>
-      <label className="field lstop"><span>Hoặc ảnh từ đường dẫn (https://…)</span><input value={p.cover_url ?? ''} onChange={e => upd({ cover_url: e.target.value })} /></label>
+      <div className="field wide"><span>Ảnh bìa</span><CoverPicker value={l.cover} program={p.program} disabled={ro} onChange={c => upd({ lesson: { ...l, cover: c } })}
+        image={p.cover_url} busy={upBusy} onImage={async f => {
+          if (!f) return upd({ cover_url: null })
+          setUpBusy(true)
+          try { upd({ cover_url: await uploadSlideImage(p.org_id, f) }) } catch (e) { alert((e as Error).message) } finally { setUpBusy(false) }
+        }} /></div>
     </fieldset>
   )
 }

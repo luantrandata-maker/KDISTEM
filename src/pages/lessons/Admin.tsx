@@ -270,7 +270,7 @@ function PublishedPlans({ orgId }: P) {
 
 // ===== KDI: mẫu giáo án dùng chung =====
 // Sở / Phòng › Kho hoạt động (chốt 16/12): hoạt động đã ban hành của các trường trực thuộc, chỉ xem; cột Trường để lọc
-const ACT_COLS = 'id, org_id, teacher_id, kind, title, subject, grades, program, content, status, is_template, updated_at, teachers(full_name)'
+const ACT_COLS = 'id, org_id, teacher_id, kind, title, subject, grades, program, content, status, is_template, updated_at, cover_url, teachers(full_name)'
 export function DeptActivities({ orgId }: P) {
   const [rows, setRows] = useState<ActItem[] | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -306,7 +306,7 @@ function SchoolActivities({ orgId, canWrite }: { orgId: string | null; canWrite:
   const [desk, setDesk] = useState<{ mode: 'new' } | { mode: 'open'; id: string } | null>(null)
   const [err, setErr] = useState('')
   async function load() {
-    const { data, error } = await supabase.from('activities').select('id, kind, title, subject, grades, program, content, org_id, status, is_template, updated_at, teacher_id, teachers(full_name)')
+    const { data, error } = await supabase.from('activities').select('id, kind, title, subject, grades, program, content, org_id, status, is_template, updated_at, cover_url, teacher_id, teachers(full_name)')
       .eq('org_id', orgId ?? '').eq('domain', 'school').order('updated_at', { ascending: false })
     if (error) setErr(errText(error.message))
     setRows((data as unknown as ActItem[]) ?? [])

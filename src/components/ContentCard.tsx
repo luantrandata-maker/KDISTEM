@@ -7,19 +7,23 @@ import { Icon } from './Icon'
 /** Nền ảnh bìa theo màu + hoa văn mạch (có ảnh thì dùng ảnh) */
 export const cardBg = (color: string, url?: string | null): CSSProperties => ({ backgroundImage: techBg(color, url), backgroundColor: color })
 
-export function ContentCard({ title, bg, icon, label, labelTitle, mine, grades, meta, foot, menu, onOpen }: {
+export function ContentCard({ title, bg, icon, big, chip, label, labelTitle, mine, grades, meta, foot, menu, onOpen }: {
   title: string; bg: CSSProperties
   /** Biểu tượng góc phải ảnh bìa; bỏ trống khi có ảnh thật */
   icon?: string | null
+  /** Biểu tượng to giữa ảnh bìa, như ô chọn loại hoạt động (hoạt động chưa có ảnh) */
+  big?: boolean
+  /** Có ảnh bìa: biểu tượng nhỏ trong ô trắng ở góc phải */
+  chip?: boolean
   /** Nhãn góc trái ảnh bìa; mine = của chính mình / đơn vị mình (nền trắng) */
   label?: ReactNode; labelTitle?: string; mine?: boolean
   grades: (number | string)[]; meta: string; foot: ReactNode; menu?: ReactNode; onOpen: () => void
 }) {
   return <section className="ecard clickrow" role="button" tabIndex={0} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen() }}>
-    <div className="ecov" style={bg}>
+    <div className={'ecov' + (big ? ' ecbig' : '')} style={bg}>
       {label && <span className={'ecunit' + (mine ? ' mine' : '')} title={labelTitle}>{label}</span>}
       <span className="ecks">{grades.map(g => <i key={g} title={'Khối ' + g}>K{g}</i>)}</span>
-      {icon && <Icon n={icon} size={32} />}
+      {icon && (big ? <span className="ecbigic"><Icon n={icon} size={40} /></span> : chip ? <span className="ecchip"><Icon n={icon} size={18} /></span> : <Icon n={icon} size={32} />)}
     </div>
     <div className="ecbody"><b title={title}>{title}</b><small title={meta}>{meta}</small>
       <div className="ecfoot">{foot}{menu && <span className="ecmenu" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>{menu}</span>}</div></div>

@@ -12,9 +12,10 @@ import { trackName } from '../../lib/stemTracks'
 import { ACT, ACT_GROUP, actGroup, countItems, unitOf, type ActGroup, type ActKind } from './activity'
 
 export type ActItem = { id: string; org_id?: string | null; teacher_id: string | null; kind: ActKind; title: string; subject: string | null; grades: string | null
-  program?: string | null; content?: any; is_template: boolean; status: string; updated_at?: string; teachers?: { full_name: string } | null }
+  program?: string | null; content?: any; cover_url?: string | null; is_template: boolean; status: string; updated_at?: string; teachers?: { full_name: string } | null }
 
 const GROUP_COLOR: Record<ActGroup, string> = { game: '#c2410c', interactive: '#0f766e', worksheet: '#13428a' }
+const GROUP_TINT: Record<ActGroup, string> = { game: '#fff1e8', interactive: '#e6f4f1', worksheet: '#e8eef8' }
 const SIM_ICON: Record<string, string> = { circuit_series: 'bulb', circuit_parallel: 'plug', pendulum: 'clock', lever: 'scale', ruler: 'ruler', scale: 'scale', thermometer: 'thermometer' }
 const KIND_ICON: Record<ActKind, string> = { quiz: 'help', truefalse: 'scale', match: 'puzzle', order: 'steps', fill: 'pencil', group: 'folders', flashcard: 'cards', worksheet: 'clipboard',
   race: 'trophy', wheel: 'wheel', teams: 'flag', timer: 'hourglass', sim: 'atom' }
@@ -51,8 +52,8 @@ export function ActivityList<T extends ActItem>({ id, rows, loaded = true, scope
   return <DataTable fit id={id} rows={rows} rowKey={a => a.id} noun="hoạt động" onRow={onOpen} rowMenu={menu && (a => scope !== 'teacher' || isMine(a) ? menu(a) : [])} cols={cols.filter(Boolean) as Col<T>[]} tidy tree={own ? tree : undefined}
     right={<ViewToggle value={mode} onChange={setMode} />} cardFilters={['group', 'kind', 'grade', ...(own && src === 'mine' ? [] : orgName ? ['org'] : ['who']), ...(scope === 'teacher' && src === 'shared' ? [] : ['st'])]} empty={loaded ? empty ?? 'Chưa có hoạt động.' : 'Đang tải…'}
     cards={mode === 'cards' ? list => <div className="egrid">{list.map(a =>
-      <ContentCard key={a.id} title={a.title} bg={cardBg(GROUP_COLOR[actGroup(a.kind)])} icon={actIcon(a)} label={ACT[a.kind]?.label} grades={gradeNums(a.grades)} onOpen={() => onOpen(a)}
-        meta={[a.subject, size(a)].filter(Boolean).join(' · ')}
+      <ContentCard key={a.id} title={a.title} bg={a.cover_url ? { backgroundImage: `url("${a.cover_url}")`, backgroundSize: 'cover', backgroundPosition: 'center', color: GROUP_COLOR[actGroup(a.kind)] } : { background: GROUP_TINT[actGroup(a.kind)], color: GROUP_COLOR[actGroup(a.kind)] }} icon={actIcon(a)} big={!a.cover_url} chip={!!a.cover_url} grades={gradeNums(a.grades)} onOpen={() => onOpen(a)}
+        meta={[ACT[a.kind]?.label, a.subject, size(a)].filter(Boolean).join(' · ')}
         foot={<>{st && (isMine(a) || scope !== 'teacher') && <ActStatus s={a.status} />}{isMine(a) ? <small>{fmt(a.updated_at)}</small> : <small className="ecwho" title={who(a)}><Icon n="user" size={13} /> {who(a)}{orgName ? ' · ' + unit(a) : ''}</small>}</>}
         menu={menu && (scope !== 'teacher' || isMine(a)) && <RowMenu label={a.title} items={menu(a)} />} />)}</div> : undefined} />
 }

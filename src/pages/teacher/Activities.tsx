@@ -2,7 +2,8 @@ import { RowMenu } from '../../components/ProTools'
 import { TrackName, TrackChip } from '../../components/TrackName'
 import { trackName } from '../../lib/stemTracks'
 import { HeadAction } from '../../components/PageFrame'
-import { coverStyle } from '../../components/Cover'
+import { coverStyle, ImageCover } from '../../components/Cover'
+import { uploadSlideImage } from '../../lib/files'
 import { NameLink } from '../../components/TableSel'
 import { ViewToggle, useViewMode } from '../../components/ViewToggle'
 import { ActivityList, ActStatus, actIcon } from './ActivityList'
@@ -33,7 +34,7 @@ type LessonLite = { id: string; title: string; subject: string | null; grades: s
   status: string; slides: unknown[]; teacher_id: string | null; teachers: { full_name: string } | null
   lesson?: any; cover_url?: string | null; summary?: string | null; periods?: number | null }
 
-const COLS = 'id, org_id, teacher_id, kind, title, instructions, subject, grades, program, content, is_template, status, source_id, updated_at, teachers(full_name)'
+const COLS = 'id, org_id, teacher_id, kind, title, instructions, subject, grades, program, content, is_template, status, source_id, updated_at, cover_url, teachers(full_name)'
 
 export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { only?: T }) {
   const [rows, setRows] = useState<Activity[]>([])
@@ -61,7 +62,7 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
     if (!orgId) return
     const body = from
       ? { kind: from.kind, title: from.title.replace(/^Mẫu:\s*/, ''), instructions: from.instructions, subject: from.subject, grades: from.grades,
-          program: from.program, content: from.content, source_id: from.id }
+          program: from.program, content: from.content, source_id: from.id, cover_url: from.cover_url ?? null }
       : { kind: k, title: `${ACT[k].label} mới`, content: STARTER[k] }
     const { data, error } = await supabase.from('activities').insert({ ...body, org_id: orgId, teacher_id: teacherId, status: 'draft' }).select(COLS).single()
     if (error || !data) return setErr('Không tạo được hoạt động: ' + (error?.message ?? ''))
@@ -166,11 +167,18 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const upd = (patch: Partial<Activity>) => { setX({ ...x, ...patch }); setDirty(true); setErr('') }
+  const [upBusy, setUpBusy] = useState(false)
+  // Ảnh bìa (260): tải lên kho ảnh công khai ngay khi chọn, lưu đường dẫn cùng hoạt động khi bấm Lưu
+  async function setCover(f: File | null) {
+    if (!f) return upd({ cover_url: null })
+    setUpBusy(true)
+    try { upd({ cover_url: await uploadSlideImage(x.org_id, f) }) } catch (e) { setErr((e as Error).message) } finally { setUpBusy(false) }
+  }
 
   async function save(status?: Activity['status']) {
     setBusy(true); setErr('')
     const body = { title: x.title.trim() || ACT[x.kind].label, instructions: x.instructions || null, subject: x.subject || null, grades: x.grades || null,
-      program: x.program || null, content: x.content, status: status ?? x.status }
+      program: x.program || null, content: x.content, status: status ?? x.status, cover_url: x.cover_url ?? null }
     const { data, error } = await supabase.from('activities').update(body).eq('id', x.id).select(COLS).single()
     setBusy(false)
     if (error || !data) return void setErr(error?.message.replace(/^Chưa xuất bản được: /, 'Chưa ban hành được — ') ?? 'Không lưu được')
@@ -196,7 +204,7 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
         </div>} />
       {err && <p className="msg panel warnbox">{err}</p>}
       {!editing ? <>
-        <div className="panel"><SpInfo items={[['Loại chương trình', x.program ? <TrackName code={x.program} /> : ''], ['Môn', x.subject ?? ''], ['Khối', x.grades ? 'Khối ' + gradeList(x.grades).join(', ') : ''],
+        <div className={'panel' + (x.cover_url ? ' actinfo' : '')}>{x.cover_url && <div className="actcov" style={{ backgroundImage: `url("${x.cover_url}")` }} aria-hidden="true" />}<SpInfo items={[['Loại chương trình', x.program ? <TrackName code={x.program} /> : ''], ['Môn', x.subject ?? ''], ['Khối', x.grades ? 'Khối ' + gradeList(x.grades).join(', ') : ''],
           ['Nội dung', `${countItems(x.kind, x.content)} ${unitOf(x.kind)}`], ['Người soạn', x.teachers?.full_name ?? (x.is_template ? 'Bài mẫu' : '')], ['Hướng dẫn cho học sinh', x.instructions ?? '']]} /></div>
         <div className="panel" key={x.updated_at}><TryOut a={x} /></div>
       </> : <>
@@ -208,6 +216,8 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
         <div className="field s2"><span>Khối</span><GradeChecks org={x.org_id} value={gradeList(x.grades ?? '')} onChange={g => upd({ grades: g.join(',') })} /></div>
         <label className="field wide"><span>Hướng dẫn cho học sinh</span>
           <textarea rows={Math.min(6, Math.max(2, (x.instructions ?? '').split('\n').length))} value={x.instructions ?? ''} onChange={e => upd({ instructions: e.target.value })} /></label>
+        <div className="field wide"><span>Ảnh bìa (không bắt buộc)</span><ImageCover url={x.cover_url} onFile={f => setCover(f)} busy={upBusy}
+          empty={<span className="ecbigic"><Icon n={actIcon(x)} size={40} /></span>} /></div>
       </div></div>
       <ContentEditor kind={x.kind} value={x.content} onChange={content => upd({ content })} /></>}
     </>

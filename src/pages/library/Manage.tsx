@@ -13,6 +13,7 @@ import { lazy, Suspense } from 'react'
 import { norm as normText } from '../../lib/sheet'
 import { BankList } from './BankList'
 import { useEffect, useRef, useState } from 'react'
+import { uploadSlideImage } from '../../lib/files'
 import { DataTable, type Col } from '../../components/DataTable'
 import { useGradeSel, gradeTree } from '../../components/GradeTree'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -132,6 +133,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
   const libFields = fieldsOf(useSettings(), 'library')
   const MAT_OPTS = useMatTypes()
   const { codes: PROGRAMS } = useStemTracks()
+  const [upBusy, setUpBusy] = useState(false)   // ảnh bìa tải lên (260)
   const [items, setItems] = useState<Item[]>([])
   const [visible, setVisible] = useState<Item[]>([])
   const [stats, setStats] = useState<Map<string, Stat>>(new Map())
@@ -699,7 +701,13 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
                 <label className="field wide"><span>Mô tả ngắn</span><textarea rows={3} value={form.summary} onChange={e => setForm({ ...form, summary: e.target.value })} /></label>
                 {/* Ảnh bìa (chốt 18/12): ở tab Thông tin như bài giáo viên soạn; trường "dùng" bài giảng nhận cả ảnh bìa */}
                 <div className="field wide"><span>Ảnh bìa</span>
-                  <CoverPicker value={form.ilesson?.cover} program={form.program} onChange={cover => setForm({ ...form, ilesson: { ...(form.ilesson ?? emptyLesson(form.program || 'CT1')), cover } })} /></div>
+                  <CoverPicker value={form.ilesson?.cover} program={form.program} image={form.ilesson?.cover_url ?? null} busy={upBusy} onImage={async f => {
+                    const base = form.ilesson ?? emptyLesson(form.program || 'CT1')
+                    if (!f) return setForm({ ...form, ilesson: { ...base, cover_url: null } })
+                    if (!orgId) return
+                    setUpBusy(true)
+                    try { const url = await uploadSlideImage(orgId, f); setForm(fm => fm && { ...fm, ilesson: { ...(fm.ilesson ?? base), cover_url: url } }) } catch (e) { alert((e as Error).message) } finally { setUpBusy(false) }
+                  }} onChange={cover => setForm({ ...form, ilesson: { ...(form.ilesson ?? emptyLesson(form.program || 'CT1')), cover } })} /></div>
                 <CustomInputs fields={libFields} value={form.custom ?? {}} onChange={v => setForm({ ...form, custom: v })} />
               </div></div></div>
             <div className="pdside"><div className="panel pdcard"><h4>Phát hành &amp; quyền sử dụng</h4>{pubFields}</div></div>

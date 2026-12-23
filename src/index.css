@@ -5988,3 +5988,19 @@ main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
   .gyfab:not(.on):hover{width:auto;padding:0 14px}.gyfab:not(.on):hover>span:not(.fabcount){display:inline}
   .gydial{right:64px;bottom:64px}
 }
+/* Thẻ hoạt động: biểu tượng to giữa nền nhạt theo nhóm, giống ô chọn loại hoạt động (đề xuất 23/12) */
+.ecov.ecbig{display:grid;place-items:center}
+.ecov.ecbig .ecbigic{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:18px;background:#fff;display:grid;place-items:center;color:inherit;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.ecov.ecbig .ecunit{background:#fff;color:#334155}
+.coverup{align-items:center;gap:10px;flex-wrap:wrap}
+.coverup>label{display:inline-flex;align-items:center;height:calc(32px * var(--fz,1));padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-weight:600;color:var(--primary)}
+.ecov.ecbig .ecunit{display:none}   /* loại hoạt động ghi ở dòng thông tin, biểu tượng giữa ảnh bìa đã nói loại */
+.ecov .ecchip{position:absolute;right:10px;bottom:10px;width:32px;height:32px;border-radius:8px;background:#fff;display:grid;place-items:center;color:inherit;box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.imgcover .coverprev{position:relative;display:grid;place-items:center;background:#e8eef8;color:var(--primary);background-size:cover;background-position:center}
+.imgcover .coverprev .ecbigic{position:static;transform:none;width:64px;height:64px;border-radius:18px;background:#fff;display:grid;place-items:center;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.imgcover .coveropts{display:grid;gap:8px;align-content:start}
+/* Trang hoạt động chỉ xem: có ảnh bìa thì ảnh nhỏ bên trái thông tin (260) */
+.panel.actinfo{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+.actcov{aspect-ratio:16/9;border-radius:8px;background-size:cover;background-position:center;border:1px solid var(--line)}
+@container (max-width:600px){.panel.actinfo{grid-template-columns:1fr}}
+.ecbody>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* dòng thông tin của thẻ: một dòng, dài thì cắt "…" (rê chuột xem đủ) */

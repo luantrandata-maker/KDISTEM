@@ -12,6 +12,8 @@ export type Activity = {
   id: string; org_id: string; teacher_id: string | null; kind: ActKind; title: string; instructions: string | null
   subject: string | null; grades: string | null; program: string | null; content: any; is_template: boolean
   status: 'draft' | 'published'; source_id: string | null; updated_at: string; teachers?: { full_name: string } | null
+  /** Ảnh bìa tải lên (260), không bắt buộc */
+  cover_url?: string | null
 }
 export type Grade = { correct: number; total: number; results: boolean[]; by_item?: Record<string, boolean> }
 

@@ -1,3 +1,4 @@
+import type React from 'react'
 import type { CSSProperties } from 'react'
 import { TRACK_COLOR } from '../lib/stemTracks'
 
@@ -30,18 +31,21 @@ export function coverSvg(color: string, pattern: string): string {
 const svgUrl = (color: string, pattern: string) => `url("data:image/svg+xml,${encodeURIComponent(coverSvg(color, pattern))}")`
 
 /** Nền ảnh bìa: ảnh thật → bìa tự tạo đã chọn → bìa mặc định theo màu nhóm chương trình. */
-export function coverStyle(o: { cover_url?: string | null; lesson?: { cover?: string } | null; program?: string | null }, shade = false): CSSProperties {
+export function coverStyle(o: { cover_url?: string | null; lesson?: { cover?: string; cover_url?: string | null } | null; program?: string | null }, shade = false): CSSProperties {
   const g = parseCover(o.lesson?.cover)
-  const img = o.cover_url ? `url("${o.cover_url}")` : g ? svgUrl(g.color, g.pattern) : svgUrl(TRACK_COLOR[o.program ?? ''] ?? COVER_COLORS[0], 'mach')
+  const url = o.cover_url || o.lesson?.cover_url
+  const img = url ? `url("${url}")` : g ? svgUrl(g.color, g.pattern) : svgUrl(TRACK_COLOR[o.program ?? ''] ?? COVER_COLORS[0], 'mach')
   return { backgroundImage: shade ? `linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.35)),${img}` : img, backgroundSize: 'cover', backgroundPosition: 'center' }
 }
 
 /** Chọn ảnh bìa tự tạo: 7 màu + màu tuỳ chọn, 6 hoa văn. */
-export function CoverPicker({ value, onChange, program, disabled }: { value?: string; onChange: (spec: string) => void; program?: string | null; disabled?: boolean }) {
+export function CoverPicker({ value, onChange, program, disabled, image, onImage, busy }: { value?: string; onChange: (spec: string) => void; program?: string | null; disabled?: boolean
+  /** Ảnh tải lên (đề xuất 23/12): có ảnh thì ảnh được dùng làm bìa, màu + hoa văn để dự phòng */
+  image?: string | null; onImage?: (f: File | null) => void; busy?: boolean }) {
   const cur = parseCover(value) ?? { color: TRACK_COLOR[program ?? ''] ?? COVER_COLORS[0], pattern: 'mach' }
   return (
     <div className="coverpick">
-      <div className="coverprev" style={{ backgroundImage: svgUrl(cur.color, cur.pattern) }} aria-hidden="true" />
+      <div className="coverprev" style={{ backgroundImage: image ? `url("${image}")` : svgUrl(cur.color, cur.pattern) }} aria-hidden="true" />
       <div className="coveropts">
         <div className="coverrow" role="group" aria-label="Màu nền">
           {COVER_COLORS.map(c => <button key={c} type="button" disabled={disabled} className={'swatch' + (cur.color.toLowerCase() === c ? ' on' : '')} style={{ background: c }}
@@ -52,7 +56,23 @@ export function CoverPicker({ value, onChange, program, disabled }: { value?: st
           {PATTERNS.map(([k, l]) => <button key={k} type="button" disabled={disabled} className={'patbtn' + (cur.pattern === k ? ' on' : '')} aria-pressed={cur.pattern === k}
             onClick={() => onChange(coverSpec(cur.color, k))}><span style={{ backgroundImage: svgUrl(cur.color, k) }} aria-hidden="true" />{l}</button>)}
         </div>
+        {onImage && <div className="coverrow coverup">
+          <label><input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={disabled || busy} onChange={e => { onImage(e.target.files?.[0] ?? null); e.target.value = '' }} />{busy ? 'Đang tải ảnh…' : image ? 'Đổi ảnh' : '↑ Tải ảnh lên'}</label>
+          {image && !busy && <button type="button" className="linkish" disabled={disabled} onClick={() => onImage(null)}>Bỏ ảnh, dùng màu + hoa văn</button>}
+          <small className="sub">JPG, PNG, WebP · ảnh lớn tự thu nhỏ · nên ngang 16:9</small>
+        </div>}
       </div>
     </div>
   )
+}
+
+/** Ảnh bìa không bắt buộc (hoạt động, đề xuất 23/12): ô xem trước + Tải ảnh lên / Đổi ảnh / Bỏ ảnh; chưa có ảnh thì xem trước là `empty` (biểu tượng to). */
+export function ImageCover({ url, onFile, empty, disabled, busy }: { url?: string | null; onFile: (f: File | null) => void; empty: React.ReactNode; disabled?: boolean; busy?: boolean }) {
+  return <div className="coverpick imgcover">
+    <div className="coverprev" style={url ? { backgroundImage: `url("${url}")` } : undefined}>{!url && empty}</div>
+    <div className="coveropts"><div className="coverrow coverup">
+      <label><input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={disabled || busy} onChange={e => { onFile(e.target.files?.[0] ?? null); e.target.value = '' }} />{busy ? 'Đang tải ảnh…' : url ? 'Đổi ảnh' : '↑ Tải ảnh lên'}</label>
+      {url && !busy && <button type="button" className="linkish" disabled={disabled} onClick={() => onFile(null)}>Bỏ ảnh, dùng biểu tượng</button>}
+    </div><small className="sub">JPG, PNG, WebP · ảnh lớn tự thu nhỏ · nên ngang 16:9. Không có ảnh thì thẻ hiện biểu tượng của loại hoạt động.</small></div>
+  </div>
 }

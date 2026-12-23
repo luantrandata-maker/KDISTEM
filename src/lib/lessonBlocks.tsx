@@ -21,7 +21,9 @@ export const blockFromKho = (a: KhoAct, id?: string): Block => ({ ...activityToB
 export type BlockType = 'heading' | 'text' | 'image' | 'video' | 'file' | 'link' | 'sim' | 'tool' | 'order' | 'quiz' | 'code' | 'group' | 'game' | 'activity' | 'rubric'
 export type Block = { id: string; type: BlockType; [k: string]: any }
 export type LPhase = { key: string; title: string; minutes: number; hint?: string; blocks: Block[] }
-export type ILesson = { phases: LPhase[]; goals?: string[]; tags?: string[]; cover?: string }
+export type ILesson = { phases: LPhase[]; goals?: string[]; tags?: string[]; cover?: string
+  /** Ảnh bìa tải lên (260, bài KDI): ưu tiên hơn màu + hoa văn */
+  cover_url?: string | null }
 export type GameKind = 'race' | 'wheel' | 'teams' | 'timer'
 
 export const BLOCKS: Record<BlockType, { label: string; icon: string; kind?: 'sim' | 'game' | 'tool' | 'drag' | 'quiz' }> = {

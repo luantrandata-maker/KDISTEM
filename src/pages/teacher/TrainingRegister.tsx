@@ -54,7 +54,7 @@ export function TeacherTrainingRegister({ teacherId }: TProps) {
   useEffect(() => {
     if (!link || !rows) return
     const r = rows.find(x => x.plan_id === link)
-    if (!r) setErr('Kế hoạch trong link không mở đăng ký cho trường của bạn, hoặc chưa ban hành.')
+    if (!r) setErr('Đợt đào tạo trong link không mở đăng ký cho trường của bạn, hoặc chưa ban hành.')
     else if (r.enrolled) setOk(`Bạn đã có tên trong "${r.name}".`)
     else if (!isOpen(r)) setErr(`"${r.name}" đã hết hạn đăng ký hoặc trường đã gửi danh sách.`)
     else setOpen(r.plan_id)
@@ -174,7 +174,7 @@ function RegisterView({ r, onBack, onDone }: { r: Row; onBack: () => void; onDon
               onChange={e => setEx(o => { const x = new Set(o); if (e.target.checked) x.add(u.unit_id); else x.delete(u.unit_id); return x })} /> Đã đạt trước đây · đề nghị miễn</label>}
           </div>)}
         </fieldset>)}
-        {!units.length && <small className="sub">Kế hoạch chưa có nội dung.</small>}
+        {!units.length && <small className="sub">Đợt chưa có nội dung.</small>}
       </div>}
       {chk && chk.warnings.length > 0 && <div className="tlstack"><b>Lưu ý trùng lịch</b>
         {chk.warnings.map((w, k) => <small key={k} className="warnline">{w}</small>)}

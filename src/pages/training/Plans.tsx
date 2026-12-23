@@ -9,6 +9,7 @@ import { DetailHead } from '../../components/DetailHead'
 import { ActionBar } from '../../components/ActionBar'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase, fetchAll } from '../../lib/supabase'
+import { mayLeave, useLeaveGuard } from '../../lib/leaveGuard'
 import { enrollCheck } from './enrollCheck'
 import { loadOutline } from '../../lib/trainingOutline'
 import { OrgPick, useAllMode, useOrgName, useProvinceOf } from '../../components/OrgScope'
@@ -331,6 +332,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const sProgs = useMemo(() => progs.map(g => ({ id: g.id, code: g.code, title: g.title, ct_code: g.ct_code,
     subjects: g.subjects.map(sj => ({ id: sj.id, title: sj.title, hours: sj.hours, contents: sj.contents.map(c => ({ id: c.id, title: c.title, hours: c.hours, mode: c.mode })) })) })), [progs])
   const sched = useSchedule(p ?? { id, org_id: '', mode: 'hybrid', starts_on: null, ends_on: null }, items, sProgs)
+  useLeaveGuard(sched.dirty)   // C3 (23/12): lịch chưa lưu hỏi qua mayLeave như mọi màn (menu, ←, Esc, Back)
   if (!p || !f) return <ElView back="Đợt đào tạo" onBack={onBack} title="Đang tải…">{msg && <p className="msg">{msg[0]}</p>}</ElView>
 
   const edit = can && p.pub_status === 'draft'
@@ -428,7 +430,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
     if (error) return setMsg([errText(error.message), true])
     onMsg(['Đã xoá bản nháp.', false]); onBack()
   }
-  const leave = () => { if (!sched.dirty || confirm('Lịch đang có thay đổi chưa lưu. Rời đi và bỏ thay đổi?')) onBack() }
+  const leave = () => { if (mayLeave()) onBack() }
   const review = (o: POrg, ok: boolean) => {
     const note = ok ? null : prompt(`Lý do trả lại danh sách của ${names.get(o.org_id) ?? 'trường'}:`)
     if (!ok && !note?.trim()) return
@@ -447,7 +449,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const meta = [p.plan_code, p.year_name, p.term && TERM[p.term], span(p)].filter(Boolean).join(' · ')
   const infoDirty = JSON.stringify(toRow(f)) !== JSON.stringify(toRow({ name: p.name, year_name: p.year_name ?? '', term: p.term ?? '', mode: p.mode, provider: p.provider ?? '', starts_on: p.starts_on ?? '',
     ends_on: p.ends_on ?? '', budget: p.budget == null ? '' : String(p.budget), note: p.note ?? '', max_learners: p.max_learners == null ? '' : String(p.max_learners) }))
-  const doneEdit = () => { if (!sched.dirty || confirm('Lịch đang có thay đổi chưa lưu. Bỏ thay đổi?')) { if (sched.dirty) sched.reset(); setEditing(false) } }
+  const doneEdit = () => { const d = sched.dirty; if (mayLeave()) { if (d) sched.reset(); setEditing(false) } }
 
   const head = <div className="disthead2">
     <DetailHead back="Đợt đào tạo" onBack={leave} />

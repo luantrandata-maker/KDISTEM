@@ -41,7 +41,7 @@ export function SchoolUsage({ orgId }: { orgId: string }) {
     <div className="cards">
       <div className="card"><strong>{edu?.length ?? '…'}</strong><span>Chương trình giáo dục đang dùng</span></div>
       <div className="card"><strong>{tr ? trProgs.size : '…'}</strong><span>Chương trình đào tạo tham gia</span></div>
-      <div className="card"><strong>{tr?.length ?? '…'}</strong><span>Kế hoạch đào tạo</span></div>
+      <div className="card"><strong>{tr?.length ?? '…'}</strong><span>Đợt đào tạo</span></div>
       <div className="card"><strong>{tr ? teachers : '…'}</strong><span>Lượt giáo viên tham gia · {(tr ?? []).reduce((s, r) => s + r.passed, 0)} đạt</span></div>
     </div>
     {err && <p className="msg">{err}</p>}
@@ -65,10 +65,10 @@ export function SchoolUsage({ orgId }: { orgId: string }) {
 
     <section className="panel" style={{ display: 'grid', gap: 8 }}>
       <h3 style={{ margin: 0 }}>Đào tạo giáo viên</h3>
-      <small className="sub">Các kế hoạch đào tạo đã giao cho trường, chương trình đào tạo trong kế hoạch và mức tham gia của giáo viên trường.</small>
-      {!tr ? <p className="sub">Đang tải…</p> : !tr.length ? <p className="sub">Trường chưa được giao kế hoạch đào tạo nào.</p> :
+      <small className="sub">Các đợt đào tạo đã giao cho trường, chương trình đào tạo trong đợt và mức tham gia của giáo viên trường.</small>
+      {!tr ? <p className="sub">Đang tải…</p> : !tr.length ? <p className="sub">Trường chưa được giao đợt đào tạo nào.</p> :
         <div className="wrap"><table className="libtable">
-          <thead><tr><th>Kế hoạch đào tạo</th><th>Chương trình đào tạo</th><th>Thời gian</th><th>Danh sách GV</th><th>GV tham gia</th><th>Buổi học</th><th>Chuyên cần</th><th>Kết quả</th></tr></thead>
+          <thead><tr><th>Đợt đào tạo</th><th>Chương trình đào tạo</th><th>Thời gian</th><th>Danh sách GV</th><th>GV tham gia</th><th>Buổi học</th><th>Chuyên cần</th><th>Kết quả</th></tr></thead>
           <tbody>{tr.map(r => { const st = ORG_ST[r.org_status] ?? [r.org_status, '']
             return <tr key={r.plan_id}>
               <td><b>{r.plan_name}</b><br /><small className="sub">{[r.plan_code, r.plan_org, r.year_name && `Năm học ${r.year_name}`].filter(Boolean).join(' · ')}</small></td>

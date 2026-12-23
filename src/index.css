@@ -6004,3 +6004,6 @@ main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
 .actcov{aspect-ratio:16/9;border-radius:8px;background-size:cover;background-position:center;border:1px solid var(--line)}
 @container (max-width:600px){.panel.actinfo{grid-template-columns:1fr}}
 .ecbody>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* dòng thông tin của thẻ: một dòng, dài thì cắt "…" (rê chuột xem đủ) */
+/* Ngân hàng câu hỏi (23/12): gán chủ đề nhiều câu */
+.elassign{display:inline-flex;align-items:center;gap:6px}.elassign>select,.elassign>.field{min-width:220px}
+.elweak{margin:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:calc(13px * var(--fz,1))}

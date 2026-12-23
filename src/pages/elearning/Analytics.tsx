@@ -7,6 +7,8 @@ import { useGradeTree } from '../../components/GradeTree'
 import { StatCards } from '../../components/StatCards'
 import { MultiSelect, type MsOption } from '../../components/MultiSelect'
 import { useAllOrgs } from '../../components/OrgScope'
+import { SplitPane, SpInfo, SpSection } from '../../components/SplitPane'
+import { TopicPicker } from '../lessons/LessonList'
 
 // Phân tích kết quả luyện thi (migration 061): câu hỏi khó và nội dung cần ôn tập theo chủ đề / mức độ.
 type Hard = { question_id: string; stem: string; subject: string; grade: number | null; topic: string; level: Level; shown: number; correct: number; rate: number; students: number
@@ -32,6 +34,8 @@ export default function Analytics({ orgId, kind }: { orgId: string | null; kind:
   const [hard, setHard] = useState<Hard[] | null>(null)
   const [topics, setTopics] = useState<Topic[] | null>(null)
   const [err, setErr] = useState('')
+  const [params, setParams] = useState<Record<string, unknown>>({})
+  const [rk, setRk] = useState(0)
   useEffect(() => {
     supabase.from('practice_exams').select('id, title').neq('status', 'draft').order('created_at', { ascending: false }).then(({ data }) => setExams((data as any[]) ?? []))
   }, [orgId])
@@ -53,8 +57,8 @@ export default function Analytics({ orgId, kind }: { orgId: string | null; kind:
     const p = { p_exams: f.exams.length ? f.exams : null, p_classes: cls, p_days: f.days ? Number(f.days) : null }
     setErr('')
     if (kind === 'hard') { setHard(null); supabase.rpc('elearning_hard_questions_m', { ...p, p_min: Number(f.min) }).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setHard((data as Hard[]) ?? []) }) }
-    else { setTopics(null); supabase.rpc('elearning_topic_stats_m', p).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setTopics((data as Topic[]) ?? []) }) }
-  }, [kind, f, clsFor])
+    else { setTopics(null); setParams(p); supabase.rpc('elearning_topic_stats_m', p).then(({ data, error }) => { if (error) setErr(errText(error.message, '061')); setTopics((data as Topic[]) ?? []) }) }
+  }, [kind, f, clsFor, rk])
   const wrong = (h: Hard) => (h.wrong_option ? `${letter(h.wrong_option.index)}. ${h.wrong_option.label ?? ''}` : '')
   function exportXlsx() {
     if (kind === 'hard' && hard) downloadXlsx('cau-hoi-kho', [{ key: 'a', label: 'Câu hỏi', width: 60 }, { key: 'b', label: 'Môn' }, { key: 'c', label: 'Khối' }, { key: 'd', label: 'Chủ đề', width: 26 },
@@ -82,7 +86,7 @@ export default function Analytics({ orgId, kind }: { orgId: string | null; kind:
       {/* Bộ lọc tải dữ liệu nằm trên thanh công cụ của bảng như các bảng khác */}
       {err && <p className="msg">{err}</p>}
       {!rows ? <><div className="bar"><div className="tools">{left}</div></div><p className="sub">Đang tải…</p></>
-        : kind === 'hard' ? <HardTable rows={hard!} wrong={wrong} gt={gHard} left={left} right={right} /> : <TopicTable rows={topics!} gt={gTopic} left={left} right={right} />}
+        : kind === 'hard' ? <HardTable rows={hard!} wrong={wrong} gt={gHard} left={left} right={right} /> : <TopicTable rows={topics!} gt={gTopic} left={left} right={right} params={params} wrong={wrong} onChanged={() => setRk(k => k + 1)} />}
     </>
   )
 }
@@ -106,7 +110,14 @@ function HardTable({ rows, wrong, gt, left, right }: { rows: Hard[]; wrong: (h: 
     ] as Col<Hard>[]} />
 }
 
-function TopicTable({ rows, gt, left, right }: { rows: Topic[]; gt: Tree<Topic>; left: ReactNode; right: ReactNode }) {
+const tKey = (t: Topic) => `${t.subject}|${t.grade}|${t.topic}|${t.level}`
+/** 23/12: câu chưa gắn chủ đề được gom theo chủ đề / tên đề luyện (263) */
+const noTopic = (t: string) => t.startsWith('Đề: ') || t === 'Chưa phân chủ đề'
+
+function TopicTable({ rows, gt, left, right, params, wrong, onChanged }: { rows: Topic[]; gt: Tree<Topic>; left: ReactNode; right: ReactNode
+  params: Record<string, unknown>; wrong: (h: Hard) => string; onChanged: () => void }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const cur = rows.find(t => tKey(t) === open)
   const weak = rows.filter(t => Number(t.rate) < 50)
   return <>
     {rows.length > 0 && <StatCards items={[
@@ -114,10 +125,12 @@ function TopicTable({ rows, gt, left, right }: { rows: Topic[]; gt: Tree<Topic>;
       { icon: 'alert', tone: weak.length ? 'warn' : 'good', value: weak.length, label: 'Cần ôn', sub: 'Dưới 50% trả lời đúng' },
       { icon: 'chart', value: rows.reduce((n, t) => n + t.answers, 0), label: 'Lượt trả lời', sub: 'Được phân tích' },
     ]} />}
-    <DataTable id="el-review" left={left} right={right} rows={rows} rowKey={t => `${t.subject}|${t.grade}|${t.topic}|${t.level}`} tree={rows.length ? gt.table : undefined}
+    <DataTable id="el-review" left={left} right={right} rows={rows} rowKey={tKey} tree={rows.length ? gt.table : undefined} onRow={t => setOpen(tKey(t))}
+      pane={cur ? <ReviewPane key={open} t={cur} params={params} wrong={wrong} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); onChanged() }} /> : undefined}
+      paneCols={['topic', 'lv', 'rate']} selKey={open}
       empty="Chưa có lượt làm bài đã nộp trong khoảng thời gian đã chọn."
       cols={[
-        { key: 'topic', label: 'Chủ đề', fixed: true, text: t => t.topic, cell: t => <b>{t.topic}</b> },
+        { key: 'topic', label: 'Chủ đề', fixed: true, text: t => t.topic, cell: t => <b title={noTopic(t.topic) ? 'Câu hỏi chưa gắn chủ đề: gom theo đề luyện' : undefined}>{t.topic}</b> },
         { key: 'subj', label: 'Môn', text: t => t.subject, cell: t => t.subject },
         { key: 'grade', label: 'Khối', text: t => t.grade ? String(t.grade) : '', cell: t => t.grade || '—' },
         { key: 'lv', label: 'Mức độ', text: t => LEVEL[t.level] ?? t.level, cell: t => LEVEL[t.level] ?? t.level },
@@ -127,4 +140,51 @@ function TopicTable({ rows, gt, left, right }: { rows: Topic[]; gt: Tree<Topic>;
         { key: 'weak', label: 'HS dưới 50%', thClass: 'num', cell: t => <span className="num">{t.weak_students ? <b className="late">{t.weak_students}</b> : 0}<small>/{t.students}</small></span> },
       ] as Col<Topic>[]} />
   </>
+}
+
+type Weak = { student_id: string; full_name: string; class_name: string | null; answers: number; rate: number }
+/** Khung phải của Nội dung cần ôn (23/12): các câu trong nhóm (% đúng, phương án sai chọn nhiều nhất), học sinh dưới 50%,
+ *  gán chủ đề cho các câu khi nhóm đang gom theo đề luyện. */
+function ReviewPane({ t, params, wrong, onClose, onChanged }: { t: Topic; params: Record<string, unknown>; wrong: (h: Hard) => string; onClose: () => void; onChanged: () => void }) {
+  const [qs, setQs] = useState<Hard[] | null>(null)
+  const [weak, setWeak] = useState<Weak[] | null>(null)
+  const [pick, setPick] = useState<string | null>(null)
+  const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  useEffect(() => {
+    supabase.rpc('elearning_hard_questions_m', { ...params, p_min: 1 }).then(({ data }) =>
+      setQs(((data as Hard[]) ?? []).filter(h => h.subject === t.subject && (h.grade ?? null) === (t.grade ?? null) && h.topic === t.topic && h.level === t.level)))
+    supabase.rpc('elearning_weak_students_m', { ...params, p_subject: t.subject, p_grade: t.grade, p_topic: t.topic, p_level: t.level })
+      .then(({ data, error }) => { if (error) setMsg([errText(error.message, '263'), true]); setWeak((data as Weak[]) ?? []) })
+  }, [t, params])
+  async function assign() {
+    if (!pick || !qs?.length) return
+    const ids = qs.map(q => q.question_id)
+    const { data, error } = await supabase.from('question_bank').update({ program_topic_id: pick }).in('id', ids).select('id')
+    if (error) return setMsg([errText(error.message), true])
+    const n = data?.length ?? 0
+    if (n < ids.length) return setMsg([`Đã gán ${n}/${ids.length} câu; câu của đơn vị khác chỉ đơn vị soạn gán được.`, true])
+    onChanged()
+  }
+  const r = Number(t.rate)
+  return <SplitPane title={`${t.topic} · ${LEVEL[t.level] ?? t.level}`} extra={<span className={'pill ' + (r < 50 ? 'bad' : r < 80 ? 'warn' : 'good')}>{r}% đúng</span>} onClose={onClose}>
+    {msg && <p className={msg[1] ? 'msg' : 'sub'}>{msg[0]}</p>}
+    <SpInfo items={[['Môn · Khối', [t.subject, t.grade ? 'Khối ' + t.grade : null].filter(Boolean).join(' · ')], ['Số câu · Lượt trả lời', `${t.questions} câu · ${t.answers} lượt`],
+      ['Học sinh dưới 50%', `${t.weak_students}/${t.students}`]]} />
+    <SpSection title="Câu hỏi trong nhóm này">
+      {!qs ? <p className="sub">Đang tải…</p> : <DataTable<Hard> id="el-review-q" simple report fitCols noTools className="ttwrap" rows={qs} rowKey={h => h.question_id} noun="câu"
+        empty="Không có câu nào." cols={[
+          { key: 'q', label: 'Câu hỏi', fixed: true, cell: h => h.stem },
+          { key: 'r', label: '% đúng', w: '14%', num: true, cell: h => <b className={Number(h.rate) < 50 ? 'late' : ''}>{Number(h.rate)}%</b> },
+          { key: 'w', label: 'Sai nhiều nhất', w: '34%', cell: h => h.wrong_option ? `${wrong(h)} (${h.wrong_option.times} lần)` : h.correct < h.shown ? 'Bỏ trống / chọn thiếu' : '—' },
+        ]} />}
+    </SpSection>
+    <SpSection title={`Học sinh dưới 50%${weak ? ` (${weak.length})` : ''}`}>
+      {!weak ? <p className="sub">Đang tải…</p> : !weak.length ? <p className="sub">Không có học sinh nào dưới 50%.</p>
+        : <p className="elweak">{weak.map(w => <span key={w.student_id} title={`${w.class_name ?? ''} · ${w.rate}% đúng / ${w.answers} lượt`}>{w.full_name}{w.class_name ? ` (${w.class_name})` : ''}</span>)}</p>}
+    </SpSection>
+    {noTopic(t.topic) && !!qs?.length && <SpSection title={`Gán chủ đề cho ${qs.length} câu`}>
+      <div className="elassign"><TopicPicker value={pick} grades={t.grade ? [t.grade] : undefined} onChange={id => setPick(id)} />
+        <button type="button" className="primary" disabled={!pick} onClick={assign}>Gán</button></div>
+    </SpSection>}
+  </SplitPane>
 }

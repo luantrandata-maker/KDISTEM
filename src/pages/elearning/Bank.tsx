@@ -65,6 +65,9 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
   const [ai, setAi] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [sel, setSel] = useState<Set<string>>(new Set())
+  // 23/12: lọc nhanh câu chưa có chủ đề + gán chủ đề cho nhiều câu một lần
+  const [noTopic, setNoTopic] = useState(false)
+  const [assign, setAssign] = useState<string | null | undefined>(undefined)
 
   async function load() {
     const [q, o, u] = await Promise.all([fetchAll(() => supabase.from('question_bank').select('*').order('created_at', { ascending: false }).order('id')),
@@ -88,6 +91,15 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
   const how = (r: Question) => r.source === 'ai' ? 'Trợ lý AI' : r.source === 'import' ? 'Nhập Excel' : 'Soạn tay'
   const { tree } = useElSource<Question>(orgId, orgType === 'school', platform || !!every)
   const tname = (r: Question) => r.program_topic_id ? topicName(r.program_topic_id) : r.topic ?? ''
+  const nNoTopic = list.filter(r => !tname(r)).length
+  const shownList = noTopic ? list.filter(r => !tname(r)) : list
+  async function assignTopic(ids: string[], topic: string) {
+    const { data, error } = await supabase.from('question_bank').update({ program_topic_id: topic }).in('id', ids).select('id')
+    if (error) return setMsg([errText(error.message), true])
+    const n = data?.length ?? 0
+    setMsg([n < ids.length ? `Đã gán chủ đề cho ${n}/${ids.length} câu (câu của đơn vị khác không sửa được).` : `Đã gán chủ đề cho ${n} câu.`, n < ids.length])
+    setAssign(undefined); setSel(new Set()); load()
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!form) return
@@ -126,7 +138,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
 
   const drafts = list.filter(r => r.status === 'draft' && mine(r))
   // Tick chọn nhiều câu (chỉ câu của đơn vị mình); ô ở tiêu đề chọn / bỏ chọn tất cả câu đang hiện
-  const canPick = list.slice(0, 300).filter(mine)
+  const canPick = shownList.slice(0, 300).filter(mine)
   const picked = rows.filter(r => sel.has(r.id) && mine(r))
   const allOn = canPick.length > 0 && canPick.every(r => sel.has(r.id))
   const toggle = (id: string) => setSel(x => { const y = new Set(x); if (y.has(id)) y.delete(id); else y.add(id); return y })
@@ -163,7 +175,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
       {ai && <div className="panel"><AssistantQuiz orgId={orgId} onSaved={load} /></div>}
       {/* Một dòng: bộ lọc bên trái; thao tác với câu đang chọn và các nút thêm / nhập / xuất bên phải */}
       {(() => { const ids = picked.map(r => r.id), del = picked.filter(r => r.created_by === me).map(r => r.id); return (
-        <DataTable fit id="question-bank" rows={list.slice(0, 300)} tree={tree} rowKey={r => r.id} onRow={r => { setOpen(r.id); setMsg(null) }}
+        <DataTable fit id="question-bank" rows={shownList.slice(0, 300)} tree={tree} rowKey={r => r.id} onRow={r => { setOpen(r.id); setMsg(null) }}
           empty={<small className="sub">Chưa có câu hỏi. Thêm tay, nhập Excel theo file mẫu, hoặc tạo bằng Trợ lý AI.</small>}
           head={{ th: <input type="checkbox" checked={allOn} disabled={!canPick.length} aria-label="Chọn tất cả câu đang hiện"
             onChange={() => setSel(x => { const y = new Set(x); canPick.forEach(r => allOn ? y.delete(r.id) : y.add(r.id)); return y })} />,
@@ -180,9 +192,14 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
             { key: 'st', label: 'Trạng thái', values: r => [r.status === 'ready' ? 'Sẵn sàng' : r.status === 'draft' ? 'Nháp' : 'Ngừng dùng'], text: r => r.status === 'ready' ? 'Sẵn sàng' : r.status === 'draft' ? 'Nháp' : 'Ngừng dùng',
               cell: r => <span className={'pill ' + (r.status === 'ready' ? 'active' : r.status === 'draft' ? 'maintenance' : 'inactive')}>{r.status === 'ready' ? 'Sẵn sàng' : r.status === 'draft' ? 'Nháp' : 'Ngừng dùng'}</span> },
           ] as Col<typeof list[number]>[]}
-          left={<input type="search" placeholder="Tìm câu hỏi, chủ đề…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} aria-label="Tìm câu hỏi" />}
+          left={<><input type="search" placeholder="Tìm câu hỏi, chủ đề…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} aria-label="Tìm câu hỏi" />
+            {(nNoTopic > 0 || noTopic) && <button type="button" className={'tdd pcquick' + (noTopic ? ' on' : '')} aria-pressed={noTopic} onClick={() => setNoTopic(!noTopic)}>Chưa có chủ đề · {nNoTopic}</button>}</>}
           right={<>
           {ids.length > 0 && <>
+            {assign === undefined ? <button type="button" onClick={() => setAssign(null)}>Gán chủ đề ({ids.length})</button>
+              : <span className="elassign"><TopicPicker value={assign} onChange={id => setAssign(id)} />
+                <button type="button" className="primary" disabled={!assign} onClick={() => assign && assignTopic(ids, assign)}>Gán</button>
+                <button type="button" onClick={() => setAssign(undefined)}>Huỷ</button></span>}
             <button disabled={picked.every(r => r.status === 'ready')} onClick={() => { setStatus(ids, 'ready'); setSel(new Set()) }}>Duyệt ({ids.length})</button>
             <button disabled={picked.every(r => r.status === 'retired')} onClick={() => { setStatus(ids, 'retired'); setSel(new Set()) }}>Ngừng dùng</button>
             <button className="danger" disabled={!del.length} title={del.length < ids.length ? 'Chỉ xoá được câu do mình tạo' : `Xoá ${ids.length} câu đã chọn`} onClick={() => removeMany(del)}>Xoá ({del.length})</button></>}
@@ -195,7 +212,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
                 ['Công nghệ', '8', 'An toàn điện', 'Thông hiểu', 'Chọn các việc làm an toàn khi sửa điện', 'Ngắt cầu dao', 'Dùng tay ướt', 'Đi dép cao su', 'Chạm dây trần', '', '', 'AC', '']]} />
             <button onClick={exportExcel} disabled={!list.length}>Xuất Excel</button>
           </MoreMenu></>} />) })()}
-      {list.length > 300 && <p className="sub">Hiện 300/{list.length} câu — lọc để thu hẹp.</p>}
+      {shownList.length > 300 && <p className="sub">Hiện 300/{shownList.length} câu — lọc để thu hẹp.</p>}
     </>
   )
 }

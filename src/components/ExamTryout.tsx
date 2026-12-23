@@ -1,6 +1,7 @@
 // Làm thử đề (migration 121), giống "Chơi thử" ở Kho hoạt động: người soạn rút một đề theo đúng cấu hình đang soạn,
 // làm thử, xem điểm, đáp án, lời giải và cơ cấu đề để điều chỉnh. Không ghi lượt làm, không tính điểm.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { LEVEL, letter, type Level } from '../pages/elearning/common'
 
@@ -79,7 +80,9 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
   const pct = (n: number) => qs?.length ? Math.round(n * 100 / qs.length) : 0
   const left = minutes ? minutes * 60000 - (now - t0) : null
 
-  return <div className="modalbg" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+  // 23/12: nút Làm thử nằm trong đầu trang dính (.pagehead, z-index 4) nên hộp thoại bị thanh trên cùng che;
+  // đưa ra <main> (không tạo lớp chồng riêng, vẫn nhận CSS giao diện chuẩn)
+  return createPortal(<div className="modalbg" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
     <div ref={box} className="modal wide" role="dialog" aria-modal="true" aria-label={`Làm thử ${title}`}>
       <div className="modalhead"><div><h3>Làm thử: {title}</h3>
         <small>{qs ? `${qs.length} câu` : 'Đang rút đề…'}{minutes ? ` · ${minutes} phút` : ' · không giới hạn thời gian'}{pass != null ? ` · điểm đạt ${pass}/10` : ''} · không lưu điểm, không tính lượt</small></div>
@@ -127,5 +130,5 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
         <button type="button" onClick={onClose}>Đóng</button>
       </div>
     </div>
-  </div>
+  </div>, document.querySelector('main') ?? document.body)
 }

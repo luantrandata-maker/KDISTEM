@@ -186,7 +186,7 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
     setMsg(status === 'published' ? (x.teacher_id ? 'Đã ban hành — đồng nghiệp thấy trong Kho của trường, có thể giao cho lớp.' : 'Đã ban hành — giáo viên các trường thấy trong Kho hoạt động tương tác.') : 'Đã lưu.')
   }
   useLeaveGuard(dirty)
-  const cancel = () => { if (!dirty || confirm('Bỏ các thay đổi chưa lưu?')) { setX(saved); setDirty(false); setErr(''); setEditing(false) } }
+  const cancel = () => { if (mayLeave()) { setX(saved); setDirty(false); setErr(''); setEditing(false) } }   // C3: hỏi chung qua mayLeave
 
   return (
     <>

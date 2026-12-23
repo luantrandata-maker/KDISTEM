@@ -38,7 +38,7 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
   useEffect(() => {
     let live = true
     setItem(null); setErr(''); setI(0)
-    loadItem(id).then(({ item, error }) => { if (!live) return; if (!item) setErr(error ?? 'Không tìm thấy bài giảng (có thể đã xoá hoặc chưa phát hành cho đơn vị).'); else setItem(item) })
+    loadItem(id).then(({ item, error }) => { if (!live) return; if (!item) setErr(error ?? 'Không tìm thấy bài giảng (có thể đã xoá hoặc chưa ban hành cho đơn vị).'); else setItem(item) })
     supabase.from('library_targets').select('org_id').eq('item_id', id).then(async ({ data }) => {
       const ids = ((data as { org_id: string }[]) ?? []).map(x => x.org_id)
       if (!ids.length) return
@@ -155,11 +155,11 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
             {(item.tags ?? []).length > 0 && <><dt>Từ khoá</dt><dd className="pvchips">{item.tags.map(t => <span key={t} className="pill">{t}</span>)}</dd></>}
           </dl>
         </div>
-        <div className="panel pdcard"><h4>Phát hành & quyền dùng</h4>
+        <div className="panel pdcard"><h4>Ban hành & quyền dùng</h4>
           <dl className="pddl sm">
             <dt>Phạm vi</dt><dd>{SCOPE[item.scope] ?? item.scope}</dd>
             {item.scope === 'selected' && <><dt>Nơi nhận</dt><dd className="pvchips">{targets.length ? targets.map(t => <span key={t} className="pill">{t}</span>) : '—'}</dd></>}
-            <dt>Đang dùng</dt><dd>{stat ? `${stat.schools} đơn vị · ${stat.copies} bản sao${stat.outdated ? ` · ${stat.outdated} bản cũ` : ''}` : item.status === 'published' ? 'Chưa đơn vị nào dùng' : 'Chưa phát hành'}</dd>
+            <dt>Đang dùng</dt><dd>{stat ? `${stat.schools} đơn vị · ${stat.copies} bản sao${stat.outdated ? ` · ${stat.outdated} bản cũ` : ''}` : item.status === 'published' ? 'Chưa đơn vị nào dùng' : 'Chưa ban hành'}</dd>
             <dt>Quyền</dt><dd>{item.usage_rights ? <RightsChip r={item.usage_rights} /> : '—'}{item.usage_note ? <small className="sub"> {item.usage_note}</small> : null}</dd>
             {file && <><dt>Tệp kèm</dt><dd>{c.path
               ? <button type="button" className="linkbtn" onClick={() => openFile(c.path!)}><Icon n="file" /> {c.file_name ?? 'Mở tệp'}{c.size ? ` · ${fmtSize(c.size)}` : ''}</button>
@@ -168,8 +168,8 @@ export function LessonDetail({ id, orgId, onBack, onEdit }: { id: string; orgId:
         </div>
         <div className="panel pdcard"><h4>Lịch sử phiên bản</h4>
           <ul className="lsdver">
-            {(pending || item.status === 'draft') && <li><span><b>{pending ? 'Bản sửa' : 'Bản nháp'}</b> · chưa phát hành</span><small>{fmtDate(item.pending?.saved_at ?? item.updated_at)}</small></li>}
-            {versions.map(v => <li key={v.id}><span>v{v.version}{v.version === item.version && item.status === 'published' ? ' · đang phát hành' : ''}{v.change_note ? <small className="sub"> · {v.change_note}</small> : null}</span>
+            {(pending || item.status === 'draft') && <li><span><b>{pending ? 'Bản sửa' : 'Bản nháp'}</b> · chưa ban hành</span><small>{fmtDate(item.pending?.saved_at ?? item.updated_at)}</small></li>}
+            {versions.map(v => <li key={v.id}><span>v{v.version}{v.version === item.version && item.status === 'published' ? ' · đang dùng' : ''}{v.change_note ? <small className="sub"> · {v.change_note}</small> : null}</span>
               <small>{fmtDate(v.published_at)}</small></li>)}
             {!versions.length && item.status !== 'draft' && !pending && <li className="sub">Chưa có phiên bản.</li>}
           </ul>

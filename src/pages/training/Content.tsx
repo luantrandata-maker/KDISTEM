@@ -1,6 +1,7 @@
 // Nội dung đào tạo: 5 phần như bài học — Nội dung · Bài giảng · Link tài liệu · Định mức vật tư · Kho hoạt động.
 // Lưu trong training_program_units.detail (083). Chỉ sửa khi chương trình còn nháp.
 import { InfoTip } from '../../components/InfoTip'
+import { useLeaveGuard } from '../../lib/leaveGuard'
 import { LEVEL as ELEVEL } from '../elearning/common'
 import { QuestionPicker } from '../../components/QuestionPicker'
 import { TryButton } from '../../components/ExamTryout'
@@ -97,7 +98,8 @@ export function ContentDetail({ title, crumb, hours, detail, editable, hasTest, 
   }
   const tabs: [Tab, string, number | null][] = [['body', 'Nội dung', null], ...(Object.keys(LISTS) as ListKey[]).map(k => [k, LISTS[k].tab, d[k]?.length ?? 0] as [Tab, string, number]),
     ...(hasTest || d.test?.qids?.length || d.test?.url ? [['test', 'Bài kiểm tra', d.test?.kind === 'link' ? 0 : d.test?.qids?.length ?? 0] as [Tab, string, number]] : [])]
-  return <ElView back={backLabel} onBack={() => { if (!dirty || confirm('Bỏ các thay đổi chưa lưu?')) onBack() }} title={title}
+  useLeaveGuard(dirty)   // C3 (23/12): ElView ← và menu tự hỏi qua mayLeave
+  return <ElView back={backLabel} onBack={onBack} title={title}
     sub={`${crumb} · ${String(hours).replace('.', ',')} giờ`}
     actions={editable ? <button type="button" className="primary" disabled={!dirty || busy} onClick={save}>{busy ? 'Đang lưu…' : 'Lưu'}</button> : extra}>
     {msg && <p className="sub" role="status"><b>{msg}</b></p>}

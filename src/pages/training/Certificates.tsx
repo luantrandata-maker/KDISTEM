@@ -11,6 +11,7 @@ import { ElView, HeadSave } from '../../components/ElView'
 import { ActionBar } from '../../components/ActionBar'
 import { Chip } from '../dist/Editor'
 import { CERT_ST } from './Results'
+import { groupTable, useGroupSel } from '../../components/GroupTree'
 import { DataTable, MoreFilters, type Col } from '../../components/DataTable'
 import { Icon } from '../../components/Icon'
 
@@ -82,6 +83,13 @@ export function TrainingCertificatesPage({ orgId }: { orgId: string }) {
     const ids = [...new Set((rows ?? []).map(c => c.teacher_id))]
     if (ids.length) supabase.from('teachers').select('id, org_id').in('id', ids).then(({ data }) => setTOrg(new Map(((data ?? []) as { id: string; org_id: string }[]).map(t => [t.id, t.org_id]))))
   }, [rows])
+  // 23/12: cây Năm học › Đợt đào tạo (năm học của đợt đọc riêng)
+  const [ysel, setYsel] = useGroupSel('training-certs')
+  const [pYear, setPYear] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    const ids = [...new Set((rows ?? []).map(c => c.plan_id))]
+    if (ids.length) supabase.from('training_plans').select('id, year_name').in('id', ids).then(({ data }) => setPYear(new Map(((data ?? []) as { id: string; year_name: string | null }[]).map(p => [p.id, p.year_name ?? '']))))
+  }, [rows])
   const load = () => supabase.rpc('training_cert_list', { p_mine: false }).then(({ data, error }) => {
     if (error) { setMsg([errText(error.message), true]); setRows([]) } else { setRows((data as Cert[]) ?? []); setSel(new Set()) }
   })
@@ -105,9 +113,9 @@ export function TrainingCertificatesPage({ orgId }: { orgId: string }) {
     setMsg([`Đã thu hồi chứng nhận ${c.code}.`, false]); load()
   }
   const certCols: Col<Cert>[] = [
-    { key: 'teacher', label: 'Nhà giáo', fixed: true, values: c => [c.teacher_name], text: c => `${c.teacher_name} ${c.org_name ?? ''}`, cell: c => <b>{c.teacher_name}</b> },
-    { key: 'org', label: 'Trường', text: c => c.org_name ?? '', cell: c => c.org_name ?? '—' },
-    { key: 'plan', label: 'Đợt / chương trình', values: c => [c.plan_name ?? ''], text: c => `${c.plan_code} ${c.plan_name} ${c.program_titles ?? ''}`,
+    { key: 'teacher', label: 'Nhà giáo', fixed: true, w: '20%', values: c => [c.teacher_name], text: c => `${c.teacher_name} ${c.org_name ?? ''}`, cell: c => <b>{c.teacher_name}</b> },
+    { key: 'org', label: 'Trường', w: '22%', text: c => c.org_name ?? '', cell: c => c.org_name ?? '—' },
+    { key: 'plan', label: 'Đợt / chương trình', w: '22%', values: c => [c.plan_name ?? ''], text: c => `${c.plan_code} ${c.plan_name} ${c.program_titles ?? ''}`,
       cell: c => <span title={`${c.plan_code ?? ''} · ${c.program_titles ?? ''}${c.hours ? ` · ${String(c.hours).replace('.', ',')} giờ` : ''}`}>{c.plan_name}</span> },
     { key: 'code', label: 'Số chứng nhận', text: c => c.code ?? '', cell: c => c.code ?? '—' },
     { key: 'date', label: 'Ngày cấp', text: c => day(c.issued_on), cell: c => <span title={c.expires_on ? `Hết hạn ${day(c.expires_on)}` : undefined}>{day(c.issued_on) || '—'}</span> },
@@ -128,7 +136,9 @@ export function TrainingCertificatesPage({ orgId }: { orgId: string }) {
       left={<>
         <input placeholder="Tìm nhà giáo, số chứng nhận…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chứng nhận" />
         <MoreFilters active={ofl.active}>{ofl.node(all.map(c => tOrg.get(c.teacher_id)))}</MoreFilters></>}
-      right={sel.size > 0 && <button type="button" className="primary ttadd" onClick={() => issue([...sel])}>Duyệt cấp ({sel.size})</button>} />}
+      right={sel.size > 0 && <button type="button" className="primary ttadd" onClick={() => issue([...sel])}>Duyệt cấp ({sel.size})</button>}
+      tree={all.length ? groupTable<Cert>(c => [pYear.get(c.plan_id) ?? '', c.plan_name ?? ''], { sel: ysel, onSel: setYsel, label: 'Năm học › Đợt', unit: 'chứng nhận' },
+        { desc: true, none: 'Chưa có năm học' }) : undefined} />}
   </>
 }
 

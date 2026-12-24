@@ -4677,6 +4677,8 @@ main.main[data-ui="std"] table.ttable :is(th,td),main.main[data-ui="std"] :is(ta
 main.main[data-ui="std"] table.ttable>thead>tr>th:not(.c-stick){box-shadow:none}
 /* Tiêu đề cột: vạch dọc cao hết ô giữa các cột (chỉ hàng tiêu đề, dòng dữ liệu vẫn chỉ kẻ ngang) */
 main.main[data-ui="std"] table.ttable>thead>tr>th:not(:last-child),main.main[data-ui="std"] :is(table.table,table.libtable,table.slt):not(.ttable)>thead>tr>th:not(:last-child){border-right:1px solid #cfd8e3}
+/* Bảng có hàng tiêu đề con không chạm mép phải (vd Trường áp dụng: còn cột Phân phối CT, Tiến độ dạy bên phải) thì ô cuối hàng con vẫn cần vạch phải */
+main.main[data-ui="std"] table.cmplined>thead>tr.cmpsub>th:last-child{border-right:1px solid #cfd8e3}
 
 /* Phân hệ 1: hàng tab con thẳng hàng với tab cha; nút Thêm có khoảng thở trên dưới (như nút Thêm gói) */
 main.main[data-ui="std"] .pfbody>.subtabsrow{margin-left:0!important;margin-right:0!important;padding:0 8px}

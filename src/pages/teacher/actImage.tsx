@@ -1,4 +1,4 @@
-// Hình của hoạt động Kéo thả lên hình / Chọn vùng trên hình (265, chốt 24/12).
+// Hình của hoạt động Kéo thả lên hình / Chọn vùng trên hình (266, chốt 24/12).
 // Ô, vùng tính theo % của hình (x, y, w, h) để hình co giãn ở mọi cỡ màn hình vẫn đúng chỗ.
 // Hình lưu ở kho riêng tư activity-images (đường dẫn "<org>/<tệp>"); hình mẫu có sẵn là đường dẫn tĩnh "/act/…".
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPE } from 'react'
@@ -40,7 +40,7 @@ export function ImageUpload({ value, onChange, label = 'Tải hình lên' }: { v
       const org = await myOrgId()
       const path = `${org}/${crypto.randomUUID()}-${f.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '-').slice(-60)}`
       const { error } = await supabase.storage.from(ACT_IMG_BUCKET).upload(path, f, { contentType: f.type })
-      if (error) setErr(/bucket|not found/i.test(error.message) ? 'Hãy chạy migration 265 trên Supabase.' : 'Không tải được ảnh: ' + error.message)
+      if (error) setErr(/bucket|not found/i.test(error.message) ? 'Hãy chạy migration 266 trên Supabase.' : 'Không tải được ảnh: ' + error.message)
       else onChange(path)
     } catch (e: any) { setErr(e?.message ?? 'Không tải được ảnh') }
     setBusy(false)

@@ -6048,7 +6048,7 @@ main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1
 .qatt-acts{display:flex;gap:2px;margin-left:auto}.qatt-acts button{min-height:0;padding:2px 6px;border:0;background:none;color:var(--muted);cursor:pointer}
 .qatt-btns,.qatt-linkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .qatt-linkrow input[type=url]{flex:2 1 260px}.qatt-linkrow input:not([type]){flex:1 1 160px}
-/* Hoạt động đợt 1 (265, 24/12): Trả lời số / ngắn · Kéo thả lên hình · Chọn vùng trên hình */
+/* Hoạt động đợt 1 (266, 24/12): Trả lời số / ngắn · Kéo thả lên hình · Chọn vùng trên hình */
 .actshort{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .actshort input{width:min(260px,100%);height:calc(32px * var(--fz,1));padding:0 10px;border:1px solid var(--line);border-radius:6px;font:inherit}
 .actshort input.ok{border-color:var(--ok);background:#ecfdf3}.actshort input.bad{border-color:#b42318;background:#fef3f2}

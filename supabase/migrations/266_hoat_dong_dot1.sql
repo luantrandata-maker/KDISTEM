@@ -1,4 +1,4 @@
--- 265 (24/12): ba loại hoạt động mới, tự chấm (đợt 1, chốt 24/12)
+-- 266 (24/12): ba loại hoạt động mới, tự chấm (đợt 1, chốt 24/12)
 --   short     Trả lời số / ngắn  {"items":[{"q":"...","type":"number","answer":22.7,"tol":0.5,"unit":"mA"},{"q":"...","type":"text","alts":["điốt","diode"],"fold":false}]}
 --             Học sinh gửi mảng chuỗi; số chấp nhận dấu phẩy hoặc chấm; chữ không phân biệt hoa thường, fold = bỏ qua dấu tiếng Việt
 --   labelimg  Kéo thả lên hình   {"image":"<org>/<file>","zones":[{"x":10,"y":20,"w":20,"h":10,"label":"Công tắc"}],"extra":["Tụ điện"]}  (x, y, w, h theo % của hình)

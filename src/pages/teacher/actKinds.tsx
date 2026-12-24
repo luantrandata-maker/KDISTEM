@@ -1,4 +1,4 @@
-// Ba loại hoạt động đợt 1 (265, chốt 24/12): Trả lời số / ngắn · Kéo thả lên hình · Chọn vùng trên hình.
+// Ba loại hoạt động đợt 1 (266, chốt 24/12): Trả lời số / ngắn · Kéo thả lên hình · Chọn vùng trên hình.
 // Trình chơi + trình soạn; chấm ở CSDL (activity_grade), giống các loại khác.
 import { useEffect, useState } from 'react'
 import { Mark, type Grade } from './activity'

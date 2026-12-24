@@ -1,5 +1,6 @@
 // Ma trận đề kiểm tra (109): mỗi dòng = chủ đề × mức độ × số câu, rút ngẫu nhiên từ Ngân hàng câu hỏi.
 // Bảng "Ngân hàng đang có" cho biết số câu sẵn có từng ô; bấm một ô để thêm dòng.
+import { useQAud } from '../pages/elearning/common'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -11,24 +12,26 @@ type Stat = { subject: string; topic: string; level: string; n: number }
 /** Các môn có câu hỏi dùng được của đơn vị */
 export function useBankSubjects(org: string | null | undefined) {
   const [list, setList] = useState<{ subject: string; n: number }[]>([])
+  const aud = useQAud()   // 263: đếm câu đúng bên (Học sinh / Nhà giáo, kèm Cả hai)
   useEffect(() => {
     if (!org) return
-    supabase.rpc('exam_bank_subjects', { p_org: org }).then(({ data }) => setList((data as { subject: string; n: number }[]) ?? []))
-  }, [org])
+    supabase.rpc('exam_bank_subjects', { p_org: org, p_aud: aud }).then(({ data }) => setList((data as { subject: string; n: number }[]) ?? []))
+  }, [org, aud])
   return list
 }
 
 /** Số câu sẵn có theo môn × chủ đề × mức độ, lọc theo các môn và các khối của đề (123) */
 export function useBankStats(org: string | null | undefined, subjects: string[], grades: number[]) {
   const [stats, setStats] = useState<Stat[] | null>(null)
-  const key = subjects.join('|') + '#' + grades.join(',')
+  const aud = useQAud()
+  const key = subjects.join('|') + '#' + grades.join(',') + '#' + aud
   useEffect(() => {
     if (!org || !subjects.length) { setStats([]); return }
     setStats(null)
-    supabase.rpc('exam_bank_stats_multi', { p_org: org, p_subjects: subjects, p_grades: grades }).then(async ({ data, error }) => {
+    supabase.rpc('exam_bank_stats_multi', { p_org: org, p_subjects: subjects, p_grades: grades, p_aud: aud }).then(async ({ data, error }) => {
       if (!error) return setStats((data as Stat[]) ?? [])
       // CSDL chưa chạy 123: đếm theo môn đầu, khối đầu như trước
-      const r = await supabase.rpc('exam_bank_stats', { p_org: org, p_subject: subjects[0], p_grade: grades[0] ?? null })
+      const r = await supabase.rpc('exam_bank_stats', { p_org: org, p_subject: subjects[0], p_grade: grades[0] ?? null, p_aud: aud })
       setStats(((r.data as Omit<Stat, 'subject'>[]) ?? []).map(x => ({ ...x, subject: subjects[0] })))
     })
   }, [org, key])

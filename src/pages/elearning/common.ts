@@ -1,11 +1,25 @@
 import type { QAtt } from '../../components/QuestionAttach'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { QuizItem } from '../ai'
 
 // E-learning & luyện thi (migration 053) — kiểu dữ liệu và hàm dùng chung
 export type Level = 'nhan_biet' | 'thong_hieu' | 'van_dung' | 'van_dung_cao'
 export type QKind = 'single' | 'multi' | 'truefalse'
-export type Question = { id: string; org_id: string; created_by: string | null; subject: string; grade: number | null; grades?: number[]; topic: string | null; level: Level; kind: QKind
+/** 263 (chốt 24/12): đối tượng câu hỏi. E-learning dùng student / both, Học liệu đào tạo dùng teacher / both */
+export type QAud = 'student' | 'teacher' | 'both'
+export const QAUD: Record<QAud, string> = { student: 'Học sinh', teacher: 'Nhà giáo', both: 'Cả hai' }
+/** Người dùng đọc / soạn được câu Nhà giáo (KDI, quyền soạn đào tạo) */
+export function useQbankTeacher() {
+  const [ok, setOk] = useState(false)
+  useEffect(() => { supabase.rpc('qbank_teacher_reader').then(({ data }) => setOk(data === true)) }, [])
+  return ok
+}
+/** Bên đang soạn đề (263): App đặt 'teacher' cho các màn phân hệ 2 (đào tạo nhà giáo), còn lại 'student' */
+export const QAudCtx = createContext<'student' | 'teacher'>('student')
+export const useQAud = () => useContext(QAudCtx)
+export const audFits = (a: QAud | undefined, side: 'student' | 'teacher') => (a ?? 'student') === side || a === 'both'
+export type Question = { audience?: QAud; id: string; org_id: string; created_by: string | null; subject: string; grade: number | null; grades?: number[]; topic: string | null; level: Level; kind: QKind
   stem: string; options: string[]; answer: number[]; explain: string | null; source: string; shared: boolean; status: 'draft' | 'ready' | 'retired'; created_at: string; attachments?: QAtt[]
   program_topic_id?: string | null }
 export type Exam = { id: string; org_id: string; created_by: string | null; title: string; description: string | null; subject: string | null; grade: number | null; subjects?: string[]; grades?: number[]
@@ -68,10 +82,10 @@ export function levelOf(s: string | null | undefined): Level {
 }
 
 // Lưu câu hỏi do Trợ lý AI tạo vào ngân hàng của đơn vị
-export async function saveQuizToBank(orgId: string | null, items: QuizItem[], meta: { subject: string; grade: string; topic: string }) {
+export async function saveQuizToBank(orgId: string | null, items: QuizItem[], meta: { subject: string; grade: string; topic: string }, audience: QAud = 'student') {
   if (!orgId) throw new Error('Chưa xác định đơn vị')
   const grade = Number(String(meta.grade).replace(/\D/g, '')) || null
-  const rows = items.map(it => ({ org_id: orgId, subject: meta.subject.trim() || 'STEM', grade: grade && grade <= 12 ? grade : null, topic: meta.topic.trim().slice(0, 200) || null,
+  const rows = items.map(it => ({ org_id: orgId, audience, subject: meta.subject.trim() || 'STEM', grade: grade && grade <= 12 ? grade : null, topic: meta.topic.trim().slice(0, 200) || null,
     level: levelOf(it.level), kind: 'single', stem: it.q, options: it.options, answer: [it.answer], explain: it.explain || null, source: 'ai', status: 'draft' }))
   const { error } = await supabase.from('question_bank').insert(rows)
   if (error) throw new Error(errText(error.message))

@@ -2995,6 +2995,7 @@ select pg_temp.chk('kdi', 'CT tập huấn: nội dung phải thuộc một môn
 select pg_temp.chk('kdi', 'CT tập huấn: có điều kiện điểm mà chưa có bài test thì không phát hành', $q$update training_programs set status = 'published' where title = 'ISO CTTH'$q$, 'ERR 22023');
 select pg_temp.probe('kdi@iso-test.local', $q$update training_program_units set has_test = true, detail = '{"docs":[{"title":"ISO tài liệu","url":"https://x"}]}' where title = 'ISO bài 1'$q$, true);
 select pg_temp.probe('kdi@iso-test.local', $q$insert into question_bank (org_id, subject, kind, stem, options, answer) values (platform_org_id(), 'ISO TH', 'single', 'Bước đầu của 5E?', '["Khám phá","Gắn kết","Giải thích"]', '[1]'), (platform_org_id(), 'ISO TH', 'truefalse', 'STEM là tích hợp?', '["Đúng","Sai"]', '[0]')$q$, true);
+update question_bank set audience = 'both' where subject = 'ISO TH';   -- 263: câu dùng cho đề đào tạo
 select pg_temp.chk('kdi', 'CT tập huấn: có bài kiểm tra mà chưa chọn câu hỏi thì không phát hành', $q$update training_programs set status = 'published' where title = 'ISO CTTH'$q$, 'ERR 22023');
 select pg_temp.chk('kdi', 'CT tập huấn: câu hỏi bài kiểm tra phải có trong ngân hàng', $q$update training_program_units set detail = detail || '{"test":{"qids":["00000000-0000-0000-0000-000000000000"]}}' where title = 'ISO bài 1'$q$, 'ERR 22023');
 select pg_temp.chk('kdi', 'CT tập huấn: số câu rút không vượt số câu đã chọn', $q$update training_program_units set detail = detail || jsonb_build_object('test', jsonb_build_object('qids', (select jsonb_agg(id) from question_bank where subject = 'ISO TH'), 'count', 5)) where title = 'ISO bài 1'$q$, 'ERR 22023');
@@ -3674,6 +3675,7 @@ select pg_temp.probe('kdi@iso-test.local', $q$insert into question_bank (org_id,
   (platform_org_id(), 'ISO TH9', 'Robot', 'nhan_biet', 'single', 'Cảm biến siêu âm đo gì?', '["Khoảng cách","Nhiệt độ"]', '[0]'),
   (platform_org_id(), 'ISO TH9', 'Robot', 'nhan_biet', 'truefalse', 'Servo quay được góc?', '["Đúng","Sai"]', '[0]'),
   (platform_org_id(), 'ISO TH9', 'Robot', 'van_dung', 'single', 'Robot né vật cản dùng?', '["Siêu âm","Ánh sáng"]', '[0]')$q$, true);
+update question_bank set audience = 'both' where subject = 'ISO TH9';   -- 263: câu dùng cho đề đào tạo
 select pg_temp.chk('kdi', 'TD 109: số câu sẵn có theo chủ đề × mức độ', $q$select string_agg(topic || '/' || level || '=' || n, ',' order by level) from exam_bank_stats(platform_org_id(), 'ISO TH9')$q$, 'Robot/nhan_biet=2,Robot/van_dung=1');
 select pg_temp.chk('admin_ph', 'TD 109: trường không xem ngân hàng của KDI', $q$select count(*) from exam_bank_stats(platform_org_id(), 'ISO TH9')$q$, 'ERR');
 select pg_temp.probe('kdi@iso-test.local', $q$insert into training_programs (org_id, title) values (platform_org_id(), 'ISO CTTH E')$q$, true);
@@ -4834,6 +4836,33 @@ update school_training_packages set seats = 1 where org_id = pg_temp.oid_('THCS-
 select pg_temp.chk('admin_kb', 'GT 261: kiểm trước: vượt số suất (đã dùng 0 + thêm 2 > 1)', $q$select string_agg(no_pkg || ':' || used || '+' || adding || '/' || seats, ',') from iso261, training_enroll_check(sp, kbt)$q$, 'false:0+2/1');
 select pg_temp.chk('admin_kb', 'GT 261: kiểm trước: không vượt thì không có dòng', $q$select count(*) from iso261, training_enroll_check(sp, kbt[1:1])$q$, '0');
 select pg_temp.chk('admin_ph', 'GT 261: trường không xem được giáo viên trường khác', $q$select count(*) from iso261, training_enroll_check(sp, kbt)$q$, '0');
+-- 263: đối tượng câu hỏi (Học sinh / Nhà giáo / Cả hai)
+insert into question_bank (org_id, subject, level, kind, stem, options, answer, shared, status, audience) values
+  (platform_org_id(), 'ISO263', 'nhan_biet', 'single', 'ISO263 câu học sinh', '["A","B"]', '[0]', true, 'ready', 'student'),
+  (platform_org_id(), 'ISO263', 'nhan_biet', 'single', 'ISO263 câu nhà giáo', '["A","B"]', '[0]', true, 'ready', 'teacher'),
+  (platform_org_id(), 'ISO263', 'nhan_biet', 'single', 'ISO263 câu cả hai', '["A","B"]', '[0]', true, 'ready', 'both');
+select pg_temp.chk('gv_both', 'GT 263: giáo viên không đọc được câu Nhà giáo (đáp án đề đào tạo)', $q$select string_agg(audience, ',' order by audience) from question_bank where subject = 'ISO263'$q$, 'both,student');
+select pg_temp.chk('kdi', 'GT 263: KDI đọc được cả ba loại', $q$select count(*) from question_bank where subject = 'ISO263'$q$, '3');
+select pg_temp.chk('gv_both', 'GT 263: giáo viên không đếm câu Nhà giáo của ma trận', $q$select count(*) from exam_bank_subjects(platform_org_id(), 'teacher')$q$, 'ERR 42501');
+select pg_temp.chk('kdi', 'GT 263: ma trận bên Nhà giáo đếm Nhà giáo + Cả hai', $q$select n from exam_bank_subjects(platform_org_id(), 'teacher') where subject = 'ISO263'$q$, '2');
+select pg_temp.chk('kdi', 'GT 263: ma trận bên Học sinh đếm Học sinh + Cả hai', $q$select n from exam_bank_subjects(platform_org_id()) where subject = 'ISO263'$q$, '2');
+do $$ declare a text; b text; c text; begin
+  select string_agg(q.audience, ',' order by q.audience) into a from question_bank q
+    where q.id = any(public.exam_pick_multi(platform_org_id(), array['ISO263'], '{}', '[{"count":5}]', '{}', false));
+  perform set_config('app.qaud', 'teacher', true);
+  select string_agg(q.audience, ',' order by q.audience) into b from question_bank q
+    where q.id = any(public.exam_pick_multi(platform_org_id(), array['ISO263'], '{}', '[{"count":5}]', '{}', false));
+  perform set_config('app.qaud', '', true);
+  select string_agg(q.audience, ',' order by q.audience) into c from question_bank q
+    where q.id = any(public.exam_pick_multi(platform_org_id(), array['ISO263'], '{}', '[]',
+      array(select id from question_bank where subject = 'ISO263' and audience = 'teacher'), false));
+  insert into t_result (who, name, expect, got, ok) values
+    ('db', 'GT 263: đề học sinh chỉ bốc câu Học sinh / Cả hai', 'both,student', a, a = 'both,student'),
+    ('db', 'GT 263: đề đào tạo chỉ bốc câu Nhà giáo / Cả hai', 'both,teacher', b, b = 'both,teacher'),
+    ('db', 'GT 263: câu chọn sẵn giữ nguyên dù khác đối tượng', 'teacher', c, c = 'teacher');
+end $$;
+select pg_temp.chk('kdi', 'GT 263: đối tượng không hợp lệ bị chặn', $q$update question_bank set audience = 'parent' where subject = 'ISO263' returning 1$q$, 'ERR 23514');
+delete from question_bank where subject = 'ISO263';
 update school_training_packages set seats = null where org_id = pg_temp.oid_('THCS-KB') and family_id = (select f from iso222);
 set session_replication_role = 'replica';
 delete from training_enrollments where plan_id in (select sp from iso261 union select kp from iso261);

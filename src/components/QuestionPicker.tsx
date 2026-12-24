@@ -7,17 +7,20 @@ import { myOrgId } from '../lib/org'
 import { Drawer } from './Drawer'
 import ImportExcel from './ImportExcel'
 import { COLS, EMPTY, SAMPLE, QuestionForm, formBody, toBankRows, type Form } from '../pages/elearning/Bank'
-import { LEVEL, QKIND, errText, letter, qGrades, type Question } from '../pages/elearning/common'
+import { LEVEL, QKIND, audFits, useQAud, errText, letter, qGrades, type Question } from '../pages/elearning/common'
 
 type Q = Question
 const short = (s: string, n = 180) => (s.length > n ? s.slice(0, n) + '…' : s)
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
-export function QuestionPicker({ value, onChange, subjects = [], grades = [], topic = '', edit = true, title = 'Câu hỏi của đề', note, showSource }: {
+export function QuestionPicker({ value, onChange, subjects = [], grades = [], topic = '', edit = true, title = 'Câu hỏi của đề', note, showSource, aud: aud0 }: {
+  /** 263: bên đang soạn đề: chỉ chọn / tạo câu Học sinh (e-learning) hoặc Nhà giáo (đào tạo), kèm câu Cả hai */
+  aud?: 'student' | 'teacher'
   value: string[]; onChange: (ids: string[]) => void; subjects?: string[]; grades?: number[]; topic?: string; edit?: boolean; title?: string; note?: string
   /** Thêm cột Nguồn: câu của đơn vị nào trong ngân hàng, soạn tay / nhập Excel / AI */
   showSource?: boolean
 }) {
+  const ctxAud = useQAud(), aud = aud0 ?? ctxAud
   const [bank, setBank] = useState<Q[] | null>(null)
   const [err, setErr] = useState('')
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -57,7 +60,7 @@ export function QuestionPicker({ value, onChange, subjects = [], grades = [], to
     if (await insert([{ ...body, source: 'manual' }])) { setFull(null); setMsg(['Đã thêm câu hỏi vào đề và ngân hàng câu hỏi.', false]) }
   }
   async function importRecords(recs: (Record<string, string> & { _line: number })[]) {
-    const { ins, bad } = toBankRows(recs.map(r => ({ ...r, subject: r.subject || subjects[0] || "", topic: r.topic || topic }) as unknown as typeof r), null)
+    const { ins, bad } = toBankRows(recs.map(r => ({ ...r, subject: r.subject || subjects[0] || "", topic: r.topic || topic }) as unknown as typeof r), null, aud)
     const qs = ins.length ? await insert(ins.map(({ org_id: _, ...r }) => r)) : []
     if (qs === null) return 'Không nhập được.'
     return `Đã thêm ${qs.length} câu vào đề và ngân hàng câu hỏi.` + (bad.length ? ` Bỏ qua ${bad.length}: ${bad.slice(0, 5).join('; ')}${bad.length > 5 ? '…' : ''}` : '')
@@ -68,7 +71,7 @@ export function QuestionPicker({ value, onChange, subjects = [], grades = [], to
     <div className="bar" style={{ margin: 0 }}>
       <b>{title} ({value.length})</b>
       {edit && <span className="tools">
-        <button type="button" className="primary" onClick={() => { setFull({ ...EMPTY, subject: subjects[0] || '', grades, topic }); setMsg(null) }}>+ Thêm câu hỏi mới</button>
+        <button type="button" className="primary" onClick={() => { setFull({ ...EMPTY, audience: aud, subject: subjects[0] || '', grades, topic }); setMsg(null) }}>+ Thêm câu hỏi mới</button>
         <button type="button" onClick={() => { setPick(true); setMsg(null) }}>Chọn từ ngân hàng câu hỏi</button>
         <ImportExcel label="⇪ Nhập từ Excel" columns={COLS} template="Mau-cau-hoi-cua-de" sample={SAMPLE} onRecords={importRecords} onMessage={(m, bad) => setMsg([m, !!bad])} />
       </span>}
@@ -91,11 +94,11 @@ export function QuestionPicker({ value, onChange, subjects = [], grades = [], to
       </tr>)}
         {!rows.length && <tr><td colSpan={(edit ? 5 : 4) + (showSource ? 1 : 0)}><small className="sub">Đề chưa có câu hỏi.{edit ? ' Bấm “+ Thêm câu hỏi mới”, “Chọn từ ngân hàng câu hỏi” hoặc “Nhập từ Excel” theo file mẫu.' : ''}</small></td></tr>}</tbody>
     </table></div>}
-    {pick && bank && <BankPick bank={bank} chosen={value} subjects={subjects} grades={grades} topic={topic} onClose={() => setPick(false)}
+    {pick && bank && <BankPick bank={bank.filter(b => audFits(b.audience, aud))} chosen={value} subjects={subjects} grades={grades} topic={topic} onClose={() => setPick(false)}
       onAdd={ids => { add(ids); setPick(false); setMsg([`Đã thêm ${ids.length} câu từ ngân hàng.`, false]) }} />}
     {full && <Drawer wide title="Soạn câu hỏi mới" onClose={() => setFull(null)} closeOnOutside={false}>
       <p className="sub" style={{ marginTop: 0 }}>Câu hỏi được lưu vào ngân hàng câu hỏi và đưa vào đề.</p>
-      <QuestionForm org={myOrg} form={full} setForm={setFull} onSubmit={saveFull} canShare={false} subjects={subjects} buttons />
+      <QuestionForm side={aud} org={myOrg} form={full} setForm={setFull} onSubmit={saveFull} canShare={false} subjects={subjects} buttons />
     </Drawer>}
   </div>
 }

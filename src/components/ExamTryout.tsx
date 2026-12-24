@@ -1,5 +1,6 @@
 // Làm thử đề (migration 121), giống "Chơi thử" ở Kho hoạt động: người soạn rút một đề theo đúng cấu hình đang soạn,
 // làm thử, xem điểm, đáp án, lời giải và cơ cấu đề để điều chỉnh. Không ghi lượt làm, không tính điểm.
+import { useQAud } from '../pages/elearning/common'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttachView, useQAttach } from './QuestionAttach'
 import { createPortal } from 'react-dom'
@@ -49,11 +50,12 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
   const [now, setNow] = useState(Date.now())
   const [used, setUsed] = useState(0)
   const want = tryWant(spec)
+  const aud = useQAud()   // 263: làm thử đề đào tạo bốc câu Nhà giáo / Cả hai
   const box = useRef<HTMLDivElement>(null)
 
   async function draw() {
     setQs(null); setErr(''); setAns({}); setDone(false)
-    const { data, error } = await supabase.rpc('exam_preview', { p_org: orgId, p_spec: spec })
+    const { data, error } = await supabase.rpc('exam_preview', { p_org: orgId, p_spec: aud === 'teacher' ? { ...spec, aud } : spec })
     if (error) return setErr(/schema cache|does not exist/i.test(error.message) ? 'Hãy chạy migration 121 trên Supabase.' : error.message)
     setQs((data as Q[]) ?? []); setT0(Date.now()); setNow(Date.now())
   }

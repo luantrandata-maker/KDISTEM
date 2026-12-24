@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
+import { PollAnswer } from '../teacher/poll'
 import '../../styles/teach.css'
 import { PageFrame } from '../../components/PageFrame'
 import { SProps, NoStudent, useMe } from './common'
 
-type Session = { id: string; title: string; status: string; current_slide: number; started_at: string; teachers: { full_name: string } | null }
+type Session = { id: string; title: string; status: string; current_slide: number; poll_state?: Record<string, { locked?: boolean }>; started_at: string; teachers: { full_name: string } | null }
 
 // Vào lớp học của học sinh (menu "Vào lớp học", mã trang Giáo dục STEM): nhập PIN → xem slide thầy cô đang chiếu → trả lời câu hỏi (biểu quyết)
 export function StudentClassroom({ studentId, orgId }: SProps) {
@@ -33,7 +34,7 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
     if (!sid) return
     let stop = false
     const tick = async () => {
-      const { data } = await supabase.from('class_sessions').select('id, title, status, current_slide, started_at, teachers(full_name)').eq('id', sid).maybeSingle()
+      const { data } = await supabase.from('class_sessions').select('*, teachers(full_name)').eq('id', sid).maybeSingle()
       if (stop) return
       const cur = data as unknown as Session | null
       setS(cur)
@@ -114,7 +115,8 @@ export function StudentClassroom({ studentId, orgId }: SProps) {
         <div className="panel"><h3>Tiết học đã kết thúc</h3><p className="sub">Cảm ơn em đã tham gia. Bài tập (nếu có) sẽ hiện ở mục Bài tập.</p></div>
       ) : pages.length ? (
         <>
-          <DeckView page={page} hideOptions n={s.current_slide + 1} total={pages.length} />
+          {!page?.poll && <DeckView page={page} hideOptions n={s.current_slide + 1} total={pages.length} />}
+          {page?.poll && <PollAnswer key={page.id} sessionId={s.id} page={page.id} it={page.poll} locked={!!s.poll_state?.[page.id]?.locked} peek={!!peek} />}
           {slide?.kind === 'question' && (
             <div className="panel votebox">
               <b>Chọn câu trả lời của em</b>

@@ -13,6 +13,7 @@ import { ActionBar } from '../../components/ActionBar'
 import { SpInfo } from '../../components/SplitPane'
 import { HeadSave } from '../../components/ElView'
 import { mayLeave, useLeaveGuard } from '../../lib/leaveGuard'
+import { useTeach } from '../../lib/teach'
 import { TrackSelect } from '../../components/TrackName'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 // Giáo viên → Kho hoạt động & Bài giảng (migration 030)
@@ -186,6 +187,7 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
     setMsg(status === 'published' ? (x.teacher_id ? 'Đã ban hành — đồng nghiệp thấy trong Kho của trường, có thể giao cho lớp.' : 'Đã ban hành — giáo viên các trường thấy trong Kho hoạt động tương tác.') : 'Đã lưu.')
   }
   useLeaveGuard(dirty)
+  const teach = useTeach()   // Bình chọn: mở Dạy trên lớp từ chính hoạt động (270)
   const cancel = () => { if (mayLeave()) { setX(saved); setDirty(false); setErr(''); setEditing(false) } }   // C3: hỏi chung qua mayLeave
 
   return (
@@ -196,6 +198,7 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
           <ActStatus s={x.status} /></>}
         sub={dirty ? 'Chưa lưu' : msg || undefined}
         actions={<div className="tools">{editing ? <HeadSave guard={false} onCancel={cancel} onSave={() => { if (!busy) save() }} /> : <>
+          {x.kind === 'poll' && teach && <button type="button" onClick={() => teach({ activityId: x.id })}>Dạy trên lớp</button>}
           <button type="button" onClick={() => onPlay(x)}>Trình chiếu</button>
           {x.status === 'published'
             ? <button type="button" className="abtn stswstop" onClick={() => confirm(`Đưa “${x.title}” về nháp? Đồng nghiệp không thấy hoạt động này trong Kho nữa.`) && save('draft')} disabled={busy}>Đưa về nháp</button>

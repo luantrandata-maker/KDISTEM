@@ -1,6 +1,7 @@
 // Đọc bảng tính .xlsx / .csv và xuất .xlsx (dùng read-excel-file, write-excel-file — chạy hoàn toàn trên trình duyệt)
-import { readSheet } from 'read-excel-file/browser'
-import writeXlsxFile from 'write-excel-file/browser'
+// Thư viện Excel nạp khi đọc / xuất file, không nằm trong gói tải đầu (Đợt 5, 24/12)
+const readSheet = async (f: File) => (await import('read-excel-file/browser')).readSheet(f)
+const xlsx = async () => (await import('write-excel-file/browser')).default
 
 export type Column = { key: string; label: string; aliases?: string[]; required?: boolean; width?: number }
 
@@ -59,7 +60,7 @@ export async function downloadXlsx(fileName: string, columns: Column[], rows: (s
     columns.map(c => ({ value: c.label + (c.required ? ' *' : ''), fontWeight: 'bold' as const, backgroundColor: '#E6F1FD' })),
     ...rows.map(r => r.map(v => (v == null || v === '' ? null : typeof v === 'number' ? { value: v, type: Number } : { value: String(v), type: String }))),
   ]
-  await writeXlsxFile(data as any, { columns: columns.map(c => ({ width: c.width ?? Math.max(12, c.label.length + 4) })), sheet: sheet.replace(/[[\]\/\\:*?]/g, '-').slice(0, 31), stickyRowsCount: 1 } as any)
+  await (await xlsx())(data as any, { columns: columns.map(c => ({ width: c.width ?? Math.max(12, c.label.length + 4) })), sheet: sheet.replace(/[[\]\/\\:*?]/g, '-').slice(0, 31), stickyRowsCount: 1 } as any)
     .toFile(fileName.endsWith('.xlsx') ? fileName : fileName + '.xlsx')
 }
 
@@ -81,5 +82,5 @@ export async function downloadWorkbook(fileName: string, sheets: { name: string;
       sheet: name, columns: s.columns.map(c => ({ width: c.width ?? Math.min(40, Math.max(12, c.label.length + 4)) })), stickyRowsCount: 1,
     }
   })
-  await writeXlsxFile(books as any).toFile(fileName.endsWith('.xlsx') ? fileName : fileName + '.xlsx')
+  await (await xlsx())(books as any).toFile(fileName.endsWith('.xlsx') ? fileName : fileName + '.xlsx')
 }

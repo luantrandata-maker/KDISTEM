@@ -1,7 +1,7 @@
 // Chọn năm học từ danh sách thay cho gõ tay: các năm học đã khai báo (academic_years) cộng năm trước, năm nay và hai năm tới.
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { schoolYear } from '../pages/department/Governance'
+import { schoolYear } from '../lib/schoolYear'
 
 let cache: Promise<string[]> | null = null
 function declared() {

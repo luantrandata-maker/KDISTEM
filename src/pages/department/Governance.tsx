@@ -27,7 +27,8 @@ export const METRICS: Record<Metric, { label: string; hint: string; of: (s: Scho
   level3: { label: 'Trường đạt KPI (≥ 70)', hint: '% trường có điểm KPI STEM từ 70',
     of: s => s.length ? pct(s.filter(x => x.kpi >= 70).length, s.length) : null, one: s => (s.kpi >= 70 ? 100 : 0) },
 }
-export const schoolYear = (d = new Date()) => { const y = d.getFullYear(); return d.getMonth() >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}` }
+import { schoolYear } from '../../lib/schoolYear'
+export { schoolYear }
 const applies = (t: Target, s: SchoolStat) => !t.level || s.level === t.level
 const day = (d: string) => new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('vi-VN')
 

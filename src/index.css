@@ -6151,3 +6151,16 @@ main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1
 .mil-life .primary:disabled{background:#fdb022;border-color:#fdb022;color:#101828;opacity:.45}
 .mil-ladder li.safe small{opacity:1;color:#fdb022}.mil-ladder li.cur.safe small{color:#101828}
 .mil-ladder li.done span::after{content:' ✓'}
+/* Ai là triệu phú: đáp án đúng / sai đọc rõ khi đã khoá; Trình chiếu phủ cả khung, chữ to (24/12) */
+.mil .mil-opts .mil-opt.ok,.mil .mil-opts .mil-opt.ok:disabled{background:#12b76a;border-color:#12b76a;color:#fff;opacity:1}
+.mil .mil-opts .mil-opt.bad,.mil .mil-opts .mil-opt.bad:disabled{background:#f04438;border-color:#f04438;color:#fff;opacity:1}
+.mil .mil-opts .mil-opt.ok b,.mil .mil-opts .mil-opt.bad b{color:#fff}
+.actstage .mil{max-width:none;min-height:calc(100vh - 180px);grid-template-columns:1fr 200px;gap:24px;padding:32px;align-content:start}
+.actstage .mil .gm-head{font-size:calc(20px * var(--fz,1))}
+.actstage .mil-q{font-size:calc(30px * var(--fz,1));padding:32px 24px;border-radius:16px}
+.actstage .mil-opts{gap:16px;margin-top:20px}
+.actstage .mil-opt{font-size:calc(22px * var(--fz,1));min-height:calc(72px * var(--fz,1));border-radius:36px;padding:12px 28px}
+.actstage .mil-life{margin-top:20px}.actstage .mil-life button{font-size:calc(17px * var(--fz,1));min-height:calc(44px * var(--fz,1))}
+.actstage .mil-end{font-size:calc(22px * var(--fz,1));padding:14px 20px}
+.actstage .mil-ladder{font-size:calc(19px * var(--fz,1));gap:6px}.actstage .mil-ladder li{padding:8px 12px}
+.actstage .mil-ladder li.safe small{font-size:calc(13px * var(--fz,1))}

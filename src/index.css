@@ -6015,3 +6015,17 @@ main.main[data-ui="std"] .gtree .gtsub .gtitem{padding:6px 8px}
 /* Ngân hàng câu hỏi (23/12): gán chủ đề nhiều câu */
 .elassign{display:inline-flex;align-items:center;gap:6px}.elassign>select,.elassign>.field{min-width:220px}
 .elweak{margin:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:calc(13px * var(--fz,1))}
+
+/* C4 (24/12, soát luồng): ô tìm tự làm, nút chữ / biểu tượng trên hàng công cụ của bảng và hàng lọc báo cáo cao 32 như kích thước chuẩn
+   (quy tắc cũ .main .ttprotools>button cao 36 làm lệch 8/8). Không đụng nút trong công tắc Thẻ | Bảng và nút × + của ô chọn nhiều. */
+main.main[data-ui="std"] .ttprotools :is(button,a.btn):not(.mselx):not(.tsq):not(.tdd):not(.ticons button):not(.segmented button):not(.ttheadact button):not(.infotip button),
+main.main[data-ui="std"] .ttprotools .ttleft :is(input:not([type=checkbox]):not([type=radio]):not(.mselq),select),
+main.main[data-ui="std"] .ttprotools input.ttsearch,
+main.main[data-ui="std"] .dash-flt>.dash-flt-end>button{height:calc(32px * var(--fz,1));min-height:0;padding-top:0;padding-bottom:0;display:inline-flex;align-items:center}
+main.main[data-ui="std"] .ttprotools .iconbtn{width:calc(32px * var(--fz,1));justify-content:center;padding:0}
+/* Báo cáo đào tạo › Tổng hợp: hàng lọc cách hàng tab 12, cách mép 12 (thân khung đã có lề 12, bỏ lề riêng) */
+main.main[data-ui="std"] .pfbody>.rptflt{padding:0}
+/* C4: hàng công cụ chật thì ô tìm co trước (tối thiểu 180), cụm ô lọc bên trái giữ một khối; không đủ chỗ thì cả cụm xuống dòng */
+main.main[data-ui="std"] .ttprotools>.ttleft{flex-shrink:0;max-width:100%}
+main.main[data-ui="std"] .ttprotools>.tsrch{min-width:calc(180px * var(--fz,1))}
+main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1));max-width:100%;flex:none}

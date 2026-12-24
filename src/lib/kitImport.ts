@@ -217,7 +217,7 @@ function para(xml: string, headingStyles: Set<string>): Block {
   const style = /<w:pStyle w:val="([^"]+)"/.exec(xml)?.[1] ?? ''
   const lvl = /heading\s*(\d)|^(?:title)$/i.exec(style) ?? (headingStyles.has(style) ? ['', '1'] : null)
   const heading = lvl ? Number(lvl[1] ?? 1) || 1 : 0
-  const text = runText(xml).replace(/[  ]+/g, ' ').trim()
+  const text = runText(xml).replace(/[ \u00a0]+/g, ' ').trim()
   const runs = xml.match(/<w:r[ >][\s\S]*?<\/w:r>/g) ?? []
   const textRuns = runs.filter(r => /<w:t[ >]/.test(r) && runText(r).trim())
   const bold = textRuns.length > 0 && textRuns.every(r => /<w:b\/>|<w:b w:val="(?:1|true)"\/>/.test(r))

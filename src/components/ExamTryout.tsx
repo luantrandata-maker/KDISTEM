@@ -12,9 +12,9 @@ export type TrySpec =
   | { kind: 'pick'; subject?: string | null; grade?: number | null; subjects?: string[]; grades?: number[]; matrix?: { topic: string; level: string; count: number; subject?: string }[] | null; qids?: string[]; shuffle?: boolean }
   | { kind: 'levels'; subject?: string | null; grade?: number | null; subjects?: string[]; grades?: number[]; count: number; levels: Record<string, number>; topics?: string[] }
 
-type Q = { id: string; stem: string; options: string[]; kind: string; answer: number[]; explain: string | null; topic: string | null; level: Level }
+type Q = { id: string; stem: string; options: string[]; kind: string; answer: number[]; explain: string | null; topic: string | null; level: Level; points?: number }
 
-const KIND: Record<string, string> = { single: 'Một đáp án', multi: 'Nhiều đáp án', truefalse: 'Đúng / sai' }
+const KIND: Record<string, string> = { single: 'Một đáp án', multi: 'Nhiều đáp án', truefalse: 'Đúng / sai', essay: 'Tự luận' }
 const LEVELS: Level[] = ['nhan_biet', 'thong_hieu', 'van_dung', 'van_dung_cao']
 const mmss = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 const same = (a: number[] = [], b: number[] = []) => a.length === b.length && a.every(x => b.includes(x))
@@ -69,8 +69,10 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
 
   function submit() { setUsed(Date.now() - t0); setDone(true); box.current?.scrollTo({ top: 0 }) }
   const answered = qs?.filter(q => ans[q.id]?.length).length ?? 0
-  const correct = qs?.filter(q => same(ans[q.id], q.answer)).length ?? 0
-  const score = qs?.length ? Math.round(correct * 100 / qs.length) / 10 : 0
+  const correct = qs?.filter(q => q.kind !== 'essay' && same(ans[q.id], q.answer)).length ?? 0
+  // 272: câu tự luận do giáo viên chấm, làm thử không tính điểm phần này
+  const nObj = qs?.filter(q => q.kind !== 'essay').length ?? 0, nEssay = (qs?.length ?? 0) - nObj
+  const score = nObj ? Math.round(correct * 100 / nObj) / 10 : 0
 
   // Cơ cấu đề: số câu theo mức độ, chủ đề, loại câu; tỉ lệ đúng theo mức độ sau khi nộp
   const mix = useMemo(() => {
@@ -105,12 +107,19 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
 
         {done && qs && <div className="tryres">
           <span className="bigscore">{score}<small>/10</small></span>
-          <div><b>Đúng {correct}/{qs.length} câu</b>{pass != null && <> · {score >= pass ? <span className="pill active">Đạt</span> : <span className="pill inactive">Chưa đạt</span>}</>}<br />
+          <div><b>Đúng {correct}/{nObj} câu{nEssay ? ` trắc nghiệm · ${nEssay} câu tự luận giáo viên chấm` : ''}</b>{pass != null && <> · {score >= pass ? <span className="pill active">Đạt</span> : <span className="pill inactive">Chưa đạt</span>}</>}<br />
             <small className="sub">Thời gian làm: {mmss(used)}{minutes ? ` / ${minutes} phút` : ''}. {answered < qs.length ? `Bỏ trống ${qs.length - answered} câu.` : ''}</small></div>
         </div>}
 
         {qs && qs.length > 0 && <ol className="paper">{qs.map(q => {
           const mine = ans[q.id] ?? [], ok = same(mine, q.answer)
+          if (q.kind === 'essay') return <li key={q.id}>
+            <p className="stem"><span className="pill">Tự luận · {String(q.points ?? 1).replace('.', ',')} điểm</span> {q.stem}</p>
+            <small className="sub">{LEVEL[q.level] ?? q.level}{q.topic ? ` · ${q.topic}` : ''}</small>
+            <AttachView list={att.get(q.id)} />
+            <textarea rows={4} className="essaytry" disabled={done} placeholder="Học sinh gõ câu trả lời / tải ảnh, PDF ở đây" aria-label="Câu trả lời" />
+            {done && q.explain && <p className="sub">Đáp án mẫu: {q.explain}</p>}
+          </li>
           return <li key={q.id} className={done ? (ok ? 'qok' : 'qbad') : ''}>
             <p className="stem">{done && <span className={'pill ' + (ok ? 'active' : 'inactive')}>{ok ? 'Đúng' : 'Chưa đúng'}</span>} {q.stem}{q.kind === 'multi' && <small> (chọn tất cả đáp án đúng)</small>}</p>
             <small className="sub">{LEVEL[q.level] ?? q.level}{q.topic ? ` · ${q.topic}` : ''}</small>

@@ -11,7 +11,7 @@ import { useElSource } from './source'
 import { norm, downloadXlsx, type Column } from '../../lib/sheet'
 import ImportExcel from '../../components/ImportExcel'
 import AssistantQuiz from './AiQuiz'
-import { LEVEL, QKIND, audFits, useQAud, letter, errText, gradesText, qGrades, type Level, type QKind, type QAud, type Question } from './common'
+import { LEVEL, QKIND, ESSAY_MODE, audFits, useQAud, letter, errText, gradesText, qGrades, type Level, type QKind, type QAud, type Question } from './common'
 import { GradeMulti, SubjectPicker, gradeList } from '../../components/Pickers'
 import { Icon } from '../../components/Icon'
 import { activeGrades, gradeName } from '../../lib/eduLevels'
@@ -25,11 +25,20 @@ export const COLS: Column[] = [
   { key: 'answer', label: 'Đáp án', required: true, aliases: ['Đáp án đúng'] }, { key: 'explain', label: 'Giải thích', width: 40 },
 ]
 const LV_IN: Record<string, Level> = { 'nhan biet': 'nhan_biet', 'thong hieu': 'thong_hieu', 'van dung': 'van_dung', 'van dung cao': 'van_dung_cao', nb: 'nhan_biet', th: 'thong_hieu', vd: 'van_dung', vdc: 'van_dung_cao' }
-export type Form = { id?: string; org?: string; audience: QAud; subject: string; grades: number[]; topic: string; program_topic_id?: string | null; level: Level; kind: QKind; stem: string; options: string[]; answer: number[]; explain: string; shared: boolean; status: Question['status']; attachments?: QAtt[] }
+export type Form = { id?: string; org?: string; audience: QAud; subject: string; grades: number[]; topic: string; program_topic_id?: string | null; level: Level; kind: QKind; stem: string; options: string[]; answer: number[]; explain: string; shared: boolean; status: Question['status']; attachments?: QAtt[]
+  points?: number; essay_mode?: Question['essay_mode']; max_words?: number | null; rubric?: string }
 export const EMPTY: Form = { audience: 'student', subject: '', grades: [], topic: '', level: 'thong_hieu', kind: 'single', stem: '', options: ['', '', '', ''], answer: [0], explain: '', shared: false, status: 'ready' }
 
 /** Kiểm tra form câu hỏi, trả về bản ghi để lưu hoặc câu báo lỗi */
 export function formBody(form: Form) {
+  // 272: câu tự luận không có lựa chọn / đáp án; điểm tối đa, cách trả lời, hướng dẫn chấm
+  if (form.kind === 'essay') {
+    const pts = Number(form.points ?? 1)
+    if (!(pts >= 0.5 && pts <= 10) || pts * 2 !== Math.round(pts * 2)) return 'Điểm tối đa 0,5 – 10, theo nấc 0,5.'
+    return { audience: form.audience, subject: form.subject.trim(), grades: form.grades, topic: form.topic.trim() || null, program_topic_id: form.program_topic_id ?? null, level: form.level, kind: form.kind,
+      stem: form.stem.trim(), options: [], answer: [], explain: form.explain.trim() || null, shared: form.shared, status: form.status, attachments: form.attachments ?? [],
+      points: pts, essay_mode: form.essay_mode ?? 'both', max_words: form.max_words || null, rubric: (form.rubric ?? '').trim() }
+  }
   const options = form.kind === 'truefalse' ? ['Đúng', 'Sai'] : form.options.map(o => o.trim()).filter(Boolean)
   if (options.length < 2) return 'Cần ít nhất 2 lựa chọn.'
   const answer = form.answer.filter(i => i < options.length)
@@ -146,7 +155,8 @@ export default function QuestionBank({ orgId, aud: aud0 }: { orgId: string | nul
   const allOn = canPick.length > 0 && canPick.every(r => sel.has(r.id))
   const toggle = (id: string) => setSel(x => { const y = new Set(x); if (y.has(id)) y.delete(id); else y.add(id); return y })
   const toForm = (r: Question): Form => ({ attachments: r.attachments ?? [], id: r.id, audience: r.audience ?? 'student', subject: r.subject, grades: qGrades(r), topic: r.topic ?? '', program_topic_id: r.program_topic_id ?? null, level: r.level, kind: r.kind, stem: r.stem,
-    options: [...r.options, ...Array(Math.max(0, 4 - r.options.length)).fill('')], answer: r.answer, explain: r.explain ?? '', shared: r.shared, status: r.status })
+    options: [...r.options, ...Array(Math.max(0, 4 - r.options.length)).fill('')], answer: r.kind === 'essay' ? [0] : r.answer, explain: r.explain ?? '', shared: r.shared, status: r.status,
+    points: r.points ?? 1, essay_mode: r.essay_mode ?? 'both', max_words: r.max_words ?? null, rubric: r.rubric ?? '' })
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
   const cur = rows.find(r => r.id === open)
   if (form) return (
@@ -167,9 +177,14 @@ export default function QuestionBank({ orgId, aud: aud0 }: { orgId: string | nul
       <section className="panel">
         <p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}><b>{cur.stem}</b></p>
         <AttachView list={cur.attachments} />
+        {cur.kind === 'essay' ? <>
+          <p className="sub">Tự luận · {String(cur.points ?? 1).replace('.', ',')} điểm · {ESSAY_MODE[cur.essay_mode ?? 'both']}{cur.max_words ? ` · tối đa ${cur.max_words} chữ` : ''}</p>
+          {cur.rubric && <p className="sub" style={{ whiteSpace: 'pre-wrap' }}>Hướng dẫn chấm: {cur.rubric}</p>}
+          {cur.explain && <p className="sub" style={{ whiteSpace: 'pre-wrap' }}>Đáp án mẫu: {cur.explain}</p>}
+        </> : <>
         <ol className="qopts" type="A">{cur.options.map((o, i) => <li key={i} className={cur.answer.includes(i) ? 'right' : ''}>{o}</li>)}</ol>
         <p className="sub">Đáp án đúng: <b>{cur.kind === 'truefalse' ? (cur.answer[0] === 0 ? 'Đúng' : 'Sai') : cur.answer.map(letter).join(', ')}</b></p>
-        {cur.explain && <p className="sub">Giải thích: {cur.explain}</p>}
+        {cur.explain && <p className="sub">Giải thích: {cur.explain}</p>}</>}
         <p className="sub"><small>Đơn vị soạn: {unitName(cur.org_id) || '—'} · Cách tạo: {how(cur)}{cur.shared ? ' · dùng chung' : ''}</small></p>
       </section>
     </ElView>)
@@ -236,19 +251,29 @@ export function QuestionForm({ form, setForm, onSubmit, canShare, subjects = [],
         onChange={(id, _tr, g) => set({ program_topic_id: id, ...(g && !form.grades.length ? { grades: [g] } : {}) })} /></label>}
       {side === 'teacher' && <label className="field"><span>Nội dung đào tạo</span><input value={form.topic} maxLength={200} onChange={e => set({ topic: e.target.value })} placeholder="Tên nội dung / mô-đun" /></label>}
       <label className="field"><span>Mức độ</span><select value={form.level} onChange={e => set({ level: e.target.value as Level })}>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label className="field"><span>Loại câu</span><select value={form.kind} onChange={e => set({ kind: e.target.value as QKind, answer: [0] })}>{Object.entries(QKIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="field"><span>Loại câu</span><select value={form.kind} onChange={e => set({ kind: e.target.value as QKind, answer: [0] })}>{Object.entries(QKIND).filter(([k]) => k !== 'essay' || side !== 'teacher' || form.kind === 'essay').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label className="field"><span>Trạng thái</span><select value={form.status} onChange={e => set({ status: e.target.value as Form['status'] })}><option value="ready">Sẵn sàng</option><option value="draft">Nháp</option><option value="retired">Ngừng dùng</option></select></label>
       <label className="field wide"><span>Câu hỏi *</span><textarea required rows={3} value={form.stem} onChange={e => set({ stem: e.target.value })} /></label>
       <AttachEdit value={form.attachments ?? []} org={form.org || org} onChange={v => set({ attachments: v })} />
-      <div className="field wide"><span>Lựa chọn — đánh dấu {form.kind === 'multi' ? 'các' : ''} đáp án đúng</span>
+      {form.kind === 'essay' ? <div className="wide essaybox">
+        <b>Câu tự luận · giáo viên chấm</b>
+        <div className="formgrid g3">
+          <label className="field"><span>Điểm tối đa</span><input type="number" min={0.5} max={10} step={0.5} value={form.points ?? 1} onChange={e => set({ points: Number(e.target.value) })} /></label>
+          <label className="field"><span>Học sinh trả lời bằng</span><select value={form.essay_mode ?? 'both'} onChange={e => set({ essay_mode: e.target.value as Form['essay_mode'] })}>
+            {Object.entries(ESSAY_MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="field"><span>Số chữ tối đa</span><input type="number" min={10} max={5000} value={form.max_words ?? ''} placeholder="Không giới hạn" onChange={e => set({ max_words: e.target.value ? Number(e.target.value) : null })} /></label>
+          <label className="field wide"><span>Hướng dẫn chấm (chỉ giáo viên thấy)</span><textarea rows={3} value={form.rubric ?? ''} maxLength={4000} onChange={e => set({ rubric: e.target.value })} placeholder="Ý chính và điểm của từng ý" /></label>
+        </div>
+        <small className="sub">Câu tự luận chỉ vào đề chọn câu cố định; đề bốc ngẫu nhiên / theo ma trận bỏ qua câu tự luận.</small>
+      </div> : <div className="field wide"><span>Lựa chọn — đánh dấu {form.kind === 'multi' ? 'các' : ''} đáp án đúng</span>
         <div className="optedit">{opts.map((o, i) => <label key={i}>
           <input type={form.kind === 'multi' ? 'checkbox' : 'radio'} name="ans" checked={form.answer.includes(i)} onChange={() => toggle(i)} aria-label={'Đáp án ' + letter(i)} />
           <b>{letter(i)}</b>
           <input value={o} disabled={form.kind === 'truefalse'} onChange={e => { const x = [...form.options]; x[i] = e.target.value; set({ options: x }) }} aria-label={'Lựa chọn ' + letter(i)} />
         </label>)}</div>
         {form.kind !== 'truefalse' && form.options.length < 8 && <button type="button" className="xbtn" onClick={() => set({ options: [...form.options, ''] })}>+ Thêm lựa chọn</button>}
-      </div>
-      <label className="field wide"><span>Giải thích (hiện cho {side === 'student' ? 'học sinh' : 'người làm'} khi xem đáp án)</span><textarea rows={2} value={form.explain} onChange={e => set({ explain: e.target.value })} /></label>
+      </div>}
+      <label className="field wide"><span>{form.kind === 'essay' ? 'Đáp án mẫu' : 'Giải thích'} (hiện cho {side === 'student' ? 'học sinh' : 'người làm'} khi xem đáp án)</span><textarea rows={2} value={form.explain} onChange={e => set({ explain: e.target.value })} /></label>
       {buttons && <div className="actions wide"><button type="button" onClick={() => setForm(null)}>Huỷ</button><button className="primary">Lưu</button></div>}
       {canShare && <label className="field inline wide"><input type="checkbox" checked={form.shared} onChange={e => set({ shared: e.target.checked })} /> Dùng chung cho các đơn vị trực thuộc</label>}
     </form>

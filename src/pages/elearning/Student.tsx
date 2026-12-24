@@ -9,13 +9,18 @@ import { openFile } from '../../lib/files'
 import { courseGrades, courseSubjects, errText, groupLessons, letter, type Course, type Exam, type Lesson, type Topic } from './common'
 import { CourseViewer, Due } from './CourseViewer'
 import { useAudience } from './audience'
+import { EssayAnswerView, EssayGrader, EssayInput, essayDone, isEssay, pts, type EssayAns, type EssayGrade } from './essay'
 import { CourseCard } from '../../components/ContentCard'
 import { useUnitName } from '../../components/OrgScope'
 
 // Học sinh: E-learning & luyện thi — khoá học, đề luyện (có giờ), lịch sử và xem lại bài.
-export type Paper = { attempt: string; deadline: string | null; title: string; questions: { id: string; stem: string; options: string[]; kind: string }[]; answers: Record<string, number[]> | null }
+export type Paper = { attempt: string; deadline: string | null; title: string; questions: PQ[]; answers: Record<string, any> | null }
+/** Câu trong đề; câu tự luận (272) có thêm điểm tối đa, cách trả lời, số chữ tối đa */
+export type PQ = { id: string; stem: string; options: string[]; kind: string; points?: number; essay_mode?: 'text' | 'file' | 'both'; max_words?: number | null }
 export type Result = { attempt: string; exam: string; score: number | null; correct: number | null; total: number | null; late: boolean; revealed: boolean; submitted_at: string | null
-  answers: Record<string, number[]> | null; questions: { id: string; stem: string; options: string[]; kind: string; answer?: number[]; explain?: string | null }[] }
+  answers: Record<string, any> | null; questions: (PQ & { answer?: number[]; explain?: string | null; rubric?: string })[]
+  essay_status?: 'none' | 'pending' | 'graded'; essay_max?: number | null; essay_points?: number | null; essay_grades?: Record<string, EssayGrade> }
+const answered = (q: PQ, a: unknown) => isEssay(q) ? essayDone(a) : !!(a as number[] | undefined)?.length
 type Hist = { id: string; exam_id: string; score: number | null; correct: number | null; total: number | null; submitted_at: string | null; status: string; practice_exams: { title: string } | null }
 export const EXAM_KEY = (a: string) => 'exam.answers.' + a
 
@@ -51,7 +56,7 @@ export default function StudentElearning({ studentId, orgId }: { studentId: stri
     setPaper(null); setResult(r); setExamKey(k => k + 1)
     // Bài đề luyện trong khoá: đạt điểm cần đạt thì ghi đã học
     const l = meta?.lesson
-    if (l && studentId && r.total && pct(r.correct ?? 0, r.total) >= (meta?.pass_pct ?? 0)) await supabase.from('course_progress').upsert({ lesson_id: l.id, student_id: studentId }, { ignoreDuplicates: true })
+    if (l && studentId && r.essay_status !== 'pending' && resPct(r) >= (meta?.pass_pct ?? 0)) await supabase.from('course_progress').upsert({ lesson_id: l.id, student_id: studentId }, { ignoreDuplicates: true })
   }
   // Khung trang chuẩn (chốt 16/12): bỏ tiêu đề to kiểu cũ; danh sách có tab Khoá học · Luyện thi · Bài đã làm trong khung trắng,
   // trang khoá học / làm đề nằm trong khung không có tab (nút ← ở đầu trang khoá học)
@@ -67,6 +72,8 @@ export default function StudentElearning({ studentId, orgId }: { studentId: stri
   </>, !open)
 }
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0)
+/** % của bài: có tự luận thì theo điểm (272), không thì theo số câu đúng */
+const resPct = (r: Result) => r.essay_status && r.essay_status !== 'none' ? Math.round(Number(r.score ?? 0) * 10) : pct(r.correct ?? 0, r.total ?? 0)
 
 function ExamList({ studentId, onStart }: { studentId: string; onStart: (id: string) => void }) {
   const [all, setAll] = useState<Exam[] | null>(null)
@@ -133,7 +140,7 @@ function MyReview({ studentId, exams, onStart }: { studentId: string; exams: Exa
 // Làm đề từng câu (chốt 15/12): câu hỏi ở giữa, bảng số câu bên phải (đã trả lời / đang xem / đánh dấu xem lại), Nộp bài ở bảng số câu
 export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | null; onDone: (r: Result) => void; onExit: () => void }) {
   const att = useQAttach(paper.questions.map(q => q.id))
-  const [ans, setAns] = useState<Record<string, number[]>>(() => {
+  const [ans, setAns] = useState<Record<string, any>>(() => {
     try { return JSON.parse(localStorage.getItem(EXAM_KEY(paper.attempt)) ?? 'null') ?? paper.answers ?? {} } catch { return paper.answers ?? {} }
   })
   const [left, setLeft] = useState<number | null>(paper.deadline ? +new Date(paper.deadline) - Date.now() : null)
@@ -145,7 +152,7 @@ export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: 
   useEffect(() => { try { localStorage.setItem(EXAM_KEY(paper.attempt), JSON.stringify(ans)) } catch { /* bỏ qua */ } }, [ans])
   async function submit(auto = false) {
     if (sent.current) return
-    if (!auto && paper.questions.some(q => !ans[q.id]?.length) && !confirm('Còn câu chưa trả lời. Nộp bài?')) return
+    if (!auto && paper.questions.some(q => !answered(q, ans[q.id])) && !confirm('Còn câu chưa trả lời. Nộp bài?')) return
     sent.current = true; setBusy(true)
     const { data, error } = await supabase.rpc('exam_submit', { p_attempt: paper.attempt, p_answers: ans })
     setBusy(false)
@@ -159,7 +166,7 @@ export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: 
     return () => clearInterval(t)
   }, [])
   const qs = paper.questions, q = qs[i]
-  const done = qs.filter(x => ans[x.id]?.length).length
+  const done = qs.filter(x => answered(x, ans[x.id])).length
   const mmss = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
   const tries = meta ? (meta.max_attempts ? `Lượt ${meta.tries + 1}/${meta.max_attempts}` : `Lượt ${meta.tries + 1}`) : ''
   return (
@@ -172,15 +179,16 @@ export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: 
       {err && <p className="msg">{err}</p>}
       <div className="elx-grid">
         {q && <section className="panel elx-q">
-          <small className="elx-no">Câu {i + 1}/{qs.length}{q.kind === 'multi' ? ' · chọn tất cả đáp án đúng' : ''}</small>
+          <small className="elx-no">Câu {i + 1}/{qs.length}{q.kind === 'multi' ? ' · chọn tất cả đáp án đúng' : isEssay(q) ? ` · Tự luận · ${pts(q.points ?? 1)} điểm · thầy cô chấm` : ''}</small>
           <p className="stem">{q.stem}</p>
           <AttachView list={att.get(q.id)} />
-          <div className="choices">{q.options.map((o, k) => {
+          {isEssay(q) ? <EssayInput attempt={paper.attempt} q={q} value={ans[q.id] as EssayAns | undefined} onChange={v => setAns(a => ({ ...a, [q.id]: v }))} />
+          : <div className="choices">{q.options.map((o, k) => {
             const on = ans[q.id]?.includes(k)
             return <label key={k} className={on ? 'on' : ''}>
-              <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={q.id} checked={!!on} onChange={() => setAns(a => ({ ...a, [q.id]: q.kind === 'multi' ? (on ? a[q.id].filter(x => x !== k) : [...(a[q.id] ?? []), k]) : [k] }))} />
+              <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={q.id} checked={!!on} onChange={() => setAns(a => ({ ...a, [q.id]: q.kind === 'multi' ? (on ? (a[q.id] as number[]).filter(x => x !== k) : [...(a[q.id] ?? []), k]) : [k] }))} />
               <b>{letter(k)}</b><span>{o}</span></label>
-          })}</div>
+          })}</div>}
           <div className="elx-foot">
             <button type="button" disabled={!i} onClick={() => setI(i - 1)}>‹ Câu trước</button>
             <button type="button" className={'linkbtn' + (flag.has(q.id) ? ' on' : '')} onClick={() => setFlag(f => { const n = new Set(f); if (n.has(q.id)) n.delete(q.id); else n.add(q.id); return n })}><Icon n="flag" size={13} /> {flag.has(q.id) ? 'Bỏ đánh dấu' : 'Đánh dấu xem lại'}</button>
@@ -190,7 +198,7 @@ export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: 
         <aside className="panel elx-side">
           <b>Câu hỏi</b>
           <div className="elx-nums">{qs.map((x, k) => <button type="button" key={x.id} onClick={() => setI(k)} aria-label={'Câu ' + (k + 1)}
-            className={(k === i ? 'cur ' : '') + (flag.has(x.id) ? 'flag ' : ans[x.id]?.length ? 'ans' : '')}>{k + 1}</button>)}</div>
+            className={(k === i ? 'cur ' : '') + (flag.has(x.id) ? 'flag ' : answered(x, ans[x.id]) ? 'ans' : '')}>{k + 1}{isEssay(x) && <i className="tl">TL</i>}</button>)}</div>
           <small>{done}/{qs.length} đã trả lời{flag.size ? ` · ${flag.size} đánh dấu xem lại` : ''}</small>
           <button type="button" className="primary" onClick={() => submit()} disabled={busy}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button>
         </aside>
@@ -200,10 +208,21 @@ export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: 
 }
 
 /** Từng câu của bài đã nộp: phương án đã chọn, đúng / sai và đáp án khi được xem */
-export function ResultPaper({ r }: { r: Result }) {
+/** grade: giáo viên chấm câu tự luận ngay trên bài (bài kiểm tra chủ đề, 272) */
+export function ResultPaper({ r, grade }: { r: Result; grade?: () => void }) {
   const att = useQAttach(r.questions.map(q => q.id))
   return <ol className="paper">{r.questions.map(q => {
-    const mine = r.answers?.[q.id] ?? [], right = q.answer ?? []
+    if (isEssay(q)) { const g = r.essay_grades?.[q.id]
+      return <li key={q.id} className="qessay">
+        <p className="stem"><span className="pill">{g ? `${pts(g.pts)}/${pts(q.points ?? 1)} điểm` : r.essay_status === 'pending' ? 'Chờ chấm' : `Tự luận · ${pts(q.points ?? 1)} điểm`}</span> {q.stem}</p>
+        <AttachView list={att.get(q.id)} />
+        {grade ? <div className="egq"><EssayAnswerView a={r.answers?.[q.id] as EssayAns | undefined} />
+          <EssayGrader attempt={r.attempt} q={q} grade={g} rubric={q.rubric} model={q.explain} onSaved={grade} /></div>
+        : <EssayAnswerView a={r.answers?.[q.id] as EssayAns | undefined} />}
+        {!grade && g?.note && <p className="sub"><Icon n="pencil" /> Nhận xét: {g.note}</p>}
+        {r.revealed && q.explain && <p className="sub"><Icon n="bulb" /> Đáp án mẫu: {q.explain}</p>}
+      </li> }
+    const mine: number[] = r.answers?.[q.id] ?? [], right = q.answer ?? []
     const ok = r.revealed && mine.length === right.length && mine.every(x => right.includes(x))
     return <li key={q.id} className={r.revealed ? (ok ? 'qok' : 'qbad') : ''}>
       <p className="stem">{r.revealed && <span className={'pill ' + (ok ? 'active' : 'inactive')}>{ok ? 'Đúng' : 'Chưa đúng'}</span>} {q.stem}</p>
@@ -216,19 +235,23 @@ export function ResultPaper({ r }: { r: Result }) {
 }
 
 export function ResultView({ r, meta, onBack, onRetry }: { r: Result; meta: Meta | null; onBack: () => void; onRetry?: () => void }) {
-  const p = r.total ? pct(r.correct ?? 0, r.total) : 0, need = meta?.pass_pct ?? 0, ok = p >= need
+  const p = resPct(r), need = meta?.pass_pct ?? 0, ok = p >= need
   const left = meta?.max_attempts ? meta.max_attempts - meta.tries - 1 : null
   return (
     <div className="takeexam">
       <div className="examhead"><div><b>{r.exam}</b><small>{r.submitted_at ? 'Nộp lúc ' + new Date(r.submitted_at).toLocaleString('vi-VN') : ''}{r.late ? ' · quá giờ' : ''}</small></div>
-        <span className="bigscore">{r.score ?? '—'}<small>/10</small></span><button onClick={onBack}>{meta?.lesson ? 'Quay lại khoá học' : 'Quay lại'}</button></div>
-      {meta && <div className={'panel elx-result ' + (ok ? 'ok' : 'bad')}>
+        {r.essay_status === 'pending' ? <span className="bigscore pending">Chờ chấm</span> : <span className="bigscore">{r.score ?? '—'}<small>/10</small></span>}<button onClick={onBack}>{meta?.lesson ? 'Quay lại khoá học' : 'Quay lại'}</button></div>
+      {meta && r.essay_status !== 'pending' && <div className={'panel elx-result ' + (ok ? 'ok' : 'bad')}>
         <span className="elx-ring">{p}%</span>
-        <div><b>{need ? (ok ? 'Đạt' : 'Chưa đạt') : 'Đã nộp'}: đúng {r.correct}/{r.total} câu</b>
+        <div><b>{need ? (ok ? 'Đạt' : 'Chưa đạt') : 'Đã nộp'}: {r.essay_status === 'graded' ? `${r.score}/10 điểm` : `đúng ${r.correct}/${r.total} câu`}</b>
           <small>{need ? `Cần đạt ${need}%. ` : ''}{ok ? (meta.lesson ? 'Bài này đã tính là học xong.' : '') : left === 0 ? 'Em đã hết lượt làm, nhờ thầy cô mở thêm.' : left !== null ? `Em còn ${left} lượt.` : 'Em làm lại được.'}</small></div>
         <span className="tools">{onRetry && !ok && <button type="button" onClick={onRetry}>Làm lại</button>}{meta.lesson && <button type="button" className="primary" onClick={onBack}>Học tiếp ›</button>}</span>
       </div>}
-      <p>Đúng <b>{r.correct}</b>/{r.total} câu.{!r.revealed && ' Thầy cô chưa cho xem đáp án của bài này.'}</p>
+      <p>{r.essay_status && r.essay_status !== 'none'
+        ? <>{r.total ? <>Trắc nghiệm đúng <b>{r.correct}</b>/{r.total} câu · </> : null}{r.essay_status === 'pending'
+          ? <>Chờ thầy cô chấm {r.questions.filter(q => isEssay(q) && !r.essay_grades?.[q.id]).length || r.questions.filter(isEssay).length} câu tự luận, chấm xong em có điểm và được báo.</>
+          : <>Tự luận <b>{pts(r.essay_points)}</b>/{pts(r.essay_max)} điểm.</>}</>
+        : <>Đúng <b>{r.correct}</b>/{r.total} câu.</>}{!r.revealed && ' Thầy cô chưa cho xem đáp án của bài này.'}</p>
       <ResultPaper r={r} />
     </div>
   )

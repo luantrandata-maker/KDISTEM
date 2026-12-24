@@ -15,7 +15,7 @@ type Info = { exam_id: string | null; max_attempts: number | null; id: string; t
 type Sub = { id: string; student_id: string | null; group_id: string | null; content: string | null; attachment_url: string | null; files: WorkFile[] | null
   submitted_at: string; resubmitted_at: string | null; redo_from: string | null; status: string; score: number | null; feedback: string | null; rubric_scores: (number | null)[] | null }
 /** Một lượt làm bài kiểm tra trên máy (234) */
-type Try = { id: string; student_id: string; status: string; correct: number | null; total: number | null; started_at: string; submitted_at: string | null; late: boolean }
+type Try = { id: string; student_id: string; status: string; correct: number | null; total: number | null; started_at: string; submitted_at: string | null; late: boolean; essay_status?: string; score?: number | null }
 type Who = { id: string; name: string; sub?: string }
 
 function stateOf(s: Sub | undefined, due: string | null): [string, string] {
@@ -40,7 +40,7 @@ export function GradeBoard({ id, back, onBack }: { id: string; back: string; onB
   const loadSubs = async () => {
     const { data, error } = await supabase.from('submissions').select('id, student_id, group_id, content, attachment_url, files, submitted_at, resubmitted_at, redo_from, status, score, feedback, rubric_scores').eq('assignment_id', id)
     if (error) setErr('Chưa tải được bài nộp. Hãy tải lại trang.')
-    const t = await supabase.from('exam_attempts').select('id, student_id, status, correct, total, started_at, submitted_at, late').eq('assignment_id', id).order('started_at')
+    const t = await supabase.from('exam_attempts').select('id, student_id, status, correct, total, started_at, submitted_at, late, essay_status, score').eq('assignment_id', id).order('started_at')
     setTries((t.data ?? []) as Try[])
     const l = (data ?? []) as Sub[]; setSubs(l); return l
   }
@@ -124,12 +124,12 @@ export function GradeBoard({ id, back, onBack }: { id: string; back: string; onB
       steps={a.status === 'open' ? [{ label: 'Đóng bài', tone: 'stop', confirm: 'Đóng bài? Học sinh không nộp và không sửa bài được nữa.', run: () => setStatus('closed') }] : [{ label: 'Mở lại', run: () => setStatus('open') }]} />}>
     <div className={'gbgrid' + (a.rubric ? ' rub' : '')}>
       <div className="gblist" role="listbox" aria-label={a.group_mode ? 'Nhóm' : 'Học sinh'}>
-        {who.map(w => { const [l, tone] = a.exam_id && subOf(w.id)?.status !== 'graded' && tries.some(t => t.student_id === w.id && t.status === 'in_progress') ? ['Đang làm', 'info'] : a.exam_id && !subOf(w.id) ? ['Chưa làm', ''] : stateOf(subOf(w.id), a.due_at)
+        {who.map(w => { const [l, tone] = a.exam_id && subOf(w.id)?.status !== 'graded' && tries.some(t => t.student_id === w.id && t.status === 'in_progress') ? ['Đang làm', 'info'] : a.exam_id && tries.some(t => t.student_id === w.id && t.essay_status === 'pending') ? ['Chờ chấm', 'warn'] : a.exam_id && !subOf(w.id) ? ['Chưa làm', ''] : stateOf(subOf(w.id), a.due_at)
           return <button key={w.id} type="button" role="option" aria-selected={w.id === cur} className={w.id === cur ? 'on' : ''} onClick={() => pick(w.id)}>
             <span><b>{w.name}</b>{w.sub && <small className="sub" title={w.sub}>{w.sub}</small>}</span><i className={'pill ' + tone}>{l}</i></button> })}
         {!who.length && <p className="sub">{a.group_mode ? 'Lớp chưa chia nhóm. Chia nhóm ở màn Bài tập.' : 'Lớp chưa có học sinh.'}</p>}
       </div>
-      <div className="gbwork">{a.exam_id ? (tries.some(t => t.student_id === cur) ? <Tests key={cur} list={tries.filter(t => t.student_id === cur)} from={s?.redo_from ?? null} /> : <div className="gbnone"><p className="sub">{me ? `${me.name} chưa làm bài.` : 'Lớp chưa có học sinh.'}</p></div>)
+      <div className="gbwork">{a.exam_id ? (tries.some(t => t.student_id === cur) ? <Tests key={cur} list={tries.filter(t => t.student_id === cur)} from={s?.redo_from ?? null} onGraded={loadSubs} /> : <div className="gbnone"><p className="sub">{me ? `${me.name} chưa làm bài.` : 'Lớp chưa có học sinh.'}</p></div>)
         : s ? <Work key={s.id + (s.resubmitted_at ?? s.submitted_at)} s={s} due={a.due_at} onStale={loadSubs} />
         : <div className="gbnone"><p className="sub">{me ? `${me.name} chưa nộp bài.` : 'Chưa có bài nộp.'}</p></div>}</div>
       <form className="gbform" onSubmit={e => { e.preventDefault(); save() }}>
@@ -151,18 +151,19 @@ export function GradeBoard({ id, back, onBack }: { id: string; back: string; onB
 }
 
 /** Bài kiểm tra trên máy (234): các lần làm của một học sinh, câu đúng / sai và đáp án (giáo viên của lớp luôn xem được) */
-function Tests({ list, from }: { list: Try[]; from: string | null }) {
+function Tests({ list, from, onGraded }: { list: Try[]; from: string | null; onGraded?: () => void }) {
   const done = list.filter(t => t.status === 'submitted'), [on, setOn] = useState<string | null>(done.length ? done[done.length - 1].id : null)
   const [r, setR] = useState<Result | null>(null), [err, setErr] = useState('')
+  const [tick, setTick] = useState(0)
   useEffect(() => { let off = false; setR(null); setErr('')
     if (on) supabase.rpc('exam_result', { p_attempt: on }).then(({ data, error }) => { if (off) return; if (error) setErr('Không mở được bài làm này.'); else setR(data as Result) })
-    return () => { off = true } }, [on])
+    return () => { off = true } }, [on, tick])
   const live = list.find(t => t.status === 'in_progress')
   return <>
     <div className="gbtries">{done.map((t, n) => <button key={t.id} type="button" className={t.id === on ? 'on' : ''} aria-pressed={t.id === on} onClick={() => setOn(t.id)}>
-      <b>Lần {n + 1}: {t.correct}/{t.total} câu đúng</b><small className="sub">{[t.submitted_at && fmtDateTime(t.submitted_at), t.late && 'nộp quá giờ', from && t.started_at < from && 'không tính'].filter(Boolean).join(' · ')}</small></button>)}</div>
+      <b>Lần {n + 1}: {t.essay_status === 'pending' ? 'Chờ chấm tự luận' : t.essay_status === 'graded' ? `${t.score}/10 điểm` : `${t.correct}/${t.total} câu đúng`}</b><small className="sub">{[t.submitted_at && fmtDateTime(t.submitted_at), t.late && 'nộp quá giờ', from && t.started_at < from && 'không tính'].filter(Boolean).join(' · ')}</small></button>)}</div>
     {live && <p className="sub">Đang làm, bắt đầu {fmtDateTime(live.started_at)}.</p>}
-    {err ? <p className="msg" role="alert">{err}</p> : on && !r ? <p className="sub">Đang tải…</p> : r && <ResultPaper r={r} />}
+    {err ? <p className="msg" role="alert">{err}</p> : on && !r ? <p className="sub">Đang tải…</p> : r && <ResultPaper r={r} grade={r.essay_status && r.essay_status !== 'none' ? () => { setTick(t => t + 1); onGraded?.() } : undefined} />}
   </>
 }
 

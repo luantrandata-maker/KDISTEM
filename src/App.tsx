@@ -28,64 +28,89 @@ import Login, { SetPassword } from './pages/Login'
 import { mustChangePassword } from './lib/login'
 import { useBranding, DEFAULT_TITLE, PLATFORM_TITLE } from './lib/branding'
 import LegalGate from './components/LegalGate'
-import Dashboard from './pages/Dashboard'
-import Teachers from './pages/Teachers'
-import MobileAppPage from './pages/MobileApp'
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Teachers = lazy(() => import('./pages/Teachers'))
+const MobileAppPage = lazy(() => import('./pages/MobileApp'))
 import OfflineBar from './components/OfflineBar'
-import HelpWidget from './components/HelpWidget'
-import TerminologyPage from './pages/platform/Terminology'
-import AssistantPage, { PlatformAI } from './pages/ai'
-import ElearningManage, { ELEARNING_TABS } from './pages/elearning/Manage'
-import QuestionBank from './pages/elearning/Bank'
-import StudentElearning from './pages/elearning/Student'
+const HelpWidget = lazy(() => import('./components/HelpWidget'))
+const TerminologyPage = lazy(() => import('./pages/platform/Terminology'))
+const AssistantPage = lazy(() => import('./pages/ai'))
+const PlatformAI = lazy(() => import('./pages/ai').then(m => ({ default: m.PlatformAI })))
+const ElearningManage = lazy(() => import('./pages/elearning/Manage'))
+const ElearningPage = lazy(() => import('./pages/elearning/Manage').then(m => ({ default: (p: any) => <FramedTabs {...p} tabs={m.ELEARNING_TABS} /> })))
+const QuestionBank = lazy(() => import('./pages/elearning/Bank'))
+const StudentElearning = lazy(() => import('./pages/elearning/Student'))
 import { saveQuizToBank, QAudCtx } from './pages/elearning/common'
 import { AllOrgs } from './components/OrgScope'
-import { SysWarranty, SysBuildings, SysTeachers, SysTeaching, SysStudents, SysGuardians, SysEduPlan, SysRegistrations, SysHomework, SysCurriculum, SysLessonTemplates, SysLessons } from './pages/platform/SystemViews'
-import Classes from './pages/Classes'
-import Rooms from './pages/Rooms'
-import Equipment from './pages/Equipment'
-import Warranty from './pages/Warranty'
-import Assignments from './pages/Assignments'
-import Timetable from './pages/Timetable'
-import Registrations from './pages/Registrations'
-import Students from './pages/Students'
-import Buildings from './pages/Buildings'
-import Periods from './pages/Periods'
-import Roles from './pages/Roles'
-import Accounts from './pages/Accounts'
-import Packages from './pages/Packages'
-import EduPlan from './pages/EduPlan'
-import StemAssign from './pages/StemAssign'
-import { SchoolProfile } from './pages/School'
-import { TrainingLessons } from './pages/Training'
-import { TeacherHome, TeacherSchedule, TeacherClasses, TeacherBooking } from './pages/TeacherPortal'
-import { TeacherAssignments, TeacherGrading } from './pages/teacher/Assignments'
-import { TeacherClassroom, TeachPage } from './pages/teacher/Classroom'
+const SysWarranty = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysWarranty })))
+const SysBuildings = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysBuildings })))
+const SysTeachers = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysTeachers })))
+const SysTeaching = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysTeaching })))
+const SysStudents = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysStudents })))
+const SysGuardians = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysGuardians })))
+const SysEduPlan = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysEduPlan })))
+const SysRegistrations = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysRegistrations })))
+const SysHomework = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysHomework })))
+const SysCurriculum = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysCurriculum })))
+const SysLessonTemplates = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysLessonTemplates })))
+const SysLessons = lazy(() => import('./pages/platform/SystemViews').then(m => ({ default: m.SysLessons })))
+const Classes = lazy(() => import('./pages/Classes'))
+const Rooms = lazy(() => import('./pages/Rooms'))
+const Equipment = lazy(() => import('./pages/Equipment'))
+const Warranty = lazy(() => import('./pages/Warranty'))
+const Assignments = lazy(() => import('./pages/Assignments'))
+const Timetable = lazy(() => import('./pages/Timetable'))
+const Registrations = lazy(() => import('./pages/Registrations'))
+const Students = lazy(() => import('./pages/Students'))
+const Buildings = lazy(() => import('./pages/Buildings'))
+const Periods = lazy(() => import('./pages/Periods'))
+const Roles = lazy(() => import('./pages/Roles'))
+const Accounts = lazy(() => import('./pages/Accounts'))
+const Packages = lazy(() => import('./pages/Packages'))
+const EduPlan = lazy(() => import('./pages/EduPlan'))
+const StemAssign = lazy(() => import('./pages/StemAssign'))
+const SchoolProfile = lazy(() => import('./pages/School').then(m => ({ default: m.SchoolProfile })))
+const TrainingLessons = lazy(() => import('./pages/Training').then(m => ({ default: m.TrainingLessons })))
+const TeacherHome = lazy(() => import('./pages/TeacherPortal').then(m => ({ default: m.TeacherHome })))
+const TeacherSchedule = lazy(() => import('./pages/TeacherPortal').then(m => ({ default: m.TeacherSchedule })))
+const TeacherClasses = lazy(() => import('./pages/TeacherPortal').then(m => ({ default: m.TeacherClasses })))
+const TeacherBooking = lazy(() => import('./pages/TeacherPortal').then(m => ({ default: m.TeacherBooking })))
+const TeacherAssignments = lazy(() => import('./pages/teacher/Assignments').then(m => ({ default: m.TeacherAssignments })))
+const TeacherGrading = lazy(() => import('./pages/teacher/Assignments').then(m => ({ default: m.TeacherGrading })))
+const TeacherClassroom = lazy(() => import('./pages/teacher/Classroom').then(m => ({ default: m.TeacherClassroom })))
+const TeachPage = lazy(() => import('./pages/teacher/Classroom').then(m => ({ default: m.TeachPage })))
 import { GoCtx, TeachCtx, type TeachStart } from './lib/teach'
-import { TeacherTrainingSchedule, TeacherTrainingLessons } from './pages/teacher/Training'
-import { TeacherActivities } from './pages/teacher/Activities'
+const TeacherTrainingSchedule = lazy(() => import('./pages/teacher/Training').then(m => ({ default: m.TeacherTrainingSchedule })))
+const TeacherTrainingLessons = lazy(() => import('./pages/teacher/Training').then(m => ({ default: m.TeacherTrainingLessons })))
+const TeacherActivities = lazy(() => import('./pages/teacher/Activities').then(m => ({ default: m.TeacherActivities })))
 import { PLAN_MODE } from './lib/planMode'
-import { TeacherSelfStudy } from './pages/teacher/SelfStudy'
-import { TeacherAttendance, SchoolSessions } from './pages/attendance/Sessions'
+const TeacherSelfStudy = lazy(() => import('./pages/teacher/SelfStudy').then(m => ({ default: m.TeacherSelfStudy })))
+const TeacherAttendance = lazy(() => import('./pages/attendance/Sessions').then(m => ({ default: m.TeacherAttendance })))
+const SchoolSessions = lazy(() => import('./pages/attendance/Sessions').then(m => ({ default: m.SchoolSessions })))
 // Dashboard điểm danh & TKB toàn hệ thống (027): tải riêng khi mở
 const AttendanceDashboard = lazy(() => import('./pages/attendance/Dashboard').then(m => ({ default: m.AttendanceDashboard })))
 const TimetableOverview = lazy(() => import('./pages/attendance/Dashboard').then(m => ({ default: m.TimetableOverview })))
-import { StudentHome } from './pages/student/Home'
-import { StudentAssignments } from './pages/student/Assignments'
-import { StudentSchedule } from './pages/student/Schedule'
-import { StudentClassroom } from './pages/student/Classroom'
-import { StudentTopics } from './pages/student/Topics'
-import { StudentSelfStudy } from './pages/student/SelfStudy'
-import { StudentAttendance } from './pages/student/Attendance'
-import { Holidays } from './pages/Holidays'
+const StudentHome = lazy(() => import('./pages/student/Home').then(m => ({ default: m.StudentHome })))
+const StudentAssignments = lazy(() => import('./pages/student/Assignments').then(m => ({ default: m.StudentAssignments })))
+const StudentSchedule = lazy(() => import('./pages/student/Schedule').then(m => ({ default: m.StudentSchedule })))
+const StudentClassroom = lazy(() => import('./pages/student/Classroom').then(m => ({ default: m.StudentClassroom })))
+const StudentTopics = lazy(() => import('./pages/student/Topics').then(m => ({ default: m.StudentTopics })))
+const StudentSelfStudy = lazy(() => import('./pages/student/SelfStudy').then(m => ({ default: m.StudentSelfStudy })))
+const StudentAttendance = lazy(() => import('./pages/student/Attendance').then(m => ({ default: m.StudentAttendance })))
+const Holidays = lazy(() => import('./pages/Holidays').then(m => ({ default: m.Holidays })))
 import { TabbedPages } from './components/TabbedPages'
-import { DeptDashboard, DeptWardKpi, DeptSchools, DeptPrograms, DeptSubjects, DeptRoomEffect } from './pages/department/Overview'
+const DeptDashboard = lazy(() => import('./pages/department/Overview').then(m => ({ default: m.DeptDashboard })))
+const DeptWardKpi = lazy(() => import('./pages/department/Overview').then(m => ({ default: m.DeptWardKpi })))
+const DeptSchools = lazy(() => import('./pages/department/Overview').then(m => ({ default: m.DeptSchools })))
+const DeptPrograms = lazy(() => import('./pages/department/Overview').then(m => ({ default: m.DeptPrograms })))
+const DeptSubjects = lazy(() => import('./pages/department/Overview').then(m => ({ default: m.DeptSubjects })))
+const DeptRoomEffect = lazy(() => import('./pages/department/Overview').then(m => ({ default: m.DeptRoomEffect })))
 const ExternalCertsPage = lazy(() => import('./pages/training/ExternalCerts').then(m => ({ default: m.ExternalCertsPage })))
 const ObservationsPage = lazy(() => import('./pages/training/Observations').then(m => ({ default: m.ObservationsPage })))
 const DeptAlerts = lazy(() => import('./pages/department/Governance').then(m => ({ default: m.DeptAlerts })))
 const DeptTargets = lazy(() => import('./pages/department/Governance').then(m => ({ default: m.DeptTargets })))
-import { DeptReports } from './pages/department/Reports'
-import { DeptAdmin } from './pages/department/Admin'
+const DeptReports = lazy(() => import('./pages/department/Reports').then(m => ({ default: m.DeptReports })))
+const DeptAdmin = lazy(() => import('./pages/department/Admin').then(m => ({ default: m.DeptAdmin })))
 import { ProDefault } from './components/ProTools'
 import { getPersona, patchPersona } from './lib/persona'
 // Kho học liệu dùng chung (023)
@@ -466,7 +491,7 @@ const SCHOOL: PageMap = {
   'Hỗ trợ từ KDI': CustomerSupport,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
-  'E-learning & luyện thi': (p: any) => <FramedTabs {...p} tabs={ELEARNING_TABS} />,
+  'E-learning & luyện thi': ElearningPage,
   'Ngân hàng câu hỏi': QuestionBank,
   'Buổi dạy & điểm danh': SchoolSessions,
   'Dashboard điểm danh': AttendanceDashboard,
@@ -480,7 +505,7 @@ const TEACHER: PageMap = {
   'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Ứng dụng di động': MobileAppPage,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
-  'E-learning & luyện thi': (p: any) => <FramedTabs {...p} tabs={ELEARNING_TABS} />,
+  'E-learning & luyện thi': ElearningPage,
   'Ngân hàng câu hỏi': QuestionBank,
   'Dự án STEM': ProjectsPage,
   'Cuộc thi': CompetitionsPage,
@@ -539,7 +564,7 @@ const DEPARTMENT: PageMap = {
   'Chương trình giáo dục': (p: any) => <FramedTabs {...p} tabs={[['Trường áp dụng', SchoolPackages], ['Các gói STEM', ProgramPackages]]} />,
   'Học liệu': (p: any) => <FramedTabs {...p} tabs={[['Học liệu', LibraryPage]]} />,
   'Trợ lý AI': (p: any) => <AssistantPage {...p} onSaveQuiz={(i: any, m: any) => saveQuizToBank(p.orgId, i, m)} />,
-  'E-learning & luyện thi': (p: any) => <FramedTabs {...p} tabs={ELEARNING_TABS} />,
+  'E-learning & luyện thi': ElearningPage,
   'Ngân hàng câu hỏi': QuestionBank,
   'Dự án STEM': (p: any) => <ProjectsPage {...p} readOnly />,
   'Cuộc thi': CompetitionsPage,
@@ -1070,15 +1095,15 @@ function Shell({ session }: { session: Session }) {
           {locked.has(page) ? <LockedModule name={lab(page)} phase={PHASE_OF[ENT_MODULE_OF[page]] ?? null} entitlement={access.entitlement} go={goPage} />
             : Page ? <GoCtx.Provider value={goPage}><QAudCtx.Provider value={ph === '2' ? 'teacher' : 'student'}><TeachCtx.Provider value={role === 'teacher' ? setTeaching : null}><Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (again ? '~' + again : '') + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
             year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense></TeachCtx.Provider></QAudCtx.Provider></GoCtx.Provider> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
-          {teaching && role === 'teacher' && <TeachPage key={JSON.stringify(teaching)} start={teaching} teacherId={teacherId} orgId={access.profile.org_id} onClose={() => setTeaching(null)} />}
+          {teaching && role === 'teacher' && <Suspense fallback={null}><TeachPage key={JSON.stringify(teaching)} start={teaching} teacherId={teacherId} orgId={access.profile.org_id} onClose={() => setTeaching(null)} /></Suspense>}
         </PageCtx.Provider></ProDefault.Provider></main>
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />
-        <HelpWidget role={role} page={lab(page)} brand={{ name: brand?.display_name ?? null, support: brand?.support_text ?? null }} go={groups.some(g => g.items.includes('Hỗ trợ từ KDI')) ? (p: string) => show(role, p) : undefined}
+        <Suspense fallback={null}><HelpWidget role={role} page={lab(page)} brand={{ name: brand?.display_name ?? null, support: brand?.support_text ?? null }} go={groups.some(g => g.items.includes('Hỗ trợ từ KDI')) ? (p: string) => show(role, p) : undefined}
           menu={groups.flatMap(g => g.items.map(i => `${g.section ? g.section + ' › ' : ''}${g.label} › ${lab(i)}`))}
           // Góp ý trên trang (203–204): chỉ có ở site xem thử (VITE_ONLY_PH1); site chính vẫn xem danh sách ở Vấn đề & phản hồi
           fb={ONLY_PH1 ? { page, acting: actingLabel, open: (portal, p) => { const r = portal as RoleKey
             if (!views.includes(r) || !NAV[r].some(g => g.items.includes(p))) return false
-            if (r !== role || p !== page) show(r, p); return true } } : undefined} />
+            if (r !== role || p !== page) show(r, p); return true } } : undefined} /></Suspense>
       </div>
     </div>
   )

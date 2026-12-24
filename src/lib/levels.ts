@@ -4,7 +4,7 @@
 import { codedCatalog, type Settings } from './settings'
 import { LEVEL } from '../pages/elearning/common'
 import { LEVELS } from '../components/ExamMatrix'
-import { LV_NAME, SLV_NAME } from '../pages/competency'
+import { LV_NAME, SLV_NAME } from './levelNames'
 
 export const Q_LEVEL_BASE: Record<string, string> = { nhan_biet: 'Nhận biết', thong_hieu: 'Thông hiểu', van_dung: 'Vận dụng', van_dung_cao: 'Vận dụng cao' }
 export const T_LEVEL_BASE: Record<string, string> = { '1': 'Chưa đạt', '2': 'Đạt', '3': 'Khá', '4': 'Tốt' }

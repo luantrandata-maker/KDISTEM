@@ -393,8 +393,8 @@ function useRounds(year: string) {
 /** Đợt dùng mặc định: đợt đang nhận bài, không có thì đợt mới nhất */
 const pickRound = (rs: OpenRound[] | null) => rs ? rs.find(roundLive) ?? rs[0] ?? null : null
 // Tên mức năng lực: KDI đổi tên trong Khung năng lực (lib/levels cập nhật tại chỗ)
-export const LV_NAME = ['Chưa đạt', 'Đạt', 'Khá', 'Tốt']
-export const SLV_NAME = ['Mức 1', 'Mức 2', 'Mức 3', 'Mức 4']
+import { LV_NAME, SLV_NAME } from '../lib/levelNames'
+export { LV_NAME, SLV_NAME }
 const avgLv = (l: Record<string, number>) => { const v = Object.values(l); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
 
 // GV: Hồ sơ năng lực (tự đánh giá + xem đánh giá của quản lý)

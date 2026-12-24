@@ -34,7 +34,7 @@ function parseCsv(text: string): string[][] {
 export async function readRows(file: File): Promise<string[][]> {
   const name = file.name.toLowerCase()
   let rows: string[][]
-  if (name.endsWith('.csv') || name.endsWith('.txt')) rows = parseCsv((await file.text()).replace(/^﻿/, ''))
+  if (name.endsWith('.csv') || name.endsWith('.txt')) rows = parseCsv((await file.text()).replace(/^\uFEFF/, ''))
   else if (name.endsWith('.xlsx')) rows = (await readSheet(file)).map(r => r.map(cellText))
   else throw new Error('Chỉ hỗ trợ file .xlsx hoặc .csv (Excel: Lưu thành → Excel Workbook).')
   return rows.filter(r => r.some(c => c !== ''))

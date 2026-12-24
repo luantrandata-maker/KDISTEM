@@ -187,7 +187,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   selKey?: string | null
 }) {
   // Phân hệ 1, 2: bảng tự dùng dạng mới (ProDefault), trừ bảng nhỏ `simple` hoặc trang đặt pro={false}
-  const pro = proProp ?? (useContext(ProDefault) && !simple)
+  const proCtx = useContext(ProDefault)   // gọi hook mọi lần render (eslint rules-of-hooks)
+  const pro = proProp ?? (proCtx && !simple)
   const [view, setViewS] = useState<View>(() => load(id, cols as Col<unknown>[], !!fitCols))
   const setView = (f: (v: View) => View) => setViewS(v => { const n = { ...f(v), seen: [...new Set([...(v.seen ?? []), ...cols.map(c => c.key)])] }; try { localStorage.setItem('tt:' + id, JSON.stringify(n)) } catch { /* chỉ trong phiên */ } return n })
   const [filterOn, setFilterOn] = useState(false)

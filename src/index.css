@@ -6048,3 +6048,39 @@ main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1
 .qatt-acts{display:flex;gap:2px;margin-left:auto}.qatt-acts button{min-height:0;padding:2px 6px;border:0;background:none;color:var(--muted);cursor:pointer}
 .qatt-btns,.qatt-linkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .qatt-linkrow input[type=url]{flex:2 1 260px}.qatt-linkrow input:not([type]){flex:1 1 160px}
+/* Hoạt động đợt 1 (265, 24/12): Trả lời số / ngắn · Kéo thả lên hình · Chọn vùng trên hình */
+.actshort{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.actshort input{width:min(260px,100%);height:calc(32px * var(--fz,1));padding:0 10px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.actshort input.ok{border-color:var(--ok);background:#ecfdf3}.actshort input.bad{border-color:#b42318;background:#fef3f2}
+.checkline{display:flex;gap:8px;align-items:flex-start;font-size:calc(13px * var(--fz,1));color:var(--muted)}.checkline input{width:auto;margin-top:2px}
+.aimg{position:relative;display:block;width:100%;max-width:760px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff;user-select:none;touch-action:none}
+.aimg.draw{cursor:crosshair}.aimg.point{cursor:pointer}
+.aimg-img{display:block;width:100%;height:auto;pointer-events:auto}
+.aimg-empty{display:grid;place-items:center;height:180px;max-width:760px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:calc(13px * var(--fz,1))}
+.aimg-box{position:absolute;box-sizing:border-box;border:2px dashed var(--primary);border-radius:4px;background:#ffffffcc;display:flex;align-items:center;justify-content:center;gap:4px;
+  font-size:calc(13px * var(--fz,1));font-weight:600;color:var(--primary);cursor:move;overflow:visible;text-align:center;line-height:1.15}
+.aimg-box.ell{border-radius:50%}
+.aimg-box i{font-style:normal;font-size:calc(11px * var(--fz,1));background:var(--primary);color:#fff;border-radius:999px;min-width:18px;height:18px;display:inline-grid;place-items:center;padding:0 4px}
+.aimg-box em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.aimg-box.on{border-style:solid;background:#13428a1f;box-shadow:0 0 0 2px #13428a33}
+.aimg-box.draft{border-style:solid;background:#13428a1a;cursor:crosshair}
+.aimg-box.muted{border-color:#98a2b3;background:#98a2b31f;cursor:pointer}.aimg-box.muted i{background:#98a2b3}
+.aimg-size{position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;background:var(--primary);border:2px solid #fff;border-radius:2px;cursor:nwse-resize}
+.aimg-play .aimg-box{cursor:pointer}
+.aimg-box.zone{background:#fffffff0}.aimg-box.zone.full{border-style:solid;color:var(--text,#101828)}
+.aimg-box.zone.ready{background:#13428a14}
+.aimg-box.zone.ok{border-color:var(--ok);background:#ecfdf3}.aimg-box.zone.bad{border-color:#b42318;background:#fef3f2}
+.aimg-box.sol{border:2px solid var(--ok);background:#06764722;cursor:inherit}
+.aimg-sol{position:absolute;top:100%;left:0;margin-top:2px;font-size:calc(11px * var(--fz,1));color:var(--ok);white-space:nowrap;background:#fff;padding:0 4px;border-radius:3px}
+.aimg-pin{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:3px solid var(--primary);background:#13428a33;display:grid;place-items:center;
+  font-size:calc(13px * var(--fz,1));font-weight:700;pointer-events:none}
+.aimg-pin.ok{border-color:var(--ok);background:#06764733;color:var(--ok)}.aimg-pin.bad{border-color:#b42318;background:#b4231833;color:#b42318}
+.aimg-bank,.aimg-qs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.aimg-qs{margin:0 0 8px}
+.aimg-bank .chipbtn{border-color:var(--primary);color:var(--primary);cursor:grab}.aimg-bank .chipbtn.on{color:#fff}
+.aimg-qs .chipbtn.done{border-color:var(--primary);color:var(--primary)}.aimg-qs .chipbtn.ok{border-color:var(--ok);color:var(--ok)}.aimg-qs .chipbtn.bad{border-color:#b42318;color:#b42318}
+.aimg-qs .chipbtn.on{color:#fff}
+.aimg-rows{display:grid;gap:6px;max-width:760px}
+.aimg-rows .addrow{padding:4px 6px;border-radius:6px;align-items:center}.aimg-rows .addrow small{align-self:center}.aimg-rows .addrow.on{background:#eef3fb}
+.aimg-rows .addrow input{height:calc(32px * var(--fz,1));padding:0 10px}
+.aimg-no{min-width:22px;height:22px;border-radius:999px;background:var(--primary);color:#fff;display:inline-grid;place-items:center;font-size:calc(12px * var(--fz,1))}
+.aimg-up{display:inline-flex;gap:8px;align-items:center}

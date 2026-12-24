@@ -152,3 +152,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 ## Đính kèm của câu hỏi (264, 24/12)
 - Mỗi câu trong ngân hàng có tối đa 3 đính kèm (tệp ≤ 20 MB ở kho riêng tư `question-files`, hoặc link). Chỉ cho đề bài, chưa cho từng lựa chọn.
 - Chưa làm: đính kèm cho lựa chọn; đính kèm trong câu hỏi của bài giảng tương tác / hoạt động; thống kê lượt mở đính kèm.
+
+## Hoạt động mới đợt 1 (265, 24/12)
+- Đã có: Trả lời số / ngắn (`short`), Kéo thả lên hình (`labelimg`), Chọn vùng trên hình (`hotspot`); chấm ở `activity_grade`, hình ở kho `activity-images` (người đã đăng nhập xem được).
+- Còn: đợt 2 (Lật thẻ tìm cặp, Ô chữ, Tìm từ, Đoán chữ), đợt 3 (Ai là triệu phú, Bình chọn / bảng ý tưởng). Học sinh vào Dạy trên lớp bằng mã mà chưa đăng nhập thì chưa xem được hình kho riêng tư.

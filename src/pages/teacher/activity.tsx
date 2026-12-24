@@ -6,8 +6,9 @@ import { SlideView, type Slide } from './Lessons'
 import { SIMS, SIM_MODELS, SIM_DEFAULTS, SimView, type SimModel } from '../../lib/sims'
 import { WheelGame, TeamsGame, TimerGame } from '../../lib/games'
 import type { Block } from '../../lib/lessonBlocks'
+import { ShortPlay, ShortEdit, LabelImgPlay, LabelImgEdit, HotspotPlay, HotspotEdit } from './actKinds'
 
-export type ActKind = 'quiz' | 'truefalse' | 'match' | 'order' | 'fill' | 'group' | 'flashcard' | 'worksheet' | 'race' | 'wheel' | 'teams' | 'timer' | 'sim'
+export type ActKind = 'quiz' | 'truefalse' | 'match' | 'order' | 'fill' | 'group' | 'flashcard' | 'worksheet' | 'race' | 'wheel' | 'teams' | 'timer' | 'sim' | 'short' | 'labelimg' | 'hotspot'
 export type Activity = {
   id: string; org_id: string; teacher_id: string | null; kind: ActKind; title: string; instructions: string | null
   subject: string | null; grades: string | null; program: string | null; content: any; is_template: boolean
@@ -30,6 +31,9 @@ export const ACT: Record<ActKind, { label: string; icon: string; desc: string; g
   wheel: { label: 'Vòng quay may mắn', icon: '🎡', desc: 'Quay chọn ngẫu nhiên học sinh / nhóm trả lời câu hỏi (không chấm)', graded: false },
   teams: { label: 'Chia đội thi đấu', icon: '⚑', desc: 'Chia lớp thành các đội ngẫu nhiên trong vài giây (không chấm)', graded: false },
   timer: { label: 'Đồng hồ thử thách', icon: '⏳', desc: 'Đếm ngược cho thử thách nhóm, hết giờ dừng bút (không chấm)', graded: false },
+  short: { label: 'Trả lời số / ngắn', icon: '✎', desc: 'Học sinh gõ con số (có sai số, đơn vị) hoặc vài chữ; máy so với các cách viết chấp nhận', graded: true },
+  labelimg: { label: 'Kéo thả lên hình', icon: '⌖', desc: 'Kéo nhãn đặt vào đúng vị trí trên hình: linh kiện, bộ phận cây, sơ đồ', graded: true },
+  hotspot: { label: 'Chọn vùng trên hình', icon: '◎', desc: 'Bấm vào đúng vùng trên hình theo từng câu hỏi: “Công tắc nằm ở đâu?”', graded: true },
   sim: { label: 'Mô phỏng 2D / giáo cụ ảo', icon: '⚛', desc: 'Mạch điện, con lắc, đòn bẩy, thước, cân, nhiệt kế để học sinh tự thao tác (không chấm)', graded: false },
 }
 
@@ -41,8 +45,8 @@ export const ACT_GROUP: Record<ActGroup, { label: string; tag: string; desc: str
   worksheet: { label: 'iWorksheet', tag: 'iWorksheet', desc: 'Phiếu học tập, câu hỏi kiểm tra nhanh.' },
 }
 export function actGroup(kind: ActKind): ActGroup {
-  if (kind === 'sim') return 'interactive'
-  if (['worksheet', 'quiz', 'truefalse', 'fill'].includes(kind)) return 'worksheet'
+  if (['sim', 'labelimg', 'hotspot'].includes(kind)) return 'interactive'
+  if (['worksheet', 'quiz', 'truefalse', 'fill', 'short'].includes(kind)) return 'worksheet'
   return 'game'
 }
 const uidA = () => Math.random().toString(36).slice(2, 9)
@@ -78,6 +82,19 @@ export const STARTER: Record<ActKind, any> = {
   wheel: { names: ['Nhóm 1', 'Nhóm 2', 'Nhóm 3', 'Nhóm 4', 'Nhóm 5', 'Nhóm 6'], questions: ['Nêu một ví dụ vật dẫn điện trong nhà em.', 'Vì sao không dùng tay ướt chạm vào ổ điện?'] },
   teams: { names: ['An', 'Bình', 'Chi', 'Dũng', 'Hà', 'Khoa', 'Lan', 'Minh'], teams: 2 },
   timer: { seconds: 300, task: 'Trong 5 phút, mỗi nhóm lắp mạch có 2 bóng đèn sáng bằng nhau.' },
+  short: { items: [
+    { q: 'Điện trở 220 Ω mắc vào nguồn 5 V. Cường độ dòng điện là bao nhiêu?', type: 'number', answer: 22.7, tol: 0.5, unit: 'mA' },
+    { q: 'Linh kiện chỉ cho dòng điện đi theo một chiều tên là gì?', type: 'text', alts: ['điốt', 'diode', 'đi-ốt'], fold: false },
+  ] },
+  labelimg: { image: '/act/mach-dien.svg', extra: ['Cầu chì', 'Tụ điện'], zones: [
+    { x: 16.7, y: 45.6, w: 20, h: 8.8, label: 'Nguồn điện' }, { x: 39.2, y: 4.4, w: 20, h: 8.8, label: 'Công tắc' },
+    { x: 63.3, y: 45.6, w: 18.3, h: 8.8, label: 'Bóng đèn' }, { x: 40, y: 85.3, w: 20, h: 8.8, label: 'Điện trở' },
+  ] },
+  hotspot: { image: '/act/mach-dien.svg', items: [
+    { q: 'Bấm vào công tắc', regions: [{ shape: 'rect', x: 40.8, y: 11.8, w: 18.3, h: 16.2 }] },
+    { q: 'Bấm vào bóng đèn', regions: [{ shape: 'ellipse', x: 80, y: 38.2, w: 13.3, h: 23.5 }] },
+    { q: 'Bấm vào nguồn điện', regions: [{ shape: 'rect', x: 8.3, y: 37.6, w: 10, h: 25 }] },
+  ] },
   sim: { model: 'circuit_series', task: 'Tháo một bóng đèn và quan sát bóng còn lại. Giải thích vì sao.' },
 }
 
@@ -95,9 +112,11 @@ export function countItems(kind: ActKind, c: any): number {
     case 'wheel': case 'teams': return (c.names ?? []).filter(Boolean).length
     case 'timer': return Math.round((c.seconds ?? 0) / 60)
     case 'sim': return 1
+    case 'short': case 'hotspot': return c.items?.length ?? 0
+    case 'labelimg': return c.zones?.length ?? 0
   }
 }
-export const unitOf = (k: ActKind) => ({ quiz: 'câu', truefalse: 'nhận định', match: 'cặp', order: 'bước', fill: 'chỗ trống', group: 'thẻ', flashcard: 'thẻ', worksheet: 'mục', race: 'câu', wheel: 'tên', teams: 'học sinh', timer: 'phút', sim: 'mô phỏng' }[k])
+export const unitOf = (k: ActKind) => ({ quiz: 'câu', truefalse: 'nhận định', match: 'cặp', order: 'bước', fill: 'chỗ trống', group: 'thẻ', flashcard: 'thẻ', worksheet: 'mục', race: 'câu', wheel: 'tên', teams: 'học sinh', timer: 'phút', sim: 'mô phỏng', short: 'câu', labelimg: 'ô', hotspot: 'câu' }[k])
 
 // ---- Đề chơi thử cho giáo viên (học sinh nhận đề từ CSDL) ----
 const shuffle = <T,>(arr: T[]): T[] => {
@@ -114,6 +133,10 @@ export function toPlayable(kind: ActKind | 'lesson', c: any): any {
     case 'order': return { steps: shuffle(c.steps ?? []) }
     case 'fill': return { pieces: String(c.text ?? '').split(/\[[^\]]*\]/) }
     case 'group': return { groups: (c.groups ?? []).map((g: any) => g.name), items: shuffle((c.groups ?? []).flatMap((g: any) => g.items ?? [])) }
+    case 'short': return { items: (c.items ?? []).map((x: any) => ({ q: x.q, type: x.type ?? 'text', unit: x.unit })) }
+    case 'labelimg': return { image: c.image, zones: (c.zones ?? []).map(({ label: _l, ...b }: any) => b),
+      labels: shuffle([...(c.zones ?? []).map((z: any) => z.label), ...(c.extra ?? []).map((t: string) => String(t).trim()).filter(Boolean)]) }
+    case 'hotspot': return { image: c.image, items: (c.items ?? []).map((x: any) => ({ q: x.q })) }
     case 'lesson': return { slides: (c.slides ?? []).map((s: any) => { const { answer: _a, ...rest } = s; return rest }) }
     default: return c
   }
@@ -126,13 +149,17 @@ export function emptyAnswers(kind: ActKind | 'lesson', p: any): any {
     case 'fill': return (p.pieces ?? []).slice(1).map(() => '')
     case 'group': return {}
     case 'worksheet': return (p.fields ?? []).map(() => '')
+    case 'short': return (p.items ?? []).map(() => '')
+    case 'hotspot': return (p.items ?? []).map(() => null)
+    case 'labelimg': return (p.zones ?? []).map(() => null)
     default: return null
   }
 }
 export function answered(kind: ActKind | 'lesson', a: any, p: any): { done: number; total: number } {
   switch (kind) {
     case 'quiz': case 'race': case 'truefalse': case 'match': return { done: (a ?? []).filter((x: any) => x !== null && x !== '').length, total: (a ?? []).length }
-    case 'fill': case 'worksheet': return { done: (a ?? []).filter((x: string) => String(x ?? '').trim()).length, total: (a ?? []).length }
+    case 'labelimg': case 'hotspot': return { done: (a ?? []).filter((x: any) => x != null).length, total: (a ?? []).length }
+    case 'fill': case 'worksheet': case 'short': return { done: (a ?? []).filter((x: string) => String(x ?? '').trim()).length, total: (a ?? []).length }
     case 'group': return { done: Object.keys(a ?? {}).filter(k => a[k]).length, total: (p.items ?? []).length }
     default: return { done: 1, total: 1 }
   }
@@ -140,7 +167,7 @@ export function answered(kind: ActKind | 'lesson', a: any, p: any): { done: numb
 const firstAlt = (s: string) => s.split('|')[0].trim()
 const blanksOf = (text: string) => [...String(text ?? '').matchAll(/\[([^\]]*)\]/g)].map(m => m[1])
 
-const Mark = ({ ok }: { ok: boolean | undefined }) => ok === undefined ? null
+export const Mark = ({ ok }: { ok: boolean | undefined }) => ok === undefined ? null
   : <span className={'actmark ' + (ok ? 'ok' : 'bad')} aria-label={ok ? 'Đúng' : 'Sai'}>{ok ? '✓' : '✗'}</span>
 
 // ================= Trình chơi =================
@@ -272,6 +299,9 @@ export function ActivityPlayer({ kind, data, answers, onChange, grade, solution,
       </div>
     </div>
   )
+  if (kind === 'short') return <ShortPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
+  if (kind === 'labelimg') return <LabelImgPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
+  if (kind === 'hotspot') return <HotspotPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
   if (kind === 'lesson') return <SlidesPager slides={data.slides ?? []} reveal={!!solution} />
   return null
 }
@@ -320,6 +350,9 @@ export function ContentEditor({ kind, value, onChange }: { kind: ActKind; value:
     <button type="button" className="x" onClick={() => del(k, i)} disabled={list(k).length <= min} aria-label="Xoá dòng">×</button>
 
   switch (kind) {
+    case 'short': return <ShortEdit value={c} onChange={onChange} />
+    case 'labelimg': return <LabelImgEdit value={c} onChange={onChange} />
+    case 'hotspot': return <HotspotEdit value={c} onChange={onChange} />
     case 'race': return (
       <div className="acted">
         <label className="field"><span>Thời gian mỗi câu (giây)</span>
@@ -492,6 +525,7 @@ export function AnswerText({ kind, content, answers }: { kind: string; content: 
   )
   if (kind === 'quiz' || kind === 'race') return <small>{(answers as any[]).map((a, i) => `${i + 1}${a == null ? '—' : String.fromCharCode(65 + a)}`).join(' · ')}</small>
   if (kind === 'truefalse') return <small>{(answers as any[]).map((a, i) => `${i + 1}${a == null ? '—' : a ? 'Đ' : 'S'}`).join(' · ')}</small>
+  if (kind === 'hotspot') return <small>{(answers as any[]).map((a, i) => `${i + 1}${a ? '•' : '—'}`).join(' · ')}</small>
   if (kind === 'group') return <small>{Object.entries(answers).map(([k, v]) => `${k} → ${v}`).join(' · ')}</small>
   if (Array.isArray(answers)) return <small>{answers.map(a => a ?? '—').join(' · ')}</small>
   return <small>{JSON.stringify(answers)}</small>

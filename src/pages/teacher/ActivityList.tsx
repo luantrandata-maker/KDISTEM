@@ -18,7 +18,7 @@ const GROUP_COLOR: Record<ActGroup, string> = { game: '#c2410c', interactive: '#
 const GROUP_TINT: Record<ActGroup, string> = { game: '#fff1e8', interactive: '#e6f4f1', worksheet: '#e8eef8' }
 const SIM_ICON: Record<string, string> = { circuit_series: 'bulb', circuit_parallel: 'plug', pendulum: 'clock', lever: 'scale', ruler: 'ruler', scale: 'scale', thermometer: 'thermometer' }
 const KIND_ICON: Record<ActKind, string> = { quiz: 'help', truefalse: 'scale', match: 'puzzle', order: 'steps', fill: 'pencil', group: 'folders', flashcard: 'cards', worksheet: 'clipboard',
-  race: 'trophy', wheel: 'wheel', teams: 'flag', timer: 'hourglass', sim: 'atom', short: 'textbox', labelimg: 'image', hotspot: 'target', memory: 'cards', crossword: 'grid', wordsearch: 'eye', hangman: 'textbox' }
+  race: 'trophy', wheel: 'wheel', teams: 'flag', timer: 'hourglass', sim: 'atom', short: 'textbox', labelimg: 'image', hotspot: 'target', memory: 'cards', crossword: 'grid', wordsearch: 'eye', hangman: 'textbox', millionaire: 'award' }
 export const actIcon = (a: { kind: ActKind; content?: any }) => a.kind === 'sim' ? SIM_ICON[a.content?.model] ?? 'atom' : KIND_ICON[a.kind] ?? 'puzzle'
 export const ActStatus = ({ s }: { s: string }) => <span className={'pill ' + (s === 'published' ? 'good' : '')}>{s === 'published' ? 'Đã ban hành' : 'Nháp'}</span>
 const fmt = (d?: string) => d ? new Date(d).toLocaleDateString('vi-VN') : '—'

@@ -104,7 +104,7 @@ export function QuestionPicker({ value, onChange, subjects = [], grades = [], to
 }
 
 /** Chọn câu từ ngân hàng: lọc sẵn theo môn, khối, chủ đề của đề; tick nhiều câu rồi thêm vào đề */
-function BankPick({ bank, chosen, subjects, grades, topic, onClose, onAdd }: {
+export function BankPick({ bank, chosen, subjects, grades, topic, onClose, onAdd }: {
   bank: Q[]; chosen: string[]; subjects: string[]; grades: number[]; topic: string; onClose: () => void; onAdd: (ids: string[]) => void
 }) {
   const allSubj = useMemo(() => [...new Set(bank.map(b => b.subject))].sort((a, b) => a.localeCompare(b, 'vi')), [bank])

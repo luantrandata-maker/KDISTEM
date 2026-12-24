@@ -401,6 +401,7 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
   // Mở ra luôn ở Lịch (nút Lịch đứng trước Danh sách)
   const [view, setView] = useState<'list' | 'cal'>('cal')
   const [q, setQ] = useState('')
+  const [okOpen, setOkOpen] = useState(false)   // thẻ Kiểm tra: mục đạt gộp "✓ n mục đạt", bấm mới xổ (chốt 24/12)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState(false)
@@ -596,7 +597,7 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
     ...(hk1.periods && hk2.periods && Math.max(hk1.periods, hk2.periods) >= 2 * Math.min(hk1.periods, hk2.periods)
       ? [{ lv: 'wn', label: 'Lệch học kỳ', val: `HK1 ${hk1.periods} · HK2 ${hk2.periods}`, note: `${hk1.periods > hk2.periods ? 'HK1' : 'HK2'} nhiều gấp đôi ${hk1.periods > hk2.periods ? 'HK2' : 'HK1'} trở lên.` } as Chk] : []),
   ]
-  const nErr = checks.filter(c => c.lv === 'er').length, nWarn = checks.filter(c => c.lv === 'wn').length
+  const nErr = checks.filter(c => c.lv === 'er').length, nWarn = checks.filter(c => c.lv === 'wn').length, nOk = checks.length - nErr - nWarn
   const valid = nErr === 0
   const goWeek = (w: number) => { setView('list'); setQ('')
     setTimeout(() => { const tr = document.querySelector<HTMLElement>(`.pp-wtbox tr[data-wk="${w}"]`); if (!tr) return
@@ -831,11 +832,10 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
       <button type="button" className="pdicon pp-back" onClick={goBack} title="Quay lại (Esc)" aria-label="Quay lại"><BackIco /></button>
       <div className="pp-hname">
         <div className="pp-title"><h2>Khối {plan.grade}{admin ? ' · ' + schoolName : ''}</h2>
-          <span className="pp-pill info">Từ {pkg?.name ?? 'gói'}</span>
           {isNew ? <span className="pp-pill muted">Tạo mới</span> : <span className={'pp-pill ' + ORG_STATUS[st][1]}>{live != null ? `v${ver} · ` : ''}{ORG_STATUS[st][0]}</span>}
           {past && <span className="pp-pill muted">Gói trước · chỉ xem</span>}
-          {!past && items.length > 0 && (valid ? <span className="pp-pill ok">✓ Hợp lệ</span> : <span className="pp-pill bad">Chưa hợp lệ</span>)}</div>
-        <div className="sub pp-hsub">{plan.name} · Năm học {plan.school_year}{isNew ? ' · Chọn chủ đề hoặc học phần của gói, lịch tự xếp' : <> · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
+          {!past && items.length > 0 && !valid && <span className="pp-pill bad">Chưa hợp lệ</span>}</div>
+        <div className="sub pp-hsub" title={pkg?.name ? 'Từ ' + pkg.name : undefined}>{plan.name} · Năm học {plan.school_year}{isNew ? ' · Chọn chủ đề hoặc học phần của gói, lịch tự xếp' : <> · {dirty ? <span className="pp-unsaved">Có thay đổi chưa lưu</span>
           : st === 'pending' && lastSubmit ? `${lastSubmit.by_name || 'Trường'} gửi duyệt lúc ${fmtAt(lastSubmit.at)}${atKdi ? ' · trường đã duyệt, chờ KDI duyệt' : ''}`
           : st === 'rejected' && log[0]?.action === 'reject' ? <span className="pp-unsaved">Bị trả lại: {log[0].note}</span>
           : st === 'approved' ? `Ban hành lúc ${fmtAt(plan.approved_at)}` : `Lưu lúc ${fmtAt(plan.updated_at)}`}</>}</div>
@@ -883,10 +883,10 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
       <div title={`Dạy đến tuần ${lastWeek} trên ${W} tuần học theo lịch năm học` + (plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length} tuần` : '')}><span>Tuần học</span><b>{lastWeek}/{W}</b><i> tuần{plan.rest_weeks.length ? ` · nghỉ ${plan.rest_weeks.length}` : ''}</i></div>
       <div><span>Chủ đề/ Dự án</span><b>{items.length}</b></div>
       <div><span>Tổng tiết{ppw.tip && <InfoTip label="" left>{ppw.tip}</InfoTip>}</span><b>{total}</b><i> · {ppw.text}/tuần</i></div>
-      <div><span>Chủ đề đã chọn từ gói</span><b>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
+      <div><span>Chủ đề đã chọn từ gói</span><b className={topics.length && items.length >= topics.length ? 'ok' : undefined}>{items.length}/{topics.length}</b><i> · {total} tiết</i></div>
       {!edit && <div title={clsText(selCls, gcls).names || undefined}><span>Lớp áp dụng</span>{selCls ? <><b>{selCls.length}/{gcls.length}</b><i> lớp · {clsText(selCls, gcls).names}</i></>
-        : <><b>Tất cả</b><i> · {gcls.length} lớp</i></>}</div>}
-      <div><span>Giáo viên nhận thông báo</span><b>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
+        : <><b>Tất cả</b><i> · </i><i className={gcls.length ? undefined : 'wn'}>{gcls.length} lớp</i></>}</div>}
+      <div><span>Giáo viên nhận thông báo</span><b className={teachers ? undefined : 'wn'}>{teachers}</b><i> · dạy khối {plan.grade}</i></div>
     </div>
 
     <div className="pp-vbar">
@@ -894,7 +894,7 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
         <button type="button" key={k} className={'pp-v' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
       {view === 'list' && <input className="pp-search sm" placeholder="Tìm chủ đề..." value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chủ đề" />}
       <span className="pp-sp" />
-      {usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
+      {view === 'cal' && usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
     </div>
     {/* Danh sách: các thẻ kiểm tra, phân bổ, ghi chú, lịch sử ở cột phải (chốt 14/12); Lịch vẫn để thẻ bên dưới */}
     <div className={'pp-body' + (showViews ? ' pp-body-full' : '') + (showViews && view === 'list' ? ' pp-body-side' : '')}>
@@ -908,20 +908,24 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
         {isNew && redo && <RedoCard r={redo} weekOf={id => sorted.find(i => i.topic_id === id)?.week_from} goWeek={goWeek} />}
         {!past && <section className="panel pp-checks"><div className="pp-chk-h"><h4>Kiểm tra trước khi {canReview ? 'duyệt' : needReview ? 'gửi duyệt' : 'ban hành'}</h4>
           {nErr > 0 && <span className="pp-pill bad">{nErr} lỗi</span>}{nWarn > 0 && <span className="pp-pill warn">{nWarn} cảnh báo</span>}</div>
-          {checks.map((c, k) => <div key={k} className={'pp-ck ' + c.lv}><span className="i">{c.lv === 'ok' ? '✓' : '!'}</span>
+          {checks.filter(c => c.lv !== 'ok' || okOpen).map((c, k) => <div key={k} className={'pp-ck ' + c.lv}><span className="i">{c.lv === 'ok' ? '✓' : '!'}</span>
             <div className="pp-ckt"><b>{c.label}</b>{(c.note || (c.week && c.lv !== 'ok')) && <div>{c.note}{c.week && c.lv !== 'ok' ? <> <button type="button" className="linkbtn" onClick={() => goWeek(c.week!)}>Xem Tuần {c.week}</button></> : null}</div>}</div>
             {c.val && <span className="v">{c.val}</span>}</div>)}
+          {nOk > 0 && <button type="button" className="pp-ckok" aria-expanded={okOpen} onClick={() => setOkOpen(!okOpen)}>
+            <span className="i">✓</span>{okOpen ? 'Thu gọn mục đạt' : `${nOk} mục đạt`}<span className="v">{okOpen ? '▴' : '▾'}</span></button>}
         </section>}
         </div>
         <div className="pp-col">
         <section className="panel"><h4>Phân bổ theo loại</h4>
           <div className="pp-mix">{usedTracks.map(t => <i key={t.code} style={{ background: TRACK_COLOR[t.code], flex: items.filter(i => i.track_code === t.code).reduce((a, i) => a + i.periods, 0) }} />)}</div>
-          {usedTracks.map(t => { const l = items.filter(i => i.track_code === t.code)
-            return <div key={t.code} className="pp-chkrow"><span>{t.name}</span><b>{l.length} chủ đề · {l.reduce((a, i) => a + i.periods, 0)} tiết</b></div> })}
-          {items.length > 0 && <div className="pp-tot">
-            <div className="pp-chkrow"><span>Học kỳ 1</span><b>{hk1.weeks} tuần · {hk1.topics} chủ đề · {hk1.periods} tiết</b></div>
-            {plan.weeks_hk2 > 0 && <div className="pp-chkrow"><span>Học kỳ 2</span><b>{hk2.weeks} tuần · {hk2.topics} chủ đề · {hk2.periods} tiết</b></div>}
-            <div className="pp-chkrow all"><span>Cả năm</span><b>{hk1.weeks + hk2.weeks} tuần · {items.length} chủ đề · {total} tiết</b></div></div>}
+          {/* Bảng nhỏ (chốt 24/12): mỗi loại một dòng, tiết theo HK1 · HK2 · Cả năm; dòng Tổng ghi số tuần, chủ đề */}
+          {items.length > 0 && <table className="pp-mixt"><thead><tr><th /><th>HK1</th>{plan.weeks_hk2 > 0 && <th>HK2</th>}<th>Cả năm</th></tr></thead>
+            <tbody>{usedTracks.map(t => { const L = loadByLane.find(x => x.code === t.code), l = items.filter(i => i.track_code === t.code)
+              const inHk = (a: number, b: number) => L ? [...L.load].filter(([w]) => w >= a && w <= b).reduce((x, [, n]) => x + n, 0) : 0
+              const a1 = inHk(1, plan.weeks_hk1), a2 = inHk(plan.weeks_hk1 + 1, 999)
+              return <tr key={t.code} title={`${t.name} · ${l.length} chủ đề`}><td><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</td><td>{a1}</td>{plan.weeks_hk2 > 0 && <td>{a2}</td>}<td><b>{a1 + a2}</b></td></tr> })}</tbody>
+            <tfoot><tr title={`Học kỳ 1: ${hk1.weeks} tuần · ${hk1.topics} chủ đề${plan.weeks_hk2 > 0 ? ` · Học kỳ 2: ${hk2.weeks} tuần · ${hk2.topics} chủ đề` : ''}`}><td>Tổng tiết</td><td>{hk1.periods}</td>{plan.weeks_hk2 > 0 && <td>{hk2.periods}</td>}<td><b>{hk1.periods + hk2.periods}</b></td></tr></tfoot></table>}
+          {items.length > 0 && <p className="sub pp-mixn">Cả năm {hk1.weeks + hk2.weeks} tuần · {items.length} chủ đề</p>}
         </section>
         </div>
         <div className="pp-col">

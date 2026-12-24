@@ -446,7 +446,9 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
       const top = (document.querySelector('.top') as HTMLElement | null)?.offsetHeight ?? 0
       const bar = el.closest('.pp')?.querySelector('.pp-vbar')
       const above = bar ? el.getBoundingClientRect().top - bar.getBoundingClientRect().top : 0
-      setBoxH(Math.max(320, Math.round(window.innerHeight - top - above - 16))) }
+      const h = Math.max(320, Math.round(window.innerHeight - top - above - 16)); setBoxH(h)
+      // Cột phải cạnh bảng (chốt 24/12) cao bằng bảng, cuộn riêng: thẻ Phân bổ, Ghi chú, Lịch sử luôn thấy cạnh bảng
+      ;(el.closest('.pp-body') as HTMLElement | null)?.style.setProperty('--pp-boxh', h + 'px') }
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f)
   }, [])
   const [pop, setPop] = useState<{ w: number; at: HTMLElement } | null>(null)
@@ -486,6 +488,10 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const selName = (L: LaneData) => { const s = bk.sel; if (!s) return ''
     const ns = [...new Set(Array.from({ length: s.b - s.a + 1 }, (_, k) => inWeek(L, s.a + k).map(x => title(x.i))).flat())]
     return ns.length ? `${ns[0]}${ns.length > 1 ? ` +${ns.length - 1}` : ''} → ` : '' }
+  // Cột Tiết (chốt 24/12): tuần có số tiết thường gặp nhất chữ xám, tuần nhiều tiết hơn in đậm
+  const base = (() => { const f = new Map<number, number>()
+    for (let w = 1; w <= last; w++) { const n = lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0); if (n) f.set(n, (f.get(n) ?? 0) + 1) }
+    return [...f].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0 })()
   const rows: React.ReactNode[] = [hk(1)]
   for (let w = 1; w <= last; w++) {
     if (w === cal.weeks_hk1 + 1 && cal.weeks_hk2 > 0) rows.push(hk(2))
@@ -505,7 +511,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
         const g = bk.ghost(code, w)
         const k = cut(L, w)
         const pk = bk.picked(code, w)
-        const cls = [c.length > 1 && 'two', c.length > 0 && 'pp-b', span && 'pp-span', k && 'pp-cut', pk && 'pk', pk && !bk.picked(code, w - 1) && 'pt', pk && !bk.picked(code, w + 1) && 'pb', pk && bk.d !== 0 && 'src', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')
+        const cls = [c.length > 1 && 'two', c.length > 0 && 'pp-b', !c.length && !g && 'pp-e', span && 'pp-span', k && 'pp-cut', pk && 'pk', pk && !bk.picked(code, w - 1) && 'pt', pk && !bk.picked(code, w + 1) && 'pb', pk && bk.d !== 0 && 'src', g && (bk.bad ? 'ghbad' : 'gh'), g && !bk.ghost(code, w - 1) && 'gt', g && !bk.ghost(code, w + 1) && 'gb', edit && 'ed'].filter(Boolean).join(' ')
         const ws = (x: PlanItem) => (L.at.get(itemKey(x)) ?? []).map(p => p.w)
         if (!c.length && L.alt && L.def(w) === 0 && !g && inSpan(L, w)) return <td key={j} className="pp-noturn">không học</td>
         return <td key={j} rowSpan={span || undefined} className={cls} style={c.length ? tint(code) : undefined}
@@ -513,18 +519,22 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
           {span ? (() => { const x = c[0].i, s = ws(x); return <div className="pp-wt-l" title={`${title(x)} · ${x.periods} tiết · Tuần ${s[0]}–${s[s.length - 1]}`}>
               <span className="t">{title(x)}</span><i>{x.periods} tiết · T{s[0]}–{s[s.length - 1]}</i></div> })()
             : c.map(x => <div key={itemKey(x.i)} className="pp-wt-l" title={`${title(x.i)} · ${x.i.periods} tiết`}>
-              <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span>{(lanes.length > 1 || c.length > 1) && <i>{x.n} tiết</i>}</div>)}
+              <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span>{(c.length > 1 || x.n !== L.def(w)) && <i>{x.n} tiết</i>}</div>)}
           {k && <div className="pp-cutn">{capW(L, w) ? `Tuần ${w} chỉ ${capW(L, w)} tiết` : `Tuần ${w} không học`}{note(w) ? ` · ${note(w)}` : ''}</div>}
           {pk && !bk.d && !bk.picked(code, w + 1) && <span className="pp-gl">Đang chọn tuần {bk.sel!.a}{bk.sel!.b > bk.sel!.a ? '–' + bk.sel!.b : ''} · kéo để dời</span>}
           {g && !bk.ghost(code, w + 1) && <span className="pp-gl">{selName(L)}{bk.label}</span>}</td> })}
-      <td className={'n' + (anyCut ? ' cut' : '')}>{lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0) || ''}</td></tr>)
+      {(() => { const n = lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0)
+        return <td className={'n' + (anyCut ? ' cut' : '') + (n > base ? ' hi' : '')}>{n || ''}</td> })()}</tr>)
   }
   return <div ref={box} className="tablewrap pp-wtbox" style={{ maxHeight: boxH }}><table {...rs.tableProps} className={'table pp-wt' + (bk.dragging && bk.d ? ' drg' : '')}>
     <thead><tr><th className="pp-wkh">Tuần</th>{lanes.map(L => { const k = pick && pickOf(L.t, pick)
-      return <th key={L.t.code} title={`${L.t.name} · ${L.ppw} tiết${L.alt ? ' · cách tuần' : '/tuần'}`}>{pick ? <button type="button" className={'pp-thb' + (dd?.code === L.t.code ? ' on' : '')}
+      // Tiêu đề cột (chốt 24/12): vạch màu loại CT ở trên thay chú thích màu; tên đủ, dòng phụ: mã · tiết/tuần · số đã chọn / có trong gói
+      const meta = <>{trackLabel(L.t.code)} · {L.ppw} tiết{L.alt ? ' · cách tuần' : '/tuần'}</>
+      return <th key={L.t.code} className="pp-lth" style={{ ['--tc' as string]: TRACK_COLOR[L.t.code] }} title={`${L.t.name} · ${L.ppw} tiết${L.alt ? ' · cách tuần' : '/tuần'}`}>{pick ? <button type="button" className={'pp-thb pp-thb2' + (dd?.code === L.t.code ? ' on' : '')}
         onClick={e => setDd(dd?.code === L.t.code ? null : { code: L.t.code, at: e.currentTarget })}>
-        {chip(L.t.code)} <span className="nm">{L.t.name}</span>{L.alt && <span className="pp-alt">Cách tuần</span>} <span className="pp-thb-s">· {L.ppw} tiết</span> <b className={k!.sel.length ? '' : 'none'}>{k!.count}</b> ▾</button>
-        : <>{chip(L.t.code)} {L.t.name} <span className="sub">· {L.ppw} tiết{L.alt ? ' · cách tuần' : '/tuần'}</span></>}</th> })}<th className="n pp-nh">Tiết</th></tr></thead>
+        <span className="nm">{L.t.name}</span>
+        <span className="pp-thb-s">{meta} · <b className={k!.sel.length ? "" : "none"}>{k!.count}</b> ▾</span></button>
+        : <><span className="nm">{L.t.name}</span><span className="pp-thb-s">{meta}</span></>}</th> })}<th className="n pp-nh">Tiết</th></tr></thead>
     <tbody>{rows}</tbody>
     <tfoot>{tot(0)}</tfoot></table>
     {pop && onWeek && <WeekPop w={pop.w} lanes={lanes} lay={lay} range={day(pop.w) ? `${day(pop.w)}–${day(pop.w, 4)}` : ''} off={offs?.[pop.w]} at={pop.at} locked={pick?.locked} onWeek={onWeek} onClose={() => setPop(null)} />}

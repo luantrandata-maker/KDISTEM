@@ -9,6 +9,7 @@ import { MultiSelect, type MsOption } from '../../components/MultiSelect'
 import { useAllOrgs } from '../../components/OrgScope'
 import { SplitPane, SpInfo, SpSection } from '../../components/SplitPane'
 import { TopicPicker } from '../lessons/LessonList'
+import { attachLabel, useQAttach } from '../../components/QuestionAttach'
 
 // Phân tích kết quả luyện thi (migration 061): câu hỏi khó và nội dung cần ôn tập theo chủ đề / mức độ.
 type Hard = { question_id: string; stem: string; subject: string; grade: number | null; topic: string; level: Level; shown: number; correct: number; rate: number; students: number
@@ -95,11 +96,12 @@ type Tree<T> = ReturnType<typeof useGradeTree<T>>
 const rateText = (r: number) => (r < 50 ? 'Dưới 50%' : r < 80 ? '50–79%' : 'Từ 80%')
 
 function HardTable({ rows, wrong, gt, left, right }: { rows: Hard[]; wrong: (h: Hard) => string; gt: Tree<Hard>; left: ReactNode; right: ReactNode }) {
+  const att = useQAttach(rows.map(h => h.question_id))
   return <DataTable id="el-hard" left={left} right={right} rows={rows} rowKey={h => h.question_id} tree={rows.length ? gt.table : undefined}
     empty="Chưa đủ dữ liệu — cần các lượt làm bài đã nộp trong khoảng thời gian đã chọn."
     cols={[
       { key: 'q', label: 'Câu hỏi', fixed: true, text: h => h.stem, values: h => [h.stem],
-        cell: h => <span style={{ display: 'block', maxWidth: 420 }}>{h.stem}<br /><small>{[h.subject, h.grade ? 'Khối ' + h.grade : null].filter(Boolean).join(' · ')}</small></span> },
+        cell: h => <span style={{ display: 'block', maxWidth: 420 }}>{h.stem}<br /><small>{[h.subject, h.grade ? 'Khối ' + h.grade : null, attachLabel(att.get(h.question_id)) || null].filter(Boolean).join(' · ')}</small></span> },
       { key: 'subj', label: 'Môn', off: true, text: h => h.subject, cell: h => h.subject },
       { key: 'topic', label: 'Chủ đề', text: h => h.topic, cell: h => h.topic },
       { key: 'lv', label: 'Mức độ', text: h => LEVEL[h.level] ?? h.level, cell: h => LEVEL[h.level] ?? h.level },
@@ -147,6 +149,7 @@ type Weak = { student_id: string; full_name: string; class_name: string | null; 
  *  gán chủ đề cho các câu khi nhóm đang gom theo đề luyện. */
 function ReviewPane({ t, params, wrong, onClose, onChanged }: { t: Topic; params: Record<string, unknown>; wrong: (h: Hard) => string; onClose: () => void; onChanged: () => void }) {
   const [qs, setQs] = useState<Hard[] | null>(null)
+  const att = useQAttach((qs ?? []).map(h => h.question_id))
   const [weak, setWeak] = useState<Weak[] | null>(null)
   const [pick, setPick] = useState<string | null>(null)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
@@ -173,7 +176,7 @@ function ReviewPane({ t, params, wrong, onClose, onChanged }: { t: Topic; params
     <SpSection title="Câu hỏi trong nhóm này">
       {!qs ? <p className="sub">Đang tải…</p> : <DataTable<Hard> id="el-review-q" simple report fitCols noTools className="ttwrap" rows={qs} rowKey={h => h.question_id} noun="câu"
         empty="Không có câu nào." cols={[
-          { key: 'q', label: 'Câu hỏi', fixed: true, cell: h => h.stem },
+          { key: 'q', label: 'Câu hỏi', fixed: true, cell: h => <>{h.stem}{att.get(h.question_id) && <small className="sub"> · {attachLabel(att.get(h.question_id))}</small>}</> },
           { key: 'r', label: '% đúng', w: '14%', num: true, cell: h => <b className={Number(h.rate) < 50 ? 'late' : ''}>{Number(h.rate)}%</b> },
           { key: 'w', label: 'Sai nhiều nhất', w: '34%', cell: h => h.wrong_option ? `${wrong(h)} (${h.wrong_option.times} lần)` : h.correct < h.shown ? 'Bỏ trống / chọn thiếu' : '—' },
         ]} />}

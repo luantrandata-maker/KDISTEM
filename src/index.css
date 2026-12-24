@@ -6029,3 +6029,20 @@ main.main[data-ui="std"] .pfbody>.rptflt{padding:0}
 main.main[data-ui="std"] .ttprotools>.ttleft{flex-shrink:0;max-width:100%}
 main.main[data-ui="std"] .ttprotools>.tsrch{min-width:calc(180px * var(--fz,1))}
 main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1));max-width:100%;flex:none}
+/* Đính kèm của câu hỏi (264, 24/12) */
+.qatt{display:grid;gap:8px;margin:6px 0 10px}
+.qatt-img{display:block;max-width:min(100%,520px);max-height:360px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:zoom-in}
+.qatt-wait{padding:24px;color:var(--muted);font-size:calc(13px * var(--fz,1));cursor:default}
+.qatt-row{display:flex;flex-wrap:wrap;gap:8px}
+.qatt-box{display:grid;gap:6px;min-width:0;flex:1 1 280px}
+.qatt-chip{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:#fff;font-size:calc(13px * var(--fz,1));min-width:0}
+.qatt-chip a{color:var(--primary);white-space:nowrap}
+.qatt-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.qatt-tag{flex:none;border-radius:4px;padding:1px 6px;font-size:calc(11px * var(--fz,1));font-weight:700;color:#fff;background:var(--primary)}
+.qatt-tag.video{background:#b42318}.qatt-tag.h5p,.qatt-tag.link{background:#067647}.qatt-tag.pdf{background:#b54708}.qatt-tag.tệp{background:#475467}
+.qatt-frame{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#fff}
+.qatt-frame iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
+.qatt-edit{display:grid;gap:6px}
+.qatt-acts{display:flex;gap:2px;margin-left:auto}.qatt-acts button{min-height:0;padding:2px 6px;border:0;background:none;color:var(--muted);cursor:pointer}
+.qatt-btns,.qatt-linkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qatt-linkrow input[type=url]{flex:2 1 260px}.qatt-linkrow input:not([type]){flex:1 1 160px}

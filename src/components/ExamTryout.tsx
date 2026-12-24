@@ -1,6 +1,7 @@
 // Làm thử đề (migration 121), giống "Chơi thử" ở Kho hoạt động: người soạn rút một đề theo đúng cấu hình đang soạn,
 // làm thử, xem điểm, đáp án, lời giải và cơ cấu đề để điều chỉnh. Không ghi lượt làm, không tính điểm.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AttachView, useQAttach } from './QuestionAttach'
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { LEVEL, letter, type Level } from '../pages/elearning/common'
@@ -40,6 +41,7 @@ export function TryButton({ orgId, spec, title, minutes, pass, disabled, label =
 export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
   { orgId: string; spec: TrySpec; title: string; minutes?: number | null; pass?: number | null; onClose: () => void }) {
   const [qs, setQs] = useState<Q[] | null>(null)
+  const att = useQAttach((qs ?? []).map(q => q.id))   // đính kèm của câu (264)
   const [err, setErr] = useState('')
   const [ans, setAns] = useState<Record<string, number[]>>({})
   const [done, setDone] = useState(false)
@@ -110,6 +112,7 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
           return <li key={q.id} className={done ? (ok ? 'qok' : 'qbad') : ''}>
             <p className="stem">{done && <span className={'pill ' + (ok ? 'active' : 'inactive')}>{ok ? 'Đúng' : 'Chưa đúng'}</span>} {q.stem}{q.kind === 'multi' && <small> (chọn tất cả đáp án đúng)</small>}</p>
             <small className="sub">{LEVEL[q.level] ?? q.level}{q.topic ? ` · ${q.topic}` : ''}</small>
+            <AttachView list={att.get(q.id)} />
             <div className="choices">{q.options.map((o, k) => {
               const on = mine.includes(k)
               return <label key={k} className={(on ? 'on ' : '') + (done && q.answer.includes(k) ? 'right' : '')}>

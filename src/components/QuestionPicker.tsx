@@ -23,6 +23,8 @@ export function QuestionPicker({ value, onChange, subjects = [], grades = [], to
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [pick, setPick] = useState(false)
   const [full, setFull] = useState<Form | null>(null)
+  const [myOrg, setMyOrg] = useState<string | null>(null)   // đơn vị soạn: nơi lưu tệp đính kèm (264)
+  useEffect(() => { myOrgId().then(setMyOrg).catch(() => setMyOrg(null)) }, [])
   const load = () => supabase.from('question_bank').select('*').neq('status', 'retired').order('subject').order('created_at', { ascending: false }).limit(3000)
     .then(({ data, error }) => { if (error) setErr(errText(error.message)); else setBank((data as Q[]) ?? []) })
   useEffect(() => { load() }, [])
@@ -93,7 +95,7 @@ export function QuestionPicker({ value, onChange, subjects = [], grades = [], to
       onAdd={ids => { add(ids); setPick(false); setMsg([`Đã thêm ${ids.length} câu từ ngân hàng.`, false]) }} />}
     {full && <Drawer wide title="Soạn câu hỏi mới" onClose={() => setFull(null)} closeOnOutside={false}>
       <p className="sub" style={{ marginTop: 0 }}>Câu hỏi được lưu vào ngân hàng câu hỏi và đưa vào đề.</p>
-      <QuestionForm form={full} setForm={setFull} onSubmit={saveFull} canShare={false} subjects={subjects} buttons />
+      <QuestionForm org={myOrg} form={full} setForm={setFull} onSubmit={saveFull} canShare={false} subjects={subjects} buttons />
     </Drawer>}
   </div>
 }

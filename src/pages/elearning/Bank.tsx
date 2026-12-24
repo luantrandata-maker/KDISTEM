@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { DataTable, type Col } from '../../components/DataTable'
 import { ElView, HeadSave } from '../../components/ElView'
 import { TopicPicker, useTopicNames } from '../lessons/LessonList'
+import { AttachEdit, AttachView, type QAtt } from '../../components/QuestionAttach'
 import { supabase, fetchAll } from '../../lib/supabase'
 import { OrgPick, useAllMode, useUnitName } from '../../components/OrgScope'
 import { useElSource } from './source'
@@ -24,7 +25,7 @@ export const COLS: Column[] = [
   { key: 'answer', label: 'Đáp án', required: true, aliases: ['Đáp án đúng'] }, { key: 'explain', label: 'Giải thích', width: 40 },
 ]
 const LV_IN: Record<string, Level> = { 'nhan biet': 'nhan_biet', 'thong hieu': 'thong_hieu', 'van dung': 'van_dung', 'van dung cao': 'van_dung_cao', nb: 'nhan_biet', th: 'thong_hieu', vd: 'van_dung', vdc: 'van_dung_cao' }
-export type Form = { id?: string; org?: string; subject: string; grades: number[]; topic: string; program_topic_id?: string | null; level: Level; kind: QKind; stem: string; options: string[]; answer: number[]; explain: string; shared: boolean; status: Question['status'] }
+export type Form = { id?: string; org?: string; subject: string; grades: number[]; topic: string; program_topic_id?: string | null; level: Level; kind: QKind; stem: string; options: string[]; answer: number[]; explain: string; shared: boolean; status: Question['status']; attachments?: QAtt[] }
 export const EMPTY: Form = { subject: '', grades: [], topic: '', level: 'thong_hieu', kind: 'single', stem: '', options: ['', '', '', ''], answer: [0], explain: '', shared: false, status: 'ready' }
 
 /** Kiểm tra form câu hỏi, trả về bản ghi để lưu hoặc câu báo lỗi */
@@ -34,7 +35,7 @@ export function formBody(form: Form) {
   const answer = form.answer.filter(i => i < options.length)
   if (!answer.length) return 'Chọn đáp án đúng.'
   return { subject: form.subject.trim(), grades: form.grades, topic: form.topic.trim() || null, program_topic_id: form.program_topic_id ?? null, level: form.level, kind: form.kind,
-    stem: form.stem.trim(), options, answer: form.kind === 'multi' ? answer : [answer[0]], explain: form.explain.trim() || null, shared: form.shared, status: form.status }
+    stem: form.stem.trim(), options, answer: form.kind === 'multi' ? answer : [answer[0]], explain: form.explain.trim() || null, shared: form.shared, status: form.status, attachments: form.attachments ?? [] }
 }
 /** Dòng Excel (theo COLS) → bản ghi ngân hàng câu hỏi; bad: các dòng bỏ qua */
 export function toBankRows(recs: (Record<string, string> & { _line: number })[], orgId: string | null) {
@@ -142,7 +143,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
   const picked = rows.filter(r => sel.has(r.id) && mine(r))
   const allOn = canPick.length > 0 && canPick.every(r => sel.has(r.id))
   const toggle = (id: string) => setSel(x => { const y = new Set(x); if (y.has(id)) y.delete(id); else y.add(id); return y })
-  const toForm = (r: Question): Form => ({ id: r.id, subject: r.subject, grades: qGrades(r), topic: r.topic ?? '', program_topic_id: r.program_topic_id ?? null, level: r.level, kind: r.kind, stem: r.stem,
+  const toForm = (r: Question): Form => ({ attachments: r.attachments ?? [], id: r.id, subject: r.subject, grades: qGrades(r), topic: r.topic ?? '', program_topic_id: r.program_topic_id ?? null, level: r.level, kind: r.kind, stem: r.stem,
     options: [...r.options, ...Array(Math.max(0, 4 - r.options.length)).fill('')], answer: r.answer, explain: r.explain ?? '', shared: r.shared, status: r.status })
   const note = msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>
   const cur = rows.find(r => r.id === open)
@@ -163,6 +164,7 @@ export default function QuestionBank({ orgId }: { orgId: string | null }) {
       {note}
       <section className="panel">
         <p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}><b>{cur.stem}</b></p>
+        <AttachView list={cur.attachments} />
         <ol className="qopts" type="A">{cur.options.map((o, i) => <li key={i} className={cur.answer.includes(i) ? 'right' : ''}>{o}</li>)}</ol>
         <p className="sub">Đáp án đúng: <b>{cur.kind === 'truefalse' ? (cur.answer[0] === 0 ? 'Đúng' : 'Sai') : cur.answer.map(letter).join(', ')}</b></p>
         {cur.explain && <p className="sub">Giải thích: {cur.explain}</p>}
@@ -233,6 +235,7 @@ export function QuestionForm({ form, setForm, onSubmit, canShare, subjects = [],
       <label className="field"><span>Loại câu</span><select value={form.kind} onChange={e => set({ kind: e.target.value as QKind, answer: [0] })}>{Object.entries(QKIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label className="field"><span>Trạng thái</span><select value={form.status} onChange={e => set({ status: e.target.value as Form['status'] })}><option value="ready">Sẵn sàng</option><option value="draft">Nháp</option><option value="retired">Ngừng dùng</option></select></label>
       <label className="field wide"><span>Câu hỏi *</span><textarea required rows={3} value={form.stem} onChange={e => set({ stem: e.target.value })} /></label>
+      <AttachEdit value={form.attachments ?? []} org={form.org || org} onChange={v => set({ attachments: v })} />
       <div className="field wide"><span>Lựa chọn — đánh dấu {form.kind === 'multi' ? 'các' : ''} đáp án đúng</span>
         <div className="optedit">{opts.map((o, i) => <label key={i}>
           <input type={form.kind === 'multi' ? 'checkbox' : 'radio'} name="ans" checked={form.answer.includes(i)} onChange={() => toggle(i)} aria-label={'Đáp án ' + letter(i)} />

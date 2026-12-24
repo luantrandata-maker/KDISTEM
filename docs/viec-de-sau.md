@@ -148,3 +148,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - **Đổi chữ PH2** (21/12): cấp 3 của gói đào tạo (Gói › Mô-đun › …) ghi **Nội dung**, không ghi "Bài học" (bảng, cột, tab Học liệu đào tạo › Nội dung). Chữ cho giáo viên dùng **đào tạo** thay cho "học" (22/12, không dùng "bồi dưỡng" ở mọi màn PH2: Giờ đào tạo, Kế hoạch đào tạo trong đánh giá năng lực, cần đào tạo): tab Đào tạo của tôi › Khoá đào tạo, Lịch đào tạo; Đang đào tạo, Tiếp tục / Bắt đầu. Mã trong code (`lessons`, `units`) giữ nguyên.
 
 - [x] (22/12) **Khung năng lực nhà giáo chuyển sang Chương trình đào tạo** (KDI): tab Mô-đun · Gói đào tạo · Trường áp dụng · Khung năng lực (Năng lực · Tiêu chí); Đánh giá năng lực nhà giáo còn Hồ sơ năng lực · Đợt đánh giá · Khoảng thiếu hụt. Link cũ (Danh mục năng lực, Khung năng lực nhà giáo) qua `PLATFORM_TAB`. Tên 4 mức không còn khối mở sẵn trên bảng: nút **Tên các mức** mở khung nhỏ (`LevelNames`, Huỷ · Lưu, Esc đóng).
+
+## Đính kèm của câu hỏi (264, 24/12)
+- Mỗi câu trong ngân hàng có tối đa 3 đính kèm (tệp ≤ 20 MB ở kho riêng tư `question-files`, hoặc link). Chỉ cho đề bài, chưa cho từng lựa chọn.
+- Chưa làm: đính kèm cho lựa chọn; đính kèm trong câu hỏi của bài giảng tương tác / hoạt động; thống kê lượt mở đính kèm.

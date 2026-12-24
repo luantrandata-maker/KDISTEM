@@ -1,4 +1,5 @@
 import { Icon } from '../../components/Icon'
+import { AttachView, useQAttach } from '../../components/QuestionAttach'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Tabs } from '../teacher/common'
@@ -131,6 +132,7 @@ function MyReview({ studentId, exams, onStart }: { studentId: string; exams: Exa
 
 // Làm đề từng câu (chốt 15/12): câu hỏi ở giữa, bảng số câu bên phải (đã trả lời / đang xem / đánh dấu xem lại), Nộp bài ở bảng số câu
 export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: Meta | null; onDone: (r: Result) => void; onExit: () => void }) {
+  const att = useQAttach(paper.questions.map(q => q.id))
   const [ans, setAns] = useState<Record<string, number[]>>(() => {
     try { return JSON.parse(localStorage.getItem(EXAM_KEY(paper.attempt)) ?? 'null') ?? paper.answers ?? {} } catch { return paper.answers ?? {} }
   })
@@ -172,6 +174,7 @@ export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: 
         {q && <section className="panel elx-q">
           <small className="elx-no">Câu {i + 1}/{qs.length}{q.kind === 'multi' ? ' · chọn tất cả đáp án đúng' : ''}</small>
           <p className="stem">{q.stem}</p>
+          <AttachView list={att.get(q.id)} />
           <div className="choices">{q.options.map((o, k) => {
             const on = ans[q.id]?.includes(k)
             return <label key={k} className={on ? 'on' : ''}>
@@ -198,11 +201,13 @@ export function TakeExam({ paper, meta, onDone, onExit }: { paper: Paper; meta: 
 
 /** Từng câu của bài đã nộp: phương án đã chọn, đúng / sai và đáp án khi được xem */
 export function ResultPaper({ r }: { r: Result }) {
+  const att = useQAttach(r.questions.map(q => q.id))
   return <ol className="paper">{r.questions.map(q => {
     const mine = r.answers?.[q.id] ?? [], right = q.answer ?? []
     const ok = r.revealed && mine.length === right.length && mine.every(x => right.includes(x))
     return <li key={q.id} className={r.revealed ? (ok ? 'qok' : 'qbad') : ''}>
       <p className="stem">{r.revealed && <span className={'pill ' + (ok ? 'active' : 'inactive')}>{ok ? 'Đúng' : 'Chưa đúng'}</span>} {q.stem}</p>
+      <AttachView list={att.get(q.id)} />
       <div className="choices">{q.options.map((o, k) => <label key={k} className={(mine.includes(k) ? 'on ' : '') + (r.revealed && right.includes(k) ? 'right' : '')}>
         <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} checked={mine.includes(k)} readOnly disabled /><b>{letter(k)}</b><span>{o}</span></label>)}</div>
       {r.revealed && q.explain && <p className="sub"><Icon n="bulb" /> {q.explain}</p>}

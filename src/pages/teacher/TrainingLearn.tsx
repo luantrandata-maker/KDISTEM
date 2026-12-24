@@ -1,6 +1,7 @@
 // Cổng giáo viên › Bài giảng đào tạo › Khoá đào tạo của tôi (migration 086)
 // Học lần lượt các nội dung của kế hoạch đào tạo: mở bài giảng / tài liệu, làm bài kiểm tra, vào lớp học ảo, nộp sản phẩm.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AttachView, useQAttach } from '../../components/QuestionAttach'
 import { StatCards } from '../../components/StatCards'
 import { supabase } from '../../lib/supabase'
 import { fmtDate, fmtTime } from '../../lib/time'
@@ -303,6 +304,7 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [res, setRes] = useState<{ correct: number; total: number; score: number; pass: number | null; passed: boolean; review?: Review[] | null } | null>(null)
+  const att = useQAttach([...(paper?.questions ?? []).map(q => q.id), ...(res?.review ?? []).map(q => q.id)])   // đính kèm của câu (264)
   const [left, setLeft] = useState<number | null>(null)
   const sent = useRef(false)
 
@@ -353,6 +355,7 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
       {res.review.map((q, n) => <fieldset key={q.id} className="panel tlq">
         <legend><b>Câu {n + 1}.</b> <span className={`pill ${q.ok ? 'active' : 'inactive'}`}>{q.ok ? 'Đúng' : 'Sai'}</span></legend>
         <p className="prewrap tlstem">{q.stem}</p>
+        <AttachView list={att.get(q.id)} />
         {q.options.map((o, i) => <div key={i} className={`tlopt${q.answer.includes(i) ? ' on' : ''}`}>
           <span>{String.fromCharCode(65 + i)}. {o}{q.answer.includes(i) ? ' ✓ đáp án' : ''}{q.chosen.map(Number).includes(i) && !q.answer.includes(i) ? ' ✗ bạn chọn' : ''}</span></div>)}
         {q.explain && <p className="sub prewrap tlexp"><b>Lời giải:</b> {q.explain}</p>}
@@ -365,6 +368,7 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
         {paper.questions.map((q, n) => <fieldset key={q.id} className="panel tlq">
           <legend><b>Câu {n + 1}.</b> {q.kind === 'multi' && <small className="sub">(chọn nhiều đáp án)</small>}</legend>
           <p className="prewrap tlstem">{q.stem}</p>
+          <AttachView list={att.get(q.id)} />
           {q.options.map((o, i) => <label key={i} className={`tlopt${ans[q.id]?.includes(i) ? ' on' : ''}`}>
             <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={q.id} checked={!!ans[q.id]?.includes(i)} onChange={() => pick(q, i)} />
             <span>{String.fromCharCode(65 + i)}. {o}</span></label>)}

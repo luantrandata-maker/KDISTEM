@@ -441,27 +441,20 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const box = useRef<HTMLDivElement>(null)
   const rs = useColResize('ppct-list', true)   // kéo mép tiêu đề đổi độ rộng cột (chốt 14/12), bấm đúp mép để về mặc định
   const [boxH, setBoxH] = useState<number>()
-  // Bảng vừa khít màn hình (chốt 24/12): cao bằng phần còn lại từ đầu bảng tới đáy cửa sổ, trừ phần nằm dưới bảng (lề khung),
-  // nên cả trang không phải cuộn, đầu trang không che tiêu đề cột; cuộn trong bảng. Đo lại khi đổi cỡ cửa sổ / nội dung phía trên đổi.
+  // Bảng vừa màn hình (chốt 24/12): phần trên (đầu trang, dải số liệu) cuộn đi như thường; cuộn tới hàng công cụ của bảng thì
+  // hàng công cụ + bảng chiếm trọn phần màn hình dưới thanh trên cùng và đầu trang chi tiết (đầu trang dính, không che tiêu đề cột).
+  // Cuộn trong bảng, tiêu đề cột đứng yên. Đo lại khi đổi cỡ cửa sổ.
   useLayoutEffect(() => {
-    let raf = 0
     const f = () => { const el = box.current; if (!el) return
-      const top = el.getBoundingClientRect().top + window.scrollY
-      // Phần nằm dưới bảng: lề dưới, viền, padding của các khung bọc ngoài + các khối đứng sau (không tính chiều cao cột phải)
-      let below = 0
-      for (let n: HTMLElement | null = el.closest('.pp-body'); n && n !== document.body; n = n.parentElement) {
-        below += parseFloat(getComputedStyle(n).marginBottom) || 0
-        for (let x = n.nextElementSibling; x; x = x.nextElementSibling) below += (x as HTMLElement).offsetHeight
-        const p = n.parentElement; if (p) { const cs = getComputedStyle(p); below += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0) } }
-      const h = Math.max(320, Math.floor(window.innerHeight - top - below))
-      setBoxH(o => o === h ? o : h)
+      const top = (document.querySelector('.top') as HTMLElement | null)?.offsetHeight ?? 0
+      const pp = el.closest('.pp'), bar = pp?.querySelector('.pp-vbar')
+      const above = bar ? el.getBoundingClientRect().top - bar.getBoundingClientRect().top : 0
+      const head = pp?.querySelector('.pp-head') as HTMLElement | null
+      const stick = head && getComputedStyle(head).position === 'sticky' ? head.offsetHeight : 0
+      const h = Math.max(320, Math.round(window.innerHeight - top - stick - above - 16)); setBoxH(h)
       // Cột phải cạnh bảng cao bằng bảng, cuộn riêng: thẻ Phân bổ, Ghi chú, Lịch sử luôn thấy cạnh bảng
       ;(el.closest('.pp-body') as HTMLElement | null)?.style.setProperty('--pp-boxh', h + 'px') }
-    const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(f) }
-    f(); window.addEventListener('resize', later)
-    const pp = box.current?.closest('.pp'), ro = new ResizeObserver(later)
-    pp?.querySelectorAll(':scope>*:not(.pp-body)').forEach(x => ro.observe(x))
-    return () => { window.removeEventListener('resize', later); ro.disconnect(); cancelAnimationFrame(raf) }
+    f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f)
   }, [])
   const [pop, setPop] = useState<{ w: number; at: HTMLElement } | null>(null)
   const day = (w: number, plus = 0) => start ? fmtD(new Date(start.getTime() + ((w - 1) * 7 + plus) * 864e5)) : ''

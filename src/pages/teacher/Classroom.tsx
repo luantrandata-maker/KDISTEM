@@ -5,6 +5,7 @@ import { ONLY_PH1 } from '../../lib/nav'
 import { type TProps, NoTeacher, fmtDateTime, fmtHM, useMyClasses } from './common'
 import { Icon } from '../../components/Icon'
 import { DeckView, deckOf, type SessionContent } from '../../lib/deck'
+import { PollBoard } from './poll'
 import { TAUGHT_EVENT, useTeach, type TeachStart } from '../../lib/teach'
 import { LectureFile, type TopicItem } from '../topicContents'
 import { liveHas, loadLivePlans, loadOrgTaught, orgWeek1, type LivePlan, type OrgTaught } from '../ppct/org'
@@ -153,9 +154,13 @@ export function TeachPage({ start, teacherId, orgId, onClose }: { start: TeachSt
     }
     if (tid) supabase.from('program_topics').select('id, title, grade').eq('id', tid).maybeSingle().then(({ data }) => setTopic(data as typeof topic))
     setOpts(L)
-    const want = start.libraryId ? 'library:' + start.libraryId : start.itemId ? 'item:' + start.itemId : ''
+    if (start.activityId) {
+      const { data } = await supabase.from('activities').select('id, title').eq('id', start.activityId).maybeSingle()
+      if (data) L.unshift({ key: 'activity:' + data.id, label: data.title, group: 'Bình chọn / bảng ý tưởng' })
+    }
+    const want = start.activityId ? 'activity:' + start.activityId : start.libraryId ? 'library:' + start.libraryId : start.itemId ? 'item:' + start.itemId : ''
     setPick(v => ({ ...v, lec: L.some(o => o.key === want) ? want : start.planId || tid ? L[0]?.key ?? '' : '' }))
-  })() }, [teacherId, start.topicId, start.planId])   // eslint-disable-line react-hooks/exhaustive-deps
+  })() }, [teacherId, start.topicId, start.planId, start.activityId])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dạy theo chủ đề: chỉ các lớp cùng khối với chủ đề
   const list = topic && classes.some(c => c.grade === topic.grade) ? classes.filter(c => c.grade === topic.grade) : classes
@@ -166,9 +171,9 @@ export function TeachPage({ start, teacherId, orgId, onClose }: { start: TeachSt
     const [k, id] = pick.lec.split(':')
     setBusy(true); setErr('')
     const { data, error } = await supabase.rpc('start_class_lesson', { p_class: cls, p_title: '', p_plan: k === 'plan' ? id : null, p_library: k === 'library' ? id : null,
-      p_item: k === 'item' ? id : null, p_topic: topic?.id ?? start.topicId ?? null, p_teacher: teacherId })
+      p_item: k === 'item' ? id : null, p_topic: topic?.id ?? start.topicId ?? null, p_teacher: teacherId, ...(k === 'activity' ? { p_activity: id } : {}) })
     setBusy(false)
-    if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Máy chủ chưa cập nhật (migration 230). Hãy thử lại sau ít phút.' : error.message)
+    if (error) return setErr(/function|schema cache/i.test(error.message) ? 'Máy chủ chưa cập nhật (migration ' + (k === 'activity' ? '270' : '230') + '). Hãy thử lại sau ít phút.' : error.message)
     setLive({ ...(data as Session), classes: { name: classes.find(c => c.id === cls)?.name ?? '' } })
   }
   const groups = [...new Set((opts ?? []).map(o => o.group))]
@@ -229,6 +234,14 @@ function LiveClass({ session, orgId, teacherId, onBack }: { session: Session; or
   const stage = useRef<HTMLDivElement>(null)
   const pages = deckOf(content)
   const page = pages[i], cur = page?.slide
+  // Bình chọn (270): khoá gửi / ẩn kết quả theo trang, lưu ở class_sessions.poll_state để máy học sinh biết
+  const [pollState, setPollState] = useState<Record<string, { locked?: boolean; hide?: boolean }>>({})
+  useEffect(() => { supabase.from('class_sessions').select('poll_state').eq('id', session.id).maybeSingle().then(({ data }) => setPollState(((data as any)?.poll_state as typeof pollState) ?? {})) }, [session.id])
+  async function setPoll(pid: string, st: { locked?: boolean; hide?: boolean }) {
+    const next = { ...pollState, [pid]: st }; setPollState(next)
+    const { error } = await supabase.from('class_sessions').update({ poll_state: next }).eq('id', session.id)
+    if (error) setMsg(/poll_state/.test(error.message) ? 'Máy chủ chưa cập nhật (migration 270).' : error.message)
+  }
 
   useEffect(() => { supabase.rpc('class_session_content', { p_session: session.id }).then(({ data, error }) => { if (error) setMsg(error.message); setContent((data ?? { kind: 'none', title: session.title }) as SessionContent) }) }, [session.id])
   useEffect(() => { QRCode.toDataURL(joinUrl(session.pin), { margin: 1, width: 480, errorCorrectionLevel: 'M' }).then(setQr) }, [session.pin])
@@ -298,6 +311,7 @@ function LiveClass({ session, orgId, teacherId, onBack }: { session: Session; or
       <div className="lvmain">
         {!content ? <div className="slide empty">Đang tải bài giảng…</div>
           : content.kind === 'item' && content.item ? <LectureFile item={content.item as TopicItem} />
+          : page?.poll ? <PollBoard sessionId={session.id} page={page.id} it={page.poll} joined={joined.length} state={pollState[page.id] ?? {}} onState={st => setPoll(page.id, st)} />
           : pages.length ? <DeckView page={page} reveal={reveal} n={i + 1} total={pages.length} />
           : <div className="slide title"><span className="slidekind">Lớp học STEM</span><h2>{session.title}</h2></div>}
         {tool === 'board' && <Whiteboard onClose={() => setTool('')} />}

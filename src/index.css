@@ -6151,6 +6151,34 @@ main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1
 .mil-life .primary:disabled{background:#fdb022;border-color:#fdb022;color:#101828;opacity:.45}
 .mil-ladder li.safe small{opacity:1;color:#fdb022}.mil-ladder li.cur.safe small{color:#101828}
 .mil-ladder li.done span::after{content:' ✓'}
+/* Bình chọn / bảng ý tưởng (270, 24/12) */
+.poll-edopts{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center}.poll-edopts .addrow input{height:calc(32px * var(--fz,1));padding:0 10px}
+.poll-scale{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.poll-scale button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--primary);background:#fff;color:var(--primary);font-weight:700;font-size:calc(16px * var(--fz,1))}
+.poll-scale button.on{background:var(--primary);color:#fff}
+.poll-idea .addrow input{flex:1;height:calc(36px * var(--fz,1));padding:0 10px}
+.poll-mine{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.slide.poll-board{display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:left;overflow:auto}
+.poll-head{display:flex;gap:12px;align-items:flex-start}.poll-head h2{flex:1;margin:0}
+.poll-hidden{color:var(--muted);text-align:center;padding:40px 0;font-size:calc(18px * var(--fz,1))}
+.poll-ctl{margin-top:auto;flex-wrap:wrap}.poll-ctl button.on{background:#fef3f2;border-color:#b42318;color:#b42318}
+.poll-bars{display:grid;gap:10px}.poll-avg{margin:0 0 4px;font-size:calc(18px * var(--fz,1))}
+.poll-bar{display:grid;grid-template-columns:minmax(120px,30%) 1fr 56px 36px;gap:10px;align-items:center;font-size:calc(16px * var(--fz,1))}
+.poll-bar i{display:block;height:28px;border-radius:6px;background:#eef3fb;overflow:hidden}
+.poll-bar i em{display:block;height:100%;background:#8aa4cf;transition:width .4s}.poll-bar i em.top{background:var(--primary)}
+.poll-bar>b{text-align:right}.poll-bar small{color:var(--muted)}
+.poll-notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.poll-note{border-radius:8px;padding:10px 12px;box-shadow:0 1px 3px #0002;min-height:72px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;font-size:calc(14px * var(--fz,1))}
+.poll-note small{color:#475467}
+.poll-like{border:0;background:transparent;padding:0;min-height:0;color:#475467;cursor:pointer;font:inherit}.poll-like.on{color:#d92d20;font-weight:700}
+.poll-cloud{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:center;padding:16px;min-height:160px}
+.poll-cloud span{font-weight:700;color:var(--primary);line-height:1.1}.poll-cloud span.c1{color:#067647}.poll-cloud span.c2{color:#b54708}
+.votebox .poll-notes{margin-top:6px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.slide.poll-board .poll-head h2{font-size:calc(30px * var(--fz,1));line-height:1.25}
+.poll-idea .addrow button{white-space:nowrap}
+.main .poll-note button.poll-like,.main[data-ui="std"] .poll-note button.poll-like{border:0;background:transparent;padding:0;min-height:0;height:auto;box-shadow:none;color:#475467;font-size:inherit}
+.main .poll-note button.poll-like.on,.main[data-ui="std"] .poll-note button.poll-like.on{color:#d92d20;font-weight:700}
+.votebox>b{font-size:calc(17px * var(--fz,1))}
 /* Ai là triệu phú: đáp án đúng / sai đọc rõ khi đã khoá; Trình chiếu phủ cả khung, chữ to (24/12) */
 .mil .mil-opts .mil-opt.ok,.mil .mil-opts .mil-opt.ok:disabled{background:#12b76a;border-color:#12b76a;color:#fff;opacity:1}
 .mil .mil-opts .mil-opt.bad,.mil .mil-opts .mil-opt.bad:disabled{background:#f04438;border-color:#f04438;color:#fff;opacity:1}

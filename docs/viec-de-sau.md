@@ -156,4 +156,5 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 ## Hoạt động mới đợt 1 (266, 24/12)
 - Đã có: Trả lời số / ngắn (`short`), Kéo thả lên hình (`labelimg`), Chọn vùng trên hình (`hotspot`); chấm ở `activity_grade`, hình ở kho `activity-images` (người đã đăng nhập xem được).
 - Đợt 2 (268, 24/12) đã có: Lật thẻ tìm cặp (`memory`), Ô chữ (`crossword`, trình soạn tự xếp `layoutCrossword`), Tìm từ (`wordsearch`, `layoutWordSearch`), Đoán chữ (`hangman`); chữ không dấu, viết hoa (`act_word`). Lật thẻ và Đoán chữ gửi sẵn cặp / từ khoá (đã mã hoá nhẹ) xuống máy học sinh để phản hồi ngay, CSDL vẫn chấm lại.
-- Còn: đợt 3 (Ai là triệu phú, Bình chọn / bảng ý tưởng). Học sinh vào Dạy trên lớp bằng mã mà chưa đăng nhập thì chưa xem được hình kho riêng tư.
+- Đợt 3 (269, 24/12): Ai là triệu phú (`millionaire`: 5–15 câu 4 lựa chọn, mốc an toàn, 50:50, Đổi câu hỏi bằng câu dự phòng; chọn câu từ ngân hàng).
+- Còn: Bình chọn / bảng ý tưởng (làm PR riêng: cần nối Dạy trên lớp + bảng lưu câu trả lời cả lớp). Học sinh vào Dạy trên lớp bằng mã mà chưa đăng nhập thì chưa xem được hình kho riêng tư.

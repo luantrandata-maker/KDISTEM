@@ -6125,3 +6125,29 @@ main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1
 .hm-keys button.ok{border-color:var(--ok);background:#ecfdf3;color:var(--ok)}.hm-keys button.bad{border-color:var(--line);background:#f2f4f7;color:#98a2b3;text-decoration:line-through}
 .hm-msg{text-align:center;font-weight:700;margin:0 0 8px}.hm-msg.ok{color:var(--ok)}.hm-msg.bad{color:#b42318}
 .main .gm-card:disabled:not(.up),.gm-card:disabled:not(.up){background:var(--primary);color:#fff;opacity:.5}
+/* Ai là triệu phú (269, 24/12) */
+.mil{display:grid;grid-template-columns:1fr 110px;gap:12px;background:var(--primary);color:#fff;border-radius:10px;padding:16px;max-width:820px}
+.mil .gm-head{color:#fff}
+.mil-q{background:#fff;color:#101828;border-radius:10px;padding:14px;font-weight:600;text-align:center;font-size:calc(15px * var(--fz,1))}
+.mil-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.mil-opt{border-radius:20px;padding:8px 14px;font-size:calc(13px * var(--fz,1));font-weight:600;background:#fff;color:var(--primary);border:2px solid #fff;text-align:left;cursor:pointer;min-height:calc(36px * var(--fz,1))}
+.mil-opt:disabled{cursor:default}.mil-opt.on{background:#fdb022;border-color:#fdb022;color:#101828}
+.mil-opt.ok{background:#12b76a;border-color:#12b76a;color:#fff}.mil-opt.bad{background:#f04438;border-color:#f04438;color:#fff}
+.mil-opts .mil-opt:disabled:not(.ok):not(.bad):not(.on){opacity:.55}
+.mil-life{margin-top:12px;flex-wrap:wrap}
+.mil-life .chipbtn{background:transparent;color:#fff;border-color:#ffffffaa}.mil-life .chipbtn:disabled{opacity:.4;text-decoration:line-through}
+.mil-life>button:not(.chipbtn):not(.primary){background:transparent;color:#fff;border-color:#ffffffaa}
+.mil-life .primary{background:#fdb022;border-color:#fdb022;color:#101828}
+.mil-end{margin:12px 0 0;font-weight:700;padding:8px 12px;border-radius:8px;background:#ffffff1f}
+.mil-ladder{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:calc(12px * var(--fz,1))}
+.mil-ladder li{display:flex;justify-content:space-between;align-items:center;padding:3px 8px;border-radius:4px;opacity:.85}
+.mil-ladder li.safe{font-weight:700;opacity:1}.mil-ladder li.safe small{font-size:calc(10px * var(--fz,1));opacity:.8}
+.mil-ladder li.done{opacity:.6}.mil-ladder li.cur{background:#fdb022;color:#101828;opacity:1;font-weight:700}
+.mil-edopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mil-edopts .checkline{align-items:center}.mil-edopts .checkline input:not([type]){flex:1;height:calc(32px * var(--fz,1));padding:0 10px}
+.mil-edopts .checkline.on b{color:var(--ok)}
+@media (max-width:640px){.mil{grid-template-columns:1fr}.mil-ladder{flex-direction:row;flex-wrap:wrap}.mil-opts{grid-template-columns:1fr}}
+.mil .mil-end,.mil .mil-end.bad,.mil .mil-end.ok{color:#fff}.mil .mil-end.bad{background:#f0443833}.mil .mil-end.ok{background:#12b76a33}
+.mil-life .primary:disabled{background:#fdb022;border-color:#fdb022;color:#101828;opacity:.45}
+.mil-ladder li.safe small{opacity:1;color:#fdb022}.mil-ladder li.cur.safe small{color:#101828}
+.mil-ladder li.done span::after{content:' ✓'}

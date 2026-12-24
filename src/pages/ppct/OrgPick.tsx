@@ -446,7 +446,10 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
       const top = (document.querySelector('.top') as HTMLElement | null)?.offsetHeight ?? 0
       const bar = el.closest('.pp')?.querySelector('.pp-vbar')
       const above = bar ? el.getBoundingClientRect().top - bar.getBoundingClientRect().top : 0
-      const h = Math.max(320, Math.round(window.innerHeight - top - above - 16)); setBoxH(h)
+      // Đầu trang chi tiết dính trên cùng khi cuộn: trừ chiều cao của nó để hàng tiêu đề cột không bị che (24/12)
+      const head = el.closest('.pp')?.querySelector('.pp-head') as HTMLElement | null
+      const stick = head && getComputedStyle(head).position === 'sticky' ? head.offsetHeight : 0
+      const h = Math.max(320, Math.round(window.innerHeight - top - stick - above - 16)); setBoxH(h)
       // Cột phải cạnh bảng (chốt 24/12) cao bằng bảng, cuộn riêng: thẻ Phân bổ, Ghi chú, Lịch sử luôn thấy cạnh bảng
       ;(el.closest('.pp-body') as HTMLElement | null)?.style.setProperty('--pp-boxh', h + 'px') }
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f)

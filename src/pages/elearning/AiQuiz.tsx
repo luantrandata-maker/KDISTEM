@@ -3,7 +3,7 @@ import { callAI, QuizResult, type QuizItem } from '../ai'
 import { saveQuizToBank } from './common'
 
 // Tạo câu hỏi trắc nghiệm bằng Trợ lý AI ngay trong ngân hàng câu hỏi, lưu thẳng vào ngân hàng (trạng thái Nháp)
-export default function AssistantQuiz({ orgId, onSaved }: { orgId: string | null; onSaved: () => void }) {
+export default function AssistantQuiz({ orgId, onSaved, aud = 'student' }: { orgId: string | null; onSaved: () => void; aud?: 'student' | 'teacher' }) {
   const [f, setF] = useState({ topic: '', subject: '', grade: '', count: '10', level: '' })
   const [items, setItems] = useState<QuizItem[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -26,7 +26,7 @@ export default function AssistantQuiz({ orgId, onSaved }: { orgId: string | null
         <div className="actions wide"><button className="primary" disabled={busy}>{busy ? 'AI đang soạn…' : 'Tạo câu hỏi bằng AI'}</button></div>
       </form>
       {err && <p className="msg">{err}</p>}
-      {items && <QuizResult items={items} onSave={async picked => { const m = await saveQuizToBank(orgId, picked, f); onSaved(); return m }} />}
+      {items && <QuizResult items={items} onSave={async picked => { const m = await saveQuizToBank(orgId, picked, f, aud); onSaved(); return m }} />}
     </>
   )
 }

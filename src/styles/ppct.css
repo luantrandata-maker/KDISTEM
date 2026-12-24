@@ -699,3 +699,37 @@
 .cp-now>b{font-size:calc(15px * var(--fz,1))}
 .cp-st{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:calc(13px * var(--fz,1))}
 .cp-bad{color:var(--bad-fg,#b91c1c)}
+
+/* Làm gọn chi tiết phân phối khối, dạng Danh sách (chốt 24/12):
+   - dải số liệu: số to đậm, đơn vị chữ thường; chỗ cần chú ý (0 lớp, 0 giáo viên) cam, chỗ đủ xanh
+   - cột phải cạnh bảng cao bằng bảng, cuộn riêng; thẻ Kiểm tra chỉ nêu lỗi / cảnh báo, mục đạt gộp một dòng
+   - Phân bổ theo loại là bảng nhỏ loại × HK1 · HK2 · Cả năm; Lịch sử duyệt mỗi lần một dòng
+   - tiêu đề cột: vạch màu loại CT ở trên (thay chú thích màu), tên đủ, dòng phụ mã · tiết/tuần · số đã chọn
+   - ô chỉ ghi số tiết khi khác mặc định; ô trống "—" mờ; tuần nghỉ chữ cam nhỏ không nền; cột Tiết: tuần nhiều tiết in đậm */
+.pp .pp-strip>div{padding:7px 14px;background:#f8fafc}
+.pp .pp-strip b{font-size:calc(17px * var(--fz,1));line-height:1.25}
+.pp .pp-strip b.ok{color:var(--ok-fg,#15803d)}.pp .pp-strip b.wn,.pp .pp-strip i.wn{color:#b45309;font-weight:600}
+.pp-body.pp-body-full.pp-body-side>.pp-side.pp-side3{max-height:var(--pp-boxh,none);overflow:auto;scrollbar-width:thin}
+.pp-body-side .pp-side3 .panel{padding:10px 12px}
+.pp-body-side .pp-side3 .pp-ck{padding:3px 0}
+main.main .pp button.pp-ckok{display:flex;height:auto;min-height:0;border-radius:0;box-shadow:none;align-items:center;gap:8px;width:100%;border:0;background:none;padding:4px 0 0;font:inherit;font-size:calc(13px * var(--fz,1));color:var(--ok-fg,#15803d);cursor:pointer;text-align:left}
+main.main .pp .pp-ckok .i{width:calc(18px * var(--fz,1));height:calc(18px * var(--fz,1));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(11px * var(--fz,1));font-weight:700;background:var(--ok-bg);flex:none}
+main.main .pp .pp-ckok .v{margin-left:auto;color:var(--muted)}
+table.pp-mixt{width:100%;border-collapse:collapse;font-size:calc(12.5px * var(--fz,1))}
+main.main .pp table.pp-mixt th{background:none;border:0;height:auto;font-weight:500;color:var(--muted);font-size:calc(11.5px * var(--fz,1));text-align:right;padding:0 4px 2px;white-space:nowrap}
+.pp-mixt td{text-align:right;padding:3px 4px;border-bottom:1px solid #f1f5f9;white-space:nowrap}
+.pp-mixt td:first-child{text-align:left;max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
+.pp-mixt td i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.pp-mixt tfoot td{font-weight:600;border-bottom:0;padding-top:5px}
+.pp-side3 .pp-hist .pp-log>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(12.5px * var(--fz,1))}
+.pp-side3 .pp-hist .pp-log>div>.sub{white-space:normal}
+main.main[data-ui="std"] .pp .pp-wt>thead>tr>th.pp-lth{box-shadow:inset 0 4px 0 var(--tc),inset 0 -1px 0 #cfd8e3;vertical-align:top;padding-top:7px}
+.pp .pp-wt th.pp-lth .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp .pp-wt th.pp-lth .pp-thb-s{display:block;font-weight:400;opacity:.8;font-size:calc(11.5px * var(--fz,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main.main[data-ui="std"] .pp .pp-wt>thead>tr>th .pp-thb.pp-thb2{display:block;width:100%;border:0;padding:0;text-align:left;background:transparent}
+.pp .pp-thb.pp-thb2.on .nm{text-decoration:underline}
+.pp .pp-thb2 .pp-thb-s b{font-weight:600}.pp .pp-thb2 .pp-thb-s b.none{color:#fdba74}
+.pp .pp-wt td.pp-e:empty::after{content:"—";color:#cbd5e1}
+.pp .pp-wt td.pp-wk .pp-wkoff{background:none;padding:0;color:#b45309}
+.pp .pp-wt>tbody>tr:not(.pp-hk)>td.n{color:var(--muted)}.pp .pp-wt>tbody>tr>td.n.hi{color:var(--text);font-weight:700}
+.pp-side3 p.pp-mixn{margin:4px 0 0;font-size:calc(12px * var(--fz,1));text-align:right}

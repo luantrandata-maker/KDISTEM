@@ -6,9 +6,11 @@ import { SlideView, type Slide } from './Lessons'
 import { SIMS, SIM_MODELS, SIM_DEFAULTS, SimView, type SimModel } from '../../lib/sims'
 import { WheelGame, TeamsGame, TimerGame } from '../../lib/games'
 import type { Block } from '../../lib/lessonBlocks'
+import { MemoryPlay, MemoryEdit, CrosswordPlay, CrosswordEdit, WordSearchPlay, WordSearchEdit, HangmanPlay, HangmanEdit, hangStart } from './actKinds2'
+import { actWord, actWordSp, layoutCrossword, layoutWordSearch } from './actLayout'
 import { ShortPlay, ShortEdit, LabelImgPlay, LabelImgEdit, HotspotPlay, HotspotEdit } from './actKinds'
 
-export type ActKind = 'quiz' | 'truefalse' | 'match' | 'order' | 'fill' | 'group' | 'flashcard' | 'worksheet' | 'race' | 'wheel' | 'teams' | 'timer' | 'sim' | 'short' | 'labelimg' | 'hotspot'
+export type ActKind = 'quiz' | 'truefalse' | 'match' | 'order' | 'fill' | 'group' | 'flashcard' | 'worksheet' | 'race' | 'wheel' | 'teams' | 'timer' | 'sim' | 'short' | 'labelimg' | 'hotspot' | 'memory' | 'crossword' | 'wordsearch' | 'hangman'
 export type Activity = {
   id: string; org_id: string; teacher_id: string | null; kind: ActKind; title: string; instructions: string | null
   subject: string | null; grades: string | null; program: string | null; content: any; is_template: boolean
@@ -34,6 +36,10 @@ export const ACT: Record<ActKind, { label: string; icon: string; desc: string; g
   short: { label: 'Trả lời số / ngắn', icon: '✎', desc: 'Học sinh gõ con số (có sai số, đơn vị) hoặc vài chữ; máy so với các cách viết chấp nhận', graded: true },
   labelimg: { label: 'Kéo thả lên hình', icon: '⌖', desc: 'Kéo nhãn đặt vào đúng vị trí trên hình: linh kiện, bộ phận cây, sơ đồ', graded: true },
   hotspot: { label: 'Chọn vùng trên hình', icon: '◎', desc: 'Bấm vào đúng vùng trên hình theo từng câu hỏi: “Công tắc nằm ở đâu?”', graded: true },
+  memory: { label: 'Lật thẻ tìm cặp', icon: '▣', desc: 'Lật hai thẻ một lượt để tìm cặp giống nhau: thuật ngữ – định nghĩa, hình – tên', graded: true },
+  crossword: { label: 'Ô chữ', icon: '▦', desc: 'Ô chữ ngang dọc tự xếp từ danh sách từ và gợi ý; học sinh điền từng chữ', graded: true },
+  wordsearch: { label: 'Tìm từ', icon: '⌕', desc: 'Bảng chữ cái có giấu các từ ngang, dọc, chéo; kéo chuột để khoanh từ', graded: true },
+  hangman: { label: 'Đoán chữ', icon: '_', desc: 'Đoán từng chữ cái của từ khoá theo gợi ý, sai quá số lần thì mất lượt', graded: true },
   sim: { label: 'Mô phỏng 2D / giáo cụ ảo', icon: '⚛', desc: 'Mạch điện, con lắc, đòn bẩy, thước, cân, nhiệt kế để học sinh tự thao tác (không chấm)', graded: false },
 }
 
@@ -95,6 +101,20 @@ export const STARTER: Record<ActKind, any> = {
     { q: 'Bấm vào bóng đèn', regions: [{ shape: 'ellipse', x: 80, y: 38.2, w: 13.3, h: 23.5 }] },
     { q: 'Bấm vào nguồn điện', regions: [{ shape: 'rect', x: 8.3, y: 37.6, w: 10, h: 25 }] },
   ] },
+  memory: { seconds: 120, peek: 3, pairs: [
+    { a: 'Điện trở', b: 'Hạn chế dòng điện' }, { a: 'Tụ điện', b: 'Tích và phóng điện' }, { a: 'Công tắc', b: 'Đóng, ngắt mạch' },
+    { a: 'Điốt', b: 'Cho dòng đi một chiều' }, { a: 'Cầu chì', b: 'Ngắt khi quá tải' }, { a: 'Pin', b: 'Cung cấp điện' },
+  ] },
+  crossword: (() => { const words = [
+    { word: 'Công tắc', clue: 'Bộ phận dùng để đóng, ngắt mạch điện' }, { word: 'Điện trở', clue: 'Linh kiện hạn chế dòng điện' },
+    { word: 'Bóng đèn', clue: 'Biến điện năng thành quang năng' }, { word: 'Pin', clue: 'Nguồn điện nhỏ, dùng trong đồng hồ, điều khiển' },
+  ]; return { words, layout: layoutCrossword(words.map(w => w.word)) } })(),
+  wordsearch: (() => { const words = ['ROBOT', 'MOTOR', 'Cảm biến', 'LED', 'Pin', 'Điện']; const g = layoutWordSearch(words, 10, 'hvd', false)
+    return { words, size: 10, dirs: 'hvd', seconds: 180, grid: g.grid, places: g.places } })(),
+  hangman: { max: 6, first: true, items: [
+    { word: 'Cầu dao', clue: 'Thiết bị đóng ngắt điện cho cả nhà' }, { word: 'Tiếp đất', clue: 'Nối vỏ thiết bị kim loại xuống đất để chống giật' },
+    { word: 'Aptomat', clue: 'Tự ngắt khi quá tải hoặc chập mạch' },
+  ] },
   sim: { model: 'circuit_series', task: 'Tháo một bóng đèn và quan sát bóng còn lại. Giải thích vì sao.' },
 }
 
@@ -114,9 +134,12 @@ export function countItems(kind: ActKind, c: any): number {
     case 'sim': return 1
     case 'short': case 'hotspot': return c.items?.length ?? 0
     case 'labelimg': return c.zones?.length ?? 0
+    case 'memory': return c.pairs?.length ?? 0
+    case 'crossword': case 'wordsearch': return c.words?.length ?? 0
+    case 'hangman': return c.items?.length ?? 0
   }
 }
-export const unitOf = (k: ActKind) => ({ quiz: 'câu', truefalse: 'nhận định', match: 'cặp', order: 'bước', fill: 'chỗ trống', group: 'thẻ', flashcard: 'thẻ', worksheet: 'mục', race: 'câu', wheel: 'tên', teams: 'học sinh', timer: 'phút', sim: 'mô phỏng', short: 'câu', labelimg: 'ô', hotspot: 'câu' }[k])
+export const unitOf = (k: ActKind) => ({ quiz: 'câu', truefalse: 'nhận định', match: 'cặp', order: 'bước', fill: 'chỗ trống', group: 'thẻ', flashcard: 'thẻ', worksheet: 'mục', race: 'câu', wheel: 'tên', teams: 'học sinh', timer: 'phút', sim: 'mô phỏng', short: 'câu', labelimg: 'ô', hotspot: 'câu', memory: 'cặp', crossword: 'từ', wordsearch: 'từ', hangman: 'từ' }[k])
 
 // ---- Đề chơi thử cho giáo viên (học sinh nhận đề từ CSDL) ----
 const shuffle = <T,>(arr: T[]): T[] => {
@@ -137,6 +160,12 @@ export function toPlayable(kind: ActKind | 'lesson', c: any): any {
     case 'labelimg': return { image: c.image, zones: (c.zones ?? []).map(({ label: _l, ...b }: any) => b),
       labels: shuffle([...(c.zones ?? []).map((z: any) => z.label), ...(c.extra ?? []).map((t: string) => String(t).trim()).filter(Boolean)]) }
     case 'hotspot': return { image: c.image, items: (c.items ?? []).map((x: any) => ({ q: x.q })) }
+    case 'memory': return { seconds: c.seconds, peek: c.peek, cards: shuffle((c.pairs ?? []).flatMap((x: any, p: number) => [{ p, t: x.a, img: x.a_img }, { p, t: x.b, img: x.b_img }])) }
+    case 'crossword': return { rows: c.layout?.rows, cols: c.layout?.cols, slots: (c.layout?.place ?? []).map((p: any) => {
+      const w = actWord(c.words?.[p.i]?.word ?? ''); return { r: p.r, c: p.c, d: p.d, n: p.n, len: w.length, clue: c.words?.[p.i]?.clue, first: c.first ? w[0] : undefined } }) }
+    case 'wordsearch': return { grid: c.grid ?? [], seconds: c.seconds, hide: !!c.hide, words: (c.words ?? []).map((t: string) => ({ t, w: actWord(t) })) }
+    case 'hangman': return { max: c.max ?? 6, first: !!c.first, items: (c.items ?? []).map((x: any) => {
+      const w = actWordSp(x.word ?? ''); return { clue: x.clue, mask: w.replace(/[A-Z0-9]/g, '_'), w: btoa([...w].reverse().join('')) } }) }
     case 'lesson': return { slides: (c.slides ?? []).map((s: any) => { const { answer: _a, ...rest } = s; return rest }) }
     default: return c
   }
@@ -152,12 +181,20 @@ export function emptyAnswers(kind: ActKind | 'lesson', p: any): any {
     case 'short': return (p.items ?? []).map(() => '')
     case 'hotspot': return (p.items ?? []).map(() => null)
     case 'labelimg': return (p.zones ?? []).map(() => null)
+    case 'memory': return []
+    case 'crossword': return (p.slots ?? []).map(() => '')
+    case 'wordsearch': return (p.words ?? []).map(() => null)
+    case 'hangman': return hangStart(p)
     default: return null
   }
 }
 export function answered(kind: ActKind | 'lesson', a: any, p: any): { done: number; total: number } {
   switch (kind) {
     case 'quiz': case 'race': case 'truefalse': case 'match': return { done: (a ?? []).filter((x: any) => x !== null && x !== '').length, total: (a ?? []).length }
+    case 'memory': return { done: (a ?? []).length, total: (p.cards ?? []).length / 2 }
+    case 'crossword': return { done: (a ?? []).filter((x: string) => x && !x.includes('?')).length, total: (p.slots ?? []).length }
+    case 'wordsearch': return { done: (a ?? []).filter(Boolean).length, total: (p.words ?? []).length }
+    case 'hangman': return { done: (a ?? []).filter((x: string, i: number) => (x ?? '').length > hangStart(p)[i].length).length, total: (p.items ?? []).length }
     case 'labelimg': case 'hotspot': return { done: (a ?? []).filter((x: any) => x != null).length, total: (a ?? []).length }
     case 'fill': case 'worksheet': case 'short': return { done: (a ?? []).filter((x: string) => String(x ?? '').trim()).length, total: (a ?? []).length }
     case 'group': return { done: Object.keys(a ?? {}).filter(k => a[k]).length, total: (p.items ?? []).length }
@@ -302,6 +339,10 @@ export function ActivityPlayer({ kind, data, answers, onChange, grade, solution,
   if (kind === 'short') return <ShortPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
   if (kind === 'labelimg') return <LabelImgPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
   if (kind === 'hotspot') return <HotspotPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
+  if (kind === 'memory') return <MemoryPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
+  if (kind === 'crossword') return <CrosswordPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
+  if (kind === 'wordsearch') return <WordSearchPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
+  if (kind === 'hangman') return <HangmanPlay cls={cls} data={data} answers={answers} onChange={onChange} grade={grade} solution={solution} disabled={disabled} />
   if (kind === 'lesson') return <SlidesPager slides={data.slides ?? []} reveal={!!solution} />
   return null
 }
@@ -353,6 +394,10 @@ export function ContentEditor({ kind, value, onChange }: { kind: ActKind; value:
     case 'short': return <ShortEdit value={c} onChange={onChange} />
     case 'labelimg': return <LabelImgEdit value={c} onChange={onChange} />
     case 'hotspot': return <HotspotEdit value={c} onChange={onChange} />
+    case 'memory': return <MemoryEdit value={c} onChange={onChange} />
+    case 'crossword': return <CrosswordEdit value={c} onChange={onChange} />
+    case 'wordsearch': return <WordSearchEdit value={c} onChange={onChange} />
+    case 'hangman': return <HangmanEdit value={c} onChange={onChange} />
     case 'race': return (
       <div className="acted">
         <label className="field"><span>Thời gian mỗi câu (giây)</span>
@@ -525,6 +570,8 @@ export function AnswerText({ kind, content, answers }: { kind: string; content: 
   )
   if (kind === 'quiz' || kind === 'race') return <small>{(answers as any[]).map((a, i) => `${i + 1}${a == null ? '—' : String.fromCharCode(65 + a)}`).join(' · ')}</small>
   if (kind === 'truefalse') return <small>{(answers as any[]).map((a, i) => `${i + 1}${a == null ? '—' : a ? 'Đ' : 'S'}`).join(' · ')}</small>
+  if (kind === 'memory') return <small>Tìm được {(answers as any[]).length} cặp</small>
+  if (kind === 'wordsearch') return <small>Tìm được {(answers as any[]).filter(Boolean).length} từ</small>
   if (kind === 'hotspot') return <small>{(answers as any[]).map((a, i) => `${i + 1}${a ? '•' : '—'}`).join(' · ')}</small>
   if (kind === 'group') return <small>{Object.entries(answers).map(([k, v]) => `${k} → ${v}`).join(' · ')}</small>
   if (Array.isArray(answers)) return <small>{answers.map(a => a ?? '—').join(' · ')}</small>

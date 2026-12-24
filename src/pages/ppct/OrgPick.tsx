@@ -441,13 +441,18 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const box = useRef<HTMLDivElement>(null)
   const rs = useColResize('ppct-list', true)   // kéo mép tiêu đề đổi độ rộng cột (chốt 14/12), bấm đúp mép để về mặc định
   const [boxH, setBoxH] = useState<number>()
+  // Bảng vừa màn hình (chốt 24/12): phần trên (đầu trang, dải số liệu) cuộn đi như thường; cuộn tới hàng công cụ của bảng thì
+  // hàng công cụ + bảng chiếm trọn phần màn hình dưới thanh trên cùng và đầu trang chi tiết (đầu trang dính, không che tiêu đề cột).
+  // Cuộn trong bảng, tiêu đề cột đứng yên. Đo lại khi đổi cỡ cửa sổ.
   useLayoutEffect(() => {
     const f = () => { const el = box.current; if (!el) return
       const top = (document.querySelector('.top') as HTMLElement | null)?.offsetHeight ?? 0
-      const bar = el.closest('.pp')?.querySelector('.pp-vbar')
+      const pp = el.closest('.pp'), bar = pp?.querySelector('.pp-vbar')
       const above = bar ? el.getBoundingClientRect().top - bar.getBoundingClientRect().top : 0
-      const h = Math.max(320, Math.round(window.innerHeight - top - above - 16)); setBoxH(h)
-      // Cột phải cạnh bảng (chốt 24/12) cao bằng bảng, cuộn riêng: thẻ Phân bổ, Ghi chú, Lịch sử luôn thấy cạnh bảng
+      const head = pp?.querySelector('.pp-head') as HTMLElement | null
+      const stick = head && getComputedStyle(head).position === 'sticky' ? head.offsetHeight : 0
+      const h = Math.max(320, Math.round(window.innerHeight - top - stick - above - 24)); setBoxH(h)
+      // Cột phải cạnh bảng cao bằng bảng, cuộn riêng: thẻ Phân bổ, Ghi chú, Lịch sử luôn thấy cạnh bảng
       ;(el.closest('.pp-body') as HTMLElement | null)?.style.setProperty('--pp-boxh', h + 'px') }
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f)
   }, [])

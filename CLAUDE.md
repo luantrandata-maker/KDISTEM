@@ -146,6 +146,7 @@ Quy tắc riêng của một màn (độ rộng cột, vị trí thẻ…) ghi b
    - [ ] Một màu chủ đạo `#13428a`, không thêm màu xanh khác; cột số `num: true`
    - [ ] Bảng nhỏ có số cộng được thì có dòng Tổng; thao tác đưa bản vào dùng ghi "Ban hành"
    - [ ] Chụp hình, đặt vào `/mnt/project-files/…` kèm PR
+   - [ ] `npx tsc -b` và `npm run lint` không có lỗi (GitHub chạy ở mỗi PR, workflow `lint.yml`; cảnh báo biến thừa soát dần)
 
 # Nghiệp vụ phân hệ 1 (đọc trước khi viết tài liệu hoặc sửa code)
 

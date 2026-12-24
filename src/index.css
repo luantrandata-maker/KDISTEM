@@ -5315,6 +5315,11 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .elctabs .elctabact[hidden]{display:none}
 /* 24/12: hàng tab Nội dung chiếm hết chỗ làm nút "+ Thêm chủ đề" bị ép xuống 2 dòng: nút không co, không xuống dòng, cao 32 */
 .elctabs .elctabact{flex:none}
+/* 24/12: hàng tab của trang khoá học theo chuẩn hàng tab (44, kẻ hết chiều ngang, nút thêm ở góc phải, giữa hàng) */
+.elctabs{margin-bottom:8px;min-height:calc(44px * var(--fz,1));border-bottom:1px solid var(--line,#e0e5eb);align-items:stretch}
+.main .pfbody .elctabs>.segmented[role=tablist],.elctabs>.segmented{border-bottom:0;margin:0;align-items:stretch;width:auto;flex:1 1 auto}
+.main .pfbody .elctabs>.segmented[role=tablist] button{display:flex;align-items:center;padding-top:0;padding-bottom:0}
+.elctabs>:not(.segmented){align-self:center}
 .main .elctabs .elctabact>button.primary,.elctabs .elctabact>button{white-space:nowrap;flex:none;height:calc(32px * var(--fz,1));min-height:0;padding-top:0;padding-bottom:0}
 .elol{display:grid;gap:8px}
 .elolbar{display:flex;align-items:center;gap:8px;min-height:calc(32px * var(--fz,1))}

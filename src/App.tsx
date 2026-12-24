@@ -38,7 +38,7 @@ import AssistantPage, { PlatformAI } from './pages/ai'
 import ElearningManage, { ELEARNING_TABS } from './pages/elearning/Manage'
 import QuestionBank from './pages/elearning/Bank'
 import StudentElearning from './pages/elearning/Student'
-import { saveQuizToBank } from './pages/elearning/common'
+import { saveQuizToBank, QAudCtx } from './pages/elearning/common'
 import { AllOrgs } from './components/OrgScope'
 import { SysWarranty, SysBuildings, SysTeachers, SysTeaching, SysStudents, SysGuardians, SysEduPlan, SysRegistrations, SysHomework, SysCurriculum, SysLessonTemplates, SysLessons } from './pages/platform/SystemViews'
 import Classes from './pages/Classes'
@@ -1068,8 +1068,8 @@ function Shell({ session }: { session: Session }) {
         <main className="main" data-ph={ph} data-ui={std ? 'std' : undefined}><ProDefault.Provider value={!!ph || std}><PageCtx.Provider value={page}><CatalogLists />
           <div className="pagehead" data-group={groups.find(g => g.items.includes(page))?.label}><h1>{lab(page)}</h1><PageButtons page={page} title={lab(page)} go={goPage} /></div>
           {locked.has(page) ? <LockedModule name={lab(page)} phase={PHASE_OF[ENT_MODULE_OF[page]] ?? null} entitlement={access.entitlement} go={goPage} />
-            : Page ? <GoCtx.Provider value={goPage}><TeachCtx.Provider value={role === 'teacher' ? setTeaching : null}><Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (again ? '~' + again : '') + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
-            year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense></TeachCtx.Provider></GoCtx.Provider> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
+            : Page ? <GoCtx.Provider value={goPage}><QAudCtx.Provider value={ph === '2' ? 'teacher' : 'student'}><TeachCtx.Provider value={role === 'teacher' ? setTeaching : null}><Suspense fallback={<p className="sub">Đang tải…</p>}><Page key={page + (again ? '~' + again : '') + (yrs.year?.id ?? '') + (studentId ?? '') + (tabReq ? '#' + tabReq.n : '')} {...(tabReq ? { start: tabReq.tab, subStart: tabReq.sub } : {})} ppctLead={ppctLead} teacherId={teacherId} studentId={studentId} orgId={access.profile.org_id} userName={access.profile.full_name} go={goPage} name={page}
+            year={yrs.year} years={yrs.years} reloadYears={yrs.reload} selectYear={yrs.select} /></Suspense></TeachCtx.Provider></QAudCtx.Provider></GoCtx.Provider> : <p className="sub">Màn hình này sẽ được xây dựng ở bước tiếp theo.</p>}
           {teaching && role === 'teacher' && <TeachPage key={JSON.stringify(teaching)} start={teaching} teacherId={teacherId} orgId={access.profile.org_id} onClose={() => setTeaching(null)} />}
         </PageCtx.Provider></ProDefault.Provider></main>
         <OfflineBar go={() => show(role, role === 'platform' ? 'Ứng dụng di động & ngoại tuyến' : 'Ứng dụng di động')} />

@@ -402,6 +402,7 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
   const [view, setView] = useState<'list' | 'cal'>('cal')
   const [q, setQ] = useState('')
   const [okOpen, setOkOpen] = useState(false)   // thẻ Kiểm tra: mục đạt gộp "✓ n mục đạt", bấm mới xổ (chốt 24/12)
+  const [ckOpen, setCkOpen] = useState<number | null>(null)   // mục Kiểm tra đang mở lời giải thích
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [rej, setRej] = useState(false)
@@ -896,7 +897,7 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
       <span className="pp-sp" />
       {view === 'cal' && usedTracks.map(t => <span key={t.code} className="pp-lg"><i style={{ background: TRACK_COLOR[t.code] }} />{t.name}</span>)}
     </div>
-    {/* Danh sách: các thẻ kiểm tra, phân bổ, ghi chú, lịch sử ở cột phải (chốt 14/12); Lịch vẫn để thẻ bên dưới */}
+    {/* Danh sách: các thẻ ở cột phải, cuộn theo trang (chốt 25/12); Lịch: thẻ bên dưới, 3 cột đều, thẻ Phiên bản & lịch sử trải 2 cột */}
     <div className={'pp-body' + (showViews ? ' pp-body-full' : '') + (showViews && view === 'list' ? ' pp-body-side' : '')}>
       <div className="pp-main">
         {!showViews && <p className="sub pp-empty">{topics.length ? 'Bản chưa có chủ đề nào.' : 'Gói chưa có chủ đề cho khối này.'}</p>}
@@ -904,18 +905,18 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
         {showViews && view === 'cal' && <YearStrip cal={plan} lay={vlay} items={sorted} tracks={fr.tracks} title={title} edit={edit} start={week1} onBlock={moveBlock} pick={pickCtx} offs={offDays} onWeek={setWeek} />}
       </div>
       <aside className="pp-side pp-side3">
-        <div className="pp-col">
         {isNew && redo && <RedoCard r={redo} weekOf={id => sorted.find(i => i.topic_id === id)?.week_from} goWeek={goWeek} />}
         {!past && <section className="panel pp-checks"><div className="pp-chk-h"><h4>Kiểm tra trước khi {canReview ? 'duyệt' : needReview ? 'gửi duyệt' : 'ban hành'}</h4>
           {nErr > 0 && <span className="pp-pill bad">{nErr} lỗi</span>}{nWarn > 0 && <span className="pp-pill warn">{nWarn} cảnh báo</span>}</div>
-          {checks.filter(c => c.lv !== 'ok' || okOpen).map((c, k) => <div key={k} className={'pp-ck ' + c.lv}><span className="i">{c.lv === 'ok' ? '✓' : '!'}</span>
-            <div className="pp-ckt"><b>{c.label}</b>{(c.note || (c.week && c.lv !== 'ok')) && <div>{c.note}{c.week && c.lv !== 'ok' ? <> <button type="button" className="linkbtn" onClick={() => goWeek(c.week!)}>Xem Tuần {c.week}</button></> : null}</div>}</div>
-            {c.val && <span className="v">{c.val}</span>}</div>)}
+          {/* Gọn (chốt 25/12): mỗi mục một dòng, bấm › mở lời giải thích + Xem Tuần */}
+          {checks.map((c, k) => ({ c, k })).filter(({ c }) => c.lv !== 'ok' || okOpen).map(({ c, k }) => { const more = !!(c.note || (c.week && c.lv !== 'ok')), op = ckOpen === k
+            return <div key={k} className={'pp-ck ' + c.lv + (op ? ' op' : '')}><span className="i">{c.lv === 'ok' ? '✓' : '!'}</span>
+            <div className="pp-ckt"><b title={c.label}>{c.label}</b>{op && <div>{c.note}{c.week && c.lv !== 'ok' ? <> <button type="button" className="linkbtn" onClick={() => goWeek(c.week!)}>Xem Tuần {c.week}</button></> : null}</div>}</div>
+            {c.val && <span className="v">{c.val}</span>}
+            {more && <button type="button" className="pp-ckmore" aria-expanded={op} aria-label={op ? 'Thu gọn' : 'Xem chi tiết'} onClick={() => setCkOpen(op ? null : k)}>{op ? '▴' : '›'}</button>}</div> })}
           {nOk > 0 && <button type="button" className="pp-ckok" aria-expanded={okOpen} onClick={() => setOkOpen(!okOpen)}>
             <span className="i">✓</span>{okOpen ? 'Thu gọn mục đạt' : `${nOk} mục đạt`}<span className="v">{okOpen ? '▴' : '▾'}</span></button>}
         </section>}
-        </div>
-        <div className="pp-col">
         <section className="panel"><h4>Phân bổ theo loại</h4>
           <div className="pp-mix">{usedTracks.map(t => <i key={t.code} style={{ background: TRACK_COLOR[t.code], flex: items.filter(i => i.track_code === t.code).reduce((a, i) => a + i.periods, 0) }} />)}</div>
           {/* Bảng nhỏ (chốt 24/12): mỗi loại một dòng, tiết theo HK1 · HK2 · Cả năm; dòng Tổng ghi số tuần, chủ đề */}
@@ -927,17 +928,11 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
             <tfoot><tr title={`Học kỳ 1: ${hk1.weeks} tuần · ${hk1.topics} chủ đề${plan.weeks_hk2 > 0 ? ` · Học kỳ 2: ${hk2.weeks} tuần · ${hk2.topics} chủ đề` : ''}`}><td>Tổng tiết</td><td>{hk1.periods}</td>{plan.weeks_hk2 > 0 && <td>{hk2.periods}</td>}<td><b>{hk1.periods + hk2.periods}</b></td></tr></tfoot></table>}
           {items.length > 0 && <p className="sub pp-mixn">Cả năm {hk1.weeks + hk2.weeks} tuần · {items.length} chủ đề</p>}
         </section>
-        </div>
-        <div className="pp-col">
         {tReady && !edit && <section className="panel"><div className="pp-chk-h"><h4>Giáo viên dạy khối này</h4><span className={'pp-pill ' + tReady.tone}>{tReady.text}</span><ReadyTip /></div>
           <TeacherReady g={tReady} org={plan.org_id} year={plan.school_year} kdi={admin} go={go} /></section>}
         {!edit && <section className="panel"><h4>Ghi chú của trường</h4><p className="sub">{plan.note || 'Chưa có ghi chú'}</p></section>}
-        {!isNew && <section className="panel pp-hist"><h4>Lịch sử duyệt</h4>
-          {!log.length ? <p className="sub">Chưa có.</p> : <div className="pp-log">{log.map(l => <div key={l.id}>
-            <span className={'pp-pill ' + LOG_NAME[l.action][1]} style={{ marginLeft: 0 }}>{LOG_NAME[l.action][0]}</span> {l.by_name || '—'}{l.by_kdi ? ' (KDI)' : ''} · {fmtAt(l.at)}
-            {l.note && <div className="sub">{l.note}</div>}</div>)}</div>}
-        </section>}
-        {!isNew && (vers.length > 0 || drafting) && <section className="panel pp-vers"><h4>Phiên bản</h4>
+        {/* Phiên bản & lịch sử duyệt gộp một thẻ (chốt 25/12): các bản trước, rồi các lần gửi / duyệt */}
+        {!isNew && <section className="panel pp-hist pp-vers"><h4>Phiên bản &amp; lịch sử duyệt</h4>
           {(drafting || live == null) && <div className="pp-vrow"><b>v{ver}</b><span className={'pp-pill ' + ORG_STATUS[st][1]}>{ORG_STATUS[st][0]}</span>
             <span className="sub">Lưu {fmtDay(plan.updated_at)}</span></div>}
           {vers.map(v => <div key={v.version} className="pp-vrow"><b>v{v.version}</b>
@@ -945,8 +940,10 @@ function GradeDetail({ id, year, fr, d, go, admin, approver, canEdit, onBack, on
             <span className="sub">Ban hành {fmtDay(v.approved_at)}{v.approved_by_name ? ' · ' + v.approved_by_name : ''}</span>
             <button type="button" className="linkbtn" onClick={() => setSub({ k: 'view', v: v.version })}>Xem</button>
             {verList.length > 1 && <button type="button" className="linkbtn" onClick={() => setSub({ k: 'cmp', a: v.version, b: verList[0].v === v.version ? (verList[1]?.v ?? v.version) : verList[0].v })}>So sánh</button>}</div>)}
+          {!log.length ? (vers.length || drafting ? null : <p className="sub">Chưa có.</p>) : <div className="pp-log">{log.map(l => <div key={l.id}>
+            <span className={'pp-pill ' + LOG_NAME[l.action][1]} style={{ marginLeft: 0 }}>{LOG_NAME[l.action][0]}</span> {l.by_name || '—'}{l.by_kdi ? ' (KDI)' : ''} · {fmtAt(l.at)}
+            {l.note && <div className="sub">{l.note}</div>}</div>)}</div>}
         </section>}
-        </div>
       </aside>
     </div>
     {rej && <RejectForm plan={plan} busy={busy} onCancel={() => setRej(false)} onOk={note => act('ppct_org_review', { p_plan: plan.id, p_ok: false, p_note: note }, 'Đã trả lại để sửa.')} />}

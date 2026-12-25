@@ -122,8 +122,8 @@ export function TeacherReady({ g, org, year, kdi, go }: { g: GradeReady; org: st
     {g.empty.map(e => <div key={e.track} className="pp-trr"><b>Chưa phân công</b><span className="pp-pill warn">{e.classes.length} lớp</span>
       <span className="sub">{trackName(e.track)}: {e.classes.map(c => c.name).join(', ')}</span>
       {!kdi && go && <button type="button" className="linkbtn" onClick={() => go('Phân công giảng dạy')}>Phân công ›</button>}</div>)}
-    {act && can && kdi && lack.length > 0 && <button type="button" onClick={() => { askReadyOpen({ orgs: [org], year, plan: true }); go?.('Đáp ứng chương trình') }}>Lập đợt đào tạo cho {lack.length} giáo viên</button>}
-    {act && can && !kdi && noPlan && <button type="button" disabled={busy} onClick={ask}>Đề nghị KDI mở đợt</button>}
+    {act && can && kdi && lack.length > 0 && <button type="button" className="linkbtn pp-trlink" onClick={() => { askReadyOpen({ orgs: [org], year, plan: true }); go?.('Đáp ứng chương trình') }}>Lập đợt đào tạo cho {lack.length} giáo viên ›</button>}
+    {act && can && !kdi && noPlan && <button type="button" className="linkbtn pp-trlink" disabled={busy} onClick={ask}>Đề nghị KDI mở đợt ›</button>}
     {msg && <p className={msg[1] ? 'warnline' : 'sub'} role="status">{msg[0]}</p>}
   </div>
 }

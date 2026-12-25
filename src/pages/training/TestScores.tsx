@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { downloadXlsx, norm, readRows } from '../../lib/sheet'
+import { GradeOne, type EssayQueue } from '../elearning/essay'
 
 type TUnit = { id: string; ord: number; subject: string; title: string; kind: 'bank' | 'link'; pass: number; url: string | null }
 type Cell = { score: number | null; manual: boolean; opened: string | null; attempts: number }
@@ -27,6 +28,22 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
+  // 274: câu tự luận chờ chấm — ô "Chờ chấm ›" mở bài làm, chấm ngay tại chỗ; cột Đề cuối khoá khi đợt có đề cuối khoá
+  const [eq, setEq] = useState<EssayQueue | null>(null), [grading, setGrading] = useState<string | null>(null)
+  const [finals, setFinals] = useState<{ teacher_id: string; program_id: string; best: number | null; attempts: number }[]>([])
+  const [progs, setProgs] = useState<{ id: string; title: string }[]>([])
+  function loadEssay() {
+    supabase.rpc('training_essay_queue', { p_plan: planId }).then(({ data, error }) => setEq(error ? null : (data as EssayQueue)))   // chỉ người chấm được (KDI, đơn vị lập đợt)
+    supabase.rpc('training_plan_final_scores', { p_plan: planId }).then(({ data }) => {
+      const f = (data ?? []) as typeof finals; setFinals(f)
+      const ids = [...new Set(f.map(x => x.program_id))]
+      if (ids.length) supabase.from('training_programs').select('id, title').in('id', ids).then(({ data: g }) => setProgs((g ?? []) as typeof progs)); else setProgs([])
+    })
+  }
+  useEffect(loadEssay, [planId])
+  const waitOf = (t: string, u: string | null, g?: string) => eq?.attempts.find(a => a.essay_status === 'pending' && a.teacher_id === t && (g ? a.program_id === g : a.unit_id === u))
+  const nWait = eq?.attempts.filter(a => a.essay_status === 'pending').length ?? 0
+  const waitBtn = (t: string, u: string | null, g?: string) => { const a = waitOf(t, u, g); return a && <button type="button" className="tlwait" onClick={() => setGrading(a.id)}>Chờ chấm ›</button> }
   function load() {
     supabase.rpc('training_plan_test_scores', { p_plan: planId }).then(({ data, error }) => {
       if (error) { setMsg([/schema cache|does not exist/i.test(error.message) ? 'Hãy chạy migration 105 trên Supabase.' : error.message, true]); setD({ units: [], rows: [] }) }
@@ -100,6 +117,10 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
       + (bad.length ? ` Bỏ qua ${bad.length} điểm không hợp lệ: ${bad.slice(0, 3).join('; ')}.` : ''), miss.length + bad.length > 0])
   }
 
+  const back = () => { setGrading(null); load(); loadEssay(); onSaved() }
+  if (grading && eq) return <GradeOne data={eq} id={grading} onBack={back}
+    onSaved={next => { if (!next) return back()   // chấm hết bài chờ chấm: về bảng, điểm mới hiện ngay
+      supabase.rpc('training_essay_queue', { p_plan: planId }).then(({ data }) => { setEq(data as EssayQueue); setGrading(next) }) }} />
   if (!d) return <p className="sub">Đang tải…</p>
   if (!units.length) return <p className="sub">Đợt chưa có bài kiểm tra. Bật "Có bài kiểm tra" cho nội dung ở Chương trình đào tạo, chọn làm trong hệ thống hoặc làm qua link.</p>
   return <div style={{ display: 'grid', gap: 10 }}>
@@ -111,9 +132,11 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
         {dirty.length > 0 && <button type="button" onClick={() => { setEdit({}); setMsg(null) }}>Huỷ thay đổi</button>}</>}
     </div>
     {msg && <p className={msg[1] ? 'warnline' : 'sub'} role="status"><b>{msg[0]}</b></p>}
+    {nWait > 0 && <p className="tlwaitband"><b>{nWait} bài có câu tự luận chờ chấm</b> · bấm ô <span className="tlwait">Chờ chấm ›</span> để chấm ngay trên bài làm</p>}
     <div className="wrap"><table className="libtable trtesttable">
       <thead><tr><th>Nhà giáo</th>{units.map(u => <th key={u.id} title={u.subject}>{label(u)}<br />
-        <small className="sub">{u.kind === 'link' ? <>qua link{u.url && <> · <a href={u.url} target="_blank" rel="noreferrer">mở ↗</a></>}</> : 'trong hệ thống'} · đạt ≥ {num(u.pass)}</small></th>)}</tr></thead>
+        <small className="sub">{u.kind === 'link' ? <>qua link{u.url && <> · <a href={u.url} target="_blank" rel="noreferrer">mở ↗</a></>}</> : 'trong hệ thống'} · đạt ≥ {num(u.pass)}</small></th>)}
+        {progs.map(g => <th key={g.id}>Đề cuối khoá<br /><small className="sub">{g.title}</small></th>)}</tr></thead>
       <tbody>{rows.map(r => <tr key={r.teacher_id}>
         <td><b>{r.teacher_name}</b><br /><small className="sub">{[r.org_name, r.email].filter(Boolean).join(' · ') || '—'}</small></td>
         {units.map(u => { const c = r.scores[u.id], v = val(r, u), p = parseScore(v)
@@ -122,10 +145,13 @@ export function TestScores({ planId, planCode, can, only, onSaved }: { planId: s
             {can ? <input className={'trscore' + (p === undefined ? ' bad' : '')} inputMode="decimal" placeholder="0–10" value={v} aria-label={`Điểm ${u.title} của ${r.teacher_name}`}
               onChange={e => setEdit(x => ({ ...x, [key(r.teacher_id, u.id)]: e.target.value }))} /> : <b>{num(c?.score) || '—'}</b>}
             {p != null && p !== undefined && <span className={p >= u.pass ? 'tlok' : 'warnline'}> {p >= u.pass ? '✓' : '✗'}</span>}
-            <br /><small className="sub">{c?.manual ? 'nhập tay' : c?.attempts ? `tự làm ${c.attempts} lượt` : u.kind === 'link' ? (c?.opened ? 'đã mở bài' : 'chưa mở bài') : 'chưa làm'}</small>
+            <br /><small className="sub">{c?.manual ? 'nhập tay' : c?.attempts ? `tự làm ${c.attempts} lượt` : u.kind === 'link' ? (c?.opened ? 'đã mở bài' : 'chưa mở bài') : waitOf(r.teacher_id, u.id) ? 'đã nộp' : 'chưa làm'}</small>
+            {waitBtn(r.teacher_id, u.id)}
           </td> })}
+        {progs.map(g => { const f = finals.find(x => x.teacher_id === r.teacher_id && x.program_id === g.id)
+          return <td key={g.id}><b>{num(f?.best) || '—'}</b>{f && <><br /><small className="sub">tự làm {f.attempts} lượt</small></>}{waitBtn(r.teacher_id, null, g.id)}</td> })}
       </tr>)}
-        {!rows.length && <tr><td colSpan={units.length + 1}><small className="sub">Không có nhà giáo nào khớp.</small></td></tr>}</tbody>
+        {!rows.length && <tr><td colSpan={units.length + progs.length + 1}><small className="sub">Không có nhà giáo nào khớp.</small></td></tr>}</tbody>
     </table></div>
     <small className="sub">Thang 10, nhận cả dạng "8/10" của Google Forms. Ô để trống rồi lưu thì bỏ điểm nhập tay (bài làm trong hệ thống quay về điểm cao nhất nhà giáo tự làm).
       Nhập từ file: khớp nhà giáo theo cột Email (hoặc Nhà giáo), cột điểm đặt tên trùng tên bài kiểm tra.</small>

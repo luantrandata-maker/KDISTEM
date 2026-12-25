@@ -143,3 +143,30 @@ export function GradeEssays({ exam, plan, onChange }: { exam?: string; plan?: st
     </section> : <div />}
   </div>
 }
+
+export type EssayQueue = { questions: QueueQ[]; attempts: (QueueA & { kind?: 'test' | 'final'; teacher_id?: string; unit_id?: string | null; program_id?: string | null; org?: string | null })[] }
+/** Chấm một bài làm ngay tại chỗ (Đánh giá và kết quả › Điểm bài kiểm tra, 274): ← về bảng, Bài trước / Bài sau giữa các bài chờ chấm */
+export function GradeOne({ data, id, onBack, onSaved }: { data: EssayQueue; id: string; onBack: () => void; onSaved: (next: string | null) => void }) {
+  const a = data.attempts.find(x => x.id === id)
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onBack() }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onBack])
+  if (!a) return <p className="sub">Không tìm thấy bài làm. <button type="button" onClick={onBack}>Quay lại</button></p>
+  const wait = data.attempts.filter(x => x.essay_status === 'pending' || x.id === id), k = wait.findIndex(x => x.id === id)
+  const qs = data.questions.filter(q => q.id in (a.answers ?? {})), done = qs.filter(q => a.essay_grades[q.id]).length
+  return <div className="egone">
+    <div className="egonehead">
+      <button type="button" className="pdicon" title="Quay lại bảng điểm (Esc)" aria-label="Quay lại bảng điểm" onClick={onBack}><Icon n="chevLeft" size={16} /></button>
+      <div><b>{a.student} · {a.class}</b>
+        <small className="sub">{[a.org, `nộp ${new Date(a.submitted_at).toLocaleString('vi-VN', { timeStyle: 'short', dateStyle: 'short' })}`, a.total ? `Trắc nghiệm đúng ${a.correct}/${a.total} câu` : '', `Tự luận ${done}/${qs.length} câu đã chấm`].filter(Boolean).join(' · ')}</small></div>
+      <span className="sp" />
+      <span className={'pill ' + (a.essay_status === 'graded' ? 'active' : 'warn')}>{a.essay_status === 'graded' ? `${pts(a.score)}/10 điểm` : 'Chờ chấm'}</span>
+      <button type="button" disabled={k <= 0} onClick={() => onSaved(wait[k - 1].id)}>‹ Bài trước</button>
+      <button type="button" disabled={k < 0 || k >= wait.length - 1} onClick={() => onSaved(wait[k + 1].id)}>Bài sau ›</button>
+    </div>
+    {qs.map((q, n) => <div key={q.id} className="egq egbox">
+      <div><small className="sub">Câu tự luận {qs.length > 1 ? n + 1 : ''} · {pts(q.points)} điểm</small><p className="stem">{q.stem}</p><EssayAnswerView a={a.answers[q.id]} /></div>
+      <EssayGrader rpc="training_essay_grade" attempt={a.id} q={q} grade={a.essay_grades[q.id]} rubric={q.rubric} model={q.explain}
+        next={wait.length > 1 && qs.filter(x => !a.essay_grades[x.id] && x.id !== q.id).length === 0}
+        onSaved={r => onSaved(r.left === 0 ? (wait.find(x => x.id !== a.id && x.essay_status === 'pending')?.id ?? null) : a.id)} />
+    </div>)}
+  </div>
+}

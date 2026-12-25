@@ -251,12 +251,12 @@ export function QuestionForm({ form, setForm, onSubmit, canShare, subjects = [],
         onChange={(id, _tr, g) => set({ program_topic_id: id, ...(g && !form.grades.length ? { grades: [g] } : {}) })} /></label>}
       {side === 'teacher' && <label className="field"><span>Nội dung đào tạo</span><input value={form.topic} maxLength={200} onChange={e => set({ topic: e.target.value })} placeholder="Tên nội dung / mô-đun" /></label>}
       <label className="field"><span>Mức độ</span><select value={form.level} onChange={e => set({ level: e.target.value as Level })}>{Object.entries(LEVEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label className="field"><span>Loại câu</span><select value={form.kind} onChange={e => set({ kind: e.target.value as QKind, answer: [0] })}>{Object.entries(QKIND).filter(([k]) => k !== 'essay' || side !== 'teacher' || form.kind === 'essay').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="field"><span>Loại câu</span><select value={form.kind} onChange={e => set({ kind: e.target.value as QKind, answer: [0] })}>{Object.entries(QKIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label className="field"><span>Trạng thái</span><select value={form.status} onChange={e => set({ status: e.target.value as Form['status'] })}><option value="ready">Sẵn sàng</option><option value="draft">Nháp</option><option value="retired">Ngừng dùng</option></select></label>
       <label className="field wide"><span>Câu hỏi *</span><textarea required rows={3} value={form.stem} onChange={e => set({ stem: e.target.value })} /></label>
       <AttachEdit value={form.attachments ?? []} org={form.org || org} onChange={v => set({ attachments: v })} />
       {form.kind === 'essay' ? <div className="wide essaybox">
-        <b>Câu tự luận · giáo viên chấm</b>
+        <b>Câu tự luận · {side === 'teacher' ? 'đơn vị tổ chức' : 'giáo viên'} chấm</b>
         <div className="formgrid g3">
           <label className="field"><span>Điểm tối đa</span><input type="number" min={0.5} max={10} step={0.5} value={form.points ?? 1} onChange={e => set({ points: Number(e.target.value) })} /></label>
           <label className="field"><span>Học sinh trả lời bằng</span><select value={form.essay_mode ?? 'both'} onChange={e => set({ essay_mode: e.target.value as Form['essay_mode'] })}>
@@ -264,7 +264,7 @@ export function QuestionForm({ form, setForm, onSubmit, canShare, subjects = [],
           <label className="field"><span>Số chữ tối đa</span><input type="number" min={10} max={5000} value={form.max_words ?? ''} placeholder="Không giới hạn" onChange={e => set({ max_words: e.target.value ? Number(e.target.value) : null })} /></label>
           <label className="field wide"><span>Hướng dẫn chấm (chỉ giáo viên thấy)</span><textarea rows={3} value={form.rubric ?? ''} maxLength={4000} onChange={e => set({ rubric: e.target.value })} placeholder="Ý chính và điểm của từng ý" /></label>
         </div>
-        <small className="sub">Câu tự luận chỉ vào đề chọn câu cố định; đề bốc ngẫu nhiên / theo ma trận bỏ qua câu tự luận.</small>
+        <small className="sub">Câu tự luận chỉ vào đề chọn câu cố định (đề bốc ngẫu nhiên / theo ma trận, đề luyện đào tạo bỏ qua câu tự luận).</small>
       </div> : <div className="field wide"><span>Lựa chọn — đánh dấu {form.kind === 'multi' ? 'các' : ''} đáp án đúng</span>
         <div className="optedit">{opts.map((o, i) => <label key={i}>
           <input type={form.kind === 'multi' ? 'checkbox' : 'radio'} name="ans" checked={form.answer.includes(i)} onChange={() => toggle(i)} aria-label={'Đáp án ' + letter(i)} />

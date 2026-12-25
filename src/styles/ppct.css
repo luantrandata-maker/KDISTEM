@@ -752,3 +752,7 @@ main.main .pp button.pp-ckmore:hover{background:#eef2f7;color:var(--text)}
 .pp-body.pp-body-full>.pp-side.pp-side3>.pp-hist h4{margin:0 0 6px}
 .pp-body.pp-body-full>.pp-side.pp-side3>.pp-hist .pp-log{display:block}
 .pp-body.pp-body-full>.pp-side.pp-side3>.pp-hist .pp-log>div{padding:4px 0;border-top:1px solid #f1f5f9}
+/* 25/12: Lịch năm học (YearStrip): hàng Học kỳ + hàng Tuần dính khi cuộn, ngay dưới đầu trang chi tiết (--ys-top do YearStrip đo) */
+.pp .pp-ys-r.pp-ys-fix{position:sticky;z-index:6;background:#fff}
+.pp .pp-ys-r.pp-ys-fix.hk{top:var(--ys-top,46px);padding:4px 0}
+.pp .pp-ys-r.pp-ys-fix.wk{top:calc(var(--ys-top,46px) + 34px);box-shadow:0 1px 0 var(--line)}

@@ -6192,3 +6192,46 @@ main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1
 .actstage .mil-end{font-size:calc(22px * var(--fz,1));padding:14px 20px}
 .actstage .mil-ladder{font-size:calc(19px * var(--fz,1));gap:6px}.actstage .mil-ladder li{padding:8px 12px}
 .actstage .mil-ladder li.safe small{font-size:calc(13px * var(--fz,1))}
+
+/* ===== Câu tự luận (272, chốt 24/12) ===== */
+.essayin { display: grid; gap: 6px; margin-top: 8px; }
+.essayin textarea { width: 100%; min-height: calc(160px * var(--fz,1)); font: inherit; font-size: calc(14px * var(--fz,1)); padding: 10px 12px; border: 1px solid var(--line, #d6dce6); border-radius: 8px; resize: vertical; }
+.essayin > small { color: var(--muted); text-align: right; font-size: calc(12px * var(--fz,1)); }
+.essayin > small.bad { color: var(--bad, #c62828); font-weight: 600; }
+.essayfiles { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.essayfiles > small { color: var(--muted); font-size: calc(12px * var(--fz,1)); }
+.essayfiles .chip, .essayimgs .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line, #d6dce6); border-radius: 999px; background: #fff; font-size: calc(12.5px * var(--fz,1)); }
+.essayfiles .chip button { border: 0; background: none; padding: 0 2px; color: var(--muted); cursor: pointer; height: auto; }
+.essayans { display: grid; gap: 8px; }
+.essaytext { white-space: pre-wrap; margin: 0; padding: 10px 12px; background: var(--soft, #f5f7fb); border-radius: 8px; line-height: 1.55; }
+.essayimgs { display: flex; flex-wrap: wrap; gap: 8px; }
+.essayimgs img { max-width: 260px; max-height: 200px; border-radius: 6px; border: 1px solid var(--line, #d6dce6); display: block; }
+.elx-nums button { position: relative; }
+.elx-nums button i.tl { position: absolute; right: 1px; bottom: 0; font-style: normal; font-size: calc(8px * var(--fz,1)); font-weight: 700; color: var(--primary); }
+.bigscore.pending { font-size: calc(16px * var(--fz,1)); color: #b26a00; }
+.paper li.qessay .pill { background: #fff4dc; color: #8a5a00; }
+.essaybox { border: 1px solid var(--line, #d6dce6); border-radius: 8px; padding: 12px; background: var(--soft, #f5f7fb); display: grid; gap: 8px; }
+.essaytry { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line, #d6dce6); border-radius: 8px; margin-top: 6px; }
+/* Chấm tự luận: danh sách học sinh · bài làm + chấm */
+.egwrap { display: grid; grid-template-columns: 280px 1fr; gap: 12px; align-items: start; }
+.eglist { padding: 0 !important; display: grid; max-height: calc(100vh - 160px); overflow: auto; }
+.eglist .egbar { display: grid; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line, #e3e8ef); position: sticky; top: 0; background: #fff; }
+.eglist > button { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; border: 0; border-bottom: 1px solid var(--line, #eef1f5); border-radius: 0; background: #fff; padding: 8px 12px; height: auto; }
+.eglist > button span:first-child { display: grid; min-width: 0; }
+.eglist > button small { color: var(--muted); font-size: calc(12px * var(--fz,1)); }
+.eglist > button.on { background: #e8eef8; box-shadow: inset 3px 0 0 var(--primary); }
+.eglist > p { padding: 12px; }
+.egwork { display: grid; gap: 12px; }
+.eghead { display: flex; gap: 12px; align-items: baseline; }
+.eghead small { color: var(--muted); }
+.egq { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
+.egq .stem { margin: 4px 0 8px; font-weight: 600; }
+.essaygrade { display: grid; gap: 8px; border-left: 1px solid var(--line, #e3e8ef); padding-left: 16px; }
+.egrub { background: var(--soft, #f5f7fb); border-radius: 8px; padding: 8px 10px; font-size: calc(13px * var(--fz,1)); }
+.egrub p { margin: 4px 0 0; white-space: pre-wrap; }
+.egrub summary { cursor: pointer; font-weight: 600; }
+.egpts { display: flex; flex-wrap: wrap; gap: 6px; }
+.egpts button { min-width: 40px; height: calc(32px * var(--fz,1)); padding: 0 8px; }
+.egpts button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+@media (max-width: 800px) { .egwrap, .egq { grid-template-columns: 1fr; } .essaygrade { border-left: 0; padding-left: 0; } }
+.elx-nums button.ans i.tl, .elx-nums button.cur i.tl { color: #fff; }

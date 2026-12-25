@@ -1,4 +1,5 @@
 import { ViewToggle, useViewMode } from '../../components/ViewToggle'
+import { GradeEssays } from './essay'
 import { HeadAction, HeadTabs, SubActSlot } from '../../components/PageFrame'
 import { TryButton, type TrySpec } from '../../components/ExamTryout'
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
@@ -256,6 +257,11 @@ function Exams({ orgId, subject }: { orgId: string | null; subject?: string }) {
   const openE = rows.find(x => x.id === open)
   const rvE = useElReview('exam', openE?.id ?? null, `${openE?.status}|${openE?.review}|${openE?.review_step}`, load)
   const canNew = useElCreate(orgId)
+  // 272: Chấm tự luận — số bài chờ chấm của đề đang mở, màn chấm riêng
+  const [grading, setGrading] = useState(false), [essayWait, setEssayWait] = useState(0)
+  useEffect(() => setGrading(false), [open])
+  useEffect(() => { setEssayWait(0)
+    if (open) supabase.from('exam_attempts').select('id', { count: 'exact', head: true }).eq('exam_id', open).eq('essay_status', 'pending').then(({ count }) => setEssayWait(count ?? 0)) }, [open, grading])
   // Thêm / sửa đề: trang riêng
   if (form) return <ElView back={open ? 'Chi tiết đề luyện' : 'Danh sách đề luyện'} onBack={() => setForm(null)} title={form.id ? 'Sửa đề luyện' : 'Tạo đề luyện'} sub={form.id ? form.title : undefined}
     actions={<HeadSave onCancel={() => setForm(null)} form="examform" />}>
@@ -264,10 +270,11 @@ function Exams({ orgId, subject }: { orgId: string | null; subject?: string }) {
   const cur = rows.find(x => x.id === open)
   if (cur) { const can = editable(cur), n = verNo(rows, cur), dr = draftChild(rows, cur), nw = newerOf(rows, cur), child = cur.status === 'draft' && !!cur.replaces_id, locked = cur.review === 'pending'
     const back = () => { setOpen(null); setMsg(null) }
+    if (grading) return <ElView back="Chi tiết đề luyện" onBack={() => setGrading(false)} title="Chấm tự luận" sub={cur.title}><GradeEssays exam={cur.id} /></ElView>
     return <ElView back="Danh sách đề luyện" onBack={back} title={cur.title}
     sub={<>{[courseSubjects(cur).join(', '), gradesText(courseGrades(cur)), howText(cur), cur.duration_min ? `${cur.duration_min} phút` : null,
       `${dt(cur.opens_at)}${cur.closes_at ? ' → ' + dt(cur.closes_at) : ''}`].filter(Boolean).join(' · ')}</>}
-    actions={<><TryButton orgId={cur.org_id} spec={examSpec(cur)} title={cur.title} minutes={cur.duration_min} />
+    actions={<>{essayWait > 0 && <button type="button" className="primary" onClick={() => setGrading(true)}>Chấm tự luận ({essayWait})</button>}<TryButton orgId={cur.org_id} spec={examSpec(cur)} title={cur.title} minutes={cur.duration_min} />
       {can || rvE.info?.can_decide ? <VerSwitch n={n} status={cur.status} child={child} newer={nw ? verNo(rows, nw) : null} kind="exam" onError={m => setMsg([m, true])}
         run={st => setStatus(cur, st as Exam['status'])} rv={rvE.steps(cur.status === 'draft')} /> : <VerPill n={n} status={cur.status} />}
       <ActionBar items={[can && !nw && !locked && { key: 'edit', label: cur.status === 'draft' ? 'Sửa' : dr ? `Sửa (mở bản đang soạn v${n + 1})` : 'Sửa', icon: 'pencil', onClick: () => cur.status === 'draft' ? editForm(cur) : startEdit(cur) },
@@ -375,7 +382,7 @@ function ExamResults({ exam, roster }: { exam: Exam; roster: boolean }) {
           <button onClick={() => downloadXlsx('ket-qua-' + exam.title.slice(0, 40), [{ key: 'a', label: 'Mã HS' }, { key: 'b', label: 'Họ tên', width: 26 }, { key: 'c', label: 'Lớp' }, { key: 'd', label: 'Điểm' }, { key: 'e', label: 'Đúng' }, { key: 'f', label: 'Nộp lúc', width: 18 }],
             best.map(r => [r.students?.student_code, r.students?.full_name, r.students?.classes?.name, r.score, `${r.correct}/${r.total}`, dt(r.submitted_at)]))} disabled={!best.length}>Xuất Excel</button></div>
           <div className="wrap"><table className="systable"><thead><tr><th>Học sinh</th><th>Lớp</th><th className="num">Điểm</th><th>Nộp lúc</th></tr></thead><tbody>
-            {best.slice(0, 200).map(r => <tr key={r.id}><td>{r.students?.full_name ?? <small>Học sinh trường khác</small>}</td><td>{r.students?.classes?.name}</td><td className="num"><b>{r.score}</b> <small>({r.correct}/{r.total})</small></td><td><small>{dt(r.submitted_at)}{r.late ? ' · quá giờ' : ''}</small></td></tr>)}
+            {best.slice(0, 200).map(r => <tr key={r.id}><td>{r.students?.full_name ?? <small>Học sinh trường khác</small>}</td><td>{r.students?.classes?.name}</td><td className="num"><b>{r.score ?? 'Chờ chấm'}</b> <small>({r.correct}/{r.total})</small></td><td><small>{dt(r.submitted_at)}{r.late ? ' · quá giờ' : ''}</small></td></tr>)}
             {!best.length && <tr><td colSpan={4}>Chưa có học sinh nộp bài.</td></tr>}
           </tbody></table></div></section>}
         <section className="panel"><h3>Tỉ lệ đúng từng câu</h3><p className="sub">Câu dưới 30% đúng: xem lại đáp án hoặc dạy lại; trên 95%: có thể quá dễ.</p>

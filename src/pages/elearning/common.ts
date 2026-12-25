@@ -5,7 +5,7 @@ import type { QuizItem } from '../ai'
 
 // E-learning & luyện thi (migration 053) — kiểu dữ liệu và hàm dùng chung
 export type Level = 'nhan_biet' | 'thong_hieu' | 'van_dung' | 'van_dung_cao'
-export type QKind = 'single' | 'multi' | 'truefalse'
+export type QKind = 'single' | 'multi' | 'truefalse' | 'essay'
 /** 263 (chốt 24/12): đối tượng câu hỏi. E-learning dùng student / both, Học liệu đào tạo dùng teacher / both */
 export type QAud = 'student' | 'teacher' | 'both'
 export const QAUD: Record<QAud, string> = { student: 'Học sinh', teacher: 'Nhà giáo', both: 'Cả hai' }
@@ -21,7 +21,8 @@ export const useQAud = () => useContext(QAudCtx)
 export const audFits = (a: QAud | undefined, side: 'student' | 'teacher') => (a ?? 'student') === side || a === 'both'
 export type Question = { audience?: QAud; id: string; org_id: string; created_by: string | null; subject: string; grade: number | null; grades?: number[]; topic: string | null; level: Level; kind: QKind
   stem: string; options: string[]; answer: number[]; explain: string | null; source: string; shared: boolean; status: 'draft' | 'ready' | 'retired'; created_at: string; attachments?: QAtt[]
-  program_topic_id?: string | null }
+  program_topic_id?: string | null
+  /** 272: câu tự luận */ points?: number; essay_mode?: keyof typeof ESSAY_MODE; max_words?: number | null; rubric?: string }
 export type Exam = { id: string; org_id: string; created_by: string | null; title: string; description: string | null; subject: string | null; grade: number | null; subjects?: string[]; grades?: number[]
   mode: 'fixed' | 'random'; question_ids: string[]; criteria: { count?: number; topics?: string[]; levels?: Partial<Record<Level, number>>; matrix?: { topic: string; level: string; count: number }[] }
   shuffle?: boolean
@@ -64,7 +65,9 @@ export type Material = { title: string; summary: string | null; type: string | n
 export type Attempt = { id: string; exam_id: string; student_id: string; org_id: string; started_at: string; submitted_at: string | null; status: string; correct: number | null; total: number | null; score: number | null; late: boolean }
 
 export const LEVEL: Record<Level, string> = { nhan_biet: 'Nhận biết', thong_hieu: 'Thông hiểu', van_dung: 'Vận dụng', van_dung_cao: 'Vận dụng cao' }
-export const QKIND: Record<QKind, string> = { single: 'Một đáp án', multi: 'Nhiều đáp án', truefalse: 'Đúng / sai' }
+export const QKIND: Record<QKind, string> = { single: 'Một đáp án', multi: 'Nhiều đáp án', truefalse: 'Đúng / sai', essay: 'Tự luận' }
+/** 272: cách học sinh trả lời câu tự luận */
+export const ESSAY_MODE = { both: 'Gõ chữ và / hoặc tải ảnh, PDF', text: 'Chỉ gõ chữ', file: 'Chỉ tải ảnh, PDF' } as const
 export const SHOW: Record<Exam['show_answers'], string> = { after_submit: 'Ngay sau khi nộp', after_close: 'Sau khi đóng đề', never: 'Không hiện' }
 // Trạng thái theo chuẩn phân hệ 1 (chốt 15/12): Nháp → Ban hành → Đã ban hành ⇄ Ngừng dùng (đề: closed, khoá: archived)
 export const ESTATUS: Record<string, [string, string]> = { draft: ['Nháp', ''], published: ['Đã ban hành', 'active'], closed: ['Ngừng dùng', 'inactive'], archived: ['Ngừng dùng', 'inactive'] }

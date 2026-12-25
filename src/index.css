@@ -6235,3 +6235,13 @@ main.main[data-ui="std"] .ttprotools>.ttleft>.msel{width:calc(200px * var(--fz,1
 .egpts button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
 @media (max-width: 800px) { .egwrap, .egq { grid-template-columns: 1fr; } .essaygrade { border-left: 0; padding-left: 0; } }
 .elx-nums button.ans i.tl, .elx-nums button.cur i.tl { color: #fff; }
+/* 274: chấm tự luận trong Điểm bài kiểm tra */
+.tlwait, .main button.tlwait, .main[data-ui="std"] button.tlwait { display: inline-block; margin-top: 2px; border: 0; background: #fff4dc; color: #9a5b00; font-weight: 600; border-radius: 999px; padding: 1px 8px; height: auto; min-height: 0; line-height: 1.6; box-shadow: none; font-size: calc(12px * var(--fz,1)); cursor: pointer; margin-left: 4px; }
+p.tlwaitband { margin: 0; padding: 6px 10px; background: #fff8e8; border: 1px solid #f2dfb3; border-radius: 8px; font-size: calc(13px * var(--fz,1)); }
+p.tlwaitband b { color: #9a5b00; }
+.egone { display: grid; gap: 12px; }
+.egonehead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.egonehead > div { display: grid; }
+.egonehead > div b { font-size: calc(16px * var(--fz,1)); }
+.egonehead .sp { flex: 1; }
+.egbox { border: 1px solid var(--line, #e3e8ef); border-radius: 10px; padding: 16px; }

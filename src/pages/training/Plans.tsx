@@ -3,7 +3,6 @@
 // Sau ban hành: gán trường → trường chọn nhà giáo, Chốt danh sách là ghi danh (242, chốt 21/12: chỉ KDI mở đợt, không còn bước duyệt; KDI vẫn trả lại được).
 // TrainingPlansPage: KDI và Sở / Phòng (kế hoạch của đơn vị mình). SchoolTrainingAssigned: trường (kế hoạch được giao).
 import { takePlanOpen } from './openTarget'
-import { GradeEssays } from '../elearning/essay'
 import { useOrgFilter } from '../../components/OrgFilters'
 import { HeadAction } from '../../components/PageFrame'
 import { DetailHead } from '../../components/DetailHead'
@@ -294,7 +293,7 @@ function PlanCreate({ orgId, node, onClose, onSaved }: { orgId: string; node: Cl
 }
 
 // ===== Chi tiết kế hoạch (khuôn Phân phối): xem (lịch đào tạo, trường & nhà giáo, đề, kết quả) · soạn (1 Chương trình → 2 Xếp lịch → 3 Lịch đào tạo → 4 Gán trường) =====
-type Tab = 'sched' | 'exams' | 'reg' | 'results' | 'crit' | 'essay'
+type Tab = 'sched' | 'exams' | 'reg' | 'results' | 'crit'
 export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolean; onBack: () => void; onMsg: (m: [string, boolean]) => void }) {
   const [p, setP] = useState<TPlan | null>(null)
   const [items, setItems] = useState<Item[]>([])
@@ -308,11 +307,6 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
   const [adding, setAdding] = useState(false)
   const [editSt, setEditing] = useState<boolean | null>(null)
   const [tab, setTab] = useState<Tab>('sched')
-  // 273: Chấm tự luận — tab chỉ hiện khi đợt có bài làm có câu tự luận
-  const [essay, setEssay] = useState<{ all: number; wait: number }>({ all: 0, wait: 0 })
-  const loadEssay = () => { if (can) supabase.rpc('training_essay_queue', { p_plan: id }).then(({ data }) => {
-    const a = ((data as { attempts?: { essay_status: string }[] } | null)?.attempts ?? []); setEssay({ all: a.length, wait: a.filter(x => x.essay_status === 'pending').length }) }) }
-  useEffect(loadEssay, [id, can])
   const [busy, setBusy] = useState(false)
   const progs = usePrograms()
   const { cls } = useFinalNodes()
@@ -518,7 +512,7 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
           setMsg([`Đã đổi ${names.get(o.org_id) ?? 'trường'} sang ghi theo ${m === 'count' ? 'số lượng' : 'danh sách'}.`, false]); await load() }}
         onHeadcount={(o, n) => run(supabase.rpc('training_plan_org_update', { p_plan: p.id, p_org: o.org_id, p_headcount: n }), `Đã ghi ${n} giáo viên cho ${names.get(o.org_id) ?? 'trường'}.`)} />
     </div>
-  const tabs: [Tab, string][] = [['sched', 'Lịch đào tạo'], ['exams', 'Đề kiểm tra'], ['reg', `Giáo viên tham gia${orgs.length ? ` (${orgs.length} trường)` : ''}`], ['results', 'Đánh giá và kết quả'], ['crit', 'Theo tiêu chí'], ...(essay.all ? [['essay', `Chấm tự luận${essay.wait ? ` (${essay.wait})` : ''}`] as [Tab, string]] : [])]
+  const tabs: [Tab, string][] = [['sched', 'Lịch đào tạo'], ['exams', 'Đề kiểm tra'], ['reg', `Giáo viên tham gia${orgs.length ? ` (${orgs.length} trường)` : ''}`], ['results', 'Đánh giá và kết quả'], ['crit', 'Theo tiêu chí']]
   const tabBar = <div className="segmented pdtabs tpdtabs" role="tablist">{tabs.map(([k, l]) =>
     <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
 
@@ -530,7 +524,6 @@ export function PlanDetail({ id, can, onBack, onMsg }: { id: string; can: boolea
       : <section className="distsec2 tpsessview">
         <h3 className="tptabh">{tabBar}{tab === 'reg' && can && p.pub_status === 'published' && !p.closed_at && <><span className="sp" /><button type="button" className="primary ttadd" onClick={() => setAdding(true)}>+ Thêm giáo viên</button></>}</h3>
         {tab === 'reg' && schools}
-        {tab === 'essay' && <GradeEssays plan={p.id} onChange={loadEssay} />}
         {tab === 'exams' && <PlanExams planId={p.id} planOrg={p.org_id} items={items} can={can && !p.closed_at && p.pub_status !== 'archived'} />}
         {tab === 'crit' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa ban hành đợt.</p> : <PlanCriteria planId={p.id} enr={enr} names={names} />)}
         {tab === 'results' && (p.pub_status === 'draft' ? <p className="sub" style={{ margin: 0 }}>Chưa ban hành đợt.</p>

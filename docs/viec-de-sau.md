@@ -119,7 +119,7 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - [x] (17/12, 232) Bài giảng tương tác KDI gắn chủ đề (`library_items`, 191) hiện ở màn Chủ đề của học sinh.
 - [x] (22/12, 247) Phân phối: lưu nháp được khi còn chủ đề vượt số tuần học; chặn khi Gửi duyệt / Ban hành (trigger `ppct_org_weeks_guard`).
 - [x] (17/12, 234) Giáo viên giao Bài kiểm tra của chủ đề cho lớp: đề có sẵn làm trên máy, máy chấm; đề dạng tệp nộp ảnh / PDF.
-- [ ] Ngân hàng câu hỏi có câu tự luận (hiện chỉ trắc nghiệm, đúng / sai) để đề làm trên máy có phần tự luận giáo viên chấm.
+- [x] Ngân hàng câu hỏi có câu tự luận để đề làm trên máy có phần tự luận giáo viên chấm (25/12: 272 E-learning, bài kiểm tra chủ đề; 273–274 bài kiểm tra, đề cuối khoá đào tạo, chấm ở Đánh giá và kết quả › Điểm bài kiểm tra).
 - [x] (16/12) Điện thoại (390px): mọi mục menu của 6 vai trò không còn tràn ngang cả trang; Lịch học của học sinh xem theo ngày.
 - [ ] Gói của trường, Tổng quan trường: màn 1024 còn tràn ngang.
 - [ ] Gói JS tải đầu khoảng 2 MB (630 kB nén), tách nhỏ để mở nhanh hơn.

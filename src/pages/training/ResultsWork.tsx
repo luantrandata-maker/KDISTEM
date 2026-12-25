@@ -78,6 +78,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
   const [busy, setBusy] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [essayWait, setEssayWait] = useState(0)   // 274: bài tự luận chờ chấm (chỉ người chấm thấy)
   const [print, setPrint] = useState<Payload[] | null>(null)
   // Lọc Tỉnh / Sở và trường: trường của từng nhà giáo ghi danh
   const [orgOf, setOrgOf] = useState<Map<string, string>>(new Map())
@@ -94,6 +95,8 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
       .then(({ data }) => setAtt((data as unknown as Att[]) ?? []))
     fetchAll(() => supabase.from('training_enrollments').select('teacher_id, teachers(org_id)').eq('plan_id', plan.id).order('teacher_id'))
       .then(({ data }) => setOrgOf(new Map(((data ?? []) as unknown as { teacher_id: string; teachers: { org_id: string } | null }[]).map(e => [e.teacher_id, e.teachers?.org_id ?? '']))))
+    supabase.rpc('training_essay_queue', { p_plan: plan.id }).then(({ data, error }) =>
+      setEssayWait(error ? 0 : ((data as { attempts?: { essay_status: string }[] })?.attempts ?? []).filter(a => a.essay_status === 'pending').length))
     setSel(new Set())
   }
   useEffect(load, [plan.id])
@@ -204,7 +207,7 @@ export function PlanResults({ plan, embedded }: { plan: RPlan; embedded?: boolea
   }
 
   const steps: [Tab, string, string][] = [
-    ['grade', 'Học & chấm điểm', `${cnt('none')} chưa học · ${cnt('doing')} đang học · ${all.filter(r => r.metrics.need_product && r.metrics.product_status && r.product_score == null).length} sản phẩm chờ chấm`],
+    ['grade', 'Học & chấm điểm', `${cnt('none')} chưa học · ${cnt('doing')} đang học · ${all.filter(r => r.metrics.need_product && r.metrics.product_status && r.product_score == null).length} sản phẩm chờ chấm${essayWait ? ` · ${essayWait} bài tự luận chờ chấm` : ''}`],
     ['decide', 'Kết luận', `${cnt('pass')} đạt · ${cnt('fail')} chưa đạt · ${cnt('pending')} chờ`],
     ['cert', 'Cấp chứng nhận', `${issued} đã cấp · ${certs.filter(c => c.status === 'pending').length} chờ duyệt`]]
   // Lọc Tỉnh / Sở, trường chỉ hiện khi nhà giáo đến từ 2 trường trở lên

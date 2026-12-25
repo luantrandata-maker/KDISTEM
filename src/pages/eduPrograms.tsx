@@ -70,7 +70,7 @@ type Cover = {
 export const PKIND: Record<Kind, string> = { subject: 'Môn học', stem: 'Chương trình STEM', school: 'Chương trình nhà trường' }
 export const PSTATUS: Record<Status, [string, string]> = {
   draft: ['Nháp', ''], pending: ['Nháp · chờ duyệt', 'warn'], approved: ['Nháp · đã duyệt', ''], rejected: ['Nháp · bị trả lại', 'bad'],
-  published: ['Đã phát hành', 'good'], superseded: ['Ngừng dùng · có bản mới', 'off'], archived: ['Ngừng dùng', 'off'],
+  published: ['Đã ban hành', 'good'], superseded: ['Ngừng dùng · có bản mới', 'off'], archived: ['Ngừng dùng', 'off'],
 }
 export const DEPLOY: Record<Deploy, [string, string]> = { year: ['Cả năm', 'tuần 1–35'], hk1: ['Học kỳ 1', 'tuần 1–18'], hk2: ['Học kỳ 2', 'tuần 19–35'] }
 type USubject = { unit_id: string; subject_id: string; is_main: boolean; seq: number }
@@ -237,7 +237,7 @@ export function EduPrograms({ orgId, mode = 'school' }: { orgId: string | null; 
           left={scopeTabs || undefined} tree={rows0.length ? gt.table : undefined}
           empty={mine
             ? <small className="sub">Chưa có chương trình nào.{canEdit && ' Bấm "Thêm chương trình", hoặc sao chép chương trình dùng chung.'}</small>
-            : <small className="sub">Chưa có chương trình nào do KDI hoặc cấp trên phát hành cho đơn vị.</small>} />
+            : <small className="sub">Chưa có chương trình nào do KDI hoặc cấp trên ban hành cho đơn vị.</small>} />
       )}
     </>
   )
@@ -524,7 +524,7 @@ function InfoTab({ p, isNew, editable, scopeEditable, reqEditable, mode, comps, 
       {secs.map(([id, t, ok], i) => <button key={id} type="button" className={ok ? 'ok' : ''} onClick={() => go(id)}><i>{ok ? '✓' : i + 1}</i>{t}</button>)}
     </nav>
     <div className="pfmain">
-      {!isNew && !editable && <p className="sub" style={{ margin: 0 }}>{p.status === 'draft' || p.status === 'rejected' ? 'Bạn chỉ xem được chương trình này.' : 'Chương trình đã gửi duyệt hoặc phát hành: nội dung không sửa được (bấm "Tạo phiên bản mới" ở đầu trang). Năng lực giáo viên, đơn vị, phạm vi và hiệu lực vẫn sửa được.'}</p>}
+      {!isNew && !editable && <p className="sub" style={{ margin: 0 }}>{p.status === 'draft' || p.status === 'rejected' ? 'Bạn chỉ xem được chương trình này.' : 'Chương trình đã gửi duyệt hoặc ban hành: nội dung không sửa được (bấm "Tạo phiên bản mới" ở đầu trang). Năng lực giáo viên, đơn vị, phạm vi và hiệu lực vẫn sửa được.'}</p>}
 
       <section id="pf-1" className="panel pfcard">
         <h4><i>1</i>Thông tin cơ bản</h4><p className="pfhint">Mục chọn đầu tiên là mục chính. Mỗi môn chủ đạo thành một nhóm bài học.</p>
@@ -593,13 +593,13 @@ function InfoTab({ p, isNew, editable, scopeEditable, reqEditable, mode, comps, 
 
       <section id="pf-4" className="panel pfcard">
         <h4><i>4</i>Đơn vị, phạm vi & hiệu lực {effNote && <span className={'pill ' + (effNote.startsWith('Hết') ? 'bad' : 'warn')}>{effNote}</span>}</h4>
-        <p className="pfhint">Vẫn sửa được sau khi phát hành.</p>
+        <p className="pfhint">Vẫn sửa được sau khi ban hành.</p>
         <div className="pgrid">
           <label className="field" style={S(showScope ? 5 : 6)}><span>Đơn vị xây dựng <small className="sub">(nơi biên soạn nội dung)</small></span>
             <input list="edu-builders" maxLength={200} disabled={!scopeEdit} value={f.builder ?? ''} onChange={e => pickBuilder(e.target.value)} placeholder="KDI Education, Sở GD&ĐT…, Trường…" />
             <datalist id="edu-builders">{builders.map(b => <option key={b} value={b} />)}</datalist></label>
           {orgPick && <div style={S(showScope ? 7 : 6)}><OrgPick kind="any" title="Đơn vị quản lý" value={f.org_id ?? orgId ?? ''} onChange={v => { setOrgTouched(true); setOrg(v) }} />
-            <small className="sub">Đơn vị sở hữu, sửa và phát hành chương trình. Mặc định theo đơn vị xây dựng.</small></div>}
+            <small className="sub">Đơn vị sở hữu, sửa và ban hành chương trình. Mặc định theo đơn vị xây dựng.</small></div>}
           {showScope && <div className="field" style={S(orgPick ? 12 : 7)}><span>Áp dụng cho</span>
             <Seg value={(f.scope ?? 'children') as Program['scope']} off={!scopeEdit} onPick={v => setF({ ...f, scope: v })} opts={[['children', 'Tất cả đơn vị trực thuộc'], ['own', 'Chỉ đơn vị mình và đơn vị được gán']]} /></div>}
           <label className="field" style={S(4)}><span>Hiệu lực từ</span><input disabled={!scopeEdit} type="date" value={f.effective_from ?? ''} onChange={e => setF({ ...f, effective_from: e.target.value || null })} /></label>
@@ -703,7 +703,7 @@ function LessonDetail({ u, p, all, umats, outs, editable, onClose, onChanged, on
           {!mine.length && <small className="sub">Chưa gắn học liệu.</small>}</div>
         {editable && <div className="tools" style={{ marginTop: 6 }}>
           <select value={pick.item} onChange={e => setPick({ ...pick, item: e.target.value })} aria-label="Học liệu" style={{ minWidth: 220, flex: 1 }}>
-            <option value="">{matOpts ? (matOpts.length ? '+ Chọn học liệu trong kho…' : 'Chưa có học liệu — thêm ở "Phát hành học liệu"') : 'Đang tải…'}</option>
+            <option value="">{matOpts ? (matOpts.length ? '+ Chọn học liệu trong kho…' : 'Chưa có học liệu — thêm ở "Ban hành học liệu"') : 'Đang tải…'}</option>
             {(matOpts ?? []).filter(m => !mine.some(x => x.item_id === m.id)).map(m => <option key={m.id} value={m.id}>{m.title}{m.status !== 'published' ? ' (nháp)' : ''}</option>)}</select>
           <input value={pick.note} onChange={e => setPick({ ...pick, note: e.target.value })} placeholder="Dùng ở phần nào (không bắt buộc)" aria-label="Ghi chú" maxLength={500} />
           <button type="button" className="primary" disabled={!pick.item} onClick={addMat}>Gắn</button></div>}
@@ -1085,7 +1085,7 @@ function SessionLessonEditor({ unit, ct, editable, onClose, onSaved }: { unit: U
       <div className="playtop">
         <button type="button" className="x" onClick={onClose} aria-label="Đóng">×</button>
         {ct && <span className="progchip ct" title={trackLabel(ct)}>{trackName(ct)}</span>}<b className="ellipsis">{/^buổi\s*\d/i.test(unit.title) || unit.unit_type !== 'session' ? unit.title : `Buổi ${unit.seq}: ${unit.title}`}</b>
-        {!editable && <small className="sub">Chỉ xem — chương trình đã gửi duyệt / phát hành, tạo phiên bản mới để sửa.</small>}
+        {!editable && <small className="sub">Chỉ xem — chương trình đã gửi duyệt / ban hành, tạo phiên bản mới để sửa.</small>}
         <span style={{ marginLeft: 'auto' }} />
         {err && <span className="warnline">{err}</span>}
         {editable && <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>}
@@ -1127,7 +1127,7 @@ function VersionActions({ p, mine, canEdit, mode, isAdmin, onOpen, onChanged, on
     const { error } = await supabase.rpc('edu_program_set_status', { p_program: p.id, p_status: s, p_note: note || null })
     setBusy(false)
     if (error) return onMessage(errText(error.message), true)
-    onMessage(s === 'pending' ? 'Đã gửi duyệt — hồ sơ ở Hộp phê duyệt.' : s === 'published' ? 'Đã phát hành.' : s === 'archived' ? 'Đã ngừng dùng.' : 'Đã mở lại thành bản nháp.')
+    onMessage(s === 'pending' ? 'Đã gửi duyệt — hồ sơ ở Hộp phê duyệt.' : s === 'published' ? 'Đã ban hành.' : s === 'archived' ? 'Đã ngừng dùng.' : 'Đã mở lại thành bản nháp.')
     onChanged()
   }
   async function decide(d: 'approve' | 'reject') {
@@ -1140,7 +1140,7 @@ function VersionActions({ p, mine, canEdit, mode, isAdmin, onOpen, onChanged, on
     onMessage(d === 'approve' ? 'Đã duyệt.' : 'Đã trả lại.'); onChanged()
   }
   async function newVersion() {
-    if (!confirm('Tạo phiên bản mới (bản nháp chép từ phiên bản này)? Phiên bản đang phát hành vẫn dùng đến khi bản mới được phát hành.')) return
+    if (!confirm('Tạo phiên bản mới (bản nháp chép từ phiên bản này)? Phiên bản đang ban hành vẫn dùng đến khi bản mới được ban hành.')) return
     setBusy(true)
     const { data, error } = await supabase.rpc('edu_program_new_version', { p_program: p.id })
     setBusy(false)
@@ -1155,10 +1155,10 @@ function VersionActions({ p, mine, canEdit, mode, isAdmin, onOpen, onChanged, on
     <ActionBar items={[
       ...(lead ?? []),
       can && (st === 'draft' || st === 'rejected') && { key: 'send', label: 'Gửi duyệt', kind: mode === 'platform' ? undefined : 'primary', rank: 1, disabled: busy, onClick: () => setStatus('pending', 'Ghi chú gửi người duyệt (không bắt buộc):') },
-      can && st === 'draft' && canPublishDraft && { key: 'pub', label: 'Phát hành', kind: mode === 'platform' ? 'primary' : undefined, rank: 1, disabled: busy, onClick: () => { if (confirm('Phát hành ngay phiên bản này? Phiên bản đang phát hành (nếu có) sẽ bị thay thế.')) setStatus('published') } },
+      can && st === 'draft' && canPublishDraft && { key: 'pub', label: 'Ban hành', kind: mode === 'platform' ? 'primary' : undefined, rank: 1, disabled: busy, onClick: () => { if (confirm('Ban hành ngay phiên bản này? Phiên bản đang ban hành (nếu có) sẽ bị thay thế.')) setStatus('published') } },
       st === 'pending' && canAct && { key: 'ok', label: 'Duyệt', kind: 'primary', disabled: busy, onClick: () => decide('approve') },
       st === 'pending' && canAct && { key: 'back', label: 'Trả lại', kind: 'danger', rank: 1, disabled: busy, onClick: () => decide('reject') },
-      can && st === 'approved' && { key: 'pub2', label: 'Phát hành', kind: 'primary', disabled: busy, onClick: () => setStatus('published', 'Ghi chú phát hành (không bắt buộc):') },
+      can && st === 'approved' && { key: 'pub2', label: 'Ban hành', kind: 'primary', disabled: busy, onClick: () => setStatus('published', 'Ghi chú ban hành (không bắt buộc):') },
       can && st === 'approved' && { key: 'reopen', label: 'Mở lại để sửa', disabled: busy, onClick: () => setStatus('draft') },
       can && st === 'published' && !hid('version') && { key: 'ver', label: 'Tạo phiên bản mới', kind: 'primary', disabled: busy, onClick: newVersion },
       can && onDelete && { key: 'del', label: 'Xoá bản nháp', icon: 'trash', kind: 'danger', disabled: busy, onClick: onDelete },
@@ -1189,7 +1189,7 @@ function VersionsTab({ p, onOpen, compact }: { p: Program; onOpen: (id: string) 
     <>
       <h3>Các phiên bản</h3>
       <div className="wrap"><table>
-        <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Phát hành</th><th>Hiệu lực</th><th>Ghi chú</th></tr></thead>
+        <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Ban hành</th><th>Hiệu lực</th><th>Ghi chú</th></tr></thead>
         <tbody>{vers.map(v => (
           <tr key={v.id} style={v.id === p.id ? { background: 'var(--soft, #f3f7fd)' } : undefined}>
             <td>{v.id === p.id ? <><b>v{v.version_no}</b> <small className="sub">đang xem</small></> : <NameLink onClick={() => onOpen(v.id)}>v{v.version_no}</NameLink>}</td><td><StatusPill s={v.status} /></td><td>{fmtD(v.published_at)}</td>
@@ -1274,7 +1274,7 @@ function AssignTab({ p, orgId, mine, onMessage }: { p: Program; orgId: string | 
           {(mine ? !['draft', 'archived'].includes(p.status) : p.status === 'published') && <button className="primary" onClick={() => setForm({ org: '', grades: [], note: '' })}>Gán cho đơn vị</button>}
         </div>
       </div>
-      {['draft', 'pending', 'approved', 'rejected'].includes(p.status) && <p className="sub">Đơn vị được gán chỉ thấy chương trình khi đã phát hành.</p>}
+      {['draft', 'pending', 'approved', 'rejected'].includes(p.status) && <p className="sub">Đơn vị được gán chỉ thấy chương trình khi đã ban hành.</p>}
       {!mine && <p className="sub">Chương trình của {p.organizations?.name ?? 'đơn vị khác'}: đơn vị gán cho trường trực thuộc để triển khai; chỉ bỏ được các bản gán do đơn vị mình tạo.</p>}
       {form && (
         <form className="panel formgrid" onSubmit={add} style={{ marginBottom: 12 }}>

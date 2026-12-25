@@ -500,7 +500,7 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
       {pop?.k === 'save' && <Pop anchor={pop.el} onClose={closePop} align="right" className="tmenu" width={280}>
         <b className="tmh">Lưu bộ lọc</b>
         <form className="tsaveform" onSubmit={e => { e.preventDefault(); const n = saveName.trim(); if (!n) return; setSaved([...saved.filter(x => x.name !== n), { name: n, flt, rng: Object.fromEntries(rngOn), q, by }]); closePop() }}>
-          <input autoFocus placeholder="Tên bộ lọc, vd. THCS đã phát hành" value={saveName} onChange={e => setSaveName(e.target.value)} aria-label="Tên bộ lọc" />
+          <input autoFocus placeholder="Tên bộ lọc, vd. THCS đã ban hành" value={saveName} onChange={e => setSaveName(e.target.value)} aria-label="Tên bộ lọc" />
           <button type="submit" className="primary" disabled={!saveName.trim()}>Lưu</button>
         </form>
       </Pop>}

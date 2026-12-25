@@ -49,7 +49,7 @@ export function PlanVersions({ plan }: { plan: Plan }) {
   return <section className="disthistory">
     <h3>Phiên bản</h3>
     <div className="wrap"><table className="libtable">
-      <thead><tr><th>Phiên bản</th><th>Tên</th><th>Trạng thái</th><th>Phát hành</th><th>Đang áp dụng</th></tr></thead>
+      <thead><tr><th>Phiên bản</th><th>Tên</th><th>Trạng thái</th><th>Ban hành</th><th>Đang áp dụng</th></tr></thead>
       <tbody>{vers.map(v => { const u = used(v.id); return <tr key={v.id} className={v.id === plan.id ? 'picked' : undefined}>
         <td><b>v{v.version_no}</b>{v.id === plan.id && <small className="sub"> · đang xem</small>}</td><td>{v.title}</td>
         <td><Chip tone={STATUS[v.status]?.[1]}>{STATUS[v.status]?.[0] ?? v.status}</Chip></td><td><small>{fmtD(v.published_at)}</small></td>

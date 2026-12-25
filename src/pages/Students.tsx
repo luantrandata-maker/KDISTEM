@@ -158,12 +158,10 @@ export default function Students({ orgId, year, years = [] }: { orgId?: string |
     { label1: k => 'Khối ' + k, none: 'Chưa xếp lớp', sort2: k => k })
   return <>
     <HeadAction>
-      <ImportExcel menu label="Nhập từ file" columns={COLS} template="mau-nhap-hoc-sinh" sample={[['HS6A001', 'Nguyễn Minh Anh', yClasses[0]?.name ?? '6A1']]}
-        onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} />
-      <ImportExcel menu label="Nhập đồng ý PH" templateLabel="Mẫu đồng ý PH" columns={CONSENT_COLS} template="mau-dong-y-phu-huynh"
+      <MoreMenu>{/* 25/12: nhập file vào ⋯ để hàng công cụ một dòng */}<ImportExcel inMenu label="Nhập từ file" columns={COLS} template="mau-nhap-hoc-sinh" sample={[['HS6A001', 'Nguyễn Minh Anh', yClasses[0]?.name ?? '6A1']]}
+        onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} /><ImportExcel inMenu label="Nhập đồng ý PH" templateLabel="Mẫu đồng ý PH" columns={CONSENT_COLS} template="mau-dong-y-phu-huynh"
         sample={active.filter(r => !consents[r.id]).map(r => [r.student_code ?? '', r.full_name, '', 'Mẹ', '', '', 'Giấy có chữ ký'])}
         onRecords={async recs => { const m = await importConsents(recs, rows, consents); load(); return m }} onMessage={(m, e) => setMsg([m, !!e])} />
-      <MoreMenu>
         <button type="button" disabled={!all.length} onClick={() => downloadXlsx('danh-sach-hoc-sinh', [...COLS, { key: 'st', label: 'Trạng thái' }], all.map(r => [r.student_code, r.full_name, r.classes?.name, STATUS[r.status] ?? r.status]))}>Xuất Excel</button>
         <button type="button" disabled={!active.length} onClick={() => { if (!printConsentForms(school, active)) setMsg(['Trình duyệt chặn cửa sổ in — cho phép cửa sổ bật lên.', true]) }}>In giấy đồng ý</button>
       </MoreMenu>

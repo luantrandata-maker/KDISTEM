@@ -114,9 +114,8 @@ export default function Teachers({ orgId, year, years = [] }: { orgId?: string |
   ]
   return <>
     <HeadAction>
-      <ImportExcel menu label="Nhập từ file" columns={COLS} template="mau-nhap-giao-vien" sample={[['Nguyễn Văn A', 'gv.a@truong.edu.vn', 'Toán', '9']]}
-        onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} />
-      <MoreMenu><button type="button" onClick={() => downloadXlsx('danh-sach-giao-vien', COLS, p.teachers.map(r => [r.full_name, r.email, r.subject, r.grade]))}>Xuất Excel</button>
+      <MoreMenu>{/* 25/12: nhập file vào ⋯ để hàng công cụ một dòng */}<ImportExcel inMenu label="Nhập từ file" columns={COLS} template="mau-nhap-giao-vien" sample={[['Nguyễn Văn A', 'gv.a@truong.edu.vn', 'Toán', '9']]}
+        onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} /><button type="button" onClick={() => downloadXlsx('danh-sach-giao-vien', COLS, p.teachers.map(r => [r.full_name, r.email, r.subject, r.grade]))}>Xuất Excel</button>
         <button type="button" onClick={k12Sync}>Đồng bộ K12</button></MoreMenu>
       <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setAddFor(null); setForm({ ...EMPTY }) }}>+ Thêm giáo viên</button>
     </HeadAction>

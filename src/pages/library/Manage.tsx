@@ -282,7 +282,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
     if (i.kind === 'unit' && !start) { setOpen(null); return setFlow({ id: i.id }) }
     setLtab('info')
     setForm(formOf(i, true))
-    if (i.pending && i.status === 'published') setInfo(`Đang sửa tiếp bản sửa chưa phát hành${i.pending.saved_at ? ` (lưu lúc ${new Date(i.pending.saved_at).toLocaleString('vi-VN')})` : ''}. Trường vẫn nhận bản đang phát hành.`)
+    if (i.pending && i.status === 'published') setInfo(`Đang sửa tiếp bản sửa chưa ban hành${i.pending.saved_at ? ` (lưu lúc ${new Date(i.pending.saved_at).toLocaleString('vi-VN')})` : ''}. Trường vẫn nhận bản đang ban hành.`)
     setNorm(EMPTY_NORM); setSub(null); setNormOpen(false); setCkTouched(false); setKitShow(false)
     // Vật tư của bài học: định mức gắn với bài (không hiện lại trong ô "định mức có sẵn")
     if (i.kind === 'unit' && orgId) loadUnitNorm(i.id, orgId).then(n => {
@@ -292,7 +292,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
   }
   /** Bỏ bản sửa chưa phát hành (145), giữ nguyên bản đang phát hành */
   async function discardPending(i: Item) {
-    if (!confirm(`Bỏ bản sửa của “${i.title}”? Bản đang phát hành giữ nguyên.`)) return
+    if (!confirm(`Bỏ bản sửa của “${i.title}”? Bản đang ban hành giữ nguyên.`)) return
     setBusy(true)
     const { error } = await supabase.from('library_items').update({ pending: null }).eq('id', i.id)
     setBusy(false)
@@ -326,13 +326,13 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
     if (form.scope === 'selected' && form.targets.length === 0) { setLtab('info'); return setMsg('Chọn ít nhất một đơn vị nhận.') }
     const isP = form.kind === 'material' && form.mtype === 'lesson_plan'
     const att = form.src === 'file' ? (form.file ? { url: '', ...form.file } : { url: '' }) : { url: form.url.trim() }
-    if (isP && publish && !planFilled(form.plan) && !form.file && !form.url.trim()) return setMsg('Soạn nội dung giáo án hoặc đính kèm tệp trước khi phát hành.')
+    if (isP && publish && !planFilled(form.plan) && !form.file && !form.url.trim()) return setMsg('Soạn nội dung giáo án hoặc đính kèm tệp trước khi ban hành.')
     if (!isP && form.kind === 'material' && form.src === 'file' && !form.file && publish) return setMsg('Chọn tệp học liệu để tải lên.')
     const lessonAtt = form.src === 'file' ? (form.file ? { url: '', ...form.file } : {}) : (form.url.trim() ? { url: form.url.trim() } : {})
     // Bài giảng KDI có cả Slide và Bài giảng tương tác như giáo viên (chốt 18/12); mode = 'interactive' khi đã có khối (đọc trước khi dạy / học sinh)
     const hasSlides = form.slides.some(x => x.kind !== 'title' || (x.title ?? '').trim() || (x.body ?? '').trim())
     if (form.kind === 'lesson' && publish && !blockCount(form.ilesson) && !hasSlides && !lessonAtt.url && !('path' in lessonAtt)) return setMsg('Bài giảng chưa có nội dung: soạn slide, khối tương tác hoặc đính kèm tệp.')
-    if (form.kind === 'unit' && publish && kitDone(form) < KIT.length) return setMsg('Chốt đủ 5 thẻ của bộ học liệu trước khi phát hành (thẻ nào chưa chốt đang hiện “Cần kiểm tra”).')
+    if (form.kind === 'unit' && publish && kitDone(form) < KIT.length) return setMsg('Chốt đủ 5 thẻ của bộ học liệu trước khi ban hành (thẻ nào chưa chốt đang hiện “Cần kiểm tra”).')
     const content = form.kind === 'lesson'
       ? { mode: blockCount(form.ilesson) > 0 ? 'interactive' : 'slides', lesson: form.ilesson ?? {}, slides: form.slides, ...lessonAtt }
       : form.kind === 'unit'
@@ -360,7 +360,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       const u = await supabase.from('library_items').update({ pending: { ...rest, targets: form.scope === 'selected' ? form.targets : [], saved_at: new Date().toISOString() } }).eq('id', form.id!)
       setBusy(false)
       if (u.error) return setMsg(/pending/.test(u.error.message) ? 'CSDL chưa có cột lưu bản sửa: cần chạy migration 145_library_pending_edit.sql.' : u.error.message)
-      setInfo(`Đã lưu bản sửa “${row.title}”. Trường vẫn nhận bản đang phát hành cho tới khi bấm “Phát hành bản mới”.`)
+      setInfo(`Đã lưu bản sửa “${row.title}”. Trường vẫn nhận bản đang ban hành cho tới khi bấm “Ban hành bản mới”.`)
       close(); return load()
     }
     if (live?.pending) Object.assign(row, { pending: null })
@@ -382,7 +382,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       if (r.error || u.error) { setBusy(false); setMsg('Đã lưu bài học nhưng chưa lưu được vật tư: ' + (r.error ?? u.error?.message)); setForm({ ...form, id }); return load() }
       if (publish) {
         const e = await publishParts([...form.plan_ids, ...form.lesson_ids, ...form.material_ids])
-        if (e) { setBusy(false); setMsg('Chưa phát hành được thành phần của bài: ' + e); setForm({ ...form, id }); return load() }
+        if (e) { setBusy(false); setMsg('Chưa ban hành được thành phần của bài: ' + e); setForm({ ...form, id }); return load() }
       }
     }
     if (publish) {
@@ -390,7 +390,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       const note = was && was.version > 0 ? prompt('Ghi chú cho bản cập nhật (trường đã dùng sẽ thấy):', '') : null
       const p = await supabase.rpc('library_publish', { p_item: id, p_note: note })
       if (p.error) { setBusy(false); setMsg(p.error.message); setForm({ ...form, id }); return load() }
-      setInfo(`Đã phát hành “${row.title}” (v${p.data}).`)
+      setInfo(`Đã ban hành “${row.title}” (v${p.data}).`)
     } else setInfo('Đã lưu nháp.')
     setBusy(false); close(); load()
   }
@@ -493,7 +493,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
     }
     setCkTouched(true)
     setForm({ ...f, checked: f.checked.filter(k => !cards.includes(k)) })
-    setInfo(`Đã áp dụng ${cards.length} thẻ từ file. Rà lại từng thẻ rồi bấm “Chốt thẻ”; mục mới tạo đang là bản nháp, phát hành cùng bài.`
+    setInfo(`Đã áp dụng ${cards.length} thẻ từ file. Rà lại từng thẻ rồi bấm “Chốt thẻ”; mục mới tạo đang là bản nháp, ban hành cùng bài.`
       + (bigFile ? ` Tệp gốc “${bigFile}” lớn hơn ${MAX_FILE_MB} MB nên chưa đính kèm: hãy thêm đường dẫn Drive ở thẻ 03.` : ''))
     return null
   }
@@ -508,16 +508,16 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
   async function publish(i: Item) {
     const note = i.version > 0 ? prompt('Ghi chú cho bản cập nhật (trường đã dùng sẽ thấy):', '') : null
     if (note === null && i.version > 0) return
-    if (i.kind === 'unit' && kitDone(i.content) < KIT.length) return setMsg(`“${i.title}”: chốt đủ ${KIT.length} thẻ của bộ học liệu trước khi phát hành (đang chốt ${kitDone(i.content)}/${KIT.length}).`)
+    if (i.kind === 'unit' && kitDone(i.content) < KIT.length) return setMsg(`“${i.title}”: chốt đủ ${KIT.length} thẻ của bộ học liệu trước khi ban hành (đang chốt ${kitDone(i.content)}/${KIT.length}).`)
     // Bài học: ban hành luôn định mức vật tư đang soạn của bài
     if (i.kind === 'unit' && orgId) {
       const r = await saveUnitNorm(await loadUnitNorm(i.id, orgId), { itemId: i.id, orgId, title: i.title, subject: i.subject, grade: null, publish: true })
       if (r.error) return setMsg('Chưa ban hành được vật tư của bài: ' + r.error)
       const e = await publishParts([...(i.content.plan_ids ?? []), ...(i.content.lesson_ids ?? []), ...(i.content.material_ids ?? [])])
-      if (e) return setMsg('Chưa phát hành được thành phần của bài: ' + e)
+      if (e) return setMsg('Chưa ban hành được thành phần của bài: ' + e)
     }
     const { data, error } = await supabase.rpc('library_publish', { p_item: i.id, p_note: note })
-    if (error) setMsg(error.message); else { setMsg(''); setInfo(`Đã phát hành “${i.title}” (v${data}).`); load() }
+    if (error) setMsg(error.message); else { setMsg(''); setInfo(`Đã ban hành “${i.title}” (v${data}).`); load() }
   }
   async function unpublish(i: Item) {
     if (!confirm(`Thu hồi “${i.title}”? Đơn vị nhận không thấy mục này nữa; bản các trường đã dùng vẫn giữ nguyên.`)) return
@@ -555,7 +555,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
     { key: 'prog', label: 'Chương trình giáo dục', placeholder: 'Tất cả chương trình', options: opts(ofTab.map(i => [i.program, i.program])), hidden: true },
     { key: 'subj', label: 'Môn', placeholder: 'Tất cả môn', options: subjects.map(x => [x, x] as [string, string]), hidden: true },
     { key: 'type', label: 'Loại học liệu', placeholder: 'Tất cả loại', options: MAT_OPTS as [string, string][], hidden: tab !== 'material' },
-    { key: 'status', label: 'Trạng thái', placeholder: 'Tất cả trạng thái', options: [['published', 'Đã phát hành'], ['draft', 'Nháp'], ['archived', 'Đã thu hồi']], hidden: true },
+    { key: 'status', label: 'Trạng thái', placeholder: 'Tất cả trạng thái', options: [['published', 'Đã ban hành'], ['draft', 'Nháp'], ['archived', 'Đã thu hồi']], hidden: true },
   ]
   const base = ofTab.filter(i => fitI(i)
     && (!q || normText([i.title, i.summary, i.subject, ...i.tags].join(' ')).includes(normText(q))))
@@ -612,7 +612,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
     { key: 'ptype', label: 'Loại chương trình', off: true, values: i => [i.program || '—'], text: i => i.program ?? '', cell: i => i.program ? <ProgChip p={i.program} /> : <small className="sub">—</small> },
     ...(every ? [{ key: 'owner', label: 'Đơn vị sở hữu', off: true, values: (i: Item) => [i.owner_name ?? '—'], text: (i: Item) => i.owner_name ?? '', cell: (i: Item) => i.owner_name ?? '—' }] : []),
     { key: 'parts', label: tab === 'unit' ? 'Thành phần' : 'Nội dung', text: i => String(partsOf(i) ?? ''), cell: i => <small>{partsOf(i)}</small> },
-    { key: 'scope', label: 'Phát hành tới', off: true, values: i => [SCOPE[i.scope] ?? ''], text: i => SCOPE[i.scope] ?? '',
+    { key: 'scope', label: 'Ban hành tới', off: true, values: i => [SCOPE[i.scope] ?? ''], text: i => SCOPE[i.scope] ?? '',
       cell: i => <>{SCOPE[i.scope]}{i.scope === 'selected' && <div className="sub" style={{ fontSize: 'calc(12px * var(--fz,1))' }}>{(targets.get(i.id) ?? []).map(id => orgs.find(o => o.id === id)?.name).filter(Boolean).join(', ')}</div>}</> },
     { key: 'st', label: 'Trạng thái', values: i => [LIB_STATUS[i.status]?.[1] ?? i.status], text: i => LIB_STATUS[i.status]?.[1] ?? i.status, cell: i => <><StatusChip s={i.status} />{i.version > 0 && <small className="sub"> v{i.version}</small>}</> },
     { key: 'used', label: 'Trường đã dùng', text: i => { const s = stats.get(i.id); return s ? `${s.schools} trường` : 'Chưa có' },
@@ -636,8 +636,8 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
         const usedN = base.filter(i => (stats.get(i.id)?.schools ?? 0) > 0)
         const noProg = base.filter(i => !i.program_id).length
         return <StatCards active={card} onPick={setCard} items={[
-          { icon: 'book', value: base.length, label: 'Bài giảng', sub: `${pub} đã phát hành · ${base.length - pub} nháp` },
-          { k: 'reach', icon: 'send', value: reach, label: 'Phát hành tới đơn vị', sub: `${base.filter(i => reachOf(i).length).length} bài đã phát hành tới đơn vị` },
+          { icon: 'book', value: base.length, label: 'Bài giảng', sub: `${pub} đã ban hành · ${base.length - pub} nháp` },
+          { k: 'reach', icon: 'send', value: reach, label: 'Ban hành tới đơn vị', sub: `${base.filter(i => reachOf(i).length).length} bài đã ban hành tới đơn vị` },
           { k: 'used', icon: 'school', tone: usedN.length ? 'good' : '', value: usedN.reduce((n, i) => n + (stats.get(i.id)?.schools ?? 0), 0), label: 'Trường đã dùng', sub: `Lượt trường · ${usedN.length} bài được dùng` },
           { k: 'noprog', icon: 'alert', tone: noProg ? 'warn' : 'good', value: noProg, label: 'Bài chưa gắn chương trình', sub: 'Chưa gắn chương trình giáo dục' },
         ]} />
@@ -654,7 +654,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
         const L = form.kind === 'lesson'
         const pubFields = <>
             <div className={L ? 'formgrid' : 'formgrid libgrid4'} style={L ? { gridTemplateColumns: 'minmax(0,1fr)' } : undefined}>
-              <label className="field"><span>Phát hành tới</span>
+              <label className="field"><span>Ban hành tới</span>
                 <select value={form.scope} onChange={e => setForm({ ...form, scope: e.target.value as Item['scope'] })}>
                   {me.type !== 'provider' && <option value="children">{SCOPE.children}</option>}
                   <option value="selected">{SCOPE.selected}</option>
@@ -710,7 +710,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
                   }} onChange={cover => setForm({ ...form, ilesson: { ...(form.ilesson ?? emptyLesson(form.program || 'CT1')), cover } })} /></div>
                 <CustomInputs fields={libFields} value={form.custom ?? {}} onChange={v => setForm({ ...form, custom: v })} />
               </div></div></div>
-            <div className="pdside"><div className="panel pdcard"><h4>Phát hành &amp; quyền sử dụng</h4>{pubFields}</div></div>
+            <div className="pdside"><div className="panel pdcard"><h4>Ban hành &amp; quyền sử dụng</h4>{pubFields}</div></div>
           </div> : <>
           {every && !form.id && <div className="formgrid"><OrgPick kind="any" value={form.org ?? orgId ?? ''} onChange={v => setForm({ ...form, org: v, targets: [] })} title="Đơn vị sở hữu" /></div>}
           {/* ① Gắn với bài trong chương trình trước: Môn, Khối, Loại chương trình tự lấy theo chương trình */}
@@ -737,9 +737,9 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
             <div className="field" style={{ gridColumn: '1 / -1' }}><span>Khối</span><GradeChecks inline value={gradeList(form.grades)} onChange={g => setForm({ ...form, grades: g.join(',') })} /></div>
             <CustomInputs fields={libFields} value={form.custom ?? {}} onChange={v => setForm({ ...form, custom: v })} />
           </div>
-          {/* Phát hành & quyền sử dụng: thu gọn, dòng tóm tắt cho biết đang chọn gì */}
+          {/* Ban hành & quyền sử dụng: thu gọn, dòng tóm tắt cho biết đang chọn gì */}
           {form.kind !== 'lesson' && <details className="libpub" open={form.scope === 'selected' && !form.targets.length}>
-            <summary><b>Phát hành &amp; quyền sử dụng</b> <small className="sub">· {SCOPE[form.scope]}{form.scope === 'selected' ? ` (${form.targets.length} đơn vị)` : ''} · {RIGHTS[form.usage_rights]?.[0]}</small></summary>
+            <summary><b>Ban hành &amp; quyền sử dụng</b> <small className="sub">· {SCOPE[form.scope]}{form.scope === 'selected' ? ` (${form.targets.length} đơn vị)` : ''} · {RIGHTS[form.usage_rights]?.[0]}</small></summary>
             {pubFields}
           </details>}
           </>}
@@ -760,7 +760,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
                       <button type="button" className="linkbtn" onClick={() => { setCkTouched(true); setForm({ ...form, checked: on ? form.checked.filter(x => x !== k) : [...form.checked, k] }) }}>{on ? 'Bỏ chốt' : 'Chốt thẻ'}</button></div>
                   </div>
                 })}
-                <small className="sub kitnote">Đủ 5 thẻ chốt mới phát hành được. Sửa một thẻ đã chốt thì thẻ đó tự về “Cần kiểm tra”.</small>
+                <small className="sub kitnote">Đủ 5 thẻ chốt mới ban hành được. Sửa một thẻ đã chốt thì thẻ đó tự về “Cần kiểm tra”.</small>
               </div>
               <label className="field" style={{ gridColumn: 'span 3' }}><span>Mục tiêu bài học</span><textarea rows={2} value={form.objectives} onChange={e => setForm({ ...form, objectives: e.target.value })} /></label>
               <label className="field"><span>Số tiết</span><input type="number" min={0} max={999} value={form.periods} onChange={e => setForm({ ...form, periods: e.target.value })} /></label>
@@ -840,7 +840,7 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
                   <div className="formactions"><button type="button" className="primary" disabled={subBusy} onClick={saveSub}>Thêm vào bài</button> <button type="button" onClick={() => setSub(null)}>Huỷ</button></div>
                 </div>
               )}
-              <p className="sub" style={{ gridColumn: '1 / -1', margin: 0 }}>Giáo án, bài giảng, vật tư và học liệu soạn ở đây đi theo bài học: dùng cùng môn, khối, nơi phát hành và được phát hành cùng bài. Vật tư của bài được lưu thành định mức vật tư, ban hành cùng bài học. Trường bấm “Dùng bài học” sẽ có bản riêng của tất cả bài giảng được gắn.</p>
+              <p className="sub" style={{ gridColumn: '1 / -1', margin: 0 }}>Giáo án, bài giảng, vật tư và học liệu soạn ở đây đi theo bài học: dùng cùng môn, khối, nơi ban hành và được ban hành cùng bài. Vật tư của bài được lưu thành định mức vật tư, ban hành cùng bài học. Trường bấm “Dùng bài học” sẽ có bản riêng của tất cả bài giảng được gắn.</p>
             </div>
           )}
           {/* Bài giảng (chốt 18/12): có cả Bài giảng tương tác và Slide như giáo viên, mỗi loại một tab; ảnh bìa ở tab Thông tin */}
@@ -914,14 +914,14 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
                 <HeadSave onCancel={close} onSave={() => { if (!busy && !uploading) save(NOEV, false) }} /></>}>{body}</ElView>
           : <Drawer wide closeOnOutside={false} onClose={close} title={title}
               actions={<>
-                <button type="button" className="primary" disabled={busy || uploading} onClick={() => save(NOEV, true)}>{pub ? 'Phát hành bản mới' : 'Lưu & phát hành'}</button>
-                <button type="button" disabled={busy || uploading} onClick={() => save(NOEV, false)} title={pub ? 'Lưu thay đổi mà chưa phát hành; trường vẫn nhận bản đang phát hành' : undefined}>{pub ? 'Lưu bản sửa' : 'Lưu nháp'}</button>
+                <button type="button" className="primary" disabled={busy || uploading} onClick={() => save(NOEV, true)}>{pub ? 'Ban hành bản mới' : 'Lưu & ban hành'}</button>
+                <button type="button" disabled={busy || uploading} onClick={() => save(NOEV, false)} title={pub ? 'Lưu thay đổi mà chưa ban hành; trường vẫn nhận bản đang ban hành' : undefined}>{pub ? 'Lưu bản sửa' : 'Lưu nháp'}</button>
                 {pub && live?.pending && <button type="button" disabled={busy || uploading} onClick={() => discardPending(live)}>Bỏ bản sửa</button>}</>}>{body}</Drawer>
       })()}
       {open && !form && !start && <ItemDrawer root={{ type: 'item', id: open }} all={visible} onClose={() => setOpen(null)} canRestore onRestored={load}
         actions={i => !mineOf(i.owner_org_id) ? <small className="sub">Mục của {i.owner_name ?? 'đơn vị khác'}: chỉ xem.</small> : <>
           <button aria-label="Sửa" title="Sửa" type="button" className="abtn iconbtn" onClick={() => edit(i)}><Icon n="pencil" size={17} /></button>
-          <button type="button" onClick={() => publish(i)}>{i.status === 'published' ? 'Phát hành bản cập nhật' : 'Phát hành'}</button>
+          <button type="button" onClick={() => publish(i)}>{i.status === 'published' ? 'Ban hành bản cập nhật' : 'Ban hành'}</button>
           {i.status === 'published' && <button type="button" onClick={() => unpublish(i)}>Thu hồi</button>}
           {i.status !== 'published' && !stats.get(i.id) && <button aria-label="Xoá" title="Xoá" type="button" className="abtn abdanger iconbtn" onClick={() => { remove(i); setOpen(null) }}><Icon n="trash" size={17} /></button>}
         </>} />}
@@ -951,7 +951,6 @@ export function LibraryManage({ orgId, only, start, onDone, onChanged, sources, 
       )}</> : <DataTable key={tab} id={'library-' + tab} rows={base.filter(cardFit)} rowKey={i => i.id} cols={libCols} left={libLeft} right={libRight} tree={ofTab.length ? gt.table : undefined}
         empty={<small className="sub">{libEmpty}</small>} onRow={i => setOpen(i.id)} />}
       </>}
-      {!start && <p className="sub tablenote">Học liệu phát hành tới {me.type === 'provider' ? 'các đơn vị bạn chọn hoặc công khai toàn hệ thống' : `các đơn vị trực thuộc ${me.name}`}. Trường “dùng” sẽ có bản riêng để chỉnh sửa; khi bạn phát hành bản cập nhật, trường được báo nhưng bản của họ không bị ghi đè.</p>}
     </>
   )
 }

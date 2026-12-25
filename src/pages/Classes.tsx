@@ -154,9 +154,8 @@ export default function Classes({ orgId, year, years = [] }: { orgId?: string | 
   ]
   return <>
     <HeadAction>
-      <ImportExcel menu label="Nhập từ file" columns={COLS} template="mau-nhap-lop" sample={[['6A1', '6', p.teachers[0]?.full_name ?? 'Nguyễn Thị Lan', 'Phòng 101'], ['6A2', '', '', '']]}
-        onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} />
-      <MoreMenu><button type="button" disabled={!p.classes.length} onClick={() => downloadXlsx('danh-sach-lop', [...COLS, { key: 'n', label: 'Sĩ số' }, { key: 'ct', label: 'Loại chương trình' }, { key: 'gv', label: 'GV STEM' }],
+      <MoreMenu>{/* 25/12: nhập file vào ⋯ để hàng công cụ một dòng */}<ImportExcel inMenu label="Nhập từ file" columns={COLS} template="mau-nhap-lop" sample={[['6A1', '6', p.teachers[0]?.full_name ?? 'Nguyễn Thị Lan', 'Phòng 101'], ['6A2', '', '', '']]}
+        onRecords={importRecords} onMessage={(m, e) => setMsg([m, !!e])} /><button type="button" disabled={!p.classes.length} onClick={() => downloadXlsx('danh-sach-lop', [...COLS, { key: 'n', label: 'Sĩ số' }, { key: 'ct', label: 'Loại chương trình' }, { key: 'gv', label: 'GV STEM' }],
         p.classes.map(c => [c.name, c.grade, tName(c.homeroom_teacher_id), roomOf(c), p.size[c.id] ?? 0, classTracks(p, c).map(trackName).join(', '), stemOf(c).join('; ')]))}>Xuất Excel</button>
         <button type="button" onClick={k12Sync}>Đồng bộ K12</button></MoreMenu>
       <button type="button" className="primary ttadd" onClick={() => { setMsg(null); setAddFor(null); setForm({ name: '', grade: '', homeroom_teacher_id: '', room_id: '' }) }}>+ Thêm lớp</button>

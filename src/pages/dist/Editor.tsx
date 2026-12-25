@@ -26,7 +26,7 @@ const progTitle = (p?: { title: string }) => {
 }
 const PSEL = 'id, code, title, version_no, status, ct_code, level, grade_from, grade_to, grades, main_subject, periods_per_week, deploy_term, package_id'
 const USEL = 'id, program_id, parent_id, unit_type, seq, title, periods, grade, grades, subject'
-export const STATUS: Record<Status, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã phát hành', 'good'], superseded: ['Đã thay thế', 'off'], archived: ['Ngừng dùng', 'off'] }
+export const STATUS: Record<Status, [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã ban hành', 'good'], superseded: ['Đã thay thế', 'off'], archived: ['Ngừng dùng', 'off'] }
 export const Chip = ({ tone, children }: { tone?: string; children: ReactNode }) => <span className={'distchip2 ' + (tone ?? '')}>{children}</span>
 export const errText = (m: string) => (/schema cache|does not exist|column .* of relation/i.test(m) ? 'Hãy chạy migration 078, 079 trên Supabase.'
   : /row-level|42501|permission/i.test(m) ? 'Bạn không có quyền với bản phân phối này.' : m)
@@ -427,11 +427,11 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
     return true
   }
   async function publish() {
-    if (errors.length) { return setToast({ text: 'Còn lỗi ở phần kiểm tra, chưa phát hành được.', bad: true }) }
+    if (errors.length) { return setToast({ text: 'Còn lỗi ở phần kiểm tra, chưa ban hành được.', bad: true }) }
     if (dirty && !(await save())) return
     const { error } = await supabase.from('dist_plans').update({ status: 'published' }).eq('id', plan.id)
     if (error) return setToast({ text: errText(error.message), bad: true })
-    onChanged(plan.id, `Đã phát hành ${plan.code}. Bản này gán được cho trường.`)
+    onChanged(plan.id, `Đã ban hành ${plan.code}. Bản này gán được cho trường.`)
   }
   async function setStatus(st: Status, note: string) {
     const { error } = await supabase.from('dist_plans').update({ status: st }).eq('id', plan.id)
@@ -446,7 +446,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
   async function newVersion() {
     const { data, error } = await supabase.rpc('dist_plan_new_version', { p_plan: plan.id })
     if (error) return setToast({ text: errText(error.message), bad: true })
-    onChanged(data as string, `Đã tạo v${(plan.version_no ?? 1) + 1} (nháp) của ${plan.code}. Phát hành xong thì phiên bản cũ chuyển sang "Đã thay thế".`)
+    onChanged(data as string, `Đã tạo v${(plan.version_no ?? 1) + 1} (nháp) của ${plan.code}. Ban hành xong thì phiên bản cũ chuyển sang "Đã thay thế".`)
   }
   async function remove() {
     if (!confirm(`Xoá bản phân phối ${plan.code}? PPCT đã gán cho trường vẫn giữ nguyên.`)) return
@@ -459,7 +459,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
   if (!loaded) return <div className="panel"><p className="sub" style={{ margin: 0 }}>Đang tải…</p></div>
   const validity = errors.length ? <Chip tone="bad">⊗ {errors.length} lỗi</Chip> : warns.length ? <Chip tone="warn">⚠ {warns.length} cảnh báo</Chip> : <Chip tone="good">✓ Hợp lệ</Chip>
   const savedText = dirty ? 'Chưa lưu thay đổi' : savedAt ? `Đã lưu lúc ${savedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : 'Đã lưu'
-  const roNote = plan.status === 'draft' ? 'Bản nháp' : plan.status === 'published' ? 'Đã phát hành, không sửa trực tiếp' : plan.status === 'superseded' ? 'Đã có phiên bản mới thay thế' : 'Đã ngừng dùng'
+  const roNote = plan.status === 'draft' ? 'Bản nháp' : plan.status === 'published' ? 'Đã ban hành, không sửa trực tiếp' : plan.status === 'superseded' ? 'Đã có phiên bản mới thay thế' : 'Đã ngừng dùng'
 
   const head = (
     <div className="disthead2">
@@ -476,7 +476,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
           <small className="sub">{editable
           ? <span className={dirty ? 'distunsaved' : undefined}>{savedText}</span>
           : plan.status === 'draft' ? <>{roNote}, bấm biểu tượng bút để sửa</>
-          : plan.status === 'published' ? <>🔒 Đã phát hành nên không sửa trực tiếp. Muốn đổi thì bấm “{own ? 'Tạo phiên bản mới' : 'Nhân bản để sửa'}”.</>
+          : plan.status === 'published' ? <>🔒 Đã ban hành nên không sửa trực tiếp. Muốn đổi thì bấm “{own ? 'Tạo phiên bản mới' : 'Nhân bản để sửa'}”.</>
           : <>{roNote}, muốn đổi thì {own ? 'tạo phiên bản mới' : 'nhân bản để sửa'}</>}</small></div>
         {!editable && plan.note && <small className="sub distnote">{plan.note}</small>}
       </div>
@@ -487,7 +487,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
             // Đang sửa: chỉ còn Huỷ · Lưu. Lưu xong thì thoát chế độ sửa.
             editable && { key: 'done', label: 'Huỷ', rank: 1, disabled: busy, onClick: () => { if (dirty) { if (confirm('Bỏ các thay đổi chưa lưu?')) onChanged(plan.id) } else setEditing(false) } },
             editable && { key: 'save', label: busy ? 'Đang lưu…' : 'Lưu', kind: 'primary', rank: 1, disabled: busy, onClick: async () => { if (!dirty || await save()) setEditing(false) } },
-            plan.status === 'draft' && !editing && { key: 'pub', label: 'Phát hành', kind: 'primary', rank: 1, disabled: busy, title: errors.length ? 'Còn lỗi chặn phát hành' : undefined, onClick: publish },
+            plan.status === 'draft' && !editing && { key: 'pub', label: 'Ban hành', kind: 'primary', rank: 1, disabled: busy, title: errors.length ? 'Còn lỗi chặn ban hành' : undefined, onClick: publish },
             plan.status === 'published' && onAssign && { key: 'assign', label: 'Gán cho trường', onClick: () => onAssign(plan.id) },
             plan.status !== 'draft' && own && { key: 'ver', label: 'Tạo phiên bản mới', kind: 'primary', onClick: newVersion },
             plan.status !== 'draft' && !own && { key: 'copyedit', label: 'Nhân bản để sửa', kind: 'primary', onClick: copy },
@@ -519,7 +519,7 @@ export function PlanBody({ plan: p0, orgId, back, backLabel, onChanged, onAssign
     const tone = !withChecks ? '' : errors.length ? 'bad' : warns.length ? 'warn' : 'good'
     return <div className={'distsumbar ' + tone}>
       <div className="distsumrow">
-        {withChecks && <b className="distsumst">{errors.length ? `⊗ ${errors.length} lỗi, chưa phát hành được` : warns.length ? `⚠ ${warns.length} cảnh báo, vẫn phát hành được` : '✓ Hợp lệ, có thể phát hành'}</b>}
+        {withChecks && <b className="distsumst">{errors.length ? `⊗ ${errors.length} lỗi, chưa ban hành được` : warns.length ? `⚠ ${warns.length} cảnh báo, vẫn ban hành được` : '✓ Hợp lệ, có thể ban hành'}</b>}
         <span><b>{items.length}</b> chương trình · {onSubjects} môn</span>
         <span><b>{periods}</b>{std ? `/${std}` : ''} buổi</span>
         <span>{all ? <>Tuần <b>{all.from}–{all.to}</b> / {frame}</> : 'Chưa xếp tuần'}</span>

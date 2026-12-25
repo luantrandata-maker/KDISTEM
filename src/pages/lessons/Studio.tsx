@@ -614,7 +614,7 @@ function ResTab({ p, upd, ro, att }: TabP & { att: ReturnType<typeof useAttachab
     <div className="twocol">
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Học liệu, phiếu học tập ({p.library_ids.length})</h3>
-        <p className="sub">Học liệu đã phát hành trong kho dùng chung (của trường, Sở, KDI). Học liệu gắn ở từng bước tiến trình: {stepLibs.size}.</p>
+        <p className="sub">Học liệu đã ban hành trong kho dùng chung (của trường, Sở, KDI). Học liệu gắn ở từng bước tiến trình: {stepLibs.size}.</p>
         <MultiSelect disabled={ro} value={p.library_ids} onChange={v => upd({ library_ids: v })} placeholder="Chọn học liệu, phiếu học tập…" ariaLabel="Học liệu"
           options={att.libs.map(l => [l.id, libLabel(l) + (l.owner_name ? ' · ' + l.owner_name : '')])} empty="Không có học liệu phù hợp." />
       </div>

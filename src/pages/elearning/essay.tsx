@@ -76,7 +76,7 @@ export function EssayAnswerView({ a }: { a: EssayAns | undefined }) {
 }
 
 /** Chấm một câu tự luận: hướng dẫn chấm, nút điểm theo nấc 0,5, nhận xét */
-export function EssayGrader({ attempt, q, grade, rubric, model, onSaved, next }: { attempt: string; q: { id: string; points?: number }; grade?: EssayGrade
+export function EssayGrader({ attempt, q, grade, rubric, model, onSaved, next, rpc = 'exam_essay_grade' }: { rpc?: string; attempt: string; q: { id: string; points?: number }; grade?: EssayGrade
   rubric?: string; model?: string | null; onSaved: (r: { essay_status: string; score: number | null; left: number }, g: EssayGrade | null) => void; next?: boolean }) {
   const max = Number(q.points ?? 1)
   const [p, setP] = useState<number | null>(grade?.pts ?? null), [note, setNote] = useState(grade?.note ?? '')
@@ -86,7 +86,7 @@ export function EssayGrader({ attempt, q, grade, rubric, model, onSaved, next }:
   async function save() {
     if (p == null) return setErr('Chọn điểm cho câu này.')
     setBusy(true); setErr('')
-    const { data, error } = await supabase.rpc('exam_essay_grade', { p_attempt: attempt, p_question: q.id, p_points: p, p_note: note.trim() })
+    const { data, error } = await supabase.rpc(rpc, { p_attempt: attempt, p_question: q.id, p_points: p, p_note: note.trim() })
     setBusy(false)
     if (error) return setErr(error.message)
     onSaved(data as any, { pts: p, note: note.trim() })
@@ -96,7 +96,7 @@ export function EssayGrader({ attempt, q, grade, rubric, model, onSaved, next }:
     {model && <details className="egrub"><summary>Đáp án mẫu</summary><p>{model}</p></details>}
     <b>Điểm <small className="sub">(tối đa {pts(max)})</small></b>
     <div className="egpts">{steps.map(v => <button type="button" key={v} className={p === v ? 'on' : ''} aria-pressed={p === v} onClick={() => setP(v)}>{pts(v)}</button>)}</div>
-    <label className="field"><span>Nhận xét</span><textarea rows={3} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} placeholder="Học sinh thấy khi chấm xong cả bài" /></label>
+    <label className="field"><span>Nhận xét</span><textarea rows={3} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} placeholder="Người làm bài thấy khi chấm xong cả bài" /></label>
     {err && <p className="msg">{err}</p>}
     <button type="button" className="primary" disabled={busy} onClick={save}>{busy ? 'Đang lưu…' : next ? 'Lưu & sang em tiếp' : grade ? 'Lưu lại' : 'Lưu điểm'}</button>
   </div>
@@ -106,17 +106,18 @@ type QueueQ = { id: string; stem: string; points: number; rubric: string; explai
 type QueueA = { id: string; student: string; class: string | null; submitted_at: string; essay_status: 'pending' | 'graded'; essay_grades: Record<string, EssayGrade>
   essay_max: number; correct: number; total: number; score: number | null; answers: Record<string, EssayAns> }
 
-/** Màn Chấm tự luận của một đề: danh sách học sinh · bài làm · chấm */
-export function GradeEssays({ exam }: { exam: string }) {
+/** Màn Chấm tự luận: danh sách người làm · bài làm · chấm. exam = một đề E-learning; plan = các bài kiểm tra đào tạo của một đợt (273) */
+export function GradeEssays({ exam, plan, onChange }: { exam?: string; plan?: string; onChange?: () => void }) {
+  const rpc = plan ? 'training_essay_grade' : 'exam_essay_grade'
   const [d, setD] = useState<{ questions: QueueQ[]; attempts: QueueA[] } | null>(null), [err, setErr] = useState('')
   const [cur, setCur] = useState<string | null>(null), [only, setOnly] = useState(true)
   async function load(keep?: string | null) {
-    const { data, error } = await supabase.rpc('exam_essay_queue', { p_exam: exam })
+    const { data, error } = plan ? await supabase.rpc('training_essay_queue', { p_plan: plan }) : await supabase.rpc('exam_essay_queue', { p_exam: exam })
     if (error) return setErr(error.message)
     const v = data as { questions: QueueQ[]; attempts: QueueA[] }; setD(v)
     setCur(c => keep !== undefined ? keep : c ?? v.attempts.find(a => a.essay_status === 'pending')?.id ?? v.attempts[0]?.id ?? null)
   }
-  useEffect(() => { load() }, [exam])
+  useEffect(() => { load() }, [exam, plan])
   if (err) return <p className="msg">{err}</p>
   if (!d) return <p className="sub">Đang tải…</p>
   const list = d.attempts.filter(a => !only || a.essay_status === 'pending' || a.id === cur), a = d.attempts.find(x => x.id === cur)
@@ -135,9 +136,9 @@ export function GradeEssays({ exam }: { exam: string }) {
       <div className="panel eghead"><b>{a.student}</b><small>{a.total ? `Trắc nghiệm đúng ${a.correct}/${a.total} câu · ` : ''}Tự luận {Object.keys(a.essay_grades).length}/{qs.length} câu đã chấm{a.essay_status === 'graded' ? ` · Điểm ${pts(a.score)}/10` : ''}</small></div>
       {qs.map((q, k) => <div key={q.id} className="panel egq">
         <div><small className="sub">Câu tự luận {k + 1} · {pts(q.points)} điểm</small><p className="stem">{q.stem}</p><EssayAnswerView a={a.answers[q.id]} /></div>
-        <EssayGrader attempt={a.id} q={q} grade={a.essay_grades[q.id]} rubric={q.rubric} model={q.explain}
+        <EssayGrader rpc={rpc} attempt={a.id} q={q} grade={a.essay_grades[q.id]} rubric={q.rubric} model={q.explain}
           next={qs.filter(x => !a.essay_grades[x.id] && x.id !== q.id).length === 0 && wait > 1}
-          onSaved={r => { const nxt = r.left === 0 ? d.attempts.find(x => x.essay_status === 'pending' && x.id !== a.id)?.id ?? a.id : a.id; load(nxt) }} />
+          onSaved={r => { const nxt = r.left === 0 ? d.attempts.find(x => x.essay_status === 'pending' && x.id !== a.id)?.id ?? a.id : a.id; load(nxt); onChange?.() }} />
       </div>)}
     </section> : <div />}
   </div>

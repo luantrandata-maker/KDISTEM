@@ -12,6 +12,7 @@ import { FeedbackPanel } from '../training/Feedback'
 import { DataTable } from '../../components/DataTable'
 import { InfoTip } from '../../components/InfoTip'
 import { Icon } from '../../components/Icon'
+import { EssayInput, essayDone, pts, type EssayAns } from '../elearning/essay'
 
 type Course = { plan_id: string; plan_code: string | null; name: string; org_name: string | null; starts_on: string | null; ends_on: string | null
   programs: string | null; units: number; done: number; need_product: boolean; product_status: string | null }
@@ -29,7 +30,7 @@ type Full = { plan: { id: string; code: string | null; name: string; starts_on: 
   units: Unit[]; attendance: { present: number; total: number }; product: Product | null
   result?: { result: 'pending' | 'pass' | 'fail'; reason: string | null; product_score: number | null; comment: string | null } | null
   cert?: { id: string; code: string | null; status: 'pending' | 'issued' } | null }
-type Q = { id: string; stem: string; options: string[]; kind: 'single' | 'multi' | 'truefalse' }
+type Q = { id: string; stem: string; options: string[]; kind: 'single' | 'multi' | 'truefalse' | 'essay'; points?: number; essay_mode?: 'text' | 'file' | 'both'; max_words?: number | null }
 // 109: đề cuối khoá và kết quả theo khung đánh giá
 type Final = { program_id: string; title: string; count: number; minutes: number | null; pass: number | null; attempts: number; used: number; best: number | null; ready: boolean; open: string | null }
 // 129: bài do giảng viên mở đề — đang mở cho mình hay chưa (theo id nội dung / id chương trình của đề cuối khoá)
@@ -298,21 +299,25 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
 type Rpc = PromiseLike<{ data: unknown; error: { message: string } | null }>
 type Review = { id: string; stem: string; options: string[]; answer: number[]; chosen: number[]; ok: boolean; explain: string | null }
 /** Làm một đề: phát đề, đếm giờ, nộp; review (đề luyện 110) thì hiện đáp án từng câu sau khi nộp */
-export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Quay lại nội dung' }: { back: string; title: string; sub?: string; start: () => Rpc; send: (attempt: string, ans: Record<string, number[]>) => Rpc; onBack: () => void; doneLabel?: string }) {
+export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Quay lại nội dung' }: { back: string; title: string; sub?: string; start: () => Rpc; send: (attempt: string, ans: Record<string, any>) => Rpc; onBack: () => void; doneLabel?: string }) {
   const [paper, setPaper] = useState<{ attempt: string; deadline: string | null; questions: Q[] } | null>(null)
-  const [ans, setAns] = useState<Record<string, number[]>>({})
+  const [ans, setAns] = useState<Record<string, any>>({})
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const [res, setRes] = useState<{ correct: number; total: number; score: number; pass: number | null; passed: boolean; review?: Review[] | null } | null>(null)
+  const [res, setRes] = useState<{ correct: number; total: number; score: number | null; pass: number | null; passed: boolean; review?: Review[] | null; essay_status?: string } | null>(null)
   const att = useQAttach([...(paper?.questions ?? []).map(q => q.id), ...(res?.review ?? []).map(q => q.id)])   // đính kèm của câu (264)
   const [left, setLeft] = useState<number | null>(null)
   const sent = useRef(false)
 
   useEffect(() => {
     start().then(({ data, error }) => {
-      if (error) setErr(error.message); else setPaper(data as typeof paper)
+      if (error) return setErr(error.message)
+      const p = data as NonNullable<typeof paper>; setPaper(p)
+      // 273: bài có câu tự luận thì tự lưu trên máy, mở lại làm tiếp
+      try { const v = localStorage.getItem('tlans:' + p.attempt); if (v) setAns(JSON.parse(v)) } catch { /* bỏ qua */ }
     })
   }, [])
+  useEffect(() => { if (paper && !res && paper.questions.some(q => q.kind === 'essay')) try { localStorage.setItem('tlans:' + paper.attempt, JSON.stringify(ans)) } catch { /* bỏ qua */ } }, [ans])
   async function submit() {
     if (!paper || sent.current) return
     sent.current = true; setBusy(true)
@@ -320,6 +325,7 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
     setBusy(false)
     if (error) { sent.current = false; return setErr(error.message) }
     setRes(data as typeof res)
+    try { localStorage.removeItem('tlans:' + paper.attempt) } catch { /* bỏ qua */ }
   }
   // Đồng hồ đếm ngược; hết giờ thì tự nộp
   useEffect(() => {
@@ -332,10 +338,10 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
     tick(); const t = setInterval(tick, 1000); return () => clearInterval(t)
   }, [paper, res])
 
-  const answered = useMemo(() => paper?.questions.filter(q => ans[q.id]?.length).length ?? 0, [paper, ans])
+  const answered = useMemo(() => paper?.questions.filter(q => q.kind === 'essay' ? essayDone(ans[q.id]) : ans[q.id]?.length).length ?? 0, [paper, ans])
   const pick = (q: Q, i: number) => setAns(a => {
     if (q.kind !== 'multi') return { ...a, [q.id]: [i] }
-    const cur = a[q.id] ?? []
+    const cur: number[] = a[q.id] ?? []
     return { ...a, [q.id]: cur.includes(i) ? cur.filter(x => x !== i) : [...cur, i].sort() }
   })
 
@@ -344,7 +350,13 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
     actions={paper && !res && <>{left != null && <span className={`pill ${left < 60 ? 'inactive' : 'maintenance'}`} role="timer">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}
       <button type="button" className="primary" disabled={busy} onClick={() => { if (answered === paper.questions.length || confirm(`Còn ${paper.questions.length - answered} câu chưa làm. Nộp bài?`)) submit() }}>{busy ? 'Đang nộp…' : 'Nộp bài'}</button></>}>
     {err && <p className="msg" role="alert">{err}</p>}
-    {res && <section className="panel pdcard tlscore">
+    {res?.essay_status === 'pending' && <section className="panel pdcard tlscore">
+      <span className="pill maintenance">Chờ chấm</span>
+      <b className="tlbig">Đã nộp</b>
+      <span className="sub">{res.total ? `Trắc nghiệm đúng ${res.correct}/${res.total} câu · ` : ''}Đơn vị tổ chức chấm câu tự luận, chấm xong bạn có điểm và được báo.</span>
+      <button type="button" className="primary" onClick={onBack}>{doneLabel}</button>
+    </section>}
+    {res && res.essay_status !== 'pending' && <section className="panel pdcard tlscore">
       <span className={`pill ${res.passed ? 'active' : 'inactive'}`}>{res.passed ? 'Đạt' : 'Chưa đạt'}</span>
       <b className="tlbig">{num(res.score)}/10</b>
       <span className="sub">Đúng {res.correct}/{res.total} câu{res.pass != null ? ` · điểm đạt ${num(res.pass)}` : ''}</span>
@@ -366,10 +378,11 @@ export function TestRun({ back, title, sub, start, send, onBack, doneLabel = 'Qu
       : <>
         <p className="sub">Đã làm {answered}/{paper.questions.length} câu.{paper.deadline ? ' Hết giờ hệ thống tự nộp bài.' : ''}</p>
         {paper.questions.map((q, n) => <fieldset key={q.id} className="panel tlq">
-          <legend><b>Câu {n + 1}.</b> {q.kind === 'multi' && <small className="sub">(chọn nhiều đáp án)</small>}</legend>
+          <legend><b>Câu {n + 1}.</b> {q.kind === 'multi' && <small className="sub">(chọn nhiều đáp án)</small>}{q.kind === 'essay' && <small className="sub">Tự luận · {pts(q.points ?? 1)} điểm · đơn vị tổ chức chấm</small>}</legend>
           <p className="prewrap tlstem">{q.stem}</p>
           <AttachView list={att.get(q.id)} />
-          {q.options.map((o, i) => <label key={i} className={`tlopt${ans[q.id]?.includes(i) ? ' on' : ''}`}>
+          {q.kind === 'essay' && <EssayInput attempt={paper.attempt} q={q} value={ans[q.id] as EssayAns | undefined} onChange={v => setAns(a => ({ ...a, [q.id]: v }))} />}
+          {q.kind !== 'essay' && q.options.map((o, i) => <label key={i} className={`tlopt${ans[q.id]?.includes(i) ? ' on' : ''}`}>
             <input type={q.kind === 'multi' ? 'checkbox' : 'radio'} name={q.id} checked={!!ans[q.id]?.includes(i)} onChange={() => pick(q, i)} />
             <span>{String.fromCharCode(65 + i)}. {o}</span></label>)}
         </fieldset>)}

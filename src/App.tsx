@@ -223,15 +223,8 @@ const PlatformCompetencyTabs = (p: any) => <FramedTabs {...p} tabs={[['Hồ sơ 
 const PlatformSupport = lazy(() => import('./pages/support/Support').then(m => ({ default: m.PlatformSupport })))
 // Đợt 2 (025): triển khai khách hàng, danh mục gói, đơn đặt gói, thông báo hàng loạt, tích hợp
 const PlatformRollout = lazy(() => import('./pages/platform/Rollout').then(m => ({ default: m.PlatformRollout })))
-const CurriculumBooks = lazy(() => import('./pages/curriculum').then(m => ({ default: m.CurriculumBooks })))
 const CurriculumProgress = lazy(() => import('./pages/curriculum').then(m => ({ default: m.CurriculumProgress })))
-const YearPlan = lazy(() => import('./pages/curriculumPlan').then(m => ({ default: m.YearPlan })))
-const Allocation = lazy(() => import('./pages/curriculumPlan').then(m => ({ default: m.Allocation })))
-const Schedule = lazy(() => import('./pages/curriculumPlan').then(m => ({ default: m.Schedule })))
-const AssignPrograms = lazy(() => import('./pages/curriculumPlan').then(m => ({ default: m.AssignPrograms })))
-const ClassCoverage = lazy(() => import('./pages/curriculumPlan').then(m => ({ default: m.ClassCoverage })))
 const DistTiersCatalog = lazy(() => import('./pages/dist/Tiers').then(m => ({ default: m.DistTiersCatalog })))
-const DistPage = lazy(() => import('./pages/dist/Plans').then(m => ({ default: m.DistPage })))
 const PlanVsActual = lazy(() => import('./pages/curriculumPlan').then(m => ({ default: m.PlanVsActual })))
 // Chương trình giáo dục chuẩn: phiên bản, cấu trúc, yêu cầu cần đạt, duyệt / ban hành, gán cho trường (058)
 const EduPrograms = lazy(() => import('./pages/eduPrograms').then(m => ({ default: m.EduPrograms })))
@@ -241,10 +234,6 @@ const EduProgramsPlatform = eduPrograms('platform')
 const SubjectsCatalog = lazy(() => import('./pages/subjects').then(m => ({ default: m.SubjectsCatalog })))
 const subjectsTab = (mode: 'school' | 'authority' | 'platform') => (p: any) => <SubjectsCatalog {...p} mode={mode} />
 const SubjectsPlatform = subjectsTab('platform')
-const eduProgramTabs = (mode: 'school' | 'authority') => {
-  const tabs: [string, any][] = [['Chương trình', eduPrograms(mode)], ['Môn học', subjectsTab(mode)]]
-  return (p: any) => <FramedTabs {...p} tabs={tabs} />
-}
 // Danh mục loại chương trình (CT1–CT4 và loại thêm sau): tên, mô tả, môn học, cấp học, thiết lập cho trường (062, 064, 147)
 const EduLevelsCatalog = lazy(() => import('./pages/eduLevels').then(m => ({ default: m.EduLevelsCatalog })))
 // Khung chương trình mới: loại → học phần → chủ đề theo khối; danh mục nhóm vật tư (147)
@@ -284,19 +273,6 @@ const PlatformLessonTemplates = lazy(() => import('./pages/lessons/Admin').then(
 // 172: trường có tab "Bản phân phối của trường" (theo khối, dời tuần), giáo viên có "Lịch dạy STEM của tôi" (Đã dạy) đứng đầu
 const TeacherPpct = lazy(() => import('./pages/ppct/TeacherPpct').then(m => ({ default: m.TeacherPpct })))
 const SchoolProgress = lazy(() => import('./pages/ppct/ClassProgress').then(m => ({ default: m.SchoolProgress })))
-const ppctTabs = (mode: 'school' | 'authority' | 'platform', extra: [string, ComponentType<any>][] = [], first: [string, ComponentType<any>][] = [], books?: ComponentType<any>) => {
-  const tabs: [string, ComponentType<any>][] = [
-    ...first,
-    [mode === 'school' ? 'Kế hoạch năm' : 'Tổng quan theo khối', (q: any) => <YearPlan {...q} mode={mode} />],
-    [mode === 'platform' ? 'Mẫu PPCT của KDI' : mode === 'authority' ? 'PPCT & mẫu ban hành' : 'Phân phối chương trình', books ?? ((q: any) => <CurriculumBooks {...q} mode={mode} />)],
-    ['Phân bổ tiết', (q: any) => <Allocation {...q} mode={mode} />],
-    ['Lịch dự kiến', (q: any) => <Schedule {...q} mode={mode} />],
-    mode === 'school' ? ['Lớp × môn', (q: any) => <ClassCoverage {...q} />] : ['Gán cho trường', (q: any) => <AssignPrograms {...q} mode={mode} />],
-    [mode === 'school' ? 'Tiến độ dạy' : 'Tiến độ các trường', (q: any) => <><PlanVsActual {...q} mode={mode} /><CurriculumProgress {...q} mode={mode} /></>],
-    ...extra,
-  ]
-  return (p: any) => <TabbedPages {...p} tabs={tabs} />
-}
 // Theo dõi Chương trình/Môn học (cổng KDI)
 const TRACK_TABS: [string, ComponentType<any>][] = [['Chương trình CT1–CT4', DeptPrograms], ['Môn học STEM', DeptSubjects],
   ['Tiến độ & yêu cầu cần đạt', ProgressPlatform], ['Kế hoạch so với thực tế', (q: any) => <PlanVsActual {...q} mode="platform" />], ['PPCT các trường', SysCurriculum]]

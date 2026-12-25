@@ -10,14 +10,14 @@ import { EXAM_KEY, ResultView, TakeExam, type Paper, type Result } from '../elea
 import type { Me } from './common'
 import type { Assign, Sub } from './Assignments'
 
-type Try = { id: string; status: string; score: number | null; correct: number | null; total: number | null; started_at: string; submitted_at: string | null; deadline: string | null }
+type Try = { id: string; status: string; essay_status?: string; score: number | null; correct: number | null; total: number | null; started_at: string; submitted_at: string | null; deadline: string | null }
 
 export function TestWork({ a, sub, me, onDone }: { a: Assign; sub?: Sub; me: Me; onDone: () => Promise<void> | void }) {
   const [tries, setTries] = useState<Try[] | null>(null)
   const [paper, setPaper] = useState<Paper | null>(null), [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState(false), [err, setErr] = useState('')
   const load = async () => {
-    const { data, error } = await supabase.from('exam_attempts').select('id, status, score, correct, total, started_at, submitted_at, deadline').eq('assignment_id', a.id).eq('student_id', me.id).order('started_at')
+    const { data, error } = await supabase.from('exam_attempts').select('id, status, essay_status, score, correct, total, started_at, submitted_at, deadline').eq('assignment_id', a.id).eq('student_id', me.id).order('started_at')
     if (error) setErr('Chưa tải được các lần làm. Em tải lại trang giúp nhé.')
     setTries((data ?? []) as Try[])
   }
@@ -67,7 +67,7 @@ export function TestWork({ a, sub, me, onDone }: { a: Assign; sub?: Sub; me: Me;
     <p className="sub">{facts}</p>
     {back && <p className="warnline">Thầy cô cho em làm lại{old > 0 ? ', các lần làm trước không tính' : ''}.</p>}
     {sub?.feedback && <p><b>Nhận xét:</b> {sub.feedback}</p>}
-    {done.length > 0 && <div className="twtries">{done.map((t, n) => <div key={t.id}><span>Lần {n + 1}</span><b>{t.correct}/{t.total} câu đúng</b><span className="sub">{t.submitted_at && fmtDateTime(t.submitted_at)}</span>
+    {done.length > 0 && <div className="twtries">{done.map((t, n) => <div key={t.id}><span>Lần {n + 1}</span><b>{t.essay_status === 'pending' ? 'Chờ chấm tự luận' : t.essay_status === 'graded' ? `${fmtScore(t.score ?? 0)}/10 điểm` : `${t.correct}/${t.total} câu đúng`}</b><span className="sub">{t.submitted_at && fmtDateTime(t.submitted_at)}</span>
       <button type="button" className="linkbtn" onClick={() => review(t.id)}>Xem bài làm</button></div>)}</div>}
     {err && <p className="msg" role="alert">{err}</p>}
     {doing && !live && !can && <div className="wkadd"><span className="sub">Hết giờ mà em chưa bấm nộp.</span><button type="button" className="primary" disabled={busy} onClick={sendLate}>{busy ? 'Đang nộp…' : 'Nộp phần đã làm'}</button></div>}

@@ -28,12 +28,14 @@ export function useExamInfo(lessons: Lesson[], studentId: string | null, key = 0
   useEffect(() => {
     if (!ids.length) { setInfo(new Map()); return }
     Promise.all([supabase.from('practice_exams').select('id, title, mode, question_ids, criteria, duration_min, max_attempts, pass_pct').in('id', ids),
-      studentId ? supabase.from('exam_attempts').select('exam_id, correct, total, score, status').in('exam_id', ids).eq('student_id', studentId).eq('status', 'submitted') : Promise.resolve({ data: [] })]).then(([e, a]) => {
+      studentId ? supabase.from('exam_attempts').select('exam_id, correct, total, score, status, essay_status').in('exam_id', ids).eq('student_id', studentId).eq('status', 'submitted') : Promise.resolve({ data: [] })]).then(([e, a]) => {
       const m = new Map<string, ExamInfo>()
       for (const x of (e.data as any[]) ?? []) {
         const tries = ((a.data as any[]) ?? []).filter(t => t.exam_id === x.id)
         const pass = Number(x.pass_pct ?? 0)
-        const best = tries.reduce((b: number | null, t) => (t.total ? Math.max(b ?? 0, pct(t.correct ?? 0, t.total)) : b), null)
+        // 272: bài có tự luận tính theo điểm khi đã chấm xong; đang chờ chấm thì chưa tính
+        const best = tries.reduce((b: number | null, t) => t.essay_status && t.essay_status !== 'none' ? (t.score == null ? b : Math.max(b ?? 0, Math.round(Number(t.score) * 10)))
+          : (t.total ? Math.max(b ?? 0, pct(t.correct ?? 0, t.total)) : b), null)
         const max = Number(x.max_attempts ?? 0)
         m.set(x.id, { id: x.id, title: x.title, n: x.mode === 'random' ? Number(x.criteria?.count ?? 0) : (x.question_ids ?? []).length, duration_min: x.duration_min, pass_pct: pass, max_attempts: max,
           tries: tries.length, best, passed: tries.length > 0 && (best ?? 0) >= pass, left: max > 0 ? Math.max(0, max - tries.length) : null })

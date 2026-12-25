@@ -558,6 +558,16 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
   const n = Math.max(W, ...items.map(i => i.week_to))
   const ws = Array.from({ length: n }, (_, k) => k + 1)
   const [pop, setPop] = useState<{ code: string; w: number } | null>(null)
+  // 25/12: hàng Học kỳ + hàng Tuần đứng yên khi cuộn (như tiêu đề bảng), dính ngay dưới đầu trang chi tiết đang dính
+  const ysRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ysRef.current, head = el?.closest('.pp')?.querySelector<HTMLElement>(':scope > .pp-head')
+    if (!el) return
+    const set = () => { const st = head && getComputedStyle(head).position === 'sticky'
+      el.style.setProperty('--ys-top', `${(st ? parseFloat(getComputedStyle(head).top) + head.offsetHeight : 46)}px`) }
+    set(); const ro = head ? new ResizeObserver(set) : null; if (head) ro!.observe(head)
+    return () => ro?.disconnect()
+  }, [])
   const [wpop, setWpop] = useState<{ w: number; at: HTMLElement } | null>(null)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [openSl, setOpenSl] = useState<Set<string>>(new Set())
@@ -585,8 +595,8 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
       <div className="pp-ys-lab pp-ys-sl">{dnd?.handle}{cb}{tg}<span className="nm" title={name}>{name}</span><span className="n">{perK(L, keys, per)} tiết</span></div>
       {on ? segs(L, keys) : <div />}</div>
   const expand = (L: LaneData) => pick ? <StripPick key={'x' + L.t.code} L={L} p={pick} edit={edit} sub={sub} openSl={openSl} tog={k => tog(openSl, setOpenSl, k)} /> : null
-  return <div className={'pp-ys' + (pick ? ' pk' : '')} onKeyDown={e => { if (e.key === 'Escape') setPop(null) }}>
-    <div className="pp-ys-r"><div className="pp-ys-lab" /><div className="pp-ys-g" style={grid}>
+  return <div ref={ysRef} className={'pp-ys' + (pick ? ' pk' : '')} onKeyDown={e => { if (e.key === 'Escape') setPop(null) }}>
+    <div className="pp-ys-r pp-ys-fix hk"><div className="pp-ys-lab" /><div className="pp-ys-g" style={grid}>
       <div className="pp-ys-hk h1" style={{ gridColumn: `1 / span ${cal.weeks_hk1}` }}>Học kỳ 1 · tuần 1–{cal.weeks_hk1}</div>
       {cal.weeks_hk2 > 0 && <div className="pp-ys-hk h2" style={{ gridColumn: `${cal.weeks_hk1 + 1} / span ${n - cal.weeks_hk1}` }}>Học kỳ 2 · tuần {cal.weeks_hk1 + 1}–{W}</div>}
     </div></div>
@@ -596,7 +606,7 @@ export function YearStrip({ cal, lay, items, tracks, title, edit, start, onBlock
       {[...rest.keys()].filter(w => w <= n).map(w => <div key={w} style={{ gridColumn: w }} />)}</div></div>}
     {/* Tuần đang chỉnh: viền xanh cả cột */}
     {wpop && <div className="pp-ys-r pp-ys-ov pp-ys-cur" aria-hidden><div /><div className="pp-ys-g" style={grid}><div style={{ gridColumn: wpop.w }} /></div></div>}
-    <div className="pp-ys-r"><div className="pp-ys-lab"><b>Tuần</b></div><div className="pp-ys-g" style={grid}>
+    <div className="pp-ys-r pp-ys-fix wk"><div className="pp-ys-lab"><b>Tuần</b></div><div className="pp-ys-g" style={grid}>
       {ws.map(w => { if (rest.has(w)) return <div key={w} className="pp-ys-w x" title={rest.get(w)}>Nghỉ<br />{w}</div>
         const o = offs?.[w], anyCut = lanes.some(L => cut(L, w))
         const tip = [day(w) ? `${day(w)}–${day(w, 4)}` : '', offText(o), lay.wkNote?.[w] ?? '', canWeek ? 'Bấm để chỉnh số tiết tuần này' : ''].filter(Boolean).join(' · ')

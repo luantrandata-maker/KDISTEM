@@ -6245,3 +6245,9 @@ p.tlwaitband b { color: #9a5b00; }
 .egonehead > div b { font-size: calc(16px * var(--fz,1)); }
 .egonehead .sp { flex: 1; }
 .egbox { border: 1px solid var(--line, #e3e8ef); border-radius: 10px; padding: 16px; }
+.tttools>.ttleft:empty{display:none}   /* 25/12: ô left rỗng không chiếm chỗ (Học liệu của trường, giáo viên đẩy ô lọc ra giữa hàng) */
+/* 25/12: mục trong menu ⋯ ở hàng công cụ không nhận kiểu nút của hàng công cụ (viền, cao 32); mục chọn file (ImportExcel inMenu) cùng kiểu */
+.main .tttools .distmenu button, .main .ttprotools > .ttheadact .distmenu button { height: auto; min-height: 0; border: 0; background: none; padding: 8px 10px; border-radius: 4px; font-weight: 400; display: block; width: 100%; text-align: left; font-size: calc(13px * var(--fz,1)); }
+.main .tttools .distmenu button:hover, .main .ttprotools > .ttheadact .distmenu button:hover { background: var(--soft); }
+.main .distmenu label.impitem { padding: 8px 10px; border-radius: 4px; cursor: pointer; font-size: calc(13px * var(--fz,1)); }
+.main .distmenu label.impitem:hover { background: var(--soft); }

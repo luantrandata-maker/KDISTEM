@@ -2,6 +2,7 @@ import { RowMenu } from '../../components/ProTools'
 // Học liệu theo chương trình (Phân hệ 2, theo video demo 23/10): chương trình → môn học → bài học → trang bài học 5 thẻ.
 // Bài học là bộ học liệu (library_items kind 'unit', 077/080): bài trong cây chương trình hoặc bài tạo thêm bằng "Tạo giáo án".
 // Cần chuẩn bị theo chương trình hoặc theo trường: tự tổng hợp vật tư / công cụ / thiết bị từ định mức của các bài × số nhóm.
+import { InfoTip } from '../../components/InfoTip'
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DetailHead } from '../../components/DetailHead'
 import { supabase, fetchAll } from '../../lib/supabase'
@@ -23,8 +24,8 @@ type Prog = { id: string; title: string; version_no: number; status: string; org
 type U = { id: string; program_id: string; parent_id: string | null; unit_type: 'topic' | 'lesson' | 'session'; seq: number; title: string; periods: number
   objectives: string | null; grade: number | null; subject?: string | null }
 
-const PSTATUS: Record<string, string> = { draft: 'Nháp', pending: 'Nháp · chờ duyệt', approved: 'Nháp · đã duyệt', rejected: 'Nháp · bị trả lại', published: 'Đã phát hành' }
-const KSTATUS: Record<KitRow['status'], [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã phát hành', 'good'], archived: ['Đã thu hồi', 'off'], inactive: ['Ngừng dùng', 'off'] }
+const PSTATUS: Record<string, string> = { draft: 'Nháp', pending: 'Nháp · chờ duyệt', approved: 'Nháp · đã duyệt', rejected: 'Nháp · bị trả lại', published: 'Đã ban hành' }
+const KSTATUS: Record<KitRow['status'], [string, string]> = { draft: ['Nháp', 'warn'], published: ['Đã ban hành', 'good'], archived: ['Đã thu hồi', 'off'], inactive: ['Ngừng dùng', 'off'] }
 const grades = (p: Prog) => fmtGrades(progGrades(p))
 const lc = (s: string | null | undefined) => (s ?? '').trim().toLowerCase()
 const progName = (p: Prog) => (p.code ? p.code + ' · ' : '') + p.title
@@ -181,7 +182,7 @@ export function LibraryByProgram({ orgId, onChanged, tools }: { orgId: string | 
             onKeyDown={e => { if (e.key === 'Enter') setClosed(isOpen ? [...closed, s] : closed.filter(x => x !== s)) }}>
             <span className={'ugchev' + (isOpen ? ' on' : '')} aria-hidden="true">›</span><small>MÔN</small> <b>{s}</b>
             <small className="sub">{rows.length} bài · {ks.length} bộ học liệu · {ks.filter(k => kitDone(k.content) === KIT.length).length} chốt đủ 5 thẻ</small>
-            <span className="ugbadge">Đã phát hành {ks.filter(k => k.status === 'published').length}/{rows.length}</span>
+            <span className="ugbadge">Đã ban hành {ks.filter(k => k.status === 'published').length}/{rows.length}</span>
             <span className="ugmenu" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
               <RowMenu label={`môn ${s}`} items={[{ label: 'Tạo bài học mới', onClick: () => { setMsg(''); setCreate({ subject: s }) } }]} /></span>
           </div>
@@ -209,7 +210,7 @@ export function LibraryByProgram({ orgId, onChanged, tools }: { orgId: string | 
   const shown = gt.filter(found)
   const search = <input placeholder="Tìm chương trình…" value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm chương trình" />
   const toggle = <>{tools}<ViewToggle value={view} onChange={setView} /></>
-  const empty = <small className="sub">{progs.length ? 'Không có chương trình nào khớp.' : 'Chưa có chương trình nào. Tạo và phát hành chương trình ở Chương trình giáo dục.'}</small>
+  const empty = <small className="sub">{progs.length ? 'Không có chương trình nào khớp.' : 'Chưa có chương trình nào. Tạo và ban hành chương trình ở Chương trình giáo dục.'}</small>
   return view === 'cards' ? <>
     <div className="tttools"><div className="ttleft">{search}</div>{toggle}</div>
     {!found.length ? <p className="sub">{empty}</p> : <SideSplit aside={gt.tree}><div className="gtcards"><div className="tilegrid sq">
@@ -232,7 +233,7 @@ export function LibraryByProgram({ orgId, onChanged, tools }: { orgId: string | 
       { key: 'lessons', label: 'Bài', cell: p => stat(p).lessons },
       { key: 'kits', label: 'Bộ học liệu', cell: p => `${stat(p).kits}/${stat(p).lessons}` },
       { key: 'done', label: 'Chốt đủ 5 thẻ', cell: p => stat(p).done },
-      { key: 'pub', label: 'Đã phát hành', cell: p => stat(p).published },
+      { key: 'pub', label: 'Đã ban hành', cell: p => stat(p).published },
     ]} />
 }
 
@@ -341,7 +342,7 @@ function NeedsByProgram({ orgId }: { orgId: string | null }) {
       </div>
       {loading ? <p className="sub">Đang tải…</p> : needs.length === 0 ? <p className="sub">{pid ? 'Các bài của chương trình chưa có định mức vật tư. Nhập ở thẻ 04 của bộ học liệu.' : 'Chọn chương trình.'}</p>
         : <NeedsTable key={pid} needs={needs} />}
-      <p className="sub tablenote">Tự tổng hợp từ định mức vật tư của các bài (thẻ 04): định mức × số nhóm (định mức theo học sinh thì × số học sinh mỗi nhóm), vật tư tiêu hao nhân thêm số buổi. Công cụ, thiết bị dùng lại được lấy mức cần nhiều nhất giữa các bài.</p>
+      <p className="sub"><InfoTip label="Cách tính" up>Tự tổng hợp từ định mức vật tư của các bài (thẻ 04): định mức × số nhóm (định mức theo học sinh thì × số học sinh mỗi nhóm), vật tư tiêu hao nhân thêm số buổi. Công cụ, thiết bị dùng lại được lấy mức cần nhiều nhất giữa các bài.</InfoTip></p>
     </>
   )
 }
@@ -453,7 +454,7 @@ function NeedsBySchool({ orgId }: { orgId: string | null }) {
             <td>{r.cls.length}</td><td>{r.students}</td><td>{r.groups}</td></tr>)}</tbody>
         </table></div>
         {needs.length === 0 ? <p className="sub">{tot.cls ? 'Các bài của những chương trình này chưa có định mức vật tư. Nhập ở thẻ 04 của bộ học liệu.' : 'Trường chưa có lớp ở các khối áp dụng.'}</p> : <NeedsTable key={sid} needs={needs} />}
-        <p className="sub tablenote">Vật tư tiêu hao: định mức × số nhóm của tất cả lớp áp dụng × số buổi. Công cụ, thiết bị dùng lại: đủ cho {k} lớp học cùng lúc (mặc định bằng số phòng STEM đang dùng{data.rooms ? `: ${data.rooms}` : ''}; cộng thêm nếu có lớp học tại lớp), tính theo các lớp đông nhất, lấy mức cần nhiều nhất giữa các bài.</p>
+        <p className="sub"><InfoTip label="Cách tính" up>Vật tư tiêu hao: định mức × số nhóm của tất cả lớp áp dụng × số buổi. Công cụ, thiết bị dùng lại: đủ cho {k} lớp học cùng lúc (mặc định bằng số phòng STEM đang dùng{data.rooms ? `: ${data.rooms}` : ''}; cộng thêm nếu có lớp học tại lớp), tính theo các lớp đông nhất, lấy mức cần nhiều nhất giữa các bài.</InfoTip></p>
       </>}
     </>
   )
@@ -473,7 +474,7 @@ export function LessonFlow({ orgId, openId, onClose, onChanged }: { orgId: strin
       onBack={onClose} onChanged={reload} />
   </>
   if (!loaded) return <p className="sub">Đang tải…</p>
-  if (!progRefs.length) return <div className="panel"><p className="msg">Chưa có chương trình giáo dục nào để gắn bài học. Tạo hoặc phát hành chương trình ở mục Chương trình giáo dục trước.</p>
+  if (!progRefs.length) return <div className="panel"><p className="msg">Chưa có chương trình giáo dục nào để gắn bài học. Tạo hoặc ban hành chương trình ở mục Chương trình giáo dục trước.</p>
     <button type="button" onClick={onClose}>← Danh mục học liệu</button></div>
   const p0 = progRefs[0]
   return <CreateLesson orgId={orgId} programs={progRefs} subjectsOf={subjectsOf} program={p0} subject={subjectsOf(p0.id)[0] ?? ''} pickPlace

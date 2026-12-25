@@ -137,7 +137,7 @@ export const SCOPE: Record<Item['scope'], string> = {
   children: 'Tất cả đơn vị trực thuộc', selected: 'Đơn vị được chọn', public: 'Công khai toàn hệ thống',
 }
 export const STATUS: Record<Item['status'], [string, string, string]> = {
-  draft: ['✎', 'Nháp', ''], published: ['✓', 'Đã phát hành', 'good'], archived: ['−', 'Đã thu hồi', 'warn'],
+  draft: ['✎', 'Nháp', ''], published: ['✓', 'Đã ban hành', 'good'], archived: ['−', 'Đã thu hồi', 'warn'],
 }
 export const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString('vi-VN') : '—'
 export const uid = () => Math.random().toString(36).slice(2, 9)
@@ -241,7 +241,7 @@ function UnitPreview({ item, all, canRestore, onRestored, onOpen }: { item: Item
     <div><b>{label}</b>{(list ?? []).length === 0 ? <small className="sub"> — chưa gắn</small> : (
       <ul className="childlist">{(list ?? []).map(id => {
         const x = all.find(v => v.id === id)
-        if (!x) return <li key={id} className="gone">Mục không còn trong kho hoặc chưa được phát hành tới đơn vị</li>
+        if (!x) return <li key={id} className="gone">Mục không còn trong kho hoặc chưa được ban hành tới đơn vị</li>
         const sub = [x.kind === 'material' ? MAT_TYPE[x.content.type ?? 'link'] : x.kind === 'lesson' ? (x.content.mode === 'interactive' ? `tương tác · ${lessonStats(asLesson(x.content.lesson)).blocks} khối` : `${(x.content.slides ?? []).length} slide`) : '', x.status === 'draft' ? 'nháp' : `v${x.version}`].filter(Boolean).join(' · ')
         return <li key={id}>{onOpen ? <button type="button" onClick={() => onOpen({ type: 'item', id })}><span>{x.title}</span><small>{sub} ›</small></button> : <span>{x.title}</span>}</li>
       })}</ul>)}</div>)
@@ -306,7 +306,7 @@ export function ItemDrawer({ root, all, onClose, actions, canRestore, onRestored
     <Drawer title={title} onClose={onClose} actions={item && actions ? actions(item) : undefined} onBack={stack.length > 1 ? () => setStack(s => s.slice(0, -1)) : undefined}
       head={stack.length > 1 && <nav className="drawercrumbs">{stack.slice(0, -1).map((e, k) => (
         <span key={k}><button type="button" onClick={() => setStack(s => s.slice(0, k + 1))}>{label(e)}</button> ›</span>))}<span>{cur.type === 'norm' ? 'Định mức vật tư' : item?.title}</span></nav>}>
-      {cur.type === 'norm' ? <NormDetail id={cur.id} /> : !item ? <p className="sub">Mục không còn trong kho hoặc chưa được phát hành tới đơn vị.</p> : <>
+      {cur.type === 'norm' ? <NormDetail id={cur.id} /> : !item ? <p className="sub">Mục không còn trong kho hoặc chưa được ban hành tới đơn vị.</p> : <>
         <div className="drawermeta"><KindChip kind={item.kind} /><ProgChip p={item.program} />
           {item.kind === 'material' && <small className="sub">{matLabel(item.content.type ?? 'link')}</small>}
           {item.usage_rights && item.usage_rights !== 'adapt' && <RightsChip r={item.usage_rights} />}</div>
@@ -330,7 +330,7 @@ export function Versions({ item, canRestore, onRestored }: { item: Item; canRest
   }, [item.id, item.version])
   if (!rows || rows.length === 0) return null
   async function restore(v: Version) {
-    if (!confirm(`Khôi phục nội dung v${v.version} vào bản đang soạn? Cần phát hành lại để thành phiên bản mới.`)) return
+    if (!confirm(`Khôi phục nội dung v${v.version} vào bản đang soạn? Cần ban hành lại để thành phiên bản mới.`)) return
     const { error } = await supabase.rpc('library_restore_version', { p_item: item.id, p_version: v.version })
     if (error) return setMsg(error.message)
     setMsg(`Đã khôi phục v${v.version} thành bản nháp.`); onRestored?.()
@@ -494,7 +494,7 @@ export async function publishLibItem(item: Item): Promise<string | undefined> {
     const { targets, saved_at: _s, ...rest } = item.pending
     const u = await supabase.from('library_items').update({ ...rest, pending: null }).eq('id', item.id).select('id')
     if (u.error) return u.error.message
-    if (!u.data?.length) return 'Chưa phát hành được: tài khoản không có quyền sửa bài này.'
+    if (!u.data?.length) return 'Chưa ban hành được: tài khoản không có quyền sửa bài này.'
     await supabase.from('library_targets').delete().eq('item_id', item.id)
     if ((rest.scope ?? item.scope) === 'selected' && targets?.length) {
       const t = await supabase.from('library_targets').insert(targets.map(org_id => ({ item_id: item.id, org_id })))

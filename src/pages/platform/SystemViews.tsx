@@ -538,7 +538,7 @@ export const ACTIVITIES: Spec = {
       const pub = rs.filter(r => r.status === 'published').length, u = used ? rs.filter(r => used.has(r.id)).length : null
       return [
         { icon: 'layers', value: rs.length, label: 'Hoạt động', sub: `${rs.filter(r => r.is_template).length} bản mẫu · ${rs.length - pub} nháp` },
-        { k: 'published', icon: 'checkCircle', tone: pub ? 'good' : '', value: pub, label: 'Đã phát hành' },
+        { k: 'published', icon: 'checkCircle', tone: pub ? 'good' : '', value: pub, label: 'Đã ban hành' },
         { k: 'used', icon: 'book', tone: u ? 'good' : '', value: u ?? '…', label: 'Được dùng trong bài giảng', sub: u == null ? undefined : `${rs.length - u} hoạt động chưa được dùng` },
       ]
     },

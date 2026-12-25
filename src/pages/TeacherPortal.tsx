@@ -7,6 +7,7 @@ import { TeacherBorrow } from './teacher/Borrow'
 import type { Year } from '../lib/year'
 import { ensureWeek, today as todayIso, addDays } from '../lib/attendance'
 import { isStem } from '../lib/rooms'
+import { HomeroomAccounts } from './teacher/HomeroomAccounts'
 
 type Ent = { id: string; year_id: string | null; weekday: number; period_id: string; subject: string; kind: string; classes: { name: string } | null; stem_rooms: { name: string } | null }
 type Period = { id: string; name: string; starts_at: string; ends_at: string; session: string }
@@ -166,7 +167,7 @@ export function TeacherClasses({ teacherId }: Props) {
     })
   }, [teacherId])
   if (!teacherId) return <NoTeacher />
-  return (
+  return (<>
     <table>
       <thead><tr><th>Lớp</th><th>Khối</th><th>Môn dạy</th><th>Sĩ số</th></tr></thead>
       <tbody>
@@ -174,7 +175,8 @@ export function TeacherClasses({ teacherId }: Props) {
         {rows.length === 0 && <tr><td colSpan={4}>Bạn chưa được phân công lớp nào.</td></tr>}
       </tbody>
     </table>
-  )
+    <HomeroomAccounts />
+  </>)
 }
 
 type Reg = { id: string; topic: string; status: string; on_date: string; classes: { name: string } | null; stem_rooms: { name: string } | null; period_configs: { name: string } | null }

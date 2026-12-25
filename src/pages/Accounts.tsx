@@ -172,6 +172,18 @@ function AccountList({ orgId, kind }: { orgId: string | null; kind: Kind }) {
     setBusy(false)
   }
 
+  // 271: tài khoản email — gửi thư để người dùng tự đặt mật khẩu mới (trường không thấy mật khẩu)
+  async function mailReset(r: Row) {
+    if (busy || !r.acc) return
+    setBusy(true); setMsg(null)
+    const { data, error } = await supabase.rpc('account_mail_reset', { p_profile: r.acc.id })
+    if (error) { setBusy(false); return setMsg([/account_mail_reset/.test(error.message) ? 'Máy chủ chưa cập nhật (migration 271).' : error.message, true]) }
+    const { error: e2 } = await supabase.auth.resetPasswordForEmail(data as string, { redirectTo: window.location.origin })
+    setBusy(false)
+    setMsg(e2 ? [`Chưa gửi được thư tới ${data}: ${e2.message}`, true]
+      : [`Đã gửi thư tới ${data} lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}. Người dùng bấm liên kết trong thư để đặt mật khẩu mới.`, false])
+  }
+
   // ----- Sửa vai trò, hồ sơ liên kết
   const teacherOpts = (me?: string): [string, string][] => teachers.filter(t => !t.profile_id || t.profile_id === me).map(t => [t.id, t.full_name])
   const studentOpts = (me?: string) => students.filter(s => !s.profile_id || s.profile_id === me)
@@ -272,7 +284,7 @@ function AccountList({ orgId, kind }: { orgId: string | null; kind: Kind }) {
       : r.person ? [['Số điện thoại', r.person.code], ['Phụ huynh của', [r.person.child, r.person.cls].filter(Boolean).join(' · ')]] : [['Phụ huynh của', 'Chưa gắn với học sinh nào']]) as [string, string][],
     ...(r.acc && r.acc.org_id && r.acc.org_id !== orgId ? [['Đang làm việc', 'Ở đơn vị khác']] : []) as [string, string][],
     ...(r.inv ? [['Gửi email lúc', r.inv.sent_at ? fmt(r.inv.sent_at) : 'Chưa gửi'], ['Mời lúc', fmt(r.inv.created_at)], ...(r.inv.note ? [['Ghi chú', r.inv.note]] : [])]
-      : r.state === 'none' ? [] : [['Quên mật khẩu', r.state === 'code' ? (r.person ? 'Trường đặt lại' : 'Liên kết hồ sơ rồi trường đặt lại được') : r.state === 'mail' ? 'Tự đặt lại qua email' : `${missing}: bổ sung ở hồ sơ rồi mới tạo được`]]) as [string, string][],
+      : r.state === 'none' ? [] : [['Quên mật khẩu', r.state === 'code' ? (r.person ? 'Trường đặt lại' : 'Liên kết hồ sơ rồi trường đặt lại được') : r.state === 'mail' ? 'Gửi thư để người dùng tự đặt lại' : `${missing}: bổ sung ở hồ sơ rồi mới tạo được`]]) as [string, string][],
   ]
 
   const pane = invite
@@ -293,6 +305,7 @@ function AccountList({ orgId, kind }: { orgId: string | null; kind: Kind }) {
     : cur ? <SplitPane title={cur.name} extra={pillOf(cur)} onClose={close} actions={<ActionBar items={[
       cur.state === 'none' && { key: 'new', label: busy ? 'Đang tạo…' : 'Tạo tài khoản', kind: 'primary', disabled: busy || !schoolCode, onClick: () => create([cur]) },
       cur.state === 'code' && cur.person && { key: 'reset', label: busy ? 'Đang đặt lại…' : 'Đặt lại mật khẩu', disabled: busy, onClick: () => reset(cur) },
+      cur.state === 'mail' && cur.acc && { key: 'mail', label: busy ? 'Đang gửi…' : 'Gửi thư đặt lại mật khẩu', disabled: busy, onClick: () => mailReset(cur) },
       cur.inv && { key: 're', label: cur.inv.sent_at ? 'Gửi lại' : 'Gửi email', kind: 'primary', disabled: busy, onClick: () => resend(cur.inv!) },
       cur.inv && { key: 'no', label: 'Huỷ lời mời', icon: 'trash', kind: 'danger', onClick: () => cancel(cur.inv!) },
       cur.acc && { key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(null); setEdit({ acc: cur.acc!.id, roles: roleIds(cur.acc!.id), link: linkOf(cur.acc!.id)?.[1] ?? '' }) } },

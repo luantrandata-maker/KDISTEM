@@ -136,8 +136,8 @@ Ghi lại các việc đã bàn nhưng chưa làm, để sau này làm tiếp.
 - Tài khoản **email**: người dùng tự làm bằng "Quên mật khẩu?" ở màn đăng nhập. Trường không đặt lại được, `account_reset_target` chặn để trường không chiếm được tài khoản gắn với email riêng.
 
 **Việc cần làm (đã đề nghị, chưa chốt)**
-- [ ] Nút **Gửi thư đặt lại mật khẩu** ở dòng tài khoản email: thư gửi tới email của người đó (`resetPasswordForEmail`), trường không thấy mật khẩu. Giữ nguyên chặn ở `account_reset_target`.
-- [ ] **Giáo viên chủ nhiệm** đặt lại mật khẩu tài khoản mã của học sinh **lớp mình** (`classes.homeroom_teacher_id`): thêm điều kiện ở `account_reset_target` (chỉ `student`, chỉ lớp mình), vẫn ghi nhật ký, thêm phép thử quyền, thêm chỗ bấm ở cổng Giáo viên.
+- [x] (24/12, 271) Nút **Gửi thư đặt lại mật khẩu** ở dòng tài khoản email: thư gửi tới email của người đó (`resetPasswordForEmail`), trường không thấy mật khẩu. Giữ nguyên chặn ở `account_reset_target`.
+- [x] (24/12, 271, cổng Giáo viên › Lớp giảng dạy) **Giáo viên chủ nhiệm** đặt lại mật khẩu tài khoản mã của học sinh **lớp mình** (`classes.homeroom_teacher_id`): thêm điều kiện ở `account_reset_target` (chỉ `student`, chỉ lớp mình), vẫn ghi nhật ký, thêm phép thử quyền, thêm chỗ bấm ở cổng Giáo viên.
 - [ ] Người dùng mất luôn hộp thư: chưa có cách xử lý trên giao diện, KDI phải làm trong trang quản trị Supabase.
 
 **Trước khi nhiều trường dùng thật**

@@ -21,7 +21,7 @@ export type Result = { attempt: string; exam: string; score: number | null; corr
   answers: Record<string, any> | null; questions: (PQ & { answer?: number[]; explain?: string | null; rubric?: string })[]
   essay_status?: 'none' | 'pending' | 'graded'; essay_max?: number | null; essay_points?: number | null; essay_grades?: Record<string, EssayGrade> }
 const answered = (q: PQ, a: unknown) => isEssay(q) ? essayDone(a) : !!(a as number[] | undefined)?.length
-type Hist = { id: string; exam_id: string; score: number | null; correct: number | null; total: number | null; submitted_at: string | null; status: string; practice_exams: { title: string } | null }
+type Hist = { id: string; exam_id: string; score: number | null; correct: number | null; total: number | null; submitted_at: string | null; status: string; essay_status?: string; practice_exams: { title: string } | null }
 export const EXAM_KEY = (a: string) => 'exam.answers.' + a
 
 /** Đề đang làm / vừa nộp: điểm cần đạt, số lượt (217) và bài trong khoá (nếu mở từ khoá học) */
@@ -81,7 +81,7 @@ function ExamList({ studentId, onStart }: { studentId: string; onStart: (id: str
   const [mine, setMine] = useState<Hist[]>([])
   useEffect(() => {
     supabase.from('practice_exams').select('*').neq('status', 'draft').order('opens_at', { ascending: false }).then(({ data }) => setAll((data as Exam[]) ?? []))
-    supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status').eq('student_id', studentId).is('assignment_id', null).order('started_at', { ascending: false }).then(({ data }) => setMine((data as Hist[]) ?? []))
+    supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status, essay_status').eq('student_id', studentId).is('assignment_id', null).order('started_at', { ascending: false }).then(({ data }) => setMine((data as Hist[]) ?? []))
   }, [studentId])
   const rows = all && forMe && all.filter(forMe)
   if (!rows) return <p className="sub">Đang tải…</p>
@@ -91,7 +91,7 @@ function ExamList({ studentId, onStart }: { studentId: string; onStart: (id: str
     <div className="examcards">
       {rows.map(x => {
         const tries = mine.filter(m => m.exam_id === x.id && m.status === 'submitted'), doing = mine.find(m => m.exam_id === x.id && m.status === 'in_progress')
-        const best = tries.reduce((b, t) => Math.max(b, Number(t.score ?? 0)), -1)
+        const best = tries.reduce((b, t) => t.score == null ? b : Math.max(b, Number(t.score)), -1), wait = tries.filter(t => t.essay_status === 'pending').length   // 272: bài chờ chấm tự luận chưa có điểm
         const closed = x.status === 'closed' || (x.closes_at && +new Date(x.closes_at) < now)
         const left = x.max_attempts ? x.max_attempts - tries.length : null
         return <section key={x.id} className="panel examcard">
@@ -99,7 +99,7 @@ function ExamList({ studentId, onStart }: { studentId: string; onStart: (id: str
           <small>{[x.subjects?.length ? x.subjects.join(', ') : x.subject, x.grades?.length ? 'Khối ' + x.grades.join(', ') : x.grade ? 'Khối ' + x.grade : null, x.mode === 'random' ? `${x.criteria.count} câu` : `${x.question_ids.length} câu`, x.duration_min ? `${x.duration_min} phút` : 'Không giới hạn giờ'].filter(Boolean).join(' · ')}</small>
           {x.description && <p className="sub">{x.description}</p>}
           <div className="bar">
-            <span>{best >= 0 ? <>Điểm cao nhất: <b>{best}</b> · {tries.length} lượt</> : <small>Chưa làm</small>}{x.closes_at && <><br /><small>Hạn: {new Date(x.closes_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</small></>}</span>
+            <span>{best >= 0 ? <>Điểm cao nhất: <b>{best}</b> · {tries.length} lượt{wait ? ` · ${wait} chờ chấm` : ''}</> : wait ? <small>Chờ thầy cô chấm tự luận</small> : <small>Chưa làm</small>}{x.closes_at && <><br /><small>Hạn: {new Date(x.closes_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</small></>}</span>
             {closed ? <span className="pill inactive">Đã đóng</span> : left === 0 && !doing ? <span className="pill">Hết lượt</span>
               : <button className="primary" onClick={() => onStart(x.id)}>{doing ? 'Làm tiếp' : tries.length ? 'Làm lại' : 'Bắt đầu'}</button>}
           </div>
@@ -259,10 +259,10 @@ export function ResultView({ r, meta, onBack, onRetry }: { r: Result; meta: Meta
 
 function History({ studentId, onReview }: { studentId: string; onReview: (a: string) => void }) {
   const [rows, setRows] = useState<Hist[] | null>(null)
-  useEffect(() => { supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status, practice_exams(title)').eq('student_id', studentId).is('assignment_id', null).eq('status', 'submitted').order('submitted_at', { ascending: false }).then(({ data }) => setRows((data as any[]) ?? [])) }, [studentId])
+  useEffect(() => { supabase.from('exam_attempts').select('id, exam_id, score, correct, total, submitted_at, status, essay_status, practice_exams(title)').eq('student_id', studentId).is('assignment_id', null).eq('status', 'submitted').order('submitted_at', { ascending: false }).then(({ data }) => setRows((data as any[]) ?? [])) }, [studentId])
   if (!rows) return <p className="sub">Đang tải…</p>
   return <div className="wrap"><table className="systable"><thead><tr><th>Đề</th><th className="num">Điểm</th><th>Nộp lúc</th><th /></tr></thead><tbody>
-    {rows.map(h => <tr key={h.id}><td>{h.practice_exams?.title}</td><td className="num"><b>{h.score}</b> <small>({h.correct}/{h.total})</small></td><td>{h.submitted_at && new Date(h.submitted_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
+    {rows.map(h => <tr key={h.id}><td>{h.practice_exams?.title}</td><td className="num">{h.essay_status === 'pending' ? <span className="pill warn">Chờ chấm</span> : <><b>{h.score}</b> <small>({h.correct}/{h.total})</small></>}</td><td>{h.submitted_at && new Date(h.submitted_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</td>
       <td><button data-rowopen onClick={() => onReview(h.id)}>Xem lại</button></td></tr>)}
     {!rows.length && <tr><td colSpan={4}>Em chưa làm đề nào.</td></tr>}
   </tbody></table></div>

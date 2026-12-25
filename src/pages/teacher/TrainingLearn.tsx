@@ -21,7 +21,7 @@ type USess = { id: string; title: string; starts_at: string; ends_at: string; mo
   recording_url: string | null; closed: boolean; present: boolean | null }
 type Unit = { id: string; ord: number; subject: string; title: string; hours: number; mode: string | null
   detail: { body?: { goal?: string; text?: string; reqs?: string[] }; lectures?: Row[]; docs?: Row[] }
-  test: null | { kind?: 'bank' | 'link'; count: number; minutes: number | null; attempts: number; pass: number; used: number; open: string | null
+  test: null | { kind?: 'bank' | 'link'; count: number; minutes: number | null; attempts: number; pass: number; used: number; wait?: number; open: string | null
     url?: string; due?: string | null; note?: string | null; opened?: string | null }
   seen: string[]; best_score: number | null; done: boolean; unlocked: boolean; sessions: USess[] }
 type Product = { url: string | null; note: string | null; status: 'submitted' | 'accepted' | 'returned'; feedback: string | null; submitted_at: string }
@@ -32,7 +32,7 @@ type Full = { plan: { id: string; code: string | null; name: string; starts_on: 
   cert?: { id: string; code: string | null; status: 'pending' | 'issued' } | null }
 type Q = { id: string; stem: string; options: string[]; kind: 'single' | 'multi' | 'truefalse' | 'essay'; points?: number; essay_mode?: 'text' | 'file' | 'both'; max_words?: number | null }
 // 109: đề cuối khoá và kết quả theo khung đánh giá
-type Final = { program_id: string; title: string; count: number; minutes: number | null; pass: number | null; attempts: number; used: number; best: number | null; ready: boolean; open: string | null }
+type Final = { program_id: string; title: string; count: number; minutes: number | null; pass: number | null; attempts: number; used: number; wait?: number; best: number | null; ready: boolean; open: string | null }
 // 129: bài do giảng viên mở đề — đang mở cho mình hay chưa (theo id nội dung / id chương trình của đề cuối khoá)
 type Gate = { mode: 'self' | 'trainer'; open: boolean; closes_at: string | null }
 type Gates = Record<string, Gate>
@@ -170,7 +170,7 @@ function CourseView({ planId, onBack }: { planId: string; onBack: () => void }) 
         {fin?.finals.map(f => <section key={f.program_id} className="panel tltest">
           <div><b>📝 {f.title}</b><br /><small className="sub">{f.count} câu{f.minutes ? ` · ${f.minutes} phút` : ' · không giới hạn thời gian'}
             {f.pass != null ? ` · điểm đạt ${num(f.pass)}/10` : ''}{f.attempts ? ` · đã làm ${f.used}/${f.attempts} lượt` : f.used ? ` · đã làm ${f.used} lượt` : ''}</small><br />
-            <small>Điểm cao nhất: <b>{num(f.best)}</b>{f.best != null && f.pass != null && (f.best >= f.pass ? ' · Đạt' : ' · Chưa đạt')}</small>
+            <small>Điểm cao nhất: <b>{num(f.best)}</b>{f.best != null && f.pass != null && (f.best >= f.pass ? ' · Đạt' : ' · Chưa đạt')}{f.wait ? <> · <span className="pill warn">{f.wait} bài chờ chấm tự luận</span></> : null}</small>
             {gates[f.program_id]?.mode === 'trainer' && <><br /><GateNote g={gates[f.program_id]} /></>}</div>
           {gates[f.program_id]?.mode === 'trainer' && !gates[f.program_id].open ? null
             : !f.ready && gates[f.program_id]?.mode !== 'trainer' ? <small className="sub">Hoàn thành tất cả nội dung của chương trình để làm đề cuối khoá.</small>
@@ -286,7 +286,7 @@ function UnitPanel({ planId, u, gate, onChange, onTest, onErr }: { planId: strin
     {u.test && u.test.kind !== 'link' && <div className="tltest">
       <div><b>Bài kiểm tra</b><br /><small className="sub">{u.test.count} câu{u.test.minutes ? ` · ${u.test.minutes} phút` : ' · không giới hạn thời gian'} · điểm đạt {num(u.test.pass)}/10
         {u.test.attempts ? ` · đã làm ${u.test.used}/${u.test.attempts} lượt` : u.test.used ? ` · đã làm ${u.test.used} lượt` : ''}</small><br />
-        <small>Điểm cao nhất: <b>{num(u.best_score)}</b>{u.best_score != null && (u.best_score >= u.test.pass ? ' · Đạt' : ' · Chưa đạt')}</small>
+        <small>Điểm cao nhất: <b>{num(u.best_score)}</b>{u.best_score != null && (u.best_score >= u.test.pass ? ' · Đạt' : ' · Chưa đạt')}{u.test.wait ? <> · <span className="pill warn">{u.test.wait} bài chờ chấm tự luận</span></> : null}</small>
         {led && <><br /><GateNote g={gate!} /></>}</div>
       {wait ? null : !ready ? <small className="sub">Mở hết bài giảng và tài liệu để làm bài.</small>
         : u.test.attempts && u.test.used >= u.test.attempts && !u.test.open ? <small className="sub">Đã hết lượt làm bài.</small>

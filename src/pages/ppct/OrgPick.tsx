@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { orderModeOf, pickModeOf, trackLabel, TRACK_COLOR, type StemTrack } from '../../lib/stemTracks'
 import type { ProgramModule, ProgramTopic } from '../../lib/programFrame'
-import { useColResize } from '../../components/ColResize'
 import { gapsOf, layoutGaps, teachIdx, teachWeeks, type PkgTopic, type PlanItem, type RestWeek } from './lib'
 
 // Phân phối theo trường (ảnh v26a, v31a, v33, v34): chọn nội dung từ gói ngay trên màn khối, lịch tự xếp sau khi chọn.
@@ -439,7 +438,6 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const bk = useBlock(edit, rest, onBlock)
   // Bảng vừa một màn hình: khi cuộn tới thanh công cụ của bảng thì đáy bảng chạm đáy màn hình
   const box = useRef<HTMLDivElement>(null)
-  const rs = useColResize('ppct-list', true)   // kéo mép tiêu đề đổi độ rộng cột (chốt 14/12), bấm đúp mép để về mặc định
   const [boxH, setBoxH] = useState<number>()
   // Bảng vừa màn hình (chốt 24/12): phần trên (đầu trang, dải số liệu) cuộn đi như thường; cuộn tới hàng công cụ của bảng thì
   // hàng công cụ + bảng chiếm trọn phần màn hình dưới thanh trên cùng và đầu trang chi tiết (đầu trang dính, không che tiêu đề cột).
@@ -451,9 +449,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
       const above = bar ? el.getBoundingClientRect().top - bar.getBoundingClientRect().top : 0
       const head = pp?.querySelector('.pp-head') as HTMLElement | null
       const stick = head && getComputedStyle(head).position === 'sticky' ? head.offsetHeight : 0
-      const h = Math.max(320, Math.round(window.innerHeight - top - stick - above - 24)); setBoxH(h)
-      // Cột phải cạnh bảng cao bằng bảng, cuộn riêng: thẻ Phân bổ, Ghi chú, Lịch sử luôn thấy cạnh bảng
-      ;(el.closest('.pp-body') as HTMLElement | null)?.style.setProperty('--pp-boxh', h + 'px') }
+      setBoxH(Math.max(320, Math.round(window.innerHeight - top - stick - above - 24))) }
     f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f)
   }, [])
   const [pop, setPop] = useState<{ w: number; at: HTMLElement } | null>(null)
@@ -464,7 +460,9 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
   const inSpan = (L: LaneData, w: number) => { const ks = [...L.load.keys()]; return ks.length > 0 && w >= Math.min(...ks) && w <= Math.max(...ks) }
   const note = (w: number) => lay.wkNote?.[w] ?? ''
   const tint = (code: string) => ({ background: `color-mix(in srgb, ${TRACK_COLOR[code]} 9%, #fff)`, boxShadow: `inset 3px 0 0 ${TRACK_COLOR[code]}` })
-  // Ô gộp: tuần liền nhau cùng một chủ đề (không qua tuần nghỉ, không qua đầu HK2, không khi đang sửa / tìm)
+  // Ô gộp (chốt 25/12): tuần liền nhau cùng một chủ đề thành một ô cao đúng số tuần, ghi "n tuần" (tiết, tuần học khi rê chuột).
+  // Bảng vừa khít chiều ngang, không kéo đổi độ rộng cột, không cuộn ngang.
+  // Tuần liền nhau cùng một chủ đề (không qua tuần nghỉ, không qua đầu HK2, không khi đang sửa / tìm)
   const runs = lanes.map(L => {
     const m = new Map<number, number>()   // tuần bắt đầu ô → số dòng; tuần nằm trong ô gộp → 0
     if (edit || q) return m
@@ -522,7 +520,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
         return <td key={j} rowSpan={span || undefined} className={cls} style={c.length ? tint(code) : undefined}
           onMouseDown={bk.down(code, w, c.length > 0)} onMouseEnter={bk.enter(code, w)}>
           {span ? (() => { const x = c[0].i, s = ws(x); return <div className="pp-wt-l" title={`${title(x)} · ${x.periods} tiết · Tuần ${s[0]}–${s[s.length - 1]}`}>
-              <span className="t">{title(x)}</span><i>{x.periods} tiết · T{s[0]}–{s[s.length - 1]}</i></div> })()
+              <span className="t">{title(x)}{s[0] < w && <span className="sub"> (tiếp)</span>}</span><i>{span} tuần</i></div> })()
             : c.map(x => <div key={itemKey(x.i)} className="pp-wt-l" title={`${title(x.i)} · ${x.i.periods} tiết`}>
               <span className="t">{title(x.i)}{x.parts > 1 && <span className="sub"> ({x.part}/{x.parts})</span>}</span>{(c.length > 1 || x.n !== L.def(w)) && <i>{x.n} tiết</i>}</div>)}
           {k && <div className="pp-cutn">{capW(L, w) ? `Tuần ${w} chỉ ${capW(L, w)} tiết` : `Tuần ${w} không học`}{note(w) ? ` · ${note(w)}` : ''}</div>}
@@ -531,7 +529,7 @@ export function LaneList({ cal, lay, items, tracks, title, q, edit, start, offs,
       {(() => { const n = lanes.reduce((a, L) => a + (L.load.get(w) ?? 0), 0)
         return <td className={'n' + (anyCut ? ' cut' : '') + (n > base ? ' hi' : '')}>{n || ''}</td> })()}</tr>)
   }
-  return <div ref={box} className="tablewrap pp-wtbox" style={{ maxHeight: boxH }}><table {...rs.tableProps} className={'table pp-wt' + (bk.dragging && bk.d ? ' drg' : '')}>
+  return <div ref={box} className="tablewrap pp-wtbox" style={{ maxHeight: boxH }}><table className={'table pp-wt' + (bk.dragging && bk.d ? ' drg' : '')}>
     <thead><tr><th className="pp-wkh">Tuần</th>{lanes.map(L => { const k = pick && pickOf(L.t, pick)
       // Tiêu đề cột (chốt 24/12): vạch màu loại CT ở trên thay chú thích màu; tên đủ, dòng phụ: mã · tiết/tuần · số đã chọn / có trong gói
       const meta = <>{trackLabel(L.t.code)} · {L.ppw} tiết{L.alt ? ' · cách tuần' : '/tuần'}</>

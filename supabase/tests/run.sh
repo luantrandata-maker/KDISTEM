@@ -34,6 +34,14 @@ psql -q -d postgres -c "drop database if exists ${DB}_clean with (force)"
 
 # 2. Demo: có dữ liệu mẫu + kiểm thử cách ly
 build "$DB" on
+# Chạy thử luồng PH1 + PH2 (flow_test.sql, một giao dịch rồi huỷ): năm học theo ngày chạy
+Y=$(date +%Y); [ "$(date +%m)" -ge 8 ] && Y1=$Y || Y1=$((Y - 1)); Y2=$((Y1 + 1))
+if ! FLOW=$(sed "s/__YR__/$Y1-$Y2/g; s/__Y1__/$Y1/g; s/__Y2__/$Y2/g" "$DIR/tests/flow_test.sql" | psql -v ON_ERROR_STOP=1 -q -d "$DB" -At 2>&1); then
+  echo "$FLOW" | grep -v NOTICE | tail -10; ann "flow_test.sql lỗi SQL" "$(echo "$FLOW" | grep -v NOTICE | tail -3)"; exit 1
+fi
+echo "$FLOW" | grep '|LỖI|' || true
+echo "$FLOW" | grep -E '^FLOW (PASS|FAIL)'
+if ! grep -qE '^FLOW PASS' <<< "$FLOW"; then ann "flow_test.sql không PASS" "$(echo "$FLOW" | grep '|LỖI|' | head -5)"; exit 1; fi
 if ! OUT=$(psql -v ON_ERROR_STOP=1 -q -d "$DB" -At -f "$DIR/tests/isolation_test.sql" 2>&1); then
   echo "$OUT" | grep -v NOTICE | tail -10
   ann "isolation_test.sql lỗi SQL" "$(echo "$OUT" | grep -v NOTICE | grep -iE 'error|psql:' | tail -3)"; exit 1

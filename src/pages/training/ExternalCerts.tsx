@@ -94,8 +94,10 @@ export function ExternalCertsPage({ orgId, teacherId, mode }: { orgId: string | 
   const [only, setOnly] = useState(mode !== 'teacher')
   const orgName = useOrgName()
   useEffect(() => {
+    // 28/12: tài khoản cổng Giáo viên chưa có hồ sơ giáo viên (vd Tổ trưởng chưa được thêm ở Giáo viên): không gọi với mã rỗng
+    if (mode === 'teacher' && !teacherId) { setRows([]); return }
     let q = supabase.from('external_certificates').select(SEL).order('created_at', { ascending: false })
-    if (mode === 'teacher') q = q.eq('teacher_id', teacherId ?? '')
+    if (mode === 'teacher') q = q.eq('teacher_id', teacherId)
     else if (mode === 'school' && orgId) q = q.eq('org_id', orgId)
     q.then(({ data, error }) => { if (error) setMsg([/does not exist|schema cache/i.test(error.message) ? 'Hãy chạy migration 245, 250 trên Supabase.' : error.message, true]); setRows((data as unknown as XCert[]) ?? []) })
     supabase.rpc('training_cert_list', { p_mine: mode === 'teacher' }).then(({ data }) => setKdi((data as KCert[]) ?? []))

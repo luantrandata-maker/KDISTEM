@@ -146,6 +146,7 @@ Quy tắc riêng của một màn (độ rộng cột, vị trí thẻ…) ghi b
    - [ ] Một màu chủ đạo `#13428a`, không thêm màu xanh khác; cột số `num: true`
    - [ ] Bảng nhỏ có số cộng được thì có dòng Tổng; thao tác đưa bản vào dùng ghi "Ban hành"
    - [ ] Chụp hình, đặt vào `/mnt/project-files/…` kèm PR
+   - [ ] Đổi nghiệp vụ PH1 / PH2: chạy `supabase/tests/run.sh` (gồm `flow_test.sql`: chạy thử luồng PH1 + PH2 theo từng vai trò, 28/12); thêm bước vào `flow_test.sql` khi thêm luồng mới
    - [ ] `npx tsc -b` và `npm run lint` không có lỗi (GitHub chạy ở mỗi PR, workflow `lint.yml`; cảnh báo biến thừa soát dần)
 
 # Nghiệp vụ phân hệ 1 (đọc trước khi viết tài liệu hoặc sửa code)

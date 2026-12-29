@@ -18,7 +18,7 @@ import { TrackSelect } from '../../components/TrackName'
 import { GradeChecks, SubjectPicker, gradeList } from '../../components/Pickers'
 // Giáo viên → Kho hoạt động & Bài giảng (migration 030)
 // Hoạt động của tôi · Kho của trường (mẫu + đồng nghiệp đã ban hành) · Bài giảng có thể giao học trước.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { TProps, NoTeacher, Tabs, handoff, useMyClasses } from './common'
 import { ACT, ACT_KINDS, STARTER, ActivityPlayer, ContentEditor, countItems, unitOf, toPlayable, emptyAnswers, answered,
@@ -29,7 +29,7 @@ import { RaceGame } from '../../lib/games'
 import '../../styles/activities.css'
 import { useStemTracks } from '../../lib/stemTracks'
 
-type View = { mode: 'list' } | { mode: 'new' } | { mode: 'edit'; a: Activity; edit?: boolean } | { mode: 'play'; a: Activity; big: boolean }
+type View = { mode: 'list' } | { mode: 'new' } | { mode: 'edit'; a: Activity; edit?: boolean; show?: boolean }
 type T = 'mine' | 'school' | 'lessons'
 type LessonLite = { id: string; title: string; subject: string | null; grades: string | null; program: string | null; is_template: boolean
   status: string; slides: unknown[]; teacher_id: string | null; teachers: { full_name: string } | null
@@ -77,9 +77,8 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
   const assign = (ref: string) => { handoff.set('teacher.selfstudy', ref); go?.('Học trước & tự học') }
 
   if (view.mode === 'new') return <KindPicker onBack={() => setView({ mode: 'list' })} onPick={k => create(k)} />
-  if (view.mode === 'edit') return <Editor a={view.a} edit={view.edit} onClose={() => { setView({ mode: 'list' }); load() }} onPlay={a => setView({ mode: 'play', a, big: false })} />
-  if (view.mode === 'play') return <Play a={view.a} big={view.big} onBig={b => setView({ ...view, big: b })} onClose={() => setView({ mode: 'list' })}
-    onEdit={view.a.teacher_id === teacherId && !view.a.is_template ? () => setView({ mode: 'edit', a: view.a }) : undefined} />
+  if (view.mode === 'edit') return <Editor a={view.a} edit={view.edit} show={view.show} readOnly={view.a.teacher_id !== teacherId || view.a.is_template}
+    onClose={() => { setView({ mode: 'list' }); load() }} />
 
   const mine = rows.filter(a => a.teacher_id === teacherId && !a.is_template)
   const school = rows.filter(a => (a.is_template || (a.teacher_id !== teacherId && a.status === 'published')))
@@ -101,7 +100,7 @@ export function TeacherActivities({ teacherId, orgId, go, only }: TProps & { onl
       {tab === 'mine' && <ActivityList id="teacher-activities" scope="teacher" rows={[...mine, ...school]} loaded={loaded} orgId={orgId} teacherId={teacherId}
         onOpen={a => mine.includes(a) ? setView({ mode: 'edit', a }) : setPeek(a)}
         empty={`Chưa có hoạt động. Bấm “+ Tạo hoạt động” để chọn một trong ${ACT_KINDS.length} mẫu.`}
-        menu={a => [{ label: 'Chơi thử', onClick: () => setView({ mode: 'play', a, big: false }) }, { label: 'Giao cho lớp', onClick: () => assign('activity:' + a.id) },
+        menu={a => [{ label: 'Trình chiếu', onClick: () => setView({ mode: 'edit', a, show: true }) }, { label: 'Giao cho lớp', onClick: () => assign('activity:' + a.id) },
           { label: 'Nhân bản', onClick: () => create(a.kind, a) }, { label: 'Xoá', danger: true, onClick: () => remove(a) }]} />}
     </>
   )
@@ -125,7 +124,7 @@ function KindPicker({ onBack, onPick }: { onBack: () => void; onPick: (k: ActKin
 }
 
 // Cổng Quản trị nền tảng: thêm hoạt động của KDI (bài mẫu, không gắn giáo viên) và xem chi tiết / chơi thử hoạt động bất kỳ
-type Desk = { mode: 'new' } | { mode: 'open'; id: string } | { mode: 'edit'; a: Activity; edit?: boolean } | { mode: 'play'; a: Activity; big: boolean }
+type Desk = { mode: 'new' } | { mode: 'open'; id: string } | { mode: 'edit'; a: Activity; edit?: boolean; ro?: boolean }
 export function ActivityDesk({ orgId, start, onClose, domain = 'school' }: { orgId: string | null; start: { mode: 'new' } | { mode: 'open'; id: string; edit?: boolean }; onClose: () => void; domain?: 'school' | 'training' }) {
   const [v, setV] = useState<Desk>(start)
   const editFirst = start.mode === 'open' && !!start.edit
@@ -135,8 +134,8 @@ export function ActivityDesk({ orgId, start, onClose, domain = 'school' }: { org
     supabase.from('activities').select(COLS).eq('id', v.id).maybeSingle().then(({ data, error }) => {
       if (error || !data) return setErr(error?.message ?? 'Không tìm thấy hoạt động (có thể chưa ban hành nên không xem được).')
       const x = data as unknown as Activity
-      // Mở thẳng trình soạn (nút ⋮ → Sửa) nếu hoạt động thuộc đơn vị đang làm việc
-      setV(orgId && x.org_id === orgId ? { mode: 'edit', a: x, edit: editFirst } : { mode: 'play', a: x, big: false })
+      // Hoạt động của đơn vị đang làm việc: trang chi tiết (⋮ → Sửa mở thẳng form); của đơn vị khác: cùng trang, chỉ xem (29/12)
+      setV(orgId && x.org_id === orgId ? { mode: 'edit', a: x, edit: editFirst } : { mode: 'edit', a: x, ro: true })
     })
   }, [v.mode === 'open' ? v.id : ''])
   async function create(k: ActKind) {
@@ -148,19 +147,13 @@ export function ActivityDesk({ orgId, start, onClose, domain = 'school' }: { org
   }
   if (v.mode === 'new') return <>{err && <p className="msg">{err}</p>}<KindPicker onBack={onClose} onPick={create} /></>
   if (v.mode === 'open') return <><div className="bar"><button onClick={onClose}>← Danh sách</button></div>{err ? <p className="msg">{err}</p> : <p className="sub">Đang tải…</p>}</>
-  if (v.mode === 'edit') return <Editor a={v.a} edit={v.edit} onClose={onClose} onPlay={a => setV({ mode: 'play', a, big: false })} />
-  const a = v.a
-  return <>
-    <Play a={a} big={v.big} onBig={b => setV({ ...v, big: b })} onClose={onClose}
-      onEdit={orgId && a.org_id === orgId ? () => setV({ mode: 'edit', a }) : undefined} />
-    {!v.big && <p className="sub">{[ACT[a.kind]?.label, a.subject, a.grades && `Khối ${a.grades}`, a.program, a.teachers?.full_name ?? (a.is_template ? 'Bài mẫu' : ''),
-      a.status === 'published' ? 'Đã ban hành' : 'Nháp', `${countItems(a.kind, a.content)} ${unitOf(a.kind)}`].filter(Boolean).join(' · ')}</p>}
-  </>
+  return <Editor a={v.a} edit={v.edit} readOnly={v.ro} onClose={onClose} />
 }
 
 // Trang một hoạt động (chốt 16/12): mở ra là chỉ xem (thông tin + làm thử), ✎ mới thành form; hoạt động vừa tạo vào thẳng form
-function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: boolean; onClose: () => void; onPlay: (a: Activity) => void }) {
-  const [editing, setEditing] = useState(edit), [saved, setSaved] = useState(a)
+function Editor({ a, edit = false, show: show0 = false, readOnly = false, onClose }: { a: Activity; edit?: boolean; show?: boolean; readOnly?: boolean; onClose: () => void }) {
+  const [editing, setEditing] = useState(edit && !readOnly), [saved, setSaved] = useState(a)
+  const [show, setShow] = useState(show0)   // Trình chiếu (29/12): vào thẳng toàn màn hình, thoát thì về trang này
   const { codes: CTS } = useStemTracks()
   const [x, setX] = useState<Activity>(a)
   const [dirty, setDirty] = useState(false)
@@ -199,13 +192,14 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
         sub={dirty ? 'Chưa lưu' : msg || undefined}
         actions={<div className="tools">{editing ? <HeadSave guard={false} onCancel={cancel} onSave={() => { if (!busy) save() }} /> : <>
           {x.kind === 'poll' && teach && <button type="button" onClick={() => teach({ activityId: x.id })}>Dạy trên lớp</button>}
-          <button type="button" onClick={() => onPlay(x)}>Trình chiếu</button>
-          {x.status === 'published'
+          <button type="button" className={readOnly ? 'primary' : ''} onClick={() => setShow(true)}><Icon n="play" /> Trình chiếu</button>
+          {!readOnly && (x.status === 'published'
             ? <button type="button" className="abtn stswstop" onClick={() => confirm(`Đưa “${x.title}” về nháp? Đồng nghiệp không thấy hoạt động này trong Kho nữa.`) && save('draft')} disabled={busy}>Đưa về nháp</button>
-            : <button type="button" className="primary" onClick={() => save('published')} disabled={busy}>Ban hành</button>}
-          <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(''); setEditing(true) } }]} /></>}
+            : <button type="button" className="primary" onClick={() => save('published')} disabled={busy}>Ban hành</button>)}
+          {!readOnly && <ActionBar items={[{ key: 'edit', label: 'Sửa', icon: 'pencil', onClick: () => { setMsg(''); setEditing(true) } }]} />}</>}
         </div>} />
       {err && <p className="msg panel warnbox">{err}</p>}
+      {show && <Show a={x} onClose={() => setShow(false)} />}
       {!editing ? <>
         <div className={'panel' + (x.cover_url ? ' actinfo' : '')}>{x.cover_url && <div className="actcov" style={{ backgroundImage: `url("${x.cover_url}")` }} aria-hidden="true" />}<SpInfo items={[['Loại chương trình', x.program ? <TrackName code={x.program} /> : ''], ['Môn', x.subject ?? ''], ['Khối', x.grades ? 'Khối ' + gradeList(x.grades).join(', ') : ''],
           ['Nội dung', `${countItems(x.kind, x.content)} ${unitOf(x.kind)}`], ['Người soạn', x.teachers?.full_name ?? (x.is_template ? 'Bài mẫu' : '')], ['Hướng dẫn cho học sinh', x.instructions ?? '']]} /></div>
@@ -227,59 +221,76 @@ function Editor({ a, edit = false, onClose, onPlay }: { a: Activity; edit?: bool
   )
 }
 
-// Chơi thử / trình chiếu: chấm bằng chính hàm của CSDL để giáo viên thấy đúng như học sinh sẽ thấy
-function Play({ a, big, onBig, onClose, onEdit }: { a: Activity; big: boolean; onBig: (b: boolean) => void; onClose: () => void; onEdit?: () => void }) {
+// Trình chiếu (29/12): một lớp phủ toàn màn hình, một hàng nút trên cùng; nội dung dựng ở khổ 960px rồi phóng theo màn hình (Fit).
+// Chấm bằng chính hàm của CSDL để giáo viên thấy đúng như học sinh sẽ thấy. Trò tự báo đúng / sai (SELF) không có nút Kiểm tra.
+const SELF: ActKind[] = ['millionaire', 'wordsearch', 'memory', 'hangman', 'race']
+function Show({ a, onClose }: { a: Activity; onClose: () => void }) {
   const [data, setData] = useState(() => toPlayable(a.kind, a.content))
   const [ans, setAns] = useState(() => emptyAnswers(a.kind, data))
   const [grade, setGrade] = useState<Grade | null>(null)
   const [reveal, setReveal] = useState(false)
+  const [round, setRound] = useState(0)
   const [err, setErr] = useState('')
+  const graded = ACT[a.kind].graded, self = SELF.includes(a.kind)
   const prog = answered(a.kind, ans, data)
-  // Trình chiếu: phủ kín cửa sổ và xin toàn màn hình; thoát toàn màn hình (Esc) thì về chế độ thường
   const stage = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!big) { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); return }
     stage.current?.requestFullscreen?.().catch(() => {})
-    const off = () => { if (!document.fullscreenElement) onBig(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) onBig(false) }
-    document.addEventListener('fullscreenchange', off); document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('fullscreenchange', off); document.removeEventListener('keydown', esc) }
-  }, [big])
-
+    const off = () => { if (!document.fullscreenElement) onClose() }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) { e.stopPropagation(); onClose() } }
+    document.addEventListener('fullscreenchange', off); window.addEventListener('keydown', esc, true)
+    return () => { document.removeEventListener('fullscreenchange', off); window.removeEventListener('keydown', esc, true); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}) }
+  }, [])
   async function check() {
     const { data: g, error } = await supabase.rpc('activity_grade', { p_kind: a.kind, c: a.content, a: ans })
     if (error) return setErr(error.message)
     setGrade(g as Grade)
   }
-  function reset() { const d = toPlayable(a.kind, a.content); setData(d); setAns(emptyAnswers(a.kind, d)); setGrade(null); setReveal(false) }
-
+  function reset() { const d = toPlayable(a.kind, a.content); setData(d); setAns(emptyAnswers(a.kind, d)); setGrade(null); setReveal(false); setErr(''); setRound(r => r + 1) }
+  const exit = () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); onClose() }
   return (
-    <div ref={stage} className={big ? 'actstage' : ''}>
-      <div className="bar">
-        <span className="tools">{!big && <button onClick={onClose}>← Danh sách</button>}<b>{a.title}</b></span>
-        <span className="tools">
-          {onEdit && <button onClick={onEdit}>Soạn</button>}
-          <button className={big ? '' : 'primary'} onClick={() => onBig(!big)}>{big ? '✕ Thoát trình chiếu' : '▶ Trình chiếu'}</button>
-          <button onClick={reset}>Làm lại</button>
-        </span>
+    <div ref={stage} className="actshow" role="dialog" aria-label={'Trình chiếu ' + a.title}>
+      <div className="actshow-bar">
+        <b>{a.title}</b>
+        {graded && !self && <small>Đã trả lời {prog.done}/{prog.total}</small>}
+        {grade && <b className="actscore">Đúng {grade.correct}/{grade.total} · {Math.round(100 * grade.correct / Math.max(1, grade.total)) / 10} điểm</b>}
+        {err && <small className="bad">{err}</small>}
+        <span className="gm-sp" />
+        <button type="button" onClick={reset}>↺ Làm lại</button>
+        {graded && a.kind !== 'race' && <button type="button" onClick={() => setReveal(!reveal)}>{reveal ? 'Ẩn đáp án' : 'Hiện đáp án'}</button>}
+        {graded && !self && <button type="button" className="primary" onClick={check}>Kiểm tra</button>}
+        <button type="button" onClick={exit}><Icon n="x" /> Thoát</button>
       </div>
-      {a.instructions && <p className="sub" style={{ whiteSpace: 'pre-line' }}>{a.instructions}</p>}
-      <div className="panel">
-        <ActivityPlayer kind={a.kind} data={data} answers={ans} onChange={v => { setAns(v); setGrade(null) }} grade={grade} solution={reveal ? a.content : null} big={big} />
-      </div>
-      {ACT[a.kind].graded && (
-        <div className="bar">
-          <small>Đã trả lời {prog.done}/{prog.total}</small>
-          <span className="tools">
-            {grade && <b className="actscore">Đúng {grade.correct}/{grade.total} · {Math.round(100 * grade.correct / Math.max(1, grade.total)) / 10} điểm</b>}
-            <button onClick={() => setReveal(!reveal)}>{reveal ? 'Ẩn đáp án' : 'Hiện đáp án'}</button>
-            <button className="primary" onClick={check}>Kiểm tra</button>
-          </span>
-        </div>
-      )}
-      {err && <p className="msg">{err}</p>}
+      <Fit key={round}>
+        {a.instructions && <p className="actshow-sub">{a.instructions}</p>}
+        {a.kind === 'race' ? <RaceGame items={(a.content?.items ?? []).filter((x: any) => x?.q)} seconds={a.content?.seconds ?? 20} title={a.title} />
+          : <ActivityPlayer kind={a.kind} data={data} answers={ans} onChange={v => { setAns(v); setGrade(null) }} grade={grade} solution={reveal ? a.content : null} />}
+      </Fit>
+    </div>)
+}
+
+// Dựng nội dung ở khổ 960px rồi phóng cho vừa màn hình (tối đa 2,2 lần); nội dung dài hơn màn thì giữ cỡ và cuộn
+function Fit({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null)
+  const [sz, setSz] = useState({ s: 1, w: 960, h: 0 })
+  useLayoutEffect(() => {
+    const b = box.current, i = inner.current
+    if (!b || !i) return
+    const f = () => {
+      const cs = getComputedStyle(b), W = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = b.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+      const w = i.offsetWidth, h = i.offsetHeight
+      let s = Math.min(W / w, 2.2)
+      if (h * s > H) s = Math.max(Math.min(1, W / w), H / h)
+      setSz({ s, w, h })
+    }
+    const ro = new ResizeObserver(f); ro.observe(b); ro.observe(i); f()
+    return () => ro.disconnect()
+  }, [])
+  return <div ref={box} className="actfit">
+    <div className="actfit-sz" style={{ width: sz.w * sz.s, height: sz.h * sz.s }}>
+      <div ref={inner} className="actfit-in" style={{ transform: `scale(${sz.s})` }}>{children}</div>
     </div>
-  )
+  </div>
 }
 
 // ================= Kho hoạt động tương tác =================

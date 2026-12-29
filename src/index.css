@@ -6251,3 +6251,4 @@ p.tlwaitband b { color: #9a5b00; }
 .main .tttools .distmenu button:hover, .main .ttprotools > .ttheadact .distmenu button:hover { background: var(--soft); }
 .main .distmenu label.impitem { padding: 8px 10px; border-radius: 4px; cursor: pointer; font-size: calc(13px * var(--fz,1)); }
 .main .distmenu label.impitem:hover { background: var(--soft); }
+main.main[data-ui="std"] .ttprotools>.ttleft{flex:0 1 auto}   /* 29/12: ô lọc ở hàng công cụ (Trạng thái…) không giãn, các ô lọc khác nằm ngay sau, chỗ trống dồn cho .tspacer (Học liệu KDI dạng Thẻ: ô "Học liệu" bị đẩy ra giữa) */

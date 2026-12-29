@@ -6252,3 +6252,15 @@ p.tlwaitband b { color: #9a5b00; }
 .main .distmenu label.impitem { padding: 8px 10px; border-radius: 4px; cursor: pointer; font-size: calc(13px * var(--fz,1)); }
 .main .distmenu label.impitem:hover { background: var(--soft); }
 main.main[data-ui="std"] .ttprotools>.ttleft{flex:0 1 auto}   /* 29/12: ô lọc ở hàng công cụ (Trạng thái…) không giãn, các ô lọc khác nằm ngay sau, chỗ trống dồn cho .tspacer (Học liệu KDI dạng Thẻ: ô "Học liệu" bị đẩy ra giữa) */
+/* Trình chiếu hoạt động (29/12, Show + Fit trong teacher/Activities.tsx): phủ kín màn hình, một hàng nút trên cùng, nội dung phóng theo màn hình */
+.actshow{position:fixed;inset:0;z-index:1200;background:#fff;display:flex;flex-direction:column}
+.actshow-bar{display:flex;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid var(--line,#e4e7ec);flex:none}
+.actshow-bar>b{font-size:calc(20px * var(--fz,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.actshow-bar>small{color:var(--muted);font-size:calc(14px * var(--fz,1));white-space:nowrap}
+.actshow-bar>button{height:calc(36px * var(--fz,1));display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.actshow-bar .actscore{font-size:calc(15px * var(--fz,1))}
+.actfit{flex:1;min-height:0;overflow:auto;display:flex;padding:24px}
+.actfit-sz{margin:auto;position:relative;flex:none}
+.actfit-in{width:960px;position:absolute;left:0;top:0;transform-origin:0 0}
+.actshow-sub{margin:0 0 12px;color:var(--muted);white-space:pre-line}
+.mil-life .primary:disabled{opacity:1;background:#fdb02266;border-color:transparent;color:#ffffffb3}

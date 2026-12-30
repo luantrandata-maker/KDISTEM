@@ -121,7 +121,7 @@ export function ColFilter({ label, options, value, onChange, pin, fewNoSearch }:
   </>
 }
 
-export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, pane, paneCols, selKey, band, slim, merge, tidy: tidyProp }: {
+export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, report, head, foot, left, right, onRow, simple, noTools, rowProps, aside, pro: proProp, noun = 'dòng', bulk, rowMenu, fit, groupRows, noFoot, colFilter, tree, fitCols, cards, cardFilters, cardsTree, pane, paneCols, selKey, band, slim, merge, tidy: tidyProp }: {
   id: string; rows: T[]; cols: Col<T>[]; rowKey: (r: T) => string; empty?: ReactNode; className?: string
   /** Bảng kiểu báo cáo (chốt 14/12): tiêu đề cột nền xanh đậm, chữ trắng */
   report?: boolean
@@ -175,6 +175,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
   /** Dạng Thẻ (chốt 11/12): vẽ các dòng đã lọc / tìm / sắp xếp thành thẻ thay cho bảng; thanh công cụ (tìm, Lọc theo cột, sắp xếp) giữ nguyên.
    *  Các ô lọc theo cột nằm luôn trên thanh công cụ, cạnh ô tìm (không có nút Lọc theo cột). */
   cards?: (shown: T[]) => ReactNode
+  /** Dạng Thẻ vẫn hiện cây `tree` / `aside` bên trái (mặc định chỉ dạng Bảng có cây) */
+  cardsTree?: boolean
   /** Hàng công cụ gọn một dòng (16/12, vd Phân phối của giáo viên): bỏ nút Sắp xếp, Lọc theo cột chỉ còn biểu tượng */
   slim?: boolean
   /** Dạng Thẻ: chỉ hiện các ô lọc theo cột có key trong danh sách này ([] = không hiện ô lọc nào). Bỏ trống = hiện hết */
@@ -521,8 +523,8 @@ export function DataTable<T>({ id, rows: all, cols, rowKey, empty, className, re
             <button type="button" aria-label={'Bỏ lọc ' + c.label} onClick={() => setRng(x => ({ ...x, [k]: ['', ''] }))}>×</button></span> })}
           <button type="button" className="tlink" onClick={() => { setFlt({}); setRng({}) }}>Xoá tất cả</button></div>}
       <div ref={fill.ref} className="ttfill" style={fill.h ? { height: fill.h } : undefined}>
-        {split(cards ? <div className="ttcards">{shown.length ? cards(shown) : <small className="sub">{rows.length ? (qk ? `Không có ${noun} nào khớp “${q.trim()}”.` : `Không có ${noun} nào khớp bộ lọc.`) : empty}</small>}</div>
-          : side ? <SideSplit aside={side}>{tbl}</SideSplit> : tbl)}
+        {/* cardsTree: dạng Thẻ giữ cây bên trái như dạng Bảng (Học liệu, chốt 24/12) */}
+        {split((body => side && (!cards || cardsTree) ? <SideSplit aside={side}>{body}</SideSplit> : body)(cards ? <div className="ttcards">{shown.length ? cards(shown) : <small className="sub">{rows.length ? (qk ? `Không có ${noun} nào khớp “${q.trim()}”.` : `Không có ${noun} nào khớp bộ lọc.`) : empty}</small>}</div> : tbl))}
       </div>
       {!(noFoot && shown.length === rows.length) && <div className="ttfoot">{shown.length !== rows.length ? `${shown.length} / ${rows.length} ${noun}` : `${rows.length} ${noun}`}</div>}
     </div>

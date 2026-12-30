@@ -1,5 +1,5 @@
 // Cây nhóm theo Khối (chốt 14/12: bỏ tầng Cấp ở mọi bảng) đặt bên trái bảng (DataTable `aside`): đếm số dòng, bấm một mục để lọc bảng.
-// Dòng dạy từ 2 khối trở lên trong cùng một cấp vào "Liên khối"; trải nhiều cấp vào "Liên cấp"; chưa có khối vào "Chưa rõ khối".
+// Dòng dạy từ 2 khối trở lên hiện ở từng khối của nó (chốt 30/12: bỏ mục "Liên khối"); chưa có khối vào "Chưa rõ khối".
 import { useState, type ReactNode } from 'react'
 import { useEduLevels, gradeName, type EduLevel } from '../lib/eduLevels'
 import { TreeHead } from './TreeHead'
@@ -23,7 +23,7 @@ export function useGradeSel(id: string) {
   const { all } = useEduLevels()
   const key = 'gt:' + id
   // Cây chỉ Khối (chốt 14/12): mục đã lưu theo kiểu Cấp › Khối cũ thì đổi sang mục tương ứng
-  const norm = (k: string) => k.startsWith('lv:') ? 'all' : k.startsWith('multi:') || k === 'cross' ? 'multi' : k
+  const norm = (k: string) => k.startsWith('lv:') || k.startsWith('multi') || k === 'cross' ? 'all' : k
   const [sel, setSelS] = useState(() => { try { return norm(localStorage.getItem(key) ?? 'all') } catch { return 'all' } })
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const setSel = (k: string) => { setSelS(k); try { localStorage.setItem(key, k) } catch { /* chỉ trong phiên */ } }
@@ -41,18 +41,17 @@ export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number
   const { all, sel, setSel, open, setOpen, flat } = st
 
   const b = (r: T) => bucket(all, gradesOf(r), flat)
+  // Cây chỉ Khối (chốt 30/12): không có mục Liên khối, dòng nhiều khối đếm và hiện ở từng khối của nó
+  const keys = (r: T): string[] => { if (!flat) { const [l, k] = b(r); return l ? [k, 'lv:' + l] : [k] }
+    const u = [...new Set(gradesOf(r))]; return u.length ? u.map(g => 'g:' + g) : ['none'] }
   const cnt = new Map<string, number>()
   const add = (k: string) => cnt.set(k, (cnt.get(k) ?? 0) + 1)
-  rows.forEach(r => { const [l, k] = b(r); add(k); if (l) add('lv:' + l) })
+  rows.forEach(r => keys(r).forEach(add))
   const n = (k: string) => cnt.get(k) ?? 0
 
-  const match = (r: T) => {
-    if (sel === 'all') return true
-    const [l, k] = b(r)
-    return sel.startsWith('lv:') ? 'lv:' + l === sel : k === sel
-  }
+  const match = (r: T) => sel === 'all' || keys(r).includes(sel)
   // Mục đang chọn không còn dòng nào (dữ liệu đổi) thì coi như Tất cả. Khi bảng đang lọc (`base`), mục chọn vẫn giữ dù đếm 0.
-  const live = sel === 'all' || (base ? base.some(r => { const [l, k] = b(r); return k === sel || 'lv:' + l === sel }) : n(sel) > 0)
+  const live = sel === 'all' || (base ? base.some(r => keys(r).includes(sel)) : n(sel) > 0)
   const filter = (rs: T[]) => live ? rs.filter(match) : rs
   const cur = live ? sel : 'all'
 
@@ -78,7 +77,6 @@ export function gradeTree<T>(st: GradeSel, rows: T[], gradesOf: (r: T) => number
       <TreeHead title="Khối" />
       {item('all', 'Tất cả')}
       {gs.map(g => item('g:' + g, gradeName(g)))}
-      {has('multi') && item('multi', 'Liên khối')}
       {has('none') && item('none', 'Chưa rõ khối', 'gtnone')}
     </nav>
     return { tree, filter, sel: cur, table }

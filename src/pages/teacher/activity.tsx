@@ -378,14 +378,22 @@ function Flashcards({ cards, big }: { cards: { front: string; back: string }[]; 
   const c = cards[i]
   if (!c) return <p className="sub">Chưa có thẻ.</p>
   const go = (d: number) => { setFlip(false); setI(Math.min(cards.length - 1, Math.max(0, i + d))) }
+  // Thẻ lật 3D: hai mặt chồng lên nhau, lớp sau là các thẻ còn lại trong chồng
   return (
     <div className={'actflash' + (big ? ' big' : '')}>
-      <button type="button" className={'flashcard' + (flip ? ' back' : '')} onClick={() => setFlip(!flip)} aria-label="Lật thẻ">
-        <small>{flip ? 'Mặt sau' : 'Mặt trước'} · bấm để lật</small><span>{flip ? c.back : c.front}</span>
-      </button>
-      <div className="tools"><button type="button" onClick={() => go(-1)} disabled={i === 0}>‹ Trước</button>
-        <span>{i + 1}/{cards.length}</span>
-        <button type="button" onClick={() => go(1)} disabled={i === cards.length - 1}>Sau ›</button></div>
+      <div className="fc-top"><b>Thẻ {i + 1}/{cards.length}</b>
+        <span className="fc-dots">{cards.map((_, j) => <i key={j} className={j === i ? 'on' : j < i ? 'seen' : ''} />)}</span></div>
+      <div className={'fc-stack' + (cards.length - i > 1 ? ' more' : '')}>
+        <button type="button" className={'flashcard' + (flip ? ' back' : '')} onClick={() => setFlip(!flip)} aria-label={flip ? 'Lật về mặt trước' : 'Lật thẻ'}>
+          <span className="fc-inner">
+            <span className="fc-face fc-front" aria-hidden={flip}><small>Mặt trước</small><span className="fc-txt">{c.front}</span><em>Bấm để lật thẻ</em></span>
+            <span className="fc-face fc-back" aria-hidden={!flip}><small>Mặt sau</small><span className="fc-txt">{c.back}</span><em>Bấm để lật lại</em></span>
+          </span>
+        </button>
+      </div>
+      <div className="fc-nav"><button type="button" onClick={() => go(-1)} disabled={i === 0} aria-label="Thẻ trước">‹</button>
+        <button type="button" className="fc-flip" onClick={() => setFlip(!flip)}>↻ Lật thẻ</button>
+        <button type="button" onClick={() => go(1)} disabled={i === cards.length - 1} aria-label="Thẻ sau">›</button></div>
     </div>
   )
 }

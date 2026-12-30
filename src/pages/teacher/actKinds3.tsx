@@ -1,6 +1,6 @@
 // Ai là triệu phú (269, chốt 24/12): câu từ dễ đến khó, quyền trợ giúp 50:50 + Đổi câu hỏi, mốc an toàn.
 // Đáp án mã hoá nhẹ trong đề để báo đúng / sai ngay (k = 'q' + (đáp án + n·3) mod 4); CSDL chấm lại (activity_grade).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { Grade } from './activity'
 import { BankPick } from '../../components/QuestionPicker'
@@ -51,7 +51,8 @@ export function MillionairePlay({ cls, data, answers, onChange, grade, solution,
     <div className="mil">
       <div className="mil-main">
         <div className="gm-head"><b>Câu {shownIdx + 1}/{n}</b><span className="gm-sp" />
-          {!!sec && !over && <span className={'pill ' + (left <= 5 ? 'inactive' : 'maintenance')} role="timer">⏱ {left}s</span>}</div>
+          {!!sec && !over && <span className={'mil-timer' + (left <= 5 ? ' low' : '')} role="timer" aria-label={`Còn ${left} giây`}
+            style={{ '--p': `${Math.max(0, left) / sec * 360}deg` } as CSSProperties}><span>{left}</span></span>}</div>
         <div className="mil-q">{q.q}</div>
         <div className="mil-opts">
           {(q.options ?? []).map((o: string, k: number) => {
@@ -75,7 +76,7 @@ export function MillionairePlay({ cls, data, answers, onChange, grade, solution,
       </div>
       <ol className="mil-ladder" reversed>
         {items.map((_, i) => n - 1 - i).map(i => <li key={i} className={(i === shownIdx ? 'cur' : '') + (i < picks.length && picks[i] === right(i) ? ' done' : '') + (safe.includes(i) ? ' safe' : '')}>
-          <span>{i + 1}</span>{safe.includes(i) && <small>an toàn</small>}</li>)}
+          <span>{i + 1}</span>{safe.includes(i) ? <small>Mốc an toàn</small> : <em aria-hidden="true">★</em>}</li>)}
       </ol>
     </div>
   </div>

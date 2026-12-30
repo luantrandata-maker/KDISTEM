@@ -21,6 +21,8 @@ function useCountdown(seconds: number | null | undefined, run: boolean) {
   }, [left, run])
   return left
 }
+/** Thanh tiến độ nhỏ trên đầu màn chơi */
+const GmBar = ({ v, n }: { v: number; n: number }) => <span className="gm-bar" role="progressbar" aria-valuenow={v} aria-valuemax={n}><i style={{ width: `${n ? 100 * v / n : 0}%` }} /></span>
 const Clock = ({ left }: { left: number | null }) => left == null ? null
   : <span className={'pill ' + (left <= 10 ? 'inactive' : 'maintenance')} role="timer">{left > 0 ? '⏱ ' + mmss(left) : 'Hết giờ'}</span>
 
@@ -51,7 +53,7 @@ export function MemoryPlay({ cls, data, answers, onChange, grade, solution, disa
     }
   }
   return <div className={cls}>
-    <div className="gm-head"><b>Đã tìm {found.length}/{pairs} cặp</b><span className="sub">· {flips} lượt lật</span><span className="gm-sp" />
+    <div className="gm-head"><b>Đã tìm {found.length}/{pairs} cặp</b><GmBar v={found.length} n={pairs} /><span className="sub">{flips} lượt lật</span><span className="gm-sp" />
       {peek ? <span className="pill">Ghi nhớ vị trí thẻ…</span> : <Clock left={left} />}</div>
     <div className="gm-cards">
       {cards.map((c, i) => {
@@ -60,6 +62,7 @@ export function MemoryPlay({ cls, data, answers, onChange, grade, solution, disa
         return <button type="button" key={i} className={'gm-card' + (up ? ' up' : '') + (done ? ' ok' : '') + (miss && solution ? ' bad' : '')}
           onClick={() => flip(i)} disabled={over && !up} aria-label={up ? (c.t ?? 'Ảnh') : `Thẻ ${i + 1} đang úp`}>
           {up ? <CardFace c={c} /> : <span className="gm-q">?</span>}
+          {done && <span className="gm-tick" aria-hidden="true">✓</span>}
           {solution && !done && <small className="gm-pair">{c.p + 1}</small>}
         </button>
       })}
@@ -197,6 +200,7 @@ export function CrosswordEdit({ value, onChange }: { value: any; onChange: (v: a
 }
 
 // ================= Tìm từ =================
+const WS_COLORS = 8
 const lineCells = (s: number[]) => {
   const [r1, c1, r2, c2] = s, dr = Math.sign(r2 - r1), dc = Math.sign(c2 - c1), n = Math.max(Math.abs(r2 - r1), Math.abs(c2 - c1))
   if (!(dr === 0 || dc === 0 || Math.abs(r2 - r1) === Math.abs(c2 - c1))) return null
@@ -225,21 +229,26 @@ export function WordSearchPlay({ cls, data, answers, onChange, grade, solution, 
     const i = words.findIndex((w, j) => !ans[j] && (w.w === txt || w.w === [...txt].reverse().join('')))
     if (i >= 0) onChange(setAt(ans, i, s)); else { setMiss(true); setTimeout(() => setMiss(false), 700) }
   }
-  const foundCells = new Set<string>(); ans.forEach(s => s && lineCells(s)?.forEach(k => foundCells.add(k)))
+  // Mỗi từ tìm được một màu riêng (ô thuộc nhiều từ lấy màu từ đầu tiên)
+  const foundCells = new Map<string, number>(); ans.forEach((s, j) => s && lineCells(s)?.forEach(k => { if (!foundCells.has(k)) foundCells.set(k, j % WS_COLORS) }))
   const dragCells = new Set(drag ? lineCells(drag) ?? [] : [])
   const solCells = new Set<string>()
   if (solution) (solution.places ?? []).forEach((p: WsPlace) => { if (!ans[p.i]) for (let k = 0; k < p.len; k++) solCells.add(`${p.r + p.dr * k},${p.c + p.dc * k}`) })
   const r = grade?.results
   return <div className={cls}>
-    <div className="gm-head"><b>Đã tìm {nFound}/{words.length} từ</b><span className="gm-sp" /><Clock left={left} /></div>
+    <div className="gm-head"><b>Đã tìm {nFound}/{words.length} từ</b><GmBar v={nFound} n={words.length} /><span className="gm-sp" /><Clock left={left} /></div>
+    <div className="ws-wrap">
     <div ref={host} className={'ws-grid' + (miss ? ' miss' : '') + (over ? ' off' : '')} style={{ gridTemplateColumns: `repeat(${grid.length}, 1fr)` }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
       {grid.flatMap((row, rr) => [...row].map((ch, cc) => { const k = `${rr},${cc}`
-        return <span key={k} className={(foundCells.has(k) ? 'ok' : '') + (dragCells.has(k) ? ' sel' : '') + (solCells.has(k) ? ' sol' : '')}>{ch}</span> }))}
+        return <span key={k} className={(foundCells.has(k) ? 'ok c' + foundCells.get(k) : '') + (dragCells.has(k) ? ' sel' : '') + (solCells.has(k) ? ' sol' : '')}>{ch}</span> }))}
     </div>
-    <div className="aimg-bank">
+    <div className="ws-words">
+      <b>Từ cần tìm</b>
       {data.hide && !solution ? <small className="sub">Danh sách từ được giấu, hãy tự tìm.</small>
-        : words.map((w, i) => <span key={i} className={'pill' + (ans[i] ? ' active gm-done' : r && !r[i] ? ' inactive' : '')}>{w.t}</span>)}
+        : words.map((w, i) => <span key={i} className={'ws-word' + (ans[i] ? ' done c' + (i % WS_COLORS) : r && !r[i] ? ' miss' : '')}>
+          <i aria-hidden="true">{ans[i] ? '✓' : ''}</i>{w.t}</span>)}
+    </div>
     </div>
     {left === 0 && !grade && <p className="sub">Hết giờ, bấm Kiểm tra để xem điểm.</p>}
   </div>
@@ -311,8 +320,10 @@ export function HangmanPlay({ cls, data, answers, onChange, grade, solution, dis
   return <div className={cls}>
     <div className="aimg-qs">{items.map((_, k) => <button type="button" key={k} className={'chipbtn' + (k === i ? ' on' : '') + (r ? (r[k] ? ' ok' : ' bad') : done(k) ? ' done' : '')}
       onClick={() => setI(k)}>{k + 1}{r ? (r[k] ? ' ✓' : ' ✗') : ''}</button>)}</div>
-    <div className="gm-head"><b>Từ {i + 1}/{items.length}</b><span className="gm-sp" /><span>Còn đoán sai: <b className={max - wrong <= 1 ? 'msg' : ''}>{Math.max(0, max - wrong)}/{max}</b></span></div>
-    <p><b>Gợi ý:</b> {items[i]?.clue}</p>
+    <div className="gm-head"><b>Từ {i + 1}/{items.length}</b><span className="gm-sp" /><span className="hm-lives" title="Số lần còn được đoán sai">Còn đoán sai
+      {[...Array(max)].map((_, k) => <i key={k} className={k < max - wrong ? 'on' : ''} aria-hidden="true">♥</i>)}
+      <b className={max - wrong <= 1 ? 'msg' : ''}>{Math.max(0, max - wrong)}/{max}</b></span></div>
+    <p className="hm-clue"><b>Gợi ý</b> {items[i]?.clue}</p>
     <div className="hm-word">{[...word].map((ch, k) => ch === ' ' ? <span key={k} className="sp" />
       : <span key={k} className={!g.includes(ch) && show ? 'miss' : ''}>{g.includes(ch) || show ? ch : ''}</span>)}</div>
     {solved && <p className="hm-msg ok">Chính xác!</p>}

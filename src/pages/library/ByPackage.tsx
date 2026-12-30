@@ -384,7 +384,7 @@ export function LibraryByPackage({ orgId, teacherId }: { orgId: string | null; t
       onRow={((r: ProgramTopic & Item) => mode === 'topic' ? setOpen(r) : mode === 'material' ? setOpen(topicAll.get(r.topic_id)!) : setView(r)) as never} className="slt"
       left={admin && mode === 'topic' ? stageBar(shown) : single ? (mode === 'topic' ? <>{spanBar}{sel && <b className="fwcap">{crumb}</b>}</> : sel ? <b className="fwcap">{crumb}</b> : undefined) : sel || allowed ? <span className="fwcap">{sel && <b>{crumb}</b>}{allowed ? <span className="sub">{sel ? ' · ' : ''}theo gói đang dùng</span> : null}</span> : undefined}
       empty={<span className="sub">{!loaded ? 'Đang tải…' : allowed && !allowed.size ? 'Chưa có gói STEM nào đang dùng trong năm học hiện tại.' : byWeek && mode === 'topic' ? `Không có chủ đề nào trong tuần ${week}.` : 'Không có chủ đề phù hợp.'}</span>}
-      cards={cardsOf as never} cardFilters={admin ? ['parts'] : ['track']}
+      cards={cardsOf as never} cardsTree cardFilters={admin ? ['parts'] : ['track']}
       tree={((pre: (ProgramTopic | Item)[]) => {
         // Chủ đề khớp bộ lọc của bảng: chế độ chủ đề lấy thẳng các dòng, chế độ học liệu lấy chủ đề của các mục còn lại
         const ids = new Set(pre.map(r => mode === 'topic' ? r.id : (r as Item).topic_id))

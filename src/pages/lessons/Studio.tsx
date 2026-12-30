@@ -23,7 +23,7 @@ import { useTeach } from '../../lib/teach'
 // Soạn bài giảng (060): giáo án theo mẫu, tiến trình dạy học theo bước, gắn hoạt động / học liệu / rubric / định mức vật tư,
 // xem trước – in, trình chiếu, dạy thử; lưu nháp → gửi duyệt → xuất bản; nhân bản, phiên bản, dạy thử & góp ý
 import { useStemTracks, trackLabel } from '../../lib/stemTracks'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { TProps, NoTeacher, Tabs, handoff, useMyClasses } from '../teacher/common'
 import { SlideView, SlideStudio, ago } from '../teacher/Lessons'
@@ -215,14 +215,20 @@ function Presenter({ plan, i, onMove, onClose }: { plan: LPlan; i: number; onMov
     const h = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') onMove(Math.min(n - 1, i + 1)); if (e.key === 'ArrowLeft') onMove(Math.max(0, i - 1)); if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
   }, [i, n])
+  // Toàn màn hình cả khung trình chiếu (thanh nút + slide), không phải riêng slide: slide đổi loại (vd sang slide hoạt động)
+  // là phần tử mới, trình duyệt sẽ tự thoát toàn màn hình nếu đang phóng đúng phần tử đó (lỗi bấm Sau bị thoát, 30/12)
+  const box = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  useEffect(() => { const f = () => setFull(document.fullscreenElement === box.current); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
+  const toggleFull = () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else box.current?.requestFullscreen?.().catch(() => {}) }
   return (
-    <div className="presenter">
+    <div className="presenter" ref={box}>
       <div className="bar"><b>{plan.title}</b><span className="tools">
         <button onClick={() => onMove(Math.max(0, i - 1))} disabled={i === 0}>‹ Trước</button>
         <span>{i + 1}/{n || 1}</span>
         <button onClick={() => onMove(Math.min(n - 1, i + 1))} disabled={i >= n - 1}>Sau ›</button>
-        <button onClick={() => document.querySelector('.presenter .slide')?.requestFullscreen?.()}>Toàn màn hình</button>
-        <button onClick={onClose} className="xclose" aria-label="Đóng" title="Đóng">✕</button></span></div>
+        <button onClick={toggleFull}>{full ? 'Thu nhỏ' : 'Toàn màn hình'}</button>
+        <button onClick={() => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); onClose() }} className="xclose" aria-label="Đóng" title="Đóng">✕</button></span></div>
       <SlideView slide={plan.slides[i]} reveal />
     </div>
   )

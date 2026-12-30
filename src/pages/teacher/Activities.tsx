@@ -249,9 +249,10 @@ function Show({ a, onClose }: { a: Activity; onClose: () => void }) {
   function reset() { const d = toPlayable(a.kind, a.content); setData(d); setAns(emptyAnswers(a.kind, d)); setGrade(null); setReveal(false); setErr(''); setRound(r => r + 1) }
   const exit = () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); onClose() }
   return (
-    <div ref={stage} className="actshow" role="dialog" aria-label={'Trình chiếu ' + a.title}>
+    <div ref={stage} className="actshow" data-kind={a.kind} data-group={actGroup(a.kind)} role="dialog" aria-label={'Trình chiếu ' + a.title}>
       <div className="actshow-bar">
-        <b>{a.title}</b>
+        <span className="actshow-ic" aria-hidden="true"><Icon n={actIcon(a)} size={20} /></span>
+        <span className="actshow-t"><small>{ACT[a.kind].label}</small><b>{a.title}</b></span>
         {graded && !self && <small>Đã trả lời {prog.done}/{prog.total}</small>}
         {grade && <b className="actscore">Đúng {grade.correct}/{grade.total} · {Math.round(100 * grade.correct / Math.max(1, grade.total)) / 10} điểm</b>}
         {err && <small className="bad">{err}</small>}

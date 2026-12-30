@@ -8,6 +8,7 @@ import { AttachEdit, AttachView, type QAtt } from '../../components/QuestionAtta
 import { supabase, fetchAll } from '../../lib/supabase'
 import { OrgPick, useAllMode, useUnitName } from '../../components/OrgScope'
 import { useElSource } from './source'
+import { useGradeTree } from '../../components/GradeTree'
 import { norm, downloadXlsx, type Column } from '../../lib/sheet'
 import ImportExcel from '../../components/ImportExcel'
 import AssistantQuiz from './AiQuiz'
@@ -105,6 +106,8 @@ export default function QuestionBank({ orgId, aud: aud0 }: { orgId: string | nul
   const tname = (r: Question) => r.program_topic_id ? topicName(r.program_topic_id) : r.topic ?? ''
   const nNoTopic = list.filter(r => !tname(r)).length
   const shownList = noTopic ? list.filter(r => !tname(r)) : list
+  // Cây Khối bên trái như Khoá học, Đề luyện (30/12): đếm theo nguồn đang chọn, câu nhiều khối hiện ở từng khối
+  const gt = useGradeTree('question-bank', shownList, qGrades, 'câu hỏi')
   async function assignTopic(ids: string[], topic: string) {
     const { data, error } = await supabase.from('question_bank').update({ program_topic_id: topic }).in('id', ids).select('id')
     if (error) return setMsg([errText(error.message), true])
@@ -194,7 +197,7 @@ export default function QuestionBank({ orgId, aud: aud0 }: { orgId: string | nul
       {ai && <div className="panel"><AssistantQuiz orgId={orgId} aud={aud} onSaved={load} /></div>}
       {/* Một dòng: bộ lọc bên trái; thao tác với câu đang chọn và các nút thêm / nhập / xuất bên phải */}
       {(() => { const ids = picked.map(r => r.id), del = picked.filter(r => r.created_by === me).map(r => r.id); return (
-        <DataTable fit id="question-bank" rows={shownList.slice(0, 300)} tree={tree} rowKey={r => r.id} onRow={r => { setOpen(r.id); setMsg(null) }}
+        <DataTable fit id="question-bank" rows={shownList.slice(0, 300)} tree={(a, b) => tree(a, b, gt.table)} rowKey={r => r.id} onRow={r => { setOpen(r.id); setMsg(null) }}
           empty={<small className="sub">Chưa có câu hỏi. Thêm tay, nhập Excel theo file mẫu, hoặc tạo bằng Trợ lý AI.</small>}
           head={{ th: <input type="checkbox" checked={allOn} disabled={!canPick.length} aria-label="Chọn tất cả câu đang hiện"
             onChange={() => setSel(x => { const y = new Set(x); canPick.forEach(r => allOn ? y.delete(r.id) : y.add(r.id)); return y })} />,

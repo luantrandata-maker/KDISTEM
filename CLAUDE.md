@@ -101,7 +101,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
 - Thanh lọc một hàng, ô tìm bên trái, bộ lọc kế bên, nằm cùng hàng công cụ bảng.
 - Cây nhóm bên trái (`GroupTree`, `GradeTree`): tiêu đề cây ngang hàng, cao bằng hàng tiêu đề cột của bảng, nền trắng (không tô màu như tiêu đề cột), kẻ mảnh bên dưới, chữ 13px đậm, không in hoa, dài thì cắt "…". Không có nút ⓘ chú thích, chỉ có nút « ẩn cây. Tiêu đề nhiều cấp nối bằng " › " (vd "Năm học › Tỉnh, thành phố"); cây khối chỉ ghi "Khối".
 - Cây **chạy theo bộ lọc của bảng**: đưa cây vào `tree` của `DataTable` (không dùng `aside`) và truyền `rows` là toàn bộ dòng chưa lọc theo cây. Bảng lọc theo cột / ô tìm trước, dựng cây từ kết quả đó (số đếm, số tiết đổi theo), rồi mới lọc theo mục chọn trên cây. Nhánh 0 dòng thì ẩn, mục đang chọn vẫn giữ (số 0). Dùng `gradeTree(...).table` (`useGradeTree`) hoặc `groupTable(...)` (`GroupTree`); cây tự dựng thì viết hàm `(shown, all) => ({ aside, keep })`.
-- Cây khối (`useGradeTree` / `gradeTree`) **luôn chỉ Khối, không có tầng Cấp** (chốt 14/12, mọi vai trò): Tất cả · Khối … theo thứ tự; dòng nhiều khối vào "Liên khối". Tham số `flat` cũ không còn tác dụng.
+- Cây khối (`useGradeTree` / `gradeTree`) **luôn chỉ Khối, không có tầng Cấp** (chốt 14/12, mọi vai trò): Tất cả · Khối … theo thứ tự; dòng nhiều khối hiện ở từng khối của nó, không có mục "Liên khối" (chốt 30/12). Tham số `flat` cũ không còn tác dụng.
 
 ## 5. Chi tiết, thêm, sửa
 - Bấm dòng → **trang chi tiết tại chỗ** (`DetailHead` / `ElView`): nút ← nhỏ cạnh tiêu đề, Esc để quay lại, thanh nút cùng hàng tiêu đề, nội dung dạng `pdgrid` (cột chính + cột phụ là các thẻ `panel pdcard`).

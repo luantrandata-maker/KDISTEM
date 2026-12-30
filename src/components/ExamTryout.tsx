@@ -45,6 +45,7 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
   const att = useQAttach((qs ?? []).map(q => q.id))   // đính kèm của câu (264)
   const [err, setErr] = useState('')
   const [ans, setAns] = useState<Record<string, number[]>>({})
+  const [essay, setEssay] = useState<Record<string, string>>({})
   const [done, setDone] = useState(false)
   const [t0, setT0] = useState(Date.now())
   const [now, setNow] = useState(Date.now())
@@ -54,7 +55,7 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
   const box = useRef<HTMLDivElement>(null)
 
   async function draw() {
-    setQs(null); setErr(''); setAns({}); setDone(false)
+    setQs(null); setErr(''); setAns({}); setEssay({}); setDone(false)
     const { data, error } = await supabase.rpc('exam_preview', { p_org: orgId, p_spec: aud === 'teacher' ? { ...spec, aud } : spec })
     if (error) return setErr(/schema cache|does not exist/i.test(error.message) ? 'Hãy chạy migration 121 trên Supabase.' : error.message)
     setQs((data as Q[]) ?? []); setT0(Date.now()); setNow(Date.now())
@@ -68,7 +69,8 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
   }, [])
 
   function submit() { setUsed(Date.now() - t0); setDone(true); box.current?.scrollTo({ top: 0 }) }
-  const answered = qs?.filter(q => ans[q.id]?.length).length ?? 0
+  // 30/12: câu tự luận tính là đã trả lời khi đã gõ chữ (ô làm thử không lưu, chỉ để đếm)
+  const answered = qs?.filter(q => q.kind === 'essay' ? !!essay[q.id]?.trim() : ans[q.id]?.length).length ?? 0
   const correct = qs?.filter(q => q.kind !== 'essay' && same(ans[q.id], q.answer)).length ?? 0
   // 272: câu tự luận do giáo viên chấm, làm thử không tính điểm phần này
   const nObj = qs?.filter(q => q.kind !== 'essay').length ?? 0, nEssay = (qs?.length ?? 0) - nObj
@@ -77,12 +79,14 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
   // Cơ cấu đề: số câu theo mức độ, chủ đề, loại câu; tỉ lệ đúng theo mức độ sau khi nộp
   const mix = useMemo(() => {
     const by = <K extends string>(f: (q: Q) => K) => {
-      const m = new Map<K, { n: number; ok: number }>()
-      for (const q of qs ?? []) { const k = f(q), v = m.get(k) ?? { n: 0, ok: 0 }; v.n++; if (same(ans[q.id], q.answer)) v.ok++; m.set(k, v) }
+      const m = new Map<K, { n: number; ok: number; es?: number }>()
+      for (const q of qs ?? []) { const k = f(q), v = m.get(k) ?? { n: 0, ok: 0 }; v.n++; if (q.kind !== 'essay' && same(ans[q.id], q.answer)) v.ok++; if (q.kind === 'essay') v.es = (v.es ?? 0) + 1; m.set(k, v) }
       return m
     }
     return { level: by(q => q.level), topic: by(q => q.topic || 'Không ghi chủ đề'), kind: by(q => q.kind) }
   }, [qs, ans])
+  // Tỉ lệ đúng chỉ tính câu trắc nghiệm; câu tự luận ghi chờ chấm
+  const okTxt = (v: { n: number; ok: number; es?: number }) => v.n - (v.es ?? 0) ? `đúng ${v.ok}/${v.n - (v.es ?? 0)}${v.es ? ` · ${v.es} tự luận chờ chấm` : ''}` : `${v.es} tự luận chờ chấm`
   const pct = (n: number) => qs?.length ? Math.round(n * 100 / qs.length) : 0
   const left = minutes ? minutes * 60000 - (now - t0) : null
 
@@ -100,14 +104,14 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
         {qs && !qs.length && !err && <p className="sub">Không rút được câu nào theo cấu hình hiện tại.</p>}
 
         {qs && qs.length > 0 && <section className="trymix" aria-label="Cơ cấu đề">
-          <div><b>Mức độ</b>{LEVELS.filter(l => mix.level.get(l)).map(l => { const v = mix.level.get(l)!; return <span key={l}>{LEVEL[l]} <b>{v.n}</b> <small className="sub">({pct(v.n)}%{done ? ` · đúng ${v.ok}/${v.n}` : ''})</small></span> })}</div>
-          <div><b>Chủ đề</b>{[...mix.topic].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => <span key={k}>{k} <b>{v.n}</b>{done && <small className="sub"> · đúng {v.ok}/{v.n}</small>}</span>)}</div>
+          <div><b>Mức độ</b>{LEVELS.filter(l => mix.level.get(l)).map(l => { const v = mix.level.get(l)!; return <span key={l}>{LEVEL[l]} <b>{v.n}</b> <small className="sub">({pct(v.n)}%{done ? ` · ${okTxt(v)}` : ''})</small></span> })}</div>
+          <div><b>Chủ đề</b>{[...mix.topic].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => <span key={k}>{k} <b>{v.n}</b>{done && <small className="sub"> · {okTxt(v)}</small>}</span>)}</div>
           <div><b>Loại câu</b>{[...mix.kind].map(([k, v]) => <span key={k}>{KIND[k] ?? k} <b>{v.n}</b></span>)}</div>
         </section>}
 
         {done && qs && <div className="tryres">
-          <span className="bigscore">{score}<small>/10</small></span>
-          <div><b>Đúng {correct}/{nObj} câu{nEssay ? ` trắc nghiệm · ${nEssay} câu tự luận giáo viên chấm` : ''}</b>{pass != null && <> · {score >= pass ? <span className="pill active">Đạt</span> : <span className="pill inactive">Chưa đạt</span>}</>}<br />
+          {nEssay ? <span className="bigscore" title="Phần trắc nghiệm, câu tự luận chưa tính">{correct}<small>/{nObj}</small></span> : <span className="bigscore">{score}<small>/10</small></span>}
+          <div><b>Đúng {correct}/{nObj} câu{nEssay ? ` trắc nghiệm · ${nEssay} câu tự luận giáo viên chấm` : ''}</b>{pass != null && !nEssay && <> · {score >= pass ? <span className="pill active">Đạt</span> : <span className="pill inactive">Chưa đạt</span>}</>}<br />
             <small className="sub">Thời gian làm: {mmss(used)}{minutes ? ` / ${minutes} phút` : ''}. {answered < qs.length ? `Bỏ trống ${qs.length - answered} câu.` : ''}</small></div>
         </div>}
 
@@ -117,7 +121,7 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
             <p className="stem"><span className="pill">Tự luận · {String(q.points ?? 1).replace('.', ',')} điểm</span> {q.stem}</p>
             <small className="sub">{LEVEL[q.level] ?? q.level}{q.topic ? ` · ${q.topic}` : ''}</small>
             <AttachView list={att.get(q.id)} />
-            <textarea rows={4} className="essaytry" disabled={done} placeholder="Học sinh gõ câu trả lời / tải ảnh, PDF ở đây" aria-label="Câu trả lời" />
+            <textarea rows={4} className="essaytry" disabled={done} value={essay[q.id] ?? ''} onChange={e => setEssay(m => ({ ...m, [q.id]: e.target.value }))} placeholder="Học sinh gõ câu trả lời / tải ảnh, PDF ở đây" aria-label="Câu trả lời" />
             {done && q.explain && <p className="sub">Đáp án mẫu: {q.explain}</p>}
           </li>
           return <li key={q.id} className={done ? (ok ? 'qok' : 'qbad') : ''}>
@@ -137,9 +141,9 @@ export function ExamTryout({ orgId, spec, title, minutes, pass, onClose }:
       </div>
       <div className="modalfoot">
         {qs && !done && <small className="sub" style={{ marginRight: 'auto' }}>Đã trả lời {answered}/{qs.length}</small>}
-        {qs && done && <small style={{ marginRight: 'auto' }}><b>{score}/10</b> · đúng {correct}/{qs.length} câu</small>}
+        {qs && done && <small style={{ marginRight: 'auto' }}>{nEssay ? <>Trắc nghiệm đúng <b>{correct}/{nObj}</b> · {nEssay} câu tự luận chờ chấm</> : <><b>{score}/10</b> · đúng {correct}/{qs.length} câu</>}</small>}
         <button type="button" onClick={draw}>Rút đề khác</button>
-        {done ? <button type="button" onClick={() => { setAns({}); setDone(false); setT0(Date.now()); setNow(Date.now()) }}>Làm lại đề này</button>
+        {done ? <button type="button" onClick={() => { setAns({}); setEssay({}); setDone(false); setT0(Date.now()); setNow(Date.now()) }}>Làm lại đề này</button>
           : <button type="button" className="primary" disabled={!qs?.length} onClick={submit}>Nộp thử</button>}
         <button type="button" onClick={onClose}>Đóng</button>
       </div>

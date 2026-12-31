@@ -33,7 +33,7 @@ Làm view mới phải theo đúng các quy tắc dưới đây ngay từ đầu
   | Cây bên trái bảng: mục cách viền 8, cách vạch chia 8; "Tất cả" không chừa chỗ ▸ | 8 / 8 |
   | Chân bảng ("3 mục"): trên / dưới 8, trái / phải 12 | 8 / 12 |
   | Dòng bảng | 30 |
-  | **Tổng quan** (`.dash`): hàng bộ lọc trên 12 / dưới 8, cách mép 12; ô số, thẻ cách mép 12, cách nhau 12 | 12 |
+  | **Tổng quan** (`.dash`): hàng bộ lọc trên 12 / dưới 8, cách mép 12; ô số, thẻ cách mép 12, cách nhau 12; tên thẻ cách biểu đồ 16 (31/12) | 12 / 16 |
   | **Chi tiết / form**: đầu trang (tên, nút ←, nút thao tác) cách thanh trên cùng 10, nội dung cách đầu trang 12 | 10 / 12 |
   | Thẻ trong chi tiết, form, tổng quan (`panel`, `pdcard`, `dash-card`, `tcbox`): lề trong 16, các thẻ cách nhau 12 | 16 / 12 |
   | Form (`formgrid`): ô nhập, ô chọn cao 32 (ô nhiều dòng giữ nguyên), các ô cách nhau 12 | 32 / 12 |

@@ -275,7 +275,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
             tone: !myPack ? 'bad' : isExpiring(myPack) ? 'warn' : undefined, onClick: open(myPack ? 'packs' : 'orders') }
         : { label: 'Trường có gói đào tạo', value: `${pOrgs.length}/${scopeOrgs.size}`, sub: noPack.length ? `${noPack.length} trường chưa có gói` : 'mọi trường đã có gói',
             tone: noPack.length ? 'warn' : 'good', onClick: open('packs') },
-      { label: 'Giáo viên theo hợp đồng', value: seats ? `${num(used)}/${num(seats)}` : '—', sub: seats ? `đã tham gia · còn ${num(Math.max(0, seats - used))}` : 'Hợp đồng không giới hạn số GV',
+      { label: 'Giáo viên theo hợp đồng', value: seats ? `${num(used)}/${num(seats)}` : num(used), sub: seats ? `đã tham gia · còn ${num(Math.max(0, seats - used))}` : 'đã tham gia · không giới hạn',
         tone: fullOrgs.size ? 'warn' : undefined, onClick: open('packs') },
       { label: 'Đợt đào tạo', value: plans.length, unit: 'đợt', sub: `${running.length} đang triển khai · ${num(enrolled)} lượt GV`, onClick: open('plans') },
       { label: 'Tỉ lệ đạt', ring: enrolled ? { pct: pct(passed, enrolled) } : null, value: enrolled ? `${pct(passed, enrolled)}%` : '—', sub: `${num(passed)} Đạt`, tone: !enrolled ? undefined : pct(passed, enrolled) >= 80 ? 'good' : pct(passed, enrolled) >= 50 ? 'warn' : 'bad', onClick: open('results') },
@@ -292,7 +292,7 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
       <MeterRow count={byPack.length} sel={byPack.some(p => fPkg.includes(p.t))}>
         {byPack.map(p => <MeterCard key={p.t} title={p.t} dot={pkgColor(p.t)} on={fPkg.includes(p.t)} onClick={() => tog(setFPkg, p.t)}
           lead={{ value: p.live + p.exp, label: 'trường' }} badge={p.exp ? <span className="pill warn">{p.exp} sắp hết hạn</span> : undefined}
-          value={p.used} of={p.seats} unit={p.seats ? 'GV đã tham gia / theo hợp đồng' : 'Không giới hạn GV'} tone={p.used > p.seats ? 'bad' : 'good'} />)}
+          value={p.used} of={p.seats} unit={p.seats ? 'GV đã tham gia / theo hợp đồng' : 'GV đã tham gia · không giới hạn'} tone={p.used > p.seats ? 'bad' : 'good'} />)}
       </MeterRow>
     </DashCard>}
     {/* Thứ tự như PH1: ai tham gia (gói, địa bàn, cấp) → triển khai tới đâu → kết quả → học liệu (KDI) → việc cần làm, trường cần hỗ trợ */}

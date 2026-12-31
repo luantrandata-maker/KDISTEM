@@ -10,7 +10,7 @@ import { currentYear, shiftYear } from '../../lib/schoolPackages'
 import { levelOf } from '../../lib/eduLevels'
 import { MultiSelect } from '../../components/MultiSelect'
 import { DataTable } from '../../components/DataTable'
-import { BarRows, DashCard, StatTiles, StepList } from '../../components/Dash'
+import { BarRows, DashCard, Funnel, HeatGrid, MeterCard, StackCols, StatTiles } from '../../components/Dash'
 import { needTrain, type ReadyRow, type ReadyState } from '../ppct/TeacherReady'
 import { loadSchoolTraining, type SchoolTraining } from './TruongApDung'
 import { isExpiring, nearFull, orgPacks } from './schoolPacks'
@@ -25,8 +25,9 @@ type School = { org_id: string; name: string; issues: Issue[] }
 type Task = { key: string; kind: string; title: string; sub: string; due: string; tone: 'bad' | 'warn' | ''; act: string; go: () => void; rank: number }
 type Agg = { k: string; rs: Rep[]; schools: number; gv: number }
 
-const COLORS = ['#1f5bb8', '#0f766e', '#9333ea', '#c2410c', '#0f3a76', '#15803d', '#b45309', '#be185d']
-const GOOD = '#15803d', REST = '#cbd5e1', NOPKG = '_'
+// 31/12: màu gói đào tạo gọn 3 tông (chủ đạo, xanh ngọc, vàng), gói thứ 4 trở đi lặp tông nhạt hơn
+const COLORS = ['#13428a', '#0f766e', '#f59e0b', '#5b80bd', '#4fa39b', '#fbbf24', '#9fb5da', '#94cdc6']
+const NOPKG = '_'
 const WORST: ReadyState[] = ['none', 'failed', 'expired', 'noprog', 'learning', 'await', 'ok']   // như byTeacher (TeacherReady)
 const pct = (a: number, b: number) => b ? Math.round(a * 100 / b) : 0
 const num = (n: number) => n.toLocaleString('vi-VN')
@@ -253,7 +254,6 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     due: '—', tone: '', act: 'Xem', go: open('packs'), rank: 3 })
   tasks.sort((a, b) => a.rank - b.rank)
   const filtered = fLv.length + fProv.length + fWard.length + fOrg.length + fPkg.length + (fStep != null ? 1 : 0)
-  const bar = (v: number, of: number) => [{ v: of ? v / of : 0, color: GOOD }, { v: of ? 1 - v / of : 1, color: REST }]
 
   if (!rep) return err ? <p className="msg">{err}</p> : <p className="sub">Đang tải…</p>
   return <div className="dash">
@@ -278,8 +278,8 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
       { label: 'Giáo viên theo hợp đồng', value: seats ? `${num(used)}/${num(seats)}` : '—', sub: seats ? `đã tham gia · còn ${num(Math.max(0, seats - used))}` : 'Hợp đồng không giới hạn số GV',
         tone: fullOrgs.size ? 'warn' : undefined, onClick: open('packs') },
       { label: 'Đợt đào tạo', value: plans.length, unit: 'đợt', sub: `${running.length} đang triển khai · ${num(enrolled)} lượt GV`, onClick: open('plans') },
-      { label: 'Tỉ lệ đạt', value: enrolled ? `${pct(passed, enrolled)}%` : '—', sub: `${num(passed)} Đạt`, tone: !enrolled ? undefined : pct(passed, enrolled) >= 80 ? 'good' : pct(passed, enrolled) >= 50 ? 'warn' : 'bad', onClick: open('results') },
-      { label: 'Giáo viên đạt chuẩn', value: ready ? (tAll.length ? `${tOk}/${tAll.length}` : '—') : '…', sub: tAll.length ? (tNeed ? `${tNeed} cần đào tạo` : 'đủ chuẩn') : 'GV đang dạy STEM',
+      { label: 'Tỉ lệ đạt', ring: enrolled ? { pct: pct(passed, enrolled) } : null, value: enrolled ? `${pct(passed, enrolled)}%` : '—', sub: `${num(passed)} Đạt`, tone: !enrolled ? undefined : pct(passed, enrolled) >= 80 ? 'good' : pct(passed, enrolled) >= 50 ? 'warn' : 'bad', onClick: open('results') },
+      { label: 'Giáo viên đạt chuẩn', ring: ready && tAll.length ? { pct: pct(tOk, tAll.length) } : null, value: ready ? (tAll.length ? `${tOk}/${tAll.length}` : '—') : '…', sub: tAll.length ? (tNeed ? `${tNeed} cần đào tạo` : 'đủ chuẩn') : 'GV đang dạy STEM',
         tone: !tAll.length ? undefined : tNeed ? 'warn' : 'good', onClick: open('ready') },
       oneSchool
         ? { label: 'Việc cần xử lý', value: schools.reduce((a, s) => a + s.issues.length, 0), unit: 'việc', tone: schools.length ? 'bad' : undefined, onClick: schools.length ? () => jump('ph2-help') : undefined }
@@ -288,14 +288,11 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     {/* 21/12: Gói đào tạo của trường (tab Trường áp dụng): mỗi gói một dòng — trường đang dùng / sắp hết hạn, GV đã tham gia / GV theo hợp đồng */}
     {!packOne && byPack.length > 0 && <DashCard title="Gói đào tạo của trường" right={`${pOrgs.length} trường · ${byPack.length} gói`}
       info="Gói đào tạo KDI đã gán cho trường (Chương trình đào tạo › Trường áp dụng). Trường: đang dùng (xanh), hết hạn trong năm học này (vàng). Giáo viên theo hợp đồng: số GV đã tham gia đợt của gói / số GV trường được đào tạo theo hợp đồng (hợp đồng không giới hạn không tính). Bấm một gói để lọc cả màn.">
-      <div className="pkgrows">
-        <BarRows max={Math.max(1, ...byPack.map(p => p.live + p.exp))}
-          rows={byPack.map(p => ({ key: p.t, label: p.t, on: fPkg.includes(p.t), onClick: () => tog(setFPkg, p.t),
-            parts: [{ v: p.live, color: '#1f5bb8', title: 'Đang dùng' }, { v: p.exp, color: '#f59e0b', title: 'Sắp hết hạn' }], right: p.exp ? `${p.live + p.exp} trường · ${p.exp} sắp hết hạn` : `${p.live} trường` }))} />
-        <BarRows max={1}
-          rows={byPack.map(p => ({ key: p.t, label: p.t, on: fPkg.includes(p.t), onClick: () => tog(setFPkg, p.t),
-            parts: p.seats ? [{ v: Math.min(1, p.used / p.seats), color: GOOD }, { v: Math.max(0, 1 - p.used / p.seats), color: REST }] : [{ v: 0, color: REST }],
-            right: p.seats ? `${num(p.used)}/${num(p.seats)} GV đã tham gia` : 'Không giới hạn GV' }))} />
+      {/* 31/12: mỗi gói một thẻ nhỏ: GV đã tham gia / GV theo hợp đồng (thanh mảnh), số trường đang dùng / sắp hết hạn; bấm thẻ để lọc */}
+      <div className={'dash-packs' + (byPack.some(p => fPkg.includes(p.t)) ? ' sel' : '')}>
+        {byPack.map(p => <MeterCard key={p.t} title={p.t} accent={pkgColor(p.t)} on={fPkg.includes(p.t)} onClick={() => tog(setFPkg, p.t)}
+          value={p.used} of={p.seats} unit={p.seats ? 'GV đã tham gia' : 'Không giới hạn GV'} tone={p.used > p.seats ? 'bad' : 'good'}
+          sub={<>{p.live + p.exp} trường{p.exp ? <> · <span className="warn">{p.exp} sắp hết hạn</span></> : null}</>} />)}
       </div>
     </DashCard>}
     {/* Thứ tự như PH1: ai tham gia (gói, địa bàn, cấp) → triển khai tới đâu → kết quả → học liệu (KDI) → việc cần làm, trường cần hỗ trợ */}
@@ -306,27 +303,33 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
         <BarRows max={mx(byArea)} legend={legend} rows={byArea.map(a => ({ key: a.k, label: a.k, on: (drill ? fWard : fProv).includes(a.k),
           onClick: () => drill ? tog(setFWard, a.k) : setFProv([a.k]), parts: parts(a.rs), right: `${a.schools} trường` }))} />
       </DashCard>
-      <DashCard title="Phân bố theo cấp × gói" info="Lượt giáo viên theo cấp học của trường, chia màu theo gói. Bấm một cấp để lọc.">
-        <BarRows max={mx(byLv)} legend={legend} rows={byLv.map(a => ({ key: a.k, label: a.k, on: fLv.includes(a.k), onClick: () => tog(setFLv, a.k), parts: parts(a.rs), right: `${num(a.gv)} GV` }))} />
+      <DashCard title="Phân bố theo cấp × gói" right="lượt GV" info="Lượt giáo viên theo cấp học của trường và gói. Ô càng đậm càng nhiều giáo viên. Bấm tên cấp, tên gói hoặc một ô để lọc.">
+        {/* 31/12: bảng nhiệt cấp × gói (như PH1) */}
+        <HeatGrid rows={byLv.map(a => ({ key: a.k, label: a.k }))} cols={legend.map(l => ({ key: pkgs.find(p => p[1] === l.label)?.[0] ?? l.label, label: l.label, color: l.color }))} fmt={num}
+          val={(l, k) => byLv.find(a => a.k === l)?.rs.filter(r => pkgKey(r) === k).reduce((a, r) => a + r.enrolled, 0) ?? 0}
+          isOn={(l, k) => fLv.includes(l) && fPkg.includes(k)} onRow={l => tog(setFLv, l)} onCol={k => tog(setFPkg, k)}
+          onCell={(l, k) => { const on = fLv.length === 1 && fLv[0] === l && fPkg.length === 1 && fPkg[0] === k; setFLv(on ? [] : [l]); setFPkg(on ? [] : [k]) }} />
       </DashCard>
     </div>}
     <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.4fr' }}>
       <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước trong năm học: được giao đợt → gửi danh sách giáo viên → được duyệt → có giáo viên Đạt → giáo viên đang dạy STEM đạt chuẩn đủ. Bấm &quot;N trường chưa&quot; để chỉ xem các trường đó.">
-        {stepOrgs.length ? <StepList total={stepOrgs.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} /> : <p className="sub">Chưa có trường nào được giao đợt trong năm học này.</p>}
+        {stepOrgs.length ? <Funnel total={stepOrgs.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} /> : <p className="sub">Chưa có trường nào được giao đợt trong năm học này.</p>}
       </DashCard>
-      <DashCard title="Kết quả theo đợt" right={`${plans.length} đợt`} info="Mỗi thanh là số giáo viên của đợt, phần xanh là Đạt. Đợt đang triển khai lên trước (sắp kết thúc lên đầu), rồi đến đợt đã kết thúc. Bấm để mở Tổ chức đào tạo.">
-        {plans.length ? <BarRows max={Math.max(1, ...plans.map(p => p.enrolled))} legend={[{ label: 'Đạt', color: GOOD }, { label: 'Chưa đạt / chưa có kết quả', color: REST }]}
-          rows={plans.map(p => ({ key: p.id, label: p.name, onClick: open('plans'),
-            parts: [{ v: p.passed, color: GOOD, title: 'Đạt' }, { v: Math.max(0, p.enrolled - p.passed), color: REST, title: 'Chưa đạt / chưa có kết quả' }],
-            right: `${p.passed}/${p.enrolled} · ${pct(p.passed, p.enrolled)}%` }))} />
+      <DashCard title="Kết quả theo đợt" right={`${plans.length} đợt`} info="Mỗi cột là một đợt, xếp theo ngày kết thúc (ghi dưới tên đợt). Cột cao = số giáo viên của đợt, phần xanh lục là Đạt, số trên cột là tỉ lệ đạt. Bấm một cột để mở Tổ chức đào tạo.">
+        {/* 31/12: cột đứng chồng theo thời gian (ngày kết thúc), phần xanh lục = Đạt, số trên cột = tỉ lệ đạt */}
+        {plans.length ? <StackCols onPick={open('plans')} cols={[...plans].sort((a, b) => (a.ends ?? '9').localeCompare(b.ends ?? '9')).map(p => ({ key: p.id, label: p.name,
+          sub: p.ends ? p.ends.slice(8, 10) + '/' + p.ends.slice(5, 7) : '', a: p.passed, b: Math.max(0, p.enrolled - p.passed) }))} />
           : <p className="sub">Không có đợt nào trong năm học này.</p>}
       </DashCard>
     </div>
     {kdi && lib && <DashCard title="Tình hình học liệu đào tạo" info="Học liệu của các gói đào tạo đang dùng: nội dung đã ban hành; tiêu chí năng lực đã ghép vào khung năng lực nhà giáo. Bấm để mở chỗ xử lý.">
-      <BarRows max={1} rows={[
-        { key: 'les', label: 'Nội dung đã ban hành', onClick: open('lib'), parts: bar(lib.pub, lib.lessons), right: `${lib.pub}/${lib.lessons} nội dung`, note: `${lib.mods} mô-đun` },
-        { key: 'cd', label: 'Tiêu chí đã ghép năng lực', onClick: () => go?.('Chương trình đào tạo'), parts: bar(lib.mapped, lib.codes), right: `${lib.mapped}/${lib.codes} tiêu chí` },
-      ]} />
+      {/* 31/12: hai thẻ số có thanh mảnh; phần còn thiếu ghi đỏ, bấm mở chỗ xử lý */}
+      <div className="dash-packs">
+        <MeterCard title="Nội dung đã ban hành" value={lib.pub} of={lib.lessons} unit="nội dung" onClick={open('lib')} tone={lib.pub >= lib.lessons ? 'good' : 'warn'}
+          sub={<>{lib.mods} mô-đun · {lib.lessons > lib.pub ? <span className="bad">{lib.lessons - lib.pub} chưa ban hành ›</span> : <span className="ok">✓ đủ</span>}</>} />
+        <MeterCard title="Tiêu chí đã ghép năng lực" value={lib.mapped} of={lib.codes} unit="tiêu chí" onClick={() => go?.('Chương trình đào tạo')} tone={lib.mapped >= lib.codes ? 'good' : 'warn'}
+          sub={lib.codes > lib.mapped ? <span className="bad">{lib.codes - lib.mapped} tiêu chí chưa ghép ›</span> : <span className="ok">✓ đủ</span>} />
+      </div>
     </DashCard>}
     {kdi && <DashCard title="Việc cần làm" right={`${tasks.length} việc`} info="Gom từ số liệu của màn theo bộ lọc; việc gấp lên đầu. Bấm một dòng để mở đúng chỗ xử lý.">
       <DataTable<Task> id="ph2-tasks" className="ttwrap" fitCols simple noFoot noTools rows={tasks} rowKey={t => t.key} noun="việc" onRow={t => t.go()} empty="Không có việc nào cần làm."

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { BarRows, DashCard } from '../../components/Dash'
+import { BarRows, C_GOOD, C_MAIN, C_REST, C_WARN, DashCard } from '../../components/Dash'
 import { DataTable, type Col } from '../../components/DataTable'
 import { Drawer } from '../../components/Drawer'
 import { TrackName } from '../../components/TrackName'
@@ -11,7 +11,8 @@ import { STAGE_LABEL, StatusPill, topicStage, useTopicParts, type TopicStage } f
 import { useTopicReview } from '../../lib/topicReview'
 import { TopicContents } from '../topicContents'
 
-const COLOR: [TopicStage, string][] = [['released', '#16a34a'], ['pending', '#2563eb'], ['building', '#fbbf24'], ['empty', '#cbd5e1']]
+// 31/12: bảng màu chung của Tổng quan (xanh lục, chủ đạo, vàng, xám)
+const COLOR: [TopicStage, string][] = [['released', C_GOOD], ['pending', C_MAIN], ['building', C_WARN], ['empty', C_REST]]
 type Sent = { topic_id: string; sent_by_name: string; sent_at: string }
 
 /** Tình hình học liệu ở Tổng quan KDI (chốt 08/12): mọi chủ đề đang dùng, theo trạng thái; không theo bộ lọc trường của màn.
@@ -50,10 +51,10 @@ export function useMaterials(all: ProgramTopic[], modules: ProgramModule[], on: 
   return {
     /** Việc cần làm (Tổng quan KDI): số chủ đề chờ duyệt, bấm mở danh sách chờ duyệt */
     pendingN: pending.length, openPending: () => setView('pending'),
-    tile: { label: 'Học liệu đã ban hành', value: `${released}/${list.length}`, unit: 'chủ đề', onClick: released ? () => setView('released') : undefined, sub: released < list.length ? `${list.length - released} chưa ban hành` : undefined },
+    tile: { label: 'Học liệu đã ban hành', value: `${released}/${list.length}`, ring: list.length ? { pct: Math.round(released / list.length * 100) } : null, tone: 'good' as const, unit: 'chủ đề', onClick: released ? () => setView('released') : undefined, sub: released < list.length ? `${list.length - released} chưa ban hành` : undefined },
     card: <DashCard title="Tình hình học liệu" right={pick ? <span>Đang lọc: <b>{STAGE_LABEL[pick]}</b> · <button type="button" className="linkbtn" onClick={() => setPick(null)}>Bỏ lọc ×</button></span> : `${list.length} chủ đề`}
       info="Mọi chủ đề đang dùng, theo trạng thái, không theo bộ lọc trường của màn. Chưa xây dựng: chưa có nội dung nào. Đang xây dựng: đã có nội dung, chưa ban hành. Bấm một trạng thái để lọc thẻ, bấm lại để bỏ. Bấm một loại chương trình để xem các chủ đề (theo trạng thái đang lọc).">
-      <BarRows max={Math.max(1, ...rows.map(r => r.l.length))} legend={colors.map(([k, color]) => ({ label: STAGE_LABEL[k], color, count: list.filter(t => isStage(t, k)).length, on: pick === k, onClick: () => setPick(pick === k ? null : k) }))}
+      <BarRows full={!pick} max={Math.max(1, ...rows.map(r => r.l.length))} legend={colors.map(([k, color]) => ({ label: STAGE_LABEL[k], color, count: list.filter(t => isStage(t, k)).length, on: pick === k, onClick: () => setPick(pick === k ? null : k) }))}
         rows={rows.map(r => ({ key: r.x.code, label: r.x.name, onClick: () => setView(r.x.code), right: pick ? `${r.l.filter(t => isStage(t, pick)).length} ${STAGE_LABEL[pick].toLowerCase()}` : `${r.l.filter(t => t.released).length}/${r.l.length} ban hành`,
           parts: colors.filter(([k]) => !pick || k === pick).map(([k, color]) => { const v = r.l.filter(t => pick ? isStage(t, k) : stage(t) === k).length; return { v, color, title: `${STAGE_LABEL[k]}: ${v}` } }) }))} />
       {pending.length > 0 && <div className="spneed"><b>Cần xử lý</b><button type="button" className="pill warn linkpill" onClick={() => setView('pending')}>{pending.length} chủ đề chờ duyệt ›</button></div>}

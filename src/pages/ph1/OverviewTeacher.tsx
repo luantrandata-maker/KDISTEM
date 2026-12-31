@@ -127,7 +127,7 @@ export function Ph1OverviewTeacher({ orgId, teacherId, go }: { orgId: string | n
     <StatTiles items={[
       { label: 'Lớp tôi dạy', value: cl.length, unit: 'lớp', sub: d.assigned ? cl.map(c => c.name).join(', ') : 'chưa được phân công · lớp cả trường' },
       { label: `Tuần này · T${now}`, value: num(Math.round(weekPeriods * 10) / 10), unit: 'tiết', sub: `${new Set(week.map(x => x.it.topic_id)).size} chủ đề` },
-      { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined,
+      { label: 'Tiến độ dạy', ring: T ? { pct: pct(D, T), plan: pct(P, T) } : null, value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined,
         sub: T ? (P > D ? `chậm ${pct(P - D, T)}%` : 'đúng tiến độ') : undefined },
       { label: 'Trễ kế hoạch', value: unmarked.reduce((a, x) => a + x.it.periods, 0), unit: 'tiết', tone: unmarked.length ? 'bad' : 'good',
         sub: unmarked.length ? `${unText} ›` : 'đã ghi nhận đủ', onClick: unmarked.length ? openLate : undefined },

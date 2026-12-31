@@ -133,7 +133,7 @@ export function Ph1OverviewSchool({ go }: { go?: (page: string) => void }) {
       { label: 'Đã gán chủ đề', onClick: gs.some(g => !g.topics) ? () => setOnly(setFGrade, fGrade, gs.filter(g => !g.topics).map(g => String(g.grade))) : undefined, value: `${gs.filter(g => g.topics).length}/${gs.length}`, unit: 'khối', tone: gs.some(g => !g.topics) ? 'bad' : undefined },
       { label: 'Phân phối ban hành', onClick: ban < gs.length ? () => setOnly(setFGrade, fGrade, gs.filter(g => g.status !== 'approved').map(g => String(g.grade))) : undefined, value: `${ban}/${gs.length}`, unit: 'khối', tone: ban < gs.length ? 'warn' : 'good',
         sub: ban < gs.length ? `${gs.length - ban} khối chưa ban hành` : 'đủ các khối' },
-      { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined,
+      { label: 'Tiến độ dạy', ring: T ? { pct: pct(D, T), plan: pct(P, T) } : null, value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined,
         sub: T ? (P > D ? `chậm ${pct(P - D, T)}%` : 'đúng tiến độ') : 'chưa có bản ban hành' },
       { label: 'Lớp dạy chậm', onClick: slow.length ? () => setOnly(setFClass, fClass, slow.map(c => c.class_id)) : undefined, value: cl.length ? `${slow.length}/${cl.length}` : '—', unit: 'lớp', tone: slow.length ? 'bad' : undefined, sub: quiet.length ? `${quiet.length} lớp 2 tuần chưa ghi nhận` : undefined },
       { label: 'Việc cần làm', value: todo.length, unit: 'việc', tone: todo.some(t => t.tone === 'bad') ? 'bad' : todo.length ? 'warn' : 'good' },

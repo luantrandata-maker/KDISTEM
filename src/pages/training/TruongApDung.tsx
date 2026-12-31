@@ -12,6 +12,7 @@ import { ElView, HeadSave } from '../../components/ElView'
 import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { SchoolPicker } from '../../components/SchoolPicker'
+import { TreeHead } from '../../components/TreeHead'
 import { loadOutline, type OutlineUnit } from '../../lib/trainingOutline'
 import { currentYear, shiftYear, yearLabel } from '../../lib/schoolPackages'
 
@@ -50,6 +51,7 @@ export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {})
   const [open, setOpen] = useState<string | null>(null)
   const [add, setAdd] = useState(false)
   const [msg, setMsg] = useState<[string, boolean] | null>(null)
+  const [prov, setProv] = useState('')        // tỉnh đang chọn trên cây, '' = tất cả
   useEffect(() => { if (!view) supabase.rpc('is_platform_admin').then(({ data }) => setAdmin(data === true)) }, [view])
   useEffect(() => { let off = false
     loadSchoolTraining().then(r => { if (off) return; setRows(r.rows); if (r.error) setMsg([r.error, true]) })
@@ -73,7 +75,7 @@ export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {})
   const cols: Col<SchoolTraining>[] = [
     ...(view === 'school' ? [] : [
       { key: 'org', label: 'Trường', fixed: true, text: (r: SchoolTraining) => r.org_name, cell: (r: SchoolTraining) => <b title={r.org_name}>{r.org_name}</b> },
-      { key: 'pv', label: 'Tỉnh, thành phố', off: view === 'dept', text: (r: SchoolTraining) => r.province_name ?? '', cell: (r: SchoolTraining) => r.province_name ?? '—' }]),
+      { key: 'pv', label: 'Tỉnh, thành phố', off: true, text: (r: SchoolTraining) => r.province_name ?? '', cell: (r: SchoolTraining) => r.province_name ?? '—' }]),
     { key: 'pkg', label: 'Gói đào tạo', fixed: view === 'school', text: r => r.title, cell: r => view === 'school' ? <b title={r.title}>{r.title}</b> : r.title },
     { key: 'src', label: 'Nguồn', text: r => sources(r).join(', '), values: r => sources(r).length ? sources(r) : ['—'], cell: r => sources(r).join(' · ') || '—' },
     { key: 'term', label: 'Thời hạn', text: r => term(...span(r)), cell: r => term(...span(r)) },
@@ -84,10 +86,24 @@ export function TrainingSchoolsPage({ view }: { view?: 'school' | 'dept' } = {})
     { key: 'hd', label: 'Số hợp đồng', off: true, text: r => r.contract_no ?? '', cell: r => r.contract_no ?? '—' },
     { key: 'at', label: 'Ngày gán', off: true, text: r => day(r.created_at), cell: r => day(r.created_at) },
   ]
+  // Cây Tỉnh / Thành phố bên trái bảng (giống Trường áp dụng của gói STEM), chỉ ở màn KDI: số = số trường (không phải số dòng),
+  // đếm theo các dòng khớp bộ lọc của bảng; tỉnh không còn dòng nào thì ẩn, trừ tỉnh đang chọn
+  const pOf = (r: SchoolTraining) => r.province_name ?? 'Chưa rõ tỉnh'
+  const provs = [...new Set((rows ?? []).map(pOf))].sort((a, b) => a.localeCompare(b, 'vi'))
+  const nOrg = (xs: SchoolTraining[]) => new Set(xs.map(r => r.org_id)).size
+  const provItem = (k: string, label: string, c: number) => <button type="button" key={k || 'all'} className={'gtitem' + (prov === k ? ' on' : '')} aria-pressed={prov === k}
+    onClick={() => setProv(k)}><span className="gtlbl">{label}</span><span className="gtcnt">{c}</span></button>
+  const provTree = (pre: SchoolTraining[]) => ({ keep: (r: SchoolTraining) => !prov || pOf(r) === prov, aside: <nav className="gtree" aria-label="Lọc theo tỉnh / thành phố">
+    <TreeHead title="Tỉnh / Thành phố" />
+    {provItem('', 'Tất cả', nOrg(pre))}
+    {provs.map(p => { const c = nOrg(pre.filter(r => pOf(r) === p)); return c || p === prov ? provItem(p, p, c) : null })}
+  </nav> })
+
   return <>
     {admin && <HeadAction><button type="button" className="primary ttadd" onClick={() => { setMsg(null); setAdd(true) }}>+ Gán gói</button></HeadAction>}
     {msg && <p className={msg[1] ? 'msg' : 'sub'} role="status"><b>{msg[0]}</b></p>}
     <DataTable fit id={'ph2-truong-ap-dung' + (view ?? '')} rows={rows ?? []} rowKey={r => r.id} cols={cols} noun={view === 'school' ? 'gói' : 'dòng'}
+      tree={view ? undefined : provTree}
       onRow={r => { setMsg(null); setOpen(r.id) }}
       bulk={admin ? (sel, clear) => <button type="button" className="primary" disabled={!sel.some(hasNew)} onClick={async () => { if (await upgrade(sel)) clear() }}>Chuyển lên bản mới ({sel.filter(hasNew).length})</button> : undefined}
       empty={!rows ? 'Đang tải…' : view === 'school' ? 'Trường chưa có gói đào tạo.' : view === 'dept' ? 'Chưa có trường nào của Sở dùng gói đào tạo.' : 'Chưa có trường nào. Bấm "+ Gán gói", hoặc chọn gói đào tạo đi kèm ở form gói STEM.'} />

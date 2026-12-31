@@ -24,7 +24,7 @@ export function StatTiles({ items }: { items: Tile[] }) {
 /** Thẻ của màn Tổng quan: tiêu đề, chú thích trong nút ⓘ, phần bên phải tiêu đề (vd "Xem tất cả") */
 export function DashCard({ id, title, info, right, children, className }: { id?: string; title: string; info?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return <section id={id} className={'panel pdcard dash-card ' + (className ?? '')}>
-    <h4>{title}{info && <InfoTip label="">{info}</InfoTip>}{right && <span className="dash-r">{right}</span>}</h4>
+    <h4>{title}{info && <InfoTip label="" left>{info}</InfoTip>}{right && <span className="dash-r">{right}</span>}</h4>
     {children}
   </section>
 }
@@ -150,7 +150,7 @@ export function Ring({ pct, plan, tone, size = 60, label }: { pct: number; plan?
     {v >= 100 ? <circle cx={c} cy={c} r={r} fill="none" stroke={toneColor(tone)} strokeWidth={8} />
       : v > 0 && <path d={arcPath(c, r, 0, v / 100 * 2 * Math.PI)} fill="none" stroke={toneColor(tone)} strokeWidth={8} strokeLinecap="round" />}
     {plan != null && <line x1={c + (r - 7) * Math.sin(a)} y1={c - (r - 7) * Math.cos(a)} x2={c + (r + 7) * Math.sin(a)} y2={c - (r + 7) * Math.cos(a)} className="dash-ringplan" />}
-    <text x={c} y={c} dy=".35em" textAnchor="middle" className="dash-ringt">{pct}%</text>
+    <text x={c} y={c} dy=".35em" textAnchor="middle" className={'dash-ringt' + (`${pct}`.length > 2 ? ' sm' : '')}>{pct}%</text>
   </svg>
 }
 
@@ -179,12 +179,15 @@ export function Donut({ parts, center, sub, size = 132 }: { parts: DonutPart[]; 
  *  Bên phải: tên bước, "N trường chưa ›" (onPick lọc các trường chưa qua bước), ✓ khi đủ */
 export function Funnel({ steps, total, unit = '', on, onPick }: { steps: { label: string; n: number }[]; total: number; unit?: string
   on?: number | null; onPick?: (i: number) => void }) {
-  const w = (n: number) => total ? Math.max(0.1, n / total) : 0.1
+  // Bề ngang không tăng dần (các bước không lồng nhau hẳn, vd Đang dạy > Ban hành đủ khối), tối thiểu 0.2 cho vừa số
+  const ws: number[] = []
+  steps.forEach((s, i) => ws.push(Math.min(i ? ws[i - 1] : 1, total ? Math.max(0.2, s.n / total) : 0.2)))
+  const w = (i: number) => ws[Math.min(i, ws.length - 1)]
   const drops = steps.map((s, i) => (i ? steps[i - 1].n : total) - s.n)
   const worst = Math.max(...drops) > 0 ? drops.indexOf(Math.max(...drops)) : -1
   return <ol className={'dash-funnel' + (on != null ? ' sel' : '')}>
     {steps.map((s, i) => { const full = total > 0 && s.n >= total, miss = total - s.n
-      const a = w(s.n), b = w(i < steps.length - 1 ? steps[i + 1].n : s.n), k = (1 - b / a) * 50
+      const a = w(i), b = w(i + 1), k = (1 - b / a) * 50
       return <li key={s.label} className={on === i ? 'on' : ''}>
         <span className="dash-fbar"><i style={{ width: `${a * 100}%`, clipPath: `polygon(0 0,100% 0,${100 - k}% 100%,${k}% 100%)`,
           background: i === worst ? C_BAD : C_MAIN, opacity: i === worst ? 0.9 : 1 - i * (0.5 / Math.max(1, steps.length - 1)) }} /><b>{s.n}/{total}</b></span>
@@ -231,7 +234,7 @@ export function StackCols({ cols, legend = ['Đạt', 'Chưa đạt / chưa có 
   const lab = (s: string) => s.length > Math.max(4, Math.floor(step / 6.5)) ? s.slice(0, Math.max(3, Math.floor(step / 6.5) - 1)) + '…' : s
   return <div ref={box} className="dash-chart dash-cols">
     <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={cols.map(c => `${c.label}: ${c.a}/${c.a + c.b}`).join(', ')}>
-      {[0, 0.5, 1].map(f => <g key={f}><line x1={L} x2={W - R} y1={y0 - f * (H - T - B)} y2={y0 - f * (H - T - B)} className="dash-grid" /><text x={L - 4} y={y0 - f * (H - T - B) + 3} textAnchor="end">{Math.round(mx * f)}</text></g>)}
+      {[...new Set([0, 0.5, 1].map(f => Math.round(mx * f)))].map(v => v / mx).map(f => <g key={f}><line x1={L} x2={W - R} y1={y0 - f * (H - T - B)} y2={y0 - f * (H - T - B)} className="dash-grid" /><text x={L - 4} y={y0 - f * (H - T - B) + 3} textAnchor="end">{Math.round(mx * f)}</text></g>)}
       {cols.map((c, i) => { const cx = L + (i + 0.5) * step, t = c.a + c.b
         return <g key={c.key} className={onPick ? 'dash-colg pick' : 'dash-colg'} onClick={onPick ? () => onPick(c.key) : undefined}>
           <title>{`${c.label}: ${c.a}/${t} ${legend[0].toLowerCase()}`}</title>
@@ -258,7 +261,7 @@ export function MeterCard({ title, value, of, unit, sub, tone = 'good', dot, bad
     <span className="dash-mbody">
       {lead && <span className="dash-mlead"><strong>{lead.value}</strong><small>{lead.label}</small></span>}
       <span className="dash-mmain">
-        <span className="dash-mv">{of ? <><strong>{value.toLocaleString('vi-VN')}/{of.toLocaleString('vi-VN')}</strong><em>{Math.round(p)}%</em></> : <strong className="sub">—</strong>}</span>
+        <span className="dash-mv">{of ? <><strong>{value.toLocaleString('vi-VN')}/{of.toLocaleString('vi-VN')}</strong><em>{Math.round(p)}%</em></> : <strong>{value.toLocaleString('vi-VN')}</strong>}</span>
         {of > 0 && <span className="dash-mb"><i style={{ width: `${p}%`, background: toneColor(tone) }} /></span>}
         <small>{of ? unit : (unit ?? '')}</small>
       </span>

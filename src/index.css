@@ -6531,3 +6531,9 @@ main.main[data-ui="std"] .ttprotools>.ttleft{flex:0 1 auto}   /* 29/12: ô lọc
 .dash-tile.hasring .dash-tv i{margin-left:0}
 .dash-tile.hasring .dash-ring{align-self:flex-start;margin-top:2px}
 .dash-tile.hasring .dash-ringt{font-size:calc(10px * var(--fz,1))}
+/* 31/12: vòng nhỏ ở ô số không ghi chữ (số % đã có ở ô, chữ trong vòng 40px bị tràn khi 100%) */
+.dash-tile.hasring .dash-ringt{display:none}
+.dash-ringt.sm{font-size:calc(11px * var(--fz,1))}
+/* 31/12: tên thẻ tổng quan cách biểu đồ bên dưới 16px (8px nhìn ngợp) */
+.main[data-ui="std"] .panel.dash-card>h4:first-child,.main .dash-card>h4{margin:0 0 calc(16px * var(--fz,1))}
+.main .dash-card>h4+.dash-bars>.dash-legend,.main .dash-card>h4+.dash-legend{margin-bottom:4px}

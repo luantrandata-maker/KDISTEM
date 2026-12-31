@@ -14,7 +14,7 @@ import { SplitForm } from '../../components/SplitPane'
 import { DetailHead } from '../../components/DetailHead'
 import { ActionBar, type Act } from '../../components/ActionBar'
 import { MultiSelect } from '../../components/MultiSelect'
-import { useModuleRefs, compsOfCodes, type Refs } from './ModuleInfo'
+import { useModuleRefs, compsOfCodes, topicOptions, topicTip, type Refs } from './ModuleInfo'
 import { useCompetencies } from '../competency'
 import { LISTS, ListEditor, TestEditor, type Detail, type ListKey } from './Content'
 
@@ -227,7 +227,7 @@ function codeChips(codes: string[] | null, refs: Refs) {
 function ModulePanel({ m, lessons, refs, uses }: { m: KUnit; lessons: KUnit[]; refs: Refs; uses: Use[] }) {
   const hours = lessons.reduce((a, l) => a + (Number(l.hours) || 0), 0)
   const link = [...(m.equipment_type_ids ?? []).map(id => refs.kits.find(k => k.id === id)?.name ?? '…'),
-    ...(m.topic_ids ?? []).map(id => { const t = refs.topics.find(x => x.id === id); return t ? `Khối ${t.grade} · ${t.title}` : '…' })]
+    ...(m.topic_ids ?? []).map(id => topicTip(refs.topics.find(x => x.id === id)))]
   // Thông tin chung: tên ở đầu trang, ở đây nhãn + giá trị xếp 2 cột (21/12)
   return <div className="panel mdhead">
     <dl className="mdkv mdkv2">
@@ -275,7 +275,7 @@ function ModuleForm({ m, refs, seq, onBack, onSaved, back = 'Mô-đun' }: { m: K
         <MultiSelect value={f.kits} onChange={v => setF({ ...f, kits: v })} ariaLabel="Bộ kit" placeholder="Chọn bộ kit…" options={refs.kits.map(k => [k.id, k.name] as [string, string])} /></div>
       <div className="field s2"><span>Bài của chương trình (PH1)</span>
         <MultiSelect value={f.topics} onChange={v => setF({ ...f, topics: v })} ariaLabel="Bài của chương trình" placeholder="Chọn chủ đề…"
-          options={refs.topics.map(t => ({ value: t.id, label: t.title, group: `Khối ${t.grade}` }))} /></div>
+          options={topicOptions(refs.topics, f.topics)} /></div>
     </div>{err && <p className="warnline">{err}</p>}</section>
   </ElView>
 }

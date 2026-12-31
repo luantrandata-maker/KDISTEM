@@ -3,17 +3,20 @@
 // • Chọn một mô-đun: ModuleHead — thông tin mô-đun + ✎ (form riêng, Huỷ · Lưu trên đầu), dưới là bảng nội dung của Units.tsx.
 // Tiêu chí chỉ ghi mã, rê chuột xem tên. Liên kết = số bộ kit (PH3) · số bài (PH1). Dữ liệu: cột của training_program_units (210).
 import { useCompetencies } from '../competency'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DataTable } from '../../components/DataTable'
 import { ElView, HeadSave } from '../../components/ElView'
 import { MultiSelect } from '../../components/MultiSelect'
 import { Icon } from '../../components/Icon'
 import type { TUnit } from './Units'
+import { useStemTracks } from '../../lib/stemTracks'
+import { gradeName } from '../../lib/eduLevels'
 
 export type MUnit = TUnit & { competency_codes?: string[]; min_req?: string | null; equipment_type_ids?: string[]; topic_ids?: string[] }
 export type Code = { code: string; name: string; seq: number; active: boolean; comp_key: string | null; comp_name: string | null }
-export type Refs = { codes: Code[]; kits: { id: string; name: string }[]; topics: { id: string; title: string; grade: number }[] }
+export type RefTopic = { id: string; title: string; grade: number; active: boolean; track: string; group: string }
+export type Refs = { codes: Code[]; kits: { id: string; name: string }[]; topics: RefTopic[] }
 const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
 
 export function useCompetencyCodes(rk = 0) {
@@ -26,19 +29,31 @@ export function useCompetencyCodes(rk = 0) {
 export function useModuleRefs(on: boolean): Refs {
   const codes = useCompetencyCodes()
   const [kits, setKits] = useState<Refs['kits']>([])
-  const [topics, setTopics] = useState<Refs['topics']>([])
+  const { byCode } = useStemTracks()
+  const [raw, setRaw] = useState<RawTopic[]>([])
   useEffect(() => {
     if (!on) return
     supabase.from('equipment_types').select('id, name').order('name').then(({ data }) => setKits((data as Refs['kits']) ?? []))
-    supabase.from('program_topics').select('id, title, grade').order('grade').order('seq').then(({ data }) => setTopics((data as Refs['topics']) ?? []))
+    supabase.from('program_topics').select('id, title, grade, seq, active, program_modules(track_code, sort)').then(({ data }) => setRaw((data as unknown as RawTopic[]) ?? []))
   }, [on])
+  // 31/12: chủ đề PH1 nhóm theo Loại chương trình › Khối (trước chỉ theo Khối, lẫn chủ đề của mọi loại CT)
+  const topics = useMemo(() => raw.map(t => {
+    const tc = t.program_modules?.track_code ?? '', tr = byCode[tc]
+    return { t, tc, ts: tr?.sort ?? 999, ms: t.program_modules?.sort ?? 0,
+      r: { id: t.id, title: t.title, grade: t.grade, active: t.active, track: tr?.name ?? tc, group: `${tr?.name ?? (tc || 'Chưa có loại chương trình')} › ${gradeName(t.grade)}` } }
+  }).sort((a, b) => a.ts - b.ts || a.tc.localeCompare(b.tc) || a.t.grade - b.t.grade || a.ms - b.ms || a.t.seq - b.t.seq).map(x => x.r), [raw, byCode])
   return { codes, kits, topics }
 }
+type RawTopic = { id: string; title: string; grade: number; seq: number; active: boolean; program_modules: { track_code: string; sort: number } | null }
+/** Lựa chọn chủ đề PH1 cho ô "Bài của chương trình": bỏ chủ đề ngừng dùng (trừ chủ đề đang chọn) */
+export const topicOptions = (topics: RefTopic[], sel: string[]) =>
+  topics.filter(t => t.active || sel.includes(t.id)).map(t => ({ value: t.id, label: t.title, group: t.group }))
+export const topicTip = (t: RefTopic | undefined) => t ? `${t.group} · ${t.title}` : '…'
 const hoursOf = (m: MUnit, units: TUnit[]) => Number(m.hours) || units.filter(u => u.parent_id === m.id).reduce((a, u) => a + (Number(u.hours) || 0), 0)
 const linkText = (m: MUnit) => { const k = m.equipment_type_ids?.length ?? 0, t = m.topic_ids?.length ?? 0
   return k || t ? [k && `${k} bộ kit`, t && `${t} bài`].filter(Boolean).join(' · ') : '—' }
 const linkTip = (m: MUnit, r: Refs) => [...(m.equipment_type_ids ?? []).map(id => 'Bộ kit: ' + (r.kits.find(k => k.id === id)?.name ?? '…')),
-  ...(m.topic_ids ?? []).map(id => { const t = r.topics.find(x => x.id === id); return t ? `Bài PH1: Khối ${t.grade} · ${t.title}` : 'Bài PH1: …' })].join('\n') || undefined
+  ...(m.topic_ids ?? []).map(id => { const t = r.topics.find(x => x.id === id); return 'Bài PH1: ' + topicTip(t) })].join('\n') || undefined
 function Chips({ codes, refs }: { codes?: string[]; refs: Refs }) {
   const comps = useCompetencies('teacher')
   const tip = (c: string) => { const x = refs.codes.find(y => y.code === c); return x ? x.name + (x.comp_key ? `\nNăng lực: ${comps.find(k => k.key === x.comp_key)?.name ?? x.comp_key}` : '\nChưa ghép năng lực') : undefined }
@@ -90,7 +105,7 @@ export function ModuleHead({ mod, idx, refs, editable, onSaved, onMsg }: { mod: 
         <MultiSelect value={f.kits} onChange={v => setF({ ...f, kits: v })} ariaLabel="Bộ kit" placeholder="Chọn thiết bị, bộ kit…" options={refs.kits.map(k => [k.id, k.name] as [string, string])} /></div>
       <div className="field wide"><span>Bài của chương trình (PH1)</span>
         <MultiSelect value={f.topics} onChange={v => setF({ ...f, topics: v })} ariaLabel="Bài của chương trình" placeholder="Chọn chủ đề…"
-          options={refs.topics.map(t => ({ value: t.id, label: t.title, group: `Khối ${t.grade}` }))} /></div>
+          options={topicOptions(refs.topics, f.topics)} /></div>
     </div>
   </ElView>
   return <div className="mdhead">

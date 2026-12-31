@@ -10,7 +10,7 @@ import { currentYear, shiftYear } from '../../lib/schoolPackages'
 import { levelOf } from '../../lib/eduLevels'
 import { MultiSelect } from '../../components/MultiSelect'
 import { DataTable } from '../../components/DataTable'
-import { BarRows, DashCard, Funnel, HeatGrid, MeterCard, StackCols, StatTiles } from '../../components/Dash'
+import { BarRows, DashCard, Funnel, HeatGrid, MeterCard, MeterRow, StackCols, StatTiles } from '../../components/Dash'
 import { needTrain, type ReadyRow, type ReadyState } from '../ppct/TeacherReady'
 import { loadSchoolTraining, type SchoolTraining } from './TruongApDung'
 import { isExpiring, nearFull, orgPacks } from './schoolPacks'
@@ -288,12 +288,12 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     {/* 21/12: Gói đào tạo của trường (tab Trường áp dụng): mỗi gói một dòng — trường đang dùng / sắp hết hạn, GV đã tham gia / GV theo hợp đồng */}
     {!packOne && byPack.length > 0 && <DashCard title="Gói đào tạo của trường" right={`${pOrgs.length} trường · ${byPack.length} gói`}
       info="Gói đào tạo KDI đã gán cho trường (Chương trình đào tạo › Trường áp dụng). Trường: đang dùng (xanh), hết hạn trong năm học này (vàng). Giáo viên theo hợp đồng: số GV đã tham gia đợt của gói / số GV trường được đào tạo theo hợp đồng (hợp đồng không giới hạn không tính). Bấm một gói để lọc cả màn.">
-      {/* 31/12: mỗi gói một thẻ nhỏ: GV đã tham gia / GV theo hợp đồng (thanh mảnh), số trường đang dùng / sắp hết hạn; bấm thẻ để lọc */}
-      <div className={'dash-packs' + (byPack.some(p => fPkg.includes(p.t)) ? ' sel' : '')}>
-        {byPack.map(p => <MeterCard key={p.t} title={p.t} accent={pkgColor(p.t)} on={fPkg.includes(p.t)} onClick={() => tog(setFPkg, p.t)}
-          value={p.used} of={p.seats} unit={p.seats ? 'GV đã tham gia' : 'Không giới hạn GV'} tone={p.used > p.seats ? 'bad' : 'good'}
-          sub={<>{p.live + p.exp} trường{p.exp ? <> · <span className="warn">{p.exp} sắp hết hạn</span></> : null}</>} />)}
-      </div>
+      {/* 31/12: mỗi gói một thẻ, chia đều hàng: số trường | GV đã tham gia / GV theo hợp đồng (thanh mảnh); nhãn sắp hết hạn; bấm thẻ để lọc */}
+      <MeterRow count={byPack.length} sel={byPack.some(p => fPkg.includes(p.t))}>
+        {byPack.map(p => <MeterCard key={p.t} title={p.t} dot={pkgColor(p.t)} on={fPkg.includes(p.t)} onClick={() => tog(setFPkg, p.t)}
+          lead={{ value: p.live + p.exp, label: 'trường' }} badge={p.exp ? <span className="pill warn">{p.exp} sắp hết hạn</span> : undefined}
+          value={p.used} of={p.seats} unit={p.seats ? 'GV đã tham gia / theo hợp đồng' : 'Không giới hạn GV'} tone={p.used > p.seats ? 'bad' : 'good'} />)}
+      </MeterRow>
     </DashCard>}
     {/* Thứ tự như PH1: ai tham gia (gói, địa bàn, cấp) → triển khai tới đâu → kết quả → học liệu (KDI) → việc cần làm, trường cần hỗ trợ */}
     {!oneSchool && <div className="dash-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
@@ -324,12 +324,12 @@ export function TrainingOverview({ scope, go }: { scope: Scope; go?: (page: stri
     </div>
     {kdi && lib && <DashCard title="Tình hình học liệu đào tạo" info="Học liệu của các gói đào tạo đang dùng: nội dung đã ban hành; tiêu chí năng lực đã ghép vào khung năng lực nhà giáo. Bấm để mở chỗ xử lý.">
       {/* 31/12: hai thẻ số có thanh mảnh; phần còn thiếu ghi đỏ, bấm mở chỗ xử lý */}
-      <div className="dash-packs">
+      <MeterRow count={2}>
         <MeterCard title="Nội dung đã ban hành" value={lib.pub} of={lib.lessons} unit="nội dung" onClick={open('lib')} tone={lib.pub >= lib.lessons ? 'good' : 'warn'}
           sub={<>{lib.mods} mô-đun · {lib.lessons > lib.pub ? <span className="bad">{lib.lessons - lib.pub} chưa ban hành ›</span> : <span className="ok">✓ đủ</span>}</>} />
         <MeterCard title="Tiêu chí đã ghép năng lực" value={lib.mapped} of={lib.codes} unit="tiêu chí" onClick={() => go?.('Chương trình đào tạo')} tone={lib.mapped >= lib.codes ? 'good' : 'warn'}
           sub={lib.codes > lib.mapped ? <span className="bad">{lib.codes - lib.mapped} tiêu chí chưa ghép ›</span> : <span className="ok">✓ đủ</span>} />
-      </div>
+      </MeterRow>
     </DashCard>}
     {kdi && <DashCard title="Việc cần làm" right={`${tasks.length} việc`} info="Gom từ số liệu của màn theo bộ lọc; việc gấp lên đầu. Bấm một dòng để mở đúng chỗ xử lý.">
       <DataTable<Task> id="ph2-tasks" className="ttwrap" fitCols simple noFoot noTools rows={tasks} rowKey={t => t.key} noun="việc" onRow={t => t.go()} empty="Không có việc nào cần làm."

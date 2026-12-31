@@ -247,15 +247,26 @@ export function StackCols({ cols, legend = ['Đạt', 'Chưa đạt / chưa có 
   </div>
 }
 
-/** Thẻ số có thanh mảnh (31/12, thay vòng ở thẻ gói đào tạo, học liệu đào tạo để màn không quá nhiều vòng):
- *  tên, "x/y đơn vị" chữ to, thanh mảnh theo tone, dòng phụ; accent = vạch màu bên trái (màu gói) */
-export function MeterCard({ title, value, of, unit, sub, tone = 'good', accent, on, onClick }: { title: string; value: number; of: number; unit?: string; sub?: ReactNode
-  tone?: Tone; accent?: string; on?: boolean; onClick?: () => void }) {
+/** Thẻ số có thanh mảnh (31/12, thay vòng ở thẻ gói đào tạo, học liệu đào tạo để màn không quá nhiều vòng).
+ *  Đầu thẻ: chấm màu (dot, vd màu gói) + tên + nhãn bên phải (badge). Thân: số phụ bên trái (lead, vd số trường) | "x/y đơn vị" + % + thanh mảnh.
+ *  Đặt trong <MeterRow> để các thẻ chia đều hết hàng. */
+export function MeterCard({ title, value, of, unit, sub, tone = 'good', dot, badge, lead, on, onClick }: { title: string; value: number; of: number; unit?: string; sub?: ReactNode
+  tone?: Tone; dot?: string; badge?: ReactNode; lead?: { value: ReactNode; label: string }; on?: boolean; onClick?: () => void }) {
   const p = of ? Math.min(100, value / of * 100) : 0
-  return <button type="button" className={'dash-pack dash-meter' + (on ? ' on' : '')} aria-pressed={on} onClick={onClick} style={accent ? { boxShadow: `inset 4px 0 0 ${accent}` } : undefined}>
-    <span><b title={title}>{title}</b>
-      <span className="dash-mv">{of ? <><strong>{value.toLocaleString('vi-VN')}/{of.toLocaleString('vi-VN')}</strong>{unit && <i>{unit}</i>}<em>{Math.round(p)}%</em></> : <strong className="sub">{unit ?? '—'}</strong>}</span>
-      {of > 0 && <span className="dash-mb"><i style={{ width: `${p}%`, background: toneColor(tone) }} /></span>}
-      {sub && <span className="dash-ms">{sub}</span>}</span>
+  return <button type="button" className={'dash-meter' + (on ? ' on' : '')} aria-pressed={on} onClick={onClick}>
+    <span className="dash-mh">{dot && <i style={{ background: dot }} />}<b title={title}>{title}</b>{badge}</span>
+    <span className="dash-mbody">
+      {lead && <span className="dash-mlead"><strong>{lead.value}</strong><small>{lead.label}</small></span>}
+      <span className="dash-mmain">
+        <span className="dash-mv">{of ? <><strong>{value.toLocaleString('vi-VN')}/{of.toLocaleString('vi-VN')}</strong><em>{Math.round(p)}%</em></> : <strong className="sub">—</strong>}</span>
+        {of > 0 && <span className="dash-mb"><i style={{ width: `${p}%`, background: toneColor(tone) }} /></span>}
+        <small>{of ? unit : (unit ?? '')}</small>
+      </span>
+    </span>
+    {sub && <span className="dash-ms">{sub}</span>}
   </button>
+}
+/** Hàng thẻ MeterCard chia đều chiều ngang (tối đa 4 thẻ một hàng) */
+export function MeterRow({ children, count, sel }: { children: ReactNode; count: number; sel?: boolean }) {
+  return <div className={'dash-meters' + (sel ? ' sel' : '')} style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(4, count))}, minmax(0, 1fr))` }}>{children}</div>
 }

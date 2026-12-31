@@ -6526,3 +6526,8 @@ main.main[data-ui="std"] .ttprotools>.ttleft{flex:0 1 auto}   /* 29/12: ô lọc
 .dash-mb{display:block;height:6px;border-radius:3px;background:#e2e8f0;overflow:hidden}.dash-mb i{display:block;height:100%;border-radius:3px}
 .dash-ms{font-size:calc(12px * var(--fz,1));color:var(--muted)}
 .dash-meter .bad{color:var(--bad-fg,#b91c1c)}.dash-meter .ok{color:var(--ok-fg,#15803d)}
+/* Ô số có vòng (31/12): số và đơn vị xuống dòng gọn trong phần chữ, không bị vòng che */
+.main .dash-tile.hasring .dash-tv{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;white-space:nowrap;max-width:100%}
+.dash-tile.hasring .dash-tv i{margin-left:0}
+.dash-tile.hasring .dash-ring{align-self:flex-start;margin-top:2px}
+.dash-tile.hasring .dash-ringt{font-size:calc(10px * var(--fz,1))}

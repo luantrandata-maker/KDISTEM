@@ -12,7 +12,7 @@ export function StatTiles({ items }: { items: Tile[] }) {
   return <div className="dash-tiles" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
     {items.map(t => {
       const txt = <><small>{t.label}</small><span className="dash-tv"><b>{t.value}</b>{t.unit && <i>{t.unit}</i>}</span>{t.sub && <em title={typeof t.sub === 'string' ? t.sub : undefined}>{t.sub}</em>}</>
-      const body = t.ring ? <><span className="dash-tt">{txt}</span><Ring size={46} pct={t.ring.pct} plan={t.ring.plan} tone={t.tone} /></> : txt
+      const body = t.ring ? <><span className="dash-tt">{txt}</span><Ring size={40} pct={t.ring.pct} plan={t.ring.plan} tone={t.tone} /></> : txt
       const cls = 'dash-tile ' + (t.tone ?? '') + (t.ring ? ' hasring' : '')
       return t.onClick
         ? <button type="button" key={t.label} className={cls} onClick={t.onClick}>{body}</button>

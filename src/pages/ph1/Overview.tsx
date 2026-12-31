@@ -11,7 +11,7 @@ import { Drawer } from '../../components/Drawer'
 import { RenewForm } from './term'
 import { DataTable, type Col } from '../../components/DataTable'
 import { MultiSelect } from '../../components/MultiSelect'
-import { BarRows, DashCard, Progress, StatTiles, StepList, WeekChart, progressTone } from '../../components/Dash'
+import { BarRows, DashCard, Donut, Funnel, HeatGrid, Progress, StatTiles, WeekChart, progressTone } from '../../components/Dash'
 import { levelOf, levelsNow, useEduLevels } from '../../lib/eduLevels'
 import { currentYear, daysLeft, kRange, loadSchoolPkgs, shiftYear, spState, termShort, termState, useYears, yearLabel, type SchoolPkgRow } from '../../lib/schoolPackages'
 import { PpctBar } from '../ppct/PpctBar'
@@ -134,10 +134,8 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
   const help = shown.filter(s => s.issues.length)
   const helpBad = help.filter(s => s.issues.some(i => i.tone === 'bad')).length
   const pkgsUsed = packages.filter(p => shown.some(s => s.pkgs.includes(p.id)))
-  const maxPkg = Math.max(1, ...pkgsUsed.map(p => shown.filter(s => s.pkgs.includes(p.id)).length))
   const lvRows = levels.map(l => ({ l, list: shown.filter(s => lvMode === 'cap' ? capOf(s.level, s.grades).includes(l) : (s.level ?? '') === l) })).filter(x => x.list.length)
     .sort((a, b) => (levelOf(a.l)?.sort ?? 99) - (levelOf(b.l)?.sort ?? 99))
-  const maxLv = Math.max(1, ...lvRows.map(x => x.list.length))
   const steps: [string, number][] = [
     ['Đã gắn gói', n],
     ['Gán chủ đề, học phần', shown.filter(s => !s.emptySlots).length],
@@ -241,7 +239,7 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
       // Đếm theo trường như các ô khác (chốt 08/12); dòng phụ là các trường còn lại: đang soạn / chưa soạn
       { label: 'Phân phối hoàn thành', onClick: steps[4][1] < n ? () => setTodo(4) : undefined, value: `${steps[4][1]}/${n}`, unit: 'trường',
         sub: ppSub },
-      { label: 'Tiến độ dạy', value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
+      { label: 'Tiến độ dạy', ring: T ? { pct: pct(D, T), plan: pct(P, T) } : null, value: T ? `${pct(D, T)}%` : '—', unit: T ? `/ kế hoạch ${pct(P, T)}%` : '', sub: T ? (D >= P ? 'đúng kế hoạch' : `chậm ${pct(P - D, T)}%`) : 'chưa có bản ban hành', tone: T ? progressTone(pct(D, T), pct(P, T)) : undefined },
       { label: 'Trường cần hỗ trợ', onClick: help.length ? () => jump('ph1-help') : undefined, value: help.length, unit: 'trường', sub: helpBad ? `${helpBad} nghiêm trọng` : undefined, tone: help.length ? 'bad' : undefined },
       { label: 'Gói sắp hết hạn', onClick: ending.length ? () => jump('ph1-ending') : undefined, value: new Set(ending.map(r => r.org_id)).size, unit: 'trường', sub: ending.some(r => daysLeft(r) < 0) ? `${new Set(ending.filter(r => daysLeft(r) < 0).map(r => r.org_id)).size} đã hết hạn` : 'trong 60 ngày tới', tone: ending.length ? 'warn' : undefined },
       ...(kdi ? [mat.tile] : []),
@@ -267,8 +265,9 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
     {/* Thứ tự chốt 04/12: ai dùng (tỉnh, gói, cấp) → triển khai tới đâu → dạy tới đâu → học liệu (KDI) → việc cần làm (hỗ trợ, gia hạn) */}
     <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.2fr 1.2fr' }}>
       <DashCard title="Phân bố theo gói" right={`${n} trường`} info="Số trường đang dùng mỗi gói. Trường dùng nhiều gói (mỗi khối một gói) được tính ở từng gói. Bấm một gói để lọc cả màn, bấm lại để bỏ.">
-        <BarRows max={maxPkg} rows={pkgsUsed.map(p => { const c = shown.filter(s => s.pkgs.includes(p.id)).length
-          return { key: p.id, label: pkgName(p.id), onClick: () => tog(setFPkg, p.id), on: fPkg.includes(p.id), parts: [{ v: c, color: pkgColor(p.id) }], right: `${c} · ${pct(c, n)}%` } })} />
+        {/* 31/12: vòng tròn (ít gói, xem tỉ lệ); bấm phần vòng / dòng chú thích để lọc */}
+        <Donut center={n} sub="trường" parts={pkgsUsed.map(p => ({ key: p.id, label: pkgName(p.id), v: shown.filter(s => s.pkgs.includes(p.id)).length, color: pkgColor(p.id),
+          onClick: () => tog(setFPkg, p.id), on: fPkg.includes(p.id) }))} />
       </DashCard>
       {drill ? <DashCard title={`Phân bố theo phường/xã · ${drill}`} right={oneProv ? `${n} trường` : <button type="button" className="linkbtn" onClick={() => setFProv([])}>‹ Tất cả tỉnh</button>}
         info="Số trường đang dùng gói ở mỗi phường/xã của tỉnh đang xem, chia màu theo gói. Bấm một phường/xã để lọc cả màn, bấm lại để bỏ. Bấm ‹ Tất cả tỉnh để quay lại.">
@@ -281,17 +280,19 @@ function Ph1Overview({ go, scope }: { go?: (page: string) => void; scope: 'kdi' 
           rows={provRows.map(r => ({ key: r.pv, label: r.pv, right: `${r.list.length} trường`, onClick: () => tog(setFProv, r.pv), on: fProv.includes(r.pv),
             parts: pkgsUsed.map(p => ({ v: r.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
       </DashCard>}
-      <DashCard title="Phân bố theo cấp × gói" info="Theo cấp: trường liên cấp được tính vào từng cấp theo khối đang dùng gói (một trường có thể nằm ở 2 cấp). Theo loại trường: mỗi trường một dòng theo cấp đã ghi, trường liên cấp là nhóm riêng. Bấm một dòng để lọc cả màn, bấm lại để bỏ."
+      <DashCard title="Phân bố theo cấp × gói" info="Theo cấp: trường liên cấp được tính vào từng cấp theo khối đang dùng gói (một trường có thể nằm ở 2 cấp). Theo loại trường: mỗi trường một dòng theo cấp đã ghi, trường liên cấp là nhóm riêng. Ô càng đậm càng nhiều trường. Bấm tên cấp, tên gói hoặc một ô để lọc cả màn, bấm lại để bỏ."
         right={<span className="seg dash-seg" role="group" aria-label="Xem theo">{([['cap', 'Theo cấp'], ['loai', 'Theo loại trường']] as const).map(([k, l]) =>
           <button key={k} type="button" className={lvMode === k ? 'on' : ''} onClick={() => { setLvMode(k); setFLevel([]) }}>{l}</button>)}</span>}>
-        <BarRows max={maxLv} legend={pkgsUsed.map(p => ({ label: pkgName(p.id), color: pkgColor(p.id) }))}
-          rows={lvRows.map(x => ({ key: x.l || '-', label: levelName(x.l || null), right: `${x.list.length} trường`, onClick: () => tog(setFLevel, x.l), on: fLevel.includes(x.l),
-            parts: pkgsUsed.map(p => ({ v: x.list.filter(s => s.pkgs[0] === p.id).length, color: pkgColor(p.id), title: pkgName(p.id) })) }))} />
+        {/* 31/12: bảng nhiệt cấp × gói; bấm tên cấp / tên gói / ô để lọc */}
+        <HeatGrid rows={lvRows.map(x => ({ key: x.l, label: levelName(x.l || null) }))} cols={pkgsUsed.map(p => ({ key: p.id, label: pkgName(p.id), color: pkgColor(p.id) }))}
+          val={(l, p) => lvRows.find(x => x.l === l)?.list.filter(s => s.pkgs[0] === p).length ?? 0} rowTotal={l => lvRows.find(x => x.l === l)?.list.length ?? 0}
+          isOn={(l, p) => fLevel.includes(l) && fPkg.includes(p)} onRow={l => tog(setFLevel, l)} onCol={p => tog(setFPkg, p)}
+          onCell={(l, p) => { const on = fLevel.length === 1 && fLevel[0] === l && fPkg.length === 1 && fPkg[0] === p; setFLevel(on ? [] : [l]); setFPkg(on ? [] : [p]) }} />
       </DashCard>
     </div>
     <div className="dash-row" style={{ gridTemplateColumns: '1fr 1.5fr' }}>
       <DashCard title="Tiến độ triển khai" info="Số trường đã qua từng bước, từ gắn gói tới khi giáo viên bắt đầu ghi nhận đã dạy. Bấm &quot;N trường chưa&quot; để chỉ xem các trường đó.">
-        <StepList total={pre.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} />
+        <Funnel total={pre.length} unit="trường " steps={stepN} on={fStep} onPick={i => setFStep(fStep === i ? null : i)} />
       </DashCard>
       <DashCard title="Tiến độ dạy theo tuần" info={`% tiết đã dạy so với tổng tiết cả năm, cộng dồn theo tuần học. Nét đứt: kế hoạch theo phân phối đã ban hành.${filtered ? ' Chỉ tính các trường đang lọc.' : ''}`}>
         {T ? <WeekChart big plan={cum('planned')} done={cum('taught')} upto={nowWeek} total={totalWeeks} /> : <p className="sub">Chưa có bản phân phối nào được ban hành.</p>}

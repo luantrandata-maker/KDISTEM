@@ -1006,11 +1006,14 @@ function LessonEditor({ course, lessons, topics, exams, progress, editable, onCh
 function CoursePreview({ course, lessons, topics, onExit }: { course: Course; lessons: Lesson[]; topics: Topic[]; onExit: () => void }) {
   const [done, setDone] = useState<Set<string>>(new Set())
   const [lesson, setLesson] = useState<Lesson | null>(null)
+  // Có đầu trang chi tiết (nút ←, Esc = thoát xem thử, về chi tiết khoá học) để trang vẫn ở chế độ chi tiết:
+  // ẩn hàng tab Khoá học / Đề luyện…, thanh trên ghi "› Khoá học e-learning" (31/12; trước đó bật ra như trang danh sách)
   return <div className="elpreview">
-    <CourseViewer course={course} lessons={lessons} topics={topics} done={done} lesson={lesson} onLesson={setLesson} onBack={onExit} backLabel="Thoát xem thử"
+    <DetailHead back="Chi tiết khoá học" onBack={onExit} title="Xem như học sinh" />
+    <CourseViewer course={course} lessons={lessons} topics={topics} done={done} lesson={lesson} onLesson={setLesson}
       onMark={(l, on) => setDone(d => { const n = new Set(d); if (on) n.add(l.id); else n.delete(l.id); return n })}
       examAction={l => <PreviewExam id={l.exam_id!} />}
-      banner={<div className="elprevban"><Icon n="eye" size={15} /> Đang xem như học sinh · không ghi tiến độ, đề luyện là làm thử</div>} />
+      banner={<div className="elprevban"><Icon n="eye" size={15} /> Không ghi tiến độ, đề luyện là làm thử</div>} />
   </div>
 }
 /** Nút Làm thử cho bài đề luyện trong bản xem thử */

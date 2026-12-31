@@ -51,7 +51,9 @@ export function CourseViewer({ course: c, lessons, topics, done, onMark, examAct
   /** Nút cho bài đề luyện: học sinh "Làm đề", xem thử "Làm thử" (không tạo lượt nộp) */
   examAction: (l: Lesson, x: ExamInfo | undefined) => ReactNode
   /** null = trang khoá học; có bài = trang học bài */
-  lesson: Lesson | null; onLesson: (l: Lesson | null) => void; onBack: () => void; backLabel?: string; banner?: ReactNode
+  lesson: Lesson | null; onLesson: (l: Lesson | null) => void
+  /** Không truyền: không có nút quay lại trong đầu khoá (vd Xem như học sinh dùng đầu trang chi tiết) */
+  onBack?: () => void; backLabel?: string; banner?: ReactNode
   /** Đổi số này để tải lại lượt làm đề (sau khi nộp bài) */
   examKey?: number
   /** Học sinh đang học (đọc lượt làm đề của em); null = xem thử */
@@ -81,7 +83,7 @@ export function CourseViewer({ course: c, lessons, topics, done, onMark, examAct
       {banner}
       <div className="elc-hero">
         <div className="elc-hero-main">
-          <button type="button" className="linkbtn elc-back" onClick={onBack}>← {backLabel}</button>
+          {onBack && <button type="button" className="linkbtn elc-back" onClick={onBack}>← {backLabel}</button>}
           <small>{courseMeta(c).filter(Boolean).join(' · ')}</small>
           <h2>{c.title}</h2>
           {c.description && <p>{c.description}</p>}

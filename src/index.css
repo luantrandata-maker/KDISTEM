@@ -5203,8 +5203,6 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .elreadt .c-ic{width:28px;color:var(--muted)}
 .elreadt tr.elgrp td{background:var(--soft,#f6f8fb);padding:7px 10px}
 .elreadt .elsrccell{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.elprevban{display:flex;align-items:center;gap:8px;background:#fff8e6;border:1px solid #f5d28a;color:#8a5a00;border-radius:8px;padding:7px 12px;margin-bottom:10px;font-size:calc(13px * var(--fz,1))}
-.elprevban .linkbtn{margin-left:auto}
 .elpreview .courseview{background:#fff;border-radius:10px;padding:12px}
 
 /* ===== E-learning học sinh kiểu Coursera (chốt 15/12, 217) =====
@@ -5241,7 +5239,6 @@ body.gymode .gyui,body.gymode .gyui *{cursor:auto}body.gymode .gyui button{curso
 .elc-chk{width:18px;height:18px;border-radius:50%;border:2px solid #cbd5e1;display:inline-grid;place-items:center;font-size:calc(11px * var(--fz,1));color:var(--muted);flex:none}
 .elc-chk.yes{background:var(--ok);border-color:var(--ok);color:#fff}.elc-chk.cur{border-color:var(--primary)}
 .elc-play{grid-template-columns:300px minmax(0,1fr);align-items:start}
-.elc-play>.elprevban{grid-column:1/-1}
 .elc-nav{position:sticky;top:76px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 0;display:grid;gap:6px;max-height:calc(100vh - 92px);overflow:auto}
 .elc-nav>.elc-back,.elc-nav>.progress,.elc-nav>small{margin:0 14px}.elc-nav>small{color:var(--muted)}
 .elc-nav ol{list-style:none;margin:6px 0 0;padding:0}
